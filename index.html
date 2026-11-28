@@ -27199,7 +27199,7 @@ const EF_FEJ = [
     ['piramis', 'Vagyoni piramis', ['piramis']], ['lepesek', 'Következő lépések', ['lepesek']], ['osszegzes', 'Összefoglaló az ügyfélnek', ['osszegzes']], ['karrier', 'Álmai munkája · Ajánlás', ['ajanlas']],
     ['szemelyes', 'Személyes adatok', ['szemelyes']], ['vallalkozo', 'Vállalkozói elemzés', ['vallalkozo']]
 ];
-const efLap = id => (EF_FEJ.find(x => x[0] === id) || EF_FEJ[0])[2].map(efFejHtml).join('');
+const efLap = id => (EF_FEJ.find(x => x[0] === id && id !== 'szemelyes') || EF_FEJ[0])[2].map(efFejHtml).join('');
 const EF_KIADASOK = ['Lakbér / lakáshitel', 'Rezsi költség (víz, áram, fűtés stb.)', 'Telefon / mobiltelefon / TV / internet', 'Berendezés / felújítás / egyéb költségek',
     'Gépjármű (biztosítás, hitel, benzin, karbantartás)', 'Élet- / nyugdíjbiztosítás / egyéni biztosítás / baleset- és munkaképtelenségi biztosítás', 'Lakásbiztosítás',
     'Élelmiszer / háztartási költségek', 'Zsebpénz (minden családtag)', 'Testápolás / kozmetikumok / wellness', 'Ruházkodás / tisztítás', 'Sport / fitness bérletek',
@@ -27354,7 +27354,8 @@ function efGyerekAbra(a){
 }
 // A vállalkozói elemzés csak vállalkozónál (vagy kézzel bekapcsolva) jelenik meg.
 const efVallalkozo = () => { const a = efA(); return a['vl.be'] === '1' || /vállalkoz/i.test(String(a['sz.u.jogviszony'] || '')); };
-const efLapok = () => EF_FEJ.filter(x => x[0] !== 'vallalkozo' || efVallalkozo());
+// a Személyes adatok fejezet nem kell: azt a hivatalos portálra vezetik fel (a korábban beírt adat megmarad)
+const efLapok = () => EF_FEJ.filter(x => x[0] !== 'szemelyes' && (x[0] !== 'vallalkozo' || efVallalkozo()));
 const EF_NAPOK = ['Hétfő', 'Kedd', 'Szerda', 'Csütörtök', 'Péntek', 'Szombat', 'Vasárnap'], EF_SAVOK = ['8:00–12:00', '12:00–16:00', '16:00–20:00'];
 // ---- fejezetek ----
 function efFejHtml(f){
