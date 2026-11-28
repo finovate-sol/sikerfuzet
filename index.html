@@ -10934,6 +10934,7 @@
         .mn-kosd .mn-u { margin:0; }
         .mn-kosd .mn-kosd-g { font-weight:700; color:var(--blue); }
 /* Negyedéves / Incentive: nézetváltó, Group, Incentive */
+.viewas-csop { font-size:10.5px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:rgba(255,255,255,.55); padding:10px 12px 4px; }
 .adm-fh .card-body { padding:14px 16px; }
 .adm-fh-fej { display:flex; align-items:center; gap:10px; margin-bottom:10px; flex-wrap:wrap; } .adm-fh-cim { font-size:15px; color:var(--navy); }
 .adm-fh-tabs { display:inline-flex; gap:3px; padding:3px; border-radius:10px; background:#eef1f5; flex-wrap:wrap; }
@@ -39250,6 +39251,8 @@ document.addEventListener('click', e => { const a = e.target.closest('.nav a[dat
             await loadAndDistributeClients();
             try { if (typeof window.sfTpCiklusEllenoriz === "function") window.sfTpCiklusEllenoriz(); } catch(e){}
             if (leader) setupViewAsSwitcher();
+            // a fő admin minden csapat tagjára ránézhet – a lista csapatonként csoportosítva
+            if (window.sfIsAdmin) Promise.all([getAllEmployees(), getTeams().catch(() => [])]).then(([e, t]) => { window.sfAdminMindenki = (e || []).filter(x => x.email); window.sfAdminCsapatok = t || []; setupViewAsSwitcher(); }).catch(() => {});
         });
     });
     let currentConfig = {};
@@ -39296,15 +39299,26 @@ document.addEventListener('click', e => { const a = e.target.closest('.nav a[dat
         // keresztül, egyszerre egyet. A teljes, szűretlen csapat-rálátás külön,
         // a Kiértékelő telefon oldalon él (window.sfAllClients-ből dolgozik).
         const viewedUid = window.sfViewedUid || cu.uid;
-        const visible = list.filter(c => c.ownerUid === viewedUid);
+        let visible = list.filter(c => c.ownerUid === viewedUid);
+        const vCs = sfNezettCsapat();
+        if (isConfigured && vCs !== (window.sfTeam || "alap")){ try { visible = await getClientsOf(viewedUid, vCs); } catch(e){ console.warn("A ránézett munkatárs ügyfelei:", e); } }
         if (typeof window.sfSetRegistry === "function") window.sfSetRegistry(visible);
         // A bal menü "új jegyzet" számlálói a teljes (látható) listából dolgoznak,
         // nem csak a most megnyitott munkatárséból.
         if (typeof window.sfRefreshCliBadges === "function") window.sfRefreshCliBadges();
     }
     window.sfShowUgyfelek = function(){ loadAndDistributeClients(); };
+    // a ránézett munkatárs csapata (a fő admin más csapat tagjára is ránézhet)
+    function sfNezettCsapat(){
+        const cu = window.sfCurrentUser, v = window.sfViewedUid;
+        if (!window.sfIsAdmin || !cu || !v || v === cu.uid) return window.sfTeam || "alap";
+        const e = (window.sfAdminMindenki || []).find(x => x.uid === v);
+        return (e && e.team) || window.sfTeam || "alap";
+    }
     window.sfAddClient = function(data){
         if (!isConfigured) return Promise.resolve(null);
+        // új bejegyzés a gazdája csapatába (más csapat tagjára ránézve az övébe)
+        if (data && !data.team && sfNezettCsapat() !== (window.sfTeam || "alap")) data = Object.assign({}, data, { team: sfNezettCsapat() });
         return addClient(data).catch(e => { console.warn("Ügyfél mentése sikertelen:", e); return null; });
     };
     window.sfSaveClient = function(id, data){
@@ -39368,7 +39382,8 @@ document.addEventListener('click', e => { const a = e.target.closest('.nav a[dat
         const btn = document.getElementById("viewAsBtn");
         if (!wrap || !lista || !btn) return;
         // Admin bárkire ránézhet; egyéb vezetők csak a hozzáférés-térkép szerinti beosztottjaikra.
-        const employees = (window.sfEmployeesList || []).filter(e =>
+        const forras = (window.sfIsAdmin && window.sfAdminMindenki) ? window.sfAdminMindenki : (window.sfEmployeesList || []);
+        const employees = forras.filter(e =>
             e.uid !== window.sfCurrentUser.uid && (window.sfIsAdmin || (window.sfVisibleUids && window.sfVisibleUids.has(e.uid))));
         if (!employees.length) return;   // nincs (még) beosztott – nincs mit váltani
         window.sfViewAsEmployees = employees;
@@ -39384,8 +39399,14 @@ document.addEventListener('click', e => { const a = e.target.closest('.nav a[dat
             const cur = window.sfViewedUid || own;
             const sor = (uid, nev, mono) => `<button type="button" class="viewas-elem${cur === uid ? " on" : ""}" data-viewas="${uid}">
                 <i>${escM(mono)}</i><span>${escM(nev)}</span>${cur === uid ? "<b>✓</b>" : ""}</button>`;
+            // a fő adminnál csapatonként (a saját csapat elöl), ha több csapat van
+            const sajatCs = window.sfTeam || "alap", csNev = id => ((window.sfAdminCsapatok || []).find(t => t.id === id) || {}).nev || (id === "alap" ? "Alap csapat" : id);
+            const csl = [...new Set(employees.map(e => e.team || "alap"))].sort((a, b) => (b === sajatCs) - (a === sajatCs) || csNev(a).localeCompare(csNev(b), "hu"));
+            const nevSor = (a, b) => String(a.name || a.email).localeCompare(String(b.name || b.email), "hu");
             lista.innerHTML = sor(own, "Saját nézet", initials(window.sfCurrentUser.name, window.sfCurrentUser.email))
-                + employees.map(e => sor(e.uid, e.name || e.email || "", monogram(e))).join("");
+                + (window.sfIsAdmin && csl.length > 1
+                    ? csl.map(id => `<div class="viewas-csop">${escM(csNev(id))}</div>` + employees.filter(e => (e.team || "alap") === id).sort(nevSor).map(e => sor(e.uid, e.name || e.email || "", monogram(e))).join("")).join("")
+                    : employees.map(e => sor(e.uid, e.name || e.email || "", monogram(e))).join(""));
             const mas = employees.find(e => e.uid === cur);
             btn.classList.toggle("mas", !!mas);
             btn.title = mas ? `${mas.name || mas.email} nézete – kattints a váltáshoz` : "Nézet";
