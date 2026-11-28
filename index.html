@@ -39121,7 +39121,7 @@ document.addEventListener('click', e => { const a = e.target.closest('.nav a[dat
 
 <!-- ===== BELÉPÉS-VÉDELEM + GOOGLE NAPTÁR (Firebase) ===== -->
 <script type="module">
-    import { requireAuth, logout, isConfigured, getCalendarToken, silentCalendarToken, hasAutoConnect, reconnectCalendar, reconnectCalendarTartalek, gcalVisszateresFeldolgoz, disconnectCalendar, gcalTorolEmail, connectTasks, connectCalendarList, getBedolgozas, saveBedolgozas, deleteBedolgozas, getBedSablon, saveBedSablon, getBedVezetoi, saveBedVezetoi, saveEmployeeName, getAppConfig, saveInfoDates, saveAppConfig, getConfigDoc, saveConfigDoc, isAdmin, getAllowedUsers, addAllowedUser, removeAllowedUser, getMyTeamInfo, listTeamUsers, setAllowedUser, getTeams, saveTeam, deleteTeam, getTeamAppConfig, getAllEmployees, setEmployeeTorolve, migralCsapat3, csapatIgazitas, setAllowedZarolas, getClientsOf, atadUgyfelek, getStructure, saveStructure, getKarrierLetra, saveKarrierLetra, getKovQuarter, saveKovQuarter, getClients, addClient, saveClient, deleteClient, getEmployees, saveActivityTimer, addActivityNap, addPreziNap, addLapNap, listActivityByCol, getActivityTimer, getAccessMap, saveAccessMap, isLeaderByAccess, getSubordinateUids, getHaviTerv, saveHaviTerv, getEvesTerv, saveEvesTerv, getPenzugyek, getPenzugyekStrict, savePenzugyek, getPzTranz, getPzTranzStrict, savePzTranz, getEdzesStrict, saveEdzes, stravaHivas, getPGs, addPG, savePG, deletePG, getAkciok, addAkcio, saveAkcio, deleteAkcio, getCelok, saveCelok, getPrivatStrict, savePrivat, deletePrivat, uploadCelKep, deleteCelKep, addCelImage, getCelImage, deleteCelImageDoc, getTaskMeta, saveTaskMeta, getNotes, addNote, saveNote, deleteNote, uploadNoteImage, deleteNoteImage, addNoteImage, getNoteImage, deleteNoteImageDoc, addPzSzamla, getPzSzamla, deletePzSzamla, getOnismeret, deleteOnismeret } from "./auth.js?v=104";
+    import { requireAuth, logout, isConfigured, getCalendarToken, silentCalendarToken, hasAutoConnect, reconnectCalendar, reconnectCalendarTartalek, gcalVisszateresFeldolgoz, disconnectCalendar, gcalTorolEmail, connectTasks, connectCalendarList, getBedolgozas, saveBedolgozas, deleteBedolgozas, getBedSablon, saveBedSablon, getBedVezetoi, saveBedVezetoi, saveEmployeeName, getAppConfig, saveInfoDates, saveAppConfig, getConfigDoc, saveConfigDoc, isAdmin, getAllowedUsers, addAllowedUser, removeAllowedUser, getMyTeamInfo, listTeamUsers, setAllowedUser, getTeams, saveTeam, deleteTeam, getTeamAppConfig, getAllEmployees, setEmployeeTorolve, migralCsapat3, csapatIgazitas, setAllowedZarolas, getClientsOf, atadUgyfelek, getStructure, saveStructure, getKarrierLetra, saveKarrierLetra, getKovQuarter, saveKovQuarter, getClients, addClient, saveClient, deleteClient, getEmployees, saveActivityTimer, addActivityNap, addPreziNap, addLapNap, listActivityByCol, getActivityTimer, getAccessMap, saveAccessMap, isLeaderByAccess, getSubordinateUids, getHaviTerv, saveHaviTerv, getEvesTerv, saveEvesTerv, getPenzugyek, getPenzugyekStrict, savePenzugyek, getPzTranz, getPzTranzStrict, savePzTranz, getEdzesStrict, saveEdzes, stravaHivas, getPGs, addPG, savePG, deletePG, getAkciok, addAkcio, saveAkcio, deleteAkcio, getCelok, saveCelok, getPrivatStrict, savePrivat, deletePrivat, uploadCelKep, deleteCelKep, addCelImage, getCelImage, deleteCelImageDoc, getTaskMeta, saveTaskMeta, getNotes, addNote, saveNote, deleteNote, uploadNoteImage, deleteNoteImage, addNoteImage, getNoteImage, deleteNoteImageDoc, addPzSzamla, getPzSzamla, deletePzSzamla, getOnismeret, deleteOnismeret } from "./auth.js?v=105";
     const DEFAULT_RANKS = { R1:225, R2:425, R3:675, GST:1012 };
     const RANK_ORDER = ["R1","R2","R3","GST"];
 
@@ -49648,7 +49648,7 @@ Vállalkozás nyitásának átbeszélése`, '']
         }
         return false;
     }
-    let admFhTeam = null, admFhNyit = null, admFhKeres = '';
+    let admFhTeam = null, admFhNyit = null, admFhKeres = '', admFhIgazitva = false;
     async function renderAdmFh(cont){
         const fo = !!window.sfIsAdmin, sajatCs = window.sfTeam || 'alap', csT = fo ? (admFhTeam || sajatCs) : sajatCs, sajatT = csT === sajatCs;
         const enUid = (window.sfCurrentUser && window.sfCurrentUser.uid) || '', enEmail = String((window.sfCurrentUser && window.sfCurrentUser.email) || '').toLowerCase();
@@ -49658,6 +49658,12 @@ Vállalkozás nyitásának átbeszélése`, '']
                 fo ? getAllEmployees() : getEmployees(), getAccessMap(csT), sajatT ? Promise.resolve(currentConfig || {}) : getTeamAppConfig(csT)]); }
         catch(e){ cont.innerHTML = `<div class="card"><div class="card-body" style="color:var(--red)">Nem sikerült betölteni: ${escM(e.message || e)}</div></div>`; return; }
         tc = tc || {};
+        if(fo && !admFhIgazitva){
+            // a profilok és az ügyfelek csapata a belépési lista szerint (áthelyezett / eltávolított munkatársak)
+            admFhIgazitva = true;
+            csapatIgazitas().then(r => { if(r && r.iras){ console.info('Csapat-igazítás:', r); if(typeof loadAndDistributeClients === 'function') loadAndDistributeClients().catch(() => {}); } })
+                .catch(e => { admFhIgazitva = false; console.warn('Csapat-igazítás sikertelen:', e); });
+        }
         if(fo){
             // egyszeri átállás: a régi (csapat nélküli) bejegyzések az alap csapatba
             for(const u of users.filter(x => !x.vanTeam)){ try { await setAllowedUser(u.email, { team: 'alap', szerep: u.szerep }); u.vanTeam = true; } catch(_){} }

@@ -762,8 +762,16 @@ export async function getEmployees(osszes){
         // beállított név (nevKezi – pl. becenév vagy javított név) ezért külön mezőben
         // van, és ha van, az app mindenhol azt használja.
         // a listáról eltávolított (törölt) munkatárs profilja megmarad, de a listákban nem jelenik meg
-        return snap.docs.map(d => { const x = Object.assign({ uid: d.id }, d.data());
+        let l = snap.docs.map(d => { const x = Object.assign({ uid: d.id }, d.data());
             if(x.nevKezi){ x.googleName = x.name || ""; x.name = x.nevKezi; } return x; }).filter(x => !x.torolve);
+        // a fő admin a belépési listával is egyeztet: a saját csapata = aki ott ehhez a csapathoz tartozik
+        // (a profilban tárolt csapat lehet még régi – pl. áthelyezés után, amíg az igazítás le nem fut)
+        if(!osszes && auth.currentUser && isAdmin(auth.currentUser)){
+            try { const al = await getDocs(collection(db, ALLOWLIST)), t = myTeamId();
+                const bent = new Set(al.docs.filter(d => ((d.data() || {}).team || ALAP_CSAPAT) === t).map(d => d.id));
+                l = l.filter(x => bent.has(String(x.email || "").toLowerCase())); } catch(e){}
+        }
+        return l;
     } catch(e){ console.warn("Munkatársak olvasása sikertelen:", e); return []; }
 }
 export const getAllEmployees = () => getEmployees(true);
