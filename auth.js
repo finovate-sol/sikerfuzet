@@ -291,6 +291,24 @@ export async function migralCsapat3(){
     migr3 = true;
     return ki;
 }
+// Csapat-igazítás (fő admin): a munkatárs-profilok és az ügyfelek csapata a belépési lista szerint.
+// – a profil csapata = a gazdája allowlist-csapata; aki már nincs a listán, „törölt” jelölést kap
+// – az ügyfél csapata = a kezelője (ownerUid) csapata (pl. ha valakit áthelyeztek egy másik csapatba)
+export async function csapatIgazitas(){
+    if(!isConfigured || !db) return null;
+    const [alS, emS, clS] = await Promise.all([getDocs(collection(db, ALLOWLIST)), getDocs(collection(db, "employees")), getDocs(collection(db, "clients"))]);
+    const emailTeam = new Map(alS.docs.map(d => [d.id, (d.data() || {}).team || ALAP_CSAPAT]));
+    const uidTeam = new Map(), irasok = [];
+    emS.docs.forEach(d => { const x = d.data() || {}, em = String(x.email || "").toLowerCase(); if(!em) return;
+        if(!emailTeam.has(em)){ if(!x.torolve) irasok.push([d.ref, { torolve: true }]); return; }
+        const t = emailTeam.get(em); uidTeam.set(d.id, t);
+        if((x.team || ALAP_CSAPAT) !== t || x.torolve) irasok.push([d.ref, { team: t, torolve: false }]); });
+    let ugyfel = 0;
+    clS.docs.forEach(d => { const x = d.data() || {}, t = uidTeam.get(x.ownerUid);
+        if(t && (x.team || ALAP_CSAPAT) !== t){ irasok.push([d.ref, { team: t }]); ugyfel++; } });
+    for(let i = 0; i < irasok.length; i += 400){ const b = writeBatch(db); irasok.slice(i, i + 400).forEach(([r, v]) => b.set(r, v, { merge: true })); await b.commit(); }
+    return { iras: irasok.length, ugyfel };
+}
 export async function getClients(){
     if(!isConfigured || !db) return [];
     try {
