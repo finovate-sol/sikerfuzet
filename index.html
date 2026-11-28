@@ -11604,7 +11604,7 @@ td.hl-te { width:40px; text-align:right; } td.hl-te .hl-e { border-radius:10px; 
 tr.hl-tr-ny td { background:#f5f8ff; padding:2px 8px 10px; }
 .hl-lista3 { display:flex; flex-direction:column; }
 /* a téma legördülő-stílusa (nyíl, nagy jobb oldali belső margó) ne takarja ki a típus feliratát */
-html body .hl-li select.hl-tsel { background-image:none !important; padding:0 7px !important; height:22px !important; min-height:0 !important; text-align:center; text-align-last:center; }
+html body .hl-li select.hl-tsel, html body .hl-kb select.hl-tsel { background-image:none !important; padding:0 7px !important; height:22px !important; min-height:0 !important; text-align:center; text-align-last:center; }
 .hl-li { padding:8px 6px 8px 8px; border-bottom:1px solid #eef0f3; cursor:pointer; }
 .hl-li:hover { background:#fafcff; } .hl-li.kov { background:#f5f8ff; box-shadow:inset 3px 0 0 var(--blue); } .hl-li.ny { background:#f5f8ff; }
 .hl-li1 { display:flex; align-items:center; gap:6px; min-width:0; }
@@ -11613,10 +11613,25 @@ html body .hl-li select.hl-tsel { background-image:none !important; padding:0 7p
 .hl-li2 { font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:1px; }
 .hl-li2 a { color:var(--blue); font-weight:600; text-decoration:none; } .hl-li2 a:hover { text-decoration:underline; }
 .hl-li-ny { margin-top:8px; cursor:default; }
+/* Hívólista – kiemelt kártya (jegyzet + eredmény) és 10 perces füzet-szerű kártyasorok */
+.hl-kb { display:block !important; padding:12px !important; cursor:grab; }
+.hl-kb-f { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+.hl-kb-a a { color:var(--blue); font-weight:600; text-decoration:none; }
+.hl-kb .hl-sjm { padding:0 0 0; } .hl-kb .hl-sjm input { background:#fff; }
+.hl-kb .hl-ered { margin-top:8px; }
+html body #sideViewSikerfuzet .hl-ka-hiv { height:26px; padding:0 10px; font-size:11.5px; border-radius:8px; gap:4px; }
+.hl-av { flex:none; width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font-size:10.5px; font-weight:800; background:#e2e8f0; color:#475569; }
+.hl-lista3 { gap:6px; }
+html body #sideViewSikerfuzet .hl-li { background:#fff; border:1px solid #e3e8f0; border-radius:12px; padding:8px 10px; box-shadow:none; }
+html body #sideViewSikerfuzet .hl-li:hover { border-color:#cfd8e6; background:#fff; }
+html body #sideViewSikerfuzet .hl-li.ny { border:2px solid var(--blue); padding:7px 9px; background:#fff; }
+.hl-li-f { display:flex; align-items:center; gap:10px; }
+.hl-li-t { flex:1; min-width:0; }
+.hl-li-f > .hl-e { flex:none; border-radius:10px; }
 .hl-ered { display:flex; gap:6px; margin-top:6px; } .hl-ered button { flex:1; height:30px; border:0; border-radius:9px; font:inherit; font-size:12px; font-weight:800; cursor:pointer; color:#1b2a4a; }
 .hl-ered .g { background:#c6e6a6; } .hl-ered .p { background:#ec93b8; } .hl-ered .y { background:#f6d97e; }
 .hl-sor .hl-tel { flex:none; white-space:nowrap; font-size:12.5px; color:var(--muted,#6b7280); }
-.hl-sor select.hl-tsel, .hl-li select.hl-tsel { appearance:none; -webkit-appearance:none; cursor:pointer; height:20px; min-width:0; font-family:inherit; text-align:center; text-align-last:center; padding:0 7px; margin:0; box-shadow:none; }
+.hl-sor select.hl-tsel, .hl-li select.hl-tsel, .hl-kb select.hl-tsel { appearance:none; -webkit-appearance:none; cursor:pointer; height:20px; min-width:0; font-family:inherit; text-align:center; text-align-last:center; padding:0 7px; margin:0; box-shadow:none; }
 .hl-sor select.hl-tsel:hover, .hl-sor select.hl-tsel:focus, .hl-li select.hl-tsel:hover, .hl-li select.hl-tsel:focus { border-color:#2e7d32; outline:none; }
 .hl-sor select.hl-tsel.ures, .hl-li select.hl-tsel.ures { color:var(--muted,#6b7280); background:transparent; border-style:dashed; border-color:#cbd5e1; font-weight:600; }
 .hl-sor .hl-s2 .hl-sj { min-width:0; overflow:hidden; text-overflow:ellipsis; font-size:12px; }
@@ -13176,21 +13191,29 @@ function hlRender(){
     // a sorra kattintva lenyílik a jegyzet és az eredmény (✓ Lebeszélve / ✕ Nem / ⏱ Később)
     const jegy = x => x.r[HET_MEZO[x.l].j] || '';
     const tel = x => x.r.phone ? String(x.r.phone).replace(/\s/g, '') : '';
-    const lista = [...nyit, ...sor.filter(x => e(x) !== 'pending')];
-    const kart = kov ? `<div class="hl-kb" ${huz(kov)}><div class="hl-kb-t"><small>Következő · ${hely} / ${nyit.length}${kes[kov.gi] ? ' · újra' : ''}</small>
-            <div class="hl-kb-n"><b data-hlnev="${kov.gi}">${esc(kov.r.name || '(névtelen)')}</b>${tip(kov) ? `<span class="hl-tag">${esc(tip(kov))}</span>` : ''}${kov.l === 'karr' ? '<span class="hl-tag">Karrier</span>' : ''}</div>
-            <small class="hl-kb-a">${kov.r.phone ? esc(szam(kov.r.phone)) : 'Nincs telefonszám'}${jegy(kov) ? ` · 📝 ${esc(jegy(kov))}` : ''}</small></div>
-            ${tel(kov) ? `<a class="hl-ka-hiv" href="tel:${esc(tel(kov))}" draggable="false" title="Hívás">📞 Hívás</a>` : ''}</div>`
+    // a kiemelt kártyán van minden teendő (jegyzet, eredmény), ezért a lista már csak a többieket mutatja
+    const lista = [...nyit.filter(x => x !== kov), ...sor.filter(x => e(x) !== 'pending')];
+    // avatar a 10 perces füzet soraihoz hasonlóan: monogram, a névből számolt pasztell színnel
+    const av = x => { const n = x.r.name || ''; let c = null; try { c = n.trim() ? avatarColor(n) : null; } catch(_){}   // induláskor a paletta még nem kész
+        return `<span class="hl-av"${c ? ` style="background:${c.bg};color:${c.fg}"` : ''}>${esc(regInitials(n))}</span>`; };
+    const tipSel = x => `<select class="hl-pill hl-tsel${tip(x) ? '' : ' ures'}" data-hltip="${x.l}:${x.gi}" style="width:calc(${(tip(x) || '+ típus').length}ch + 16px)" title="Típus – kattints a módosításhoz" aria-label="Típus"><option value="">+ típus</option>${HET_CEL[x.l].map(([k, n]) => `<option value="${k}"${tip(x) === k ? ' selected' : ''} title="${n}">${k}</option>`).join('')}</select>`;
+    const eredGombok = x => `<div class="hl-ered"><button type="button" class="g" data-hl="${x.l}:${x.gi}:ok">✓ Lebeszélve</button><button type="button" class="p" data-hl="${x.l}:${x.gi}:no">✕ Nem</button>${e(x) === 'pending' ? `<button type="button" class="y" data-hlk="${x.gi}">⏱ Később</button>` : `<button type="button" class="y" data-hl="${x.l}:${x.gi}:pending">? Még nincs</button>`}</div>`;
+    // kiemelt kártya: a következő hívandó, rajta a jegyzet és az eredmény (✓ Lebeszélve / ✕ Nem / ⏱ Később)
+    const kart = kov ? `<div class="hl-kb" ${huz(kov)}><div class="hl-kb-f">${av(kov)}<div class="hl-kb-t"><small>Következő · ${hely} / ${nyit.length}${kes[kov.gi] ? ' · újra' : ''}${kov.l === 'karr' ? ' · Karrier' : ''}</small>
+            <div class="hl-kb-n"><b data-hlnev="${kov.gi}">${esc(kov.r.name || '(névtelen)')}</b>${tipSel(kov)}</div>
+            <small class="hl-kb-a">${tel(kov) ? `<a href="tel:${esc(tel(kov))}" draggable="false">${esc(szam(kov.r.phone))}</a>` : 'Nincs telefonszám'}</small></div>
+            ${tel(kov) ? `<a class="hl-ka-hiv" href="tel:${esc(tel(kov))}" draggable="false" title="Hívás">📞 Hívás</a>` : ''}</div>
+            <div class="hl-sjm hl-ka"><input type="text" class="hl-jegy" data-hljegy="${kov.l}:${kov.gi}" value="${esc(jegy(kov))}" placeholder="Mi történt? Jegyzet a hívásról… (Enter: mentés)" maxlength="300"><button type="button" data-hljment="${kov.l}:${kov.gi}">Mentés</button></div>
+            ${eredGombok(kov)}</div>`
         : `<div class="hl-kesz">${sor.length ? '🎉 Mindenkit felhívtál ezen a héten.' : hlFul === 'karr' ? 'Még nincs TP-vel jelölt MT-jelölt – a 2 órás füzetben jelölhető.' : 'Még nincs TP-vel jelölt ügyfél – a 10 perces füzetben jelölhető.'}</div>`;
-    // 3-as elrendezés: fejléc nélküli kétsoros lista – 1. sor: név, típus, jobbra az eredmény; 2. sor: telefon · jegyzet
+    // lista: a 10 perces füzet sorai mintájára kártyasor (avatar · név + típus · alatta telefon és jegyzet · jobbra az eredmény)
     const sorHtml = x => { const j = JEL[e(x)] || JEL.pending, kv = { pending: 'ok', ok: 'no', no: 'pending' }[e(x)], ny = hlJNyit === x.gi;
-        return `<div class="hl-li${x === kov ? ' kov' : ''}${ny ? ' ny' : ''}" data-hlsor="${x.gi}" ${huz(x)}>
-            <div class="hl-li1"><b data-hlnev="${x.gi}">${esc(x.r.name || '(névtelen)')}</b>
-                <select class="hl-pill hl-tsel${tip(x) ? '' : ' ures'}" data-hltip="${x.l}:${x.gi}" style="width:calc(${(tip(x) || '+ típus').length}ch + 16px)" title="Típus – kattints a módosításhoz" aria-label="Típus"><option value="">+ típus</option>${HET_CEL[x.l].map(([k, n]) => `<option value="${k}"${tip(x) === k ? ' selected' : ''} title="${n}">${k}</option>`).join('')}</select>
-                <button type="button" class="hl-e ${j[0]}" data-hl="${x.l}:${x.gi}:${kv}" title="${j[2]} – kattints a váltáshoz">${j[1]}</button></div>
-            <div class="hl-li2">${tel(x) ? `<a href="tel:${esc(tel(x))}" draggable="false" title="Hívás">${esc(szam(x.r.phone))}</a>` : '<span class="hl-mh">Nincs telefonszám</span>'}${jegy(x) ? `<span class="hl-li-j"> · 📝 ${esc(jegy(x))}</span>` : ''}</div>
+        return `<div class="hl-li${ny ? ' ny' : ''}" data-hlsor="${x.gi}" ${huz(x)}>
+            <div class="hl-li-f">${av(x)}<div class="hl-li-t"><div class="hl-li1"><b data-hlnev="${x.gi}">${esc(x.r.name || '(névtelen)')}</b>${tipSel(x)}</div>
+            <div class="hl-li2">${tel(x) ? `<a href="tel:${esc(tel(x))}" draggable="false" title="Hívás">${esc(szam(x.r.phone))}</a>` : '<span class="hl-mh">Nincs telefonszám</span>'}${jegy(x) ? `<span class="hl-li-j"> · 📝 ${esc(jegy(x))}</span>` : ''}</div></div>
+            <button type="button" class="hl-e ${j[0]}" data-hl="${x.l}:${x.gi}:${kv}" title="${j[2]} – kattints a váltáshoz">${j[1]}</button></div>
             ${ny ? `<div class="hl-li-ny"><div class="hl-sjm"><input type="text" class="hl-jegy" data-hljegy="${x.l}:${x.gi}" value="${esc(jegy(x))}" placeholder="Jegyzet a hívásról… (Enter: mentés)" maxlength="300"><button type="button" data-hljment="${x.l}:${x.gi}">Mentés</button></div>
-                <div class="hl-ered"><button type="button" class="g" data-hl="${x.l}:${x.gi}:ok">✓ Lebeszélve</button><button type="button" class="p" data-hl="${x.l}:${x.gi}:no">✕ Nem</button>${e(x) === 'pending' ? `<button type="button" class="y" data-hlk="${x.gi}">⏱ Később</button>` : `<button type="button" class="y" data-hl="${x.l}:${x.gi}:pending">? Még nincs</button>`}</div></div>` : ''}</div>`; };
+                ${eredGombok(x)}</div>` : ''}</div>`; };
     box.innerHTML = kart + (lista.length ? `<div class="hl-lista3">${lista.map(sorHtml).join('')}</div>` : '');
 }
 document.addEventListener('click', e => {
@@ -13208,7 +13231,7 @@ document.addEventListener('click', e => {
     const b = e.target.closest('[data-hl]');
     if(b){ const [l, gi, v] = b.dataset.hl.split(':'); const r = registry[+gi]; if(!r) return;
         // ha a kártyán írt jegyzetet, az eredménnyel együtt elmentjük
-        const kj = document.querySelector(`#hlKartya .hl-ka [data-hljegy="${l}:${gi}"]`); if(kj && kj.value.trim()) hlJegyMent(l, gi, kj.value);
+        const kj = document.querySelector(`#hlKartya .hl-ka [data-hljegy="${l}:${gi}"]`); if(kj && kj.value.trim() !== (r[HET_MEZO[l].j] || '')) hlJegyMent(l, gi, kj.value);
         const nyj = document.querySelector(`#hlKartya .hl-li-ny [data-hljegy="${l}:${gi}"]`); if(nyj && nyj.value.trim() !== (r[HET_MEZO[l].j] || '')) hlJegyMent(l, gi, nyj.value);
         if(b.closest('.hl-li-ny')) hlJNyit = null;
         r[HET_MEZO[l].e] = v; store.save('sf_registry', registry); persistReg(+gi); renderMoney(); renderCareer(); return; }
