@@ -40374,6 +40374,10 @@ document.addEventListener('click', e => { const a = e.target.closest('.nav a[dat
         const n = cols.length;
         const canvas = document.getElementById("wkCanvas");
         const alldayCells = document.querySelectorAll("#wkAllday .cell");
+        // Újrarajzoláskor (előbb a gyorsítótárból, aztán a friss Google-adatból) a rács megmarad –
+        // a korábban kirajzolt eseményeket, feladatokat és utazási sávokat előbb levesszük, különben duplán látszanának.
+        if (canvas) canvas.querySelectorAll(".wk-ev, .wk-gtask, .wk-travel").forEach(x => x.remove());
+        alldayCells.forEach(c => { c.innerHTML = ""; });
         const maxH = (END_H - START_H) * ROW;
         // A Google Tasks a nap tetején, az egész napos események előtt – kivéve
         // amelyikhez a Feladatok oldalon időpontot adtál: az a rácsba, a saját
