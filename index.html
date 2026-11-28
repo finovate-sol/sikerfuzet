@@ -39117,7 +39117,7 @@ document.addEventListener('click', e => { const a = e.target.closest('.nav a[dat
 
 <!-- ===== BELÉPÉS-VÉDELEM + GOOGLE NAPTÁR (Firebase) ===== -->
 <script type="module">
-    import { requireAuth, logout, isConfigured, getCalendarToken, silentCalendarToken, hasAutoConnect, reconnectCalendar, reconnectCalendarTartalek, gcalVisszateresFeldolgoz, disconnectCalendar, gcalTorolEmail, connectTasks, connectCalendarList, getBedolgozas, saveBedolgozas, deleteBedolgozas, getBedSablon, saveBedSablon, getBedVezetoi, saveBedVezetoi, saveEmployeeName, getAppConfig, saveInfoDates, saveAppConfig, getConfigDoc, saveConfigDoc, isAdmin, getAllowedUsers, addAllowedUser, removeAllowedUser, getMyTeamInfo, listTeamUsers, setAllowedUser, getTeams, saveTeam, deleteTeam, getTeamAppConfig, getAllEmployees, migralCsapat3, setAllowedZarolas, getClientsOf, atadUgyfelek, getStructure, saveStructure, getKarrierLetra, saveKarrierLetra, getKovQuarter, saveKovQuarter, getClients, addClient, saveClient, deleteClient, getEmployees, saveActivityTimer, addActivityNap, addPreziNap, addLapNap, listActivityByCol, getActivityTimer, getAccessMap, saveAccessMap, isLeaderByAccess, getSubordinateUids, getHaviTerv, saveHaviTerv, getEvesTerv, saveEvesTerv, getPenzugyek, getPenzugyekStrict, savePenzugyek, getPzTranz, getPzTranzStrict, savePzTranz, getEdzesStrict, saveEdzes, stravaHivas, getPGs, addPG, savePG, deletePG, getAkciok, addAkcio, saveAkcio, deleteAkcio, getCelok, saveCelok, getPrivatStrict, savePrivat, deletePrivat, uploadCelKep, deleteCelKep, addCelImage, getCelImage, deleteCelImageDoc, getTaskMeta, saveTaskMeta, getNotes, addNote, saveNote, deleteNote, uploadNoteImage, deleteNoteImage, addNoteImage, getNoteImage, deleteNoteImageDoc, addPzSzamla, getPzSzamla, deletePzSzamla, getOnismeret, deleteOnismeret } from "./auth.js?v=102";
+    import { requireAuth, logout, isConfigured, getCalendarToken, silentCalendarToken, hasAutoConnect, reconnectCalendar, reconnectCalendarTartalek, gcalVisszateresFeldolgoz, disconnectCalendar, gcalTorolEmail, connectTasks, connectCalendarList, getBedolgozas, saveBedolgozas, deleteBedolgozas, getBedSablon, saveBedSablon, getBedVezetoi, saveBedVezetoi, saveEmployeeName, getAppConfig, saveInfoDates, saveAppConfig, getConfigDoc, saveConfigDoc, isAdmin, getAllowedUsers, addAllowedUser, removeAllowedUser, getMyTeamInfo, listTeamUsers, setAllowedUser, getTeams, saveTeam, deleteTeam, getTeamAppConfig, getAllEmployees, setEmployeeTorolve, migralCsapat3, setAllowedZarolas, getClientsOf, atadUgyfelek, getStructure, saveStructure, getKarrierLetra, saveKarrierLetra, getKovQuarter, saveKovQuarter, getClients, addClient, saveClient, deleteClient, getEmployees, saveActivityTimer, addActivityNap, addPreziNap, addLapNap, listActivityByCol, getActivityTimer, getAccessMap, saveAccessMap, isLeaderByAccess, getSubordinateUids, getHaviTerv, saveHaviTerv, getEvesTerv, saveEvesTerv, getPenzugyek, getPenzugyekStrict, savePenzugyek, getPzTranz, getPzTranzStrict, savePzTranz, getEdzesStrict, saveEdzes, stravaHivas, getPGs, addPG, savePG, deletePG, getAkciok, addAkcio, saveAkcio, deleteAkcio, getCelok, saveCelok, getPrivatStrict, savePrivat, deletePrivat, uploadCelKep, deleteCelKep, addCelImage, getCelImage, deleteCelImageDoc, getTaskMeta, saveTaskMeta, getNotes, addNote, saveNote, deleteNote, uploadNoteImage, deleteNoteImage, addNoteImage, getNoteImage, deleteNoteImageDoc, addPzSzamla, getPzSzamla, deletePzSzamla, getOnismeret, deleteOnismeret } from "./auth.js?v=103";
     const DEFAULT_RANKS = { R1:225, R2:425, R3:675, GST:1012 };
     const RANK_ORDER = ["R1","R2","R3","GST"];
 
@@ -39252,7 +39252,10 @@ document.addEventListener('click', e => { const a = e.target.closest('.nav a[dat
             try { if (typeof window.sfTpCiklusEllenoriz === "function") window.sfTpCiklusEllenoriz(); } catch(e){}
             if (leader) setupViewAsSwitcher();
             // a fő admin minden csapat tagjára ránézhet – a lista csapatonként csoportosítva
-            if (window.sfIsAdmin) Promise.all([getAllEmployees(), getTeams().catch(() => [])]).then(([e, t]) => { window.sfAdminMindenki = (e || []).filter(x => x.email); window.sfAdminCsapatok = t || []; setupViewAsSwitcher(); }).catch(() => {});
+            // (csak aki a belépési listán is rajta van – a korábban eltávolítottak nem)
+            if (window.sfIsAdmin) Promise.all([getAllEmployees(), getTeams().catch(() => []), listTeamUsers(null).catch(() => null)]).then(([e, t, al]) => {
+                const bent = al ? new Set(al.map(u => u.email)) : null;
+                window.sfAdminMindenki = (e || []).filter(x => x.email && (!bent || bent.has(String(x.email).toLowerCase()))); window.sfAdminCsapatok = t || []; setupViewAsSwitcher(); }).catch(() => {});
         });
     });
     let currentConfig = {};
@@ -49764,7 +49767,13 @@ Vállalkozás nyitásának átbeszélése`, '']
             if(!confirm(`${u.email} átkerül ide: ${tNev(s.value)}?`)){ s.value = u.team; return; }
             try { await setAllowedUser(u.email, { team: s.value, szerep: u.szerep }); admFhNyit = null; ujra(); } catch(e){ hiba(e); ujra(); } }));
         $$('[data-fhdel]').forEach(b => b.addEventListener('click', async () => { if(!confirm('Eltávolítod: ' + b.dataset.fhdel + '? Ezután nem tud belépni, és a listáról is eltűnik. (Kilépésnél inkább a Belépés kapcsolóval zárold.)')) return;
-            try { await removeAllowedUser(b.dataset.fhdel); gcalTorolEmail(b.dataset.fhdel); admFhNyit = null; ujra(); } catch(e){ hiba(e); } }));
+            const e = csEmp.find(x => String(x.email).toLowerCase() === b.dataset.fhdel);
+            try { await removeAllowedUser(b.dataset.fhdel); gcalTorolEmail(b.dataset.fhdel);
+                if(e){ try { await setEmployeeTorolve(e.uid, true); } catch(err){ console.warn('Profil jelölése:', err); }
+                    window.sfEmployeesList = (window.sfEmployeesList || []).filter(x => x.uid !== e.uid);
+                    if(window.sfAdminMindenki) window.sfAdminMindenki = window.sfAdminMindenki.filter(x => x.uid !== e.uid);
+                    if(typeof setupViewAsSwitcher === 'function') setupViewAsSwitcher(); }
+                admFhNyit = null; ujra(); } catch(err){ hiba(err); } }));
         // átadás (zárolt munkatárs)
         const atadGo = $('[data-fhatad]');
         if(atadGo){ const uid = atadGo.dataset.fhatad, info = $('[data-fhatadinfo]'), e = csEmp.find(x => x.uid === uid); let bej = [];

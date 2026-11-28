@@ -327,6 +327,10 @@ await T('csapat-admin a nevén kívül mást nem írhat', setDoc(doc(bela,'emplo
 await T('csapat-admin más csapat tagjának nevét nem írhatja', setDoc(doc(bela,'employees',ADAM), { nevKezi:'X' }, { merge:true }), 'fail');
 await T('csapattag (nem admin) más nevét nem írhatja', setDoc(doc(zsolt,'employees',ADAM), { nevKezi:'X' }, { merge:true }), 'fail');
 await T('meghívás névvel a saját csapatba', setDoc(doc(bela,'allowed_users','nevvel@ovb.hu'), { team:'b', szerep:'tag', nev:'Új Ember' }), 'ok');
+// ---------- eltávolított munkatárs jelölése ----------
+await T('csapat-admin „törölt” jelölést tehet a csapattagja profiljára', setDoc(doc(bela,'employees','u-bori'), { torolve:true }, { merge:true }), 'ok');
+await T('csapat-admin más csapat tagját nem jelölheti', setDoc(doc(bela,'employees',ADAM), { torolve:true }, { merge:true }), 'fail');
+await T('a munkatárs a saját jelölését visszaveheti (újrabelépés)', setDoc(doc(bori,'employees','u-bori'), { torolve:false, team:'b' }, { merge:true }), 'ok');
 // ---------- 9. ismeretlen kollekció ----------
 await T('ismeretlen kollekció tiltott', setDoc(doc(mark,'valami_mas','x'),{a:1}), 'fail');
 

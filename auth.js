@@ -743,11 +743,17 @@ export async function getEmployees(osszes){
         // A Google-ből jövő nevet (name) minden belépés felülírja; az admin által
         // beállított név (nevKezi – pl. becenév vagy javított név) ezért külön mezőben
         // van, és ha van, az app mindenhol azt használja.
+        // a listáról eltávolított (törölt) munkatárs profilja megmarad, de a listákban nem jelenik meg
         return snap.docs.map(d => { const x = Object.assign({ uid: d.id }, d.data());
-            if(x.nevKezi){ x.googleName = x.name || ""; x.name = x.nevKezi; } return x; });
+            if(x.nevKezi){ x.googleName = x.name || ""; x.name = x.nevKezi; } return x; }).filter(x => !x.torolve);
     } catch(e){ console.warn("Munkatársak olvasása sikertelen:", e); return []; }
 }
 export const getAllEmployees = () => getEmployees(true);
+// Eltávolításkor a profil „törölt” jelölést kap (az adatai megmaradnak, de a listákból kikerül)
+export async function setEmployeeTorolve(uid, torolve){
+    if(!isConfigured || !db) throw new Error("A Firebase nincs beállítva.");
+    await setDoc(doc(db, "employees", uid), { torolve: !!torolve }, { merge: true });
+}
 // Admin: a munkatárs megjelenített neve (üres = vissza a Google-névre).
 export async function saveEmployeeName(uid, nev){
     if(!isConfigured || !db) throw new Error("A Firebase nincs beállítva.");
@@ -927,6 +933,7 @@ async function ensureEmployeeProfile(user, attempt) {
             name: user.displayName || "",
             photoURL: user.photoURL || "",
             team: (myAllowData && myAllowData.team) || ALAP_CSAPAT,
+            torolve: false,   // újra meghívott munkatárs: visszakerül a listákba
             // a vezető által megadott név (meghíváskor / Felhasználók táblázatban) – ez jelenik meg mindenhol
             ...(myAllowData && myAllowData.nev ? { nevKezi: myAllowData.nev } : {}),
             lastLogin: serverTimestamp()
