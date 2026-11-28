@@ -2856,6 +2856,7 @@ html body #page-csapatterv #ctInfo { display:none !important; }
 .ct-lanc { display:flex; gap:4px; }
 .ct-lanc span { flex:1; min-width:0; text-align:center; border-radius:8px; padding:3px 0; font-size:9.5px; font-weight:800; color:#64748b; background:#f1f5f9; line-height:1.25; }
 .ct-lanc span b { display:block; font-size:12.5px; color:var(--navy); }
+.ct-lanc span.szv { background:#fdf3dc; color:#a16207; }
 .ct-lanc span.j { background:#e3f5e9; } .ct-lanc span.k { background:#fff2d1; } .ct-lanc span.r { background:#fde6eb; }
 .ct3-sor .ct-x { border:0; background:none; color:#94a3b8; cursor:pointer; font-size:13px; width:26px; height:26px; border-radius:7px; } .ct3-sor .ct-x:hover { background:#fee2e2; color:#dc2626; }
 .ct-nyit-b { padding:10px 14px 0; }
@@ -17335,20 +17336,23 @@ function ctInfoModal(){
 }
 // ===== Csapatterv – minden szám a munkatársak Havi tervéből =====
 // aktivitás: a heti „van” értékek összege, a cél a havi képletből (ha nincs, a heti célok összege)
-const CT_AKT = [[0, 'Kont.'], [1, 'EL'], [2, 'Elem.'], [3, 'TA'], [4, 'Tan.'], [7, 'Ajánl.']];
+// az EL- és TA-időpont nem kell; a Szerviz (a Havi terv külön oszlopa, csak „van” értéke van) igen
+const CT_AKT = [[0, 'Kont.'], [2, 'Elem.'], [4, 'Tan.'], [8, 'Szerviz'], [7, 'Ajánl.']];
 function ctAktiv(h){
-    const van = Array(8).fill(0), cel = Array(8).fill(0); if(!h) return null;
-    (h.weeks || []).forEach(w => { if(!w) return; for(let k = 0; k < 8; k++){ van[k] += ctSzam((w.van || [])[k]); cel[k] += ctSzam((w.cel || [])[k]); } });
+    const van = Array(9).fill(0), cel = Array(9).fill(0); if(!h) return null;
+    (h.weeks || []).forEach(w => { if(!w) return; for(let k = 0; k < 8; k++){ van[k] += ctSzam((w.van || [])[k]); cel[k] += ctSzam((w.cel || [])[k]); } van[8] += ctSzam(w.szv); });
     if(Array.isArray(h.formula)) h.formula.forEach((f, k) => { if(ctVan(f)) cel[k] = ctSzam(f); });
     return { van, cel };
 }
 const ctAktSzin = (v, c) => !c ? '' : v / c >= .8 ? 'j' : v / c >= .5 ? 'k' : 'r';
-function ctLanc(van, cel){ return `<div class="ct-lanc">${CT_AKT.map(([k, n]) => `<span class="${ctAktSzin(van[k], cel[k])}" title="${esc(HAVI_METRICS[k])}: ${ctFt(van[k])} / ${cel[k] ? ctFt(cel[k]) : '–'}">${n}<b>${ctFt(van[k])}/${cel[k] ? ctFt(cel[k]) : '–'}</b></span>`).join('')}</div>`; }
+function ctLanc(van, cel){ return `<div class="ct-lanc">${CT_AKT.map(([k, n]) => k === 8
+    ? `<span class="szv" title="Szerviz: ${ctFt(van[k])}">${n}<b>${ctFt(van[k])}</b></span>`
+    : `<span class="${ctAktSzin(van[k], cel[k])}" title="${esc(HAVI_METRICS[k])}: ${ctFt(van[k])} / ${cel[k] ? ctFt(cel[k]) : '–'}">${n}<b>${ctFt(van[k])}/${cel[k] ? ctFt(cel[k]) : '–'}</b></span>`).join('')}</div>`; }
 function ctNyitHtml(t, h){
     const { cs } = ctPipeCsop(t);
     const n = haviWeekRanges(ctHo).length || 4, het = [];
     for(let w = 0; w < n; w++){ const x = (h && h.weeks || [])[w] || {}, v = x.van || [], van = k => ctSzam(v[k]);
-        het.push(`<div class="ct-het"><small>${w + 1}. hét · KW${haviWeekKW(ctHo, w)}</small><b>Egység ${ctFt(van(6))}</b><span>${ctFt(van(0))} kont. · ${ctFt(van(2))} elem. · ${ctFt(van(4))} tan.</span></div>`); }
+        het.push(`<div class="ct-het"><small>${w + 1}. hét · KW${haviWeekKW(ctHo, w)}</small><b>Egység ${ctFt(van(6))}</b><span>${ctFt(van(0))} kont. · ${ctFt(van(2))} elem. · ${ctFt(van(4))} tan. · ${ctFt(ctSzam(x.szv))} szerv.</span></div>`); }
     return `<div class="ct-nyit-b">${t.uid ? `<div class="ct-hetek">${het.join('')}</div>` : ''}
         <div class="ct-pip"><span class="c">Tervezett ügyfelek:</span>${t.uid ? cs.map(c => `<span class="${c.x.length ? 'v' : ''}" style="${c.x.length ? `background:${c.szin}` : ''}" title="${esc(c.x.map(r => r.name || 'Névtelen').join(', '))}">${esc(c.n)} ${c.x.length}${c.eh ? ` · ${ctFt(c.eh)} EH` : ''}</span>`).join('') : '<span>Kézzel felvett munkatárs – nincs Havi terve a Sikerfüzetben.</span>'}
         ${t.kezi ? `<button type="button" class="ct-szerk" data-ctszerk="${esc(t.id)}">Számok szerkesztése</button>` : ''}</div></div>`;
@@ -17358,9 +17362,9 @@ function ctHtml(){
     const sorok = tagok.map(t => { const h = t.uid ? ctHavi[`${t.uid}_${ctHo.getFullYear()}_${ctHo.getMonth()}`] : null, r = ctSor(t, honap);
         if(r.a) r.terv = r.a.terv;   // a terv fix: amit a munkatárs a Havi tervébe írt
         const ak0 = ctAktiv(h); if(ak0 && !r.darabTerv) r.darabTerv = ak0.cel[5];   // lezárt ÜF cél a havi képletből
-        return [t, r, h, ctAktiv(h) || { van: Array(8).fill(0), cel: Array(8).fill(0) }, ctInfoDb(ics, t.id)]; });
+        return [t, r, h, ctAktiv(h) || { van: Array(9).fill(0), cel: Array(9).fill(0) }, ctInfoDb(ics, t.id)]; });
     const o = sorok.reduce((a, [, r, , ak, idb]) => { a.terv += r.terv; a.van += r.van; a.zaras += r.zaras; a.dt += r.darabTerv; a.dv += r.darabVan; a.info += idb;
-        for(let k = 0; k < 8; k++){ a.av[k] += ak.van[k]; a.ac[k] += ak.cel[k]; } return a; }, { terv: 0, van: 0, zaras: 0, dt: 0, dv: 0, info: 0, av: Array(8).fill(0), ac: Array(8).fill(0) });
+        for(let k = 0; k < 9; k++){ a.av[k] += ak.van[k]; a.ac[k] += ak.cel[k]; } return a; }, { terv: 0, van: 0, zaras: 0, dt: 0, dv: 0, info: 0, av: Array(9).fill(0), ac: Array(9).fill(0) });
     const lMost = ctVan(honap.letszamMost) ? ctSzam(honap.letszamMost) : tagok.length, lCel = ctSzam(honap.letszamCel);
     const snap = { van: o.van, terv: o.terv, iv: o.info, it: 0 };
     const vanAdat = o.van || o.terv || o.info || ['letszamCel'].some(n => ctVan(honap[n]));
