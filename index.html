@@ -2869,15 +2869,20 @@ html body #page-csapatterv #ctInfo { display:none !important; }
 .ct-im-fej { display:flex; align-items:flex-start; gap:12px; } .ct-im-fej h3 { margin:0; } .ct-im-fej p { margin:3px 0 0; font-size:13px; color:var(--muted); }
 .ct-im-x { margin-left:auto; border:0; background:#f1f5f9; border-radius:9px; width:30px; height:30px; cursor:pointer; color:#64748b; flex:none; }
 .ct-im-l { overflow-y:auto; margin:14px -4px 0; padding:0 4px; display:flex; flex-direction:column; gap:10px; }
-.ct-ic { border:1px solid #e3e8f0; border-radius:12px; padding:10px 12px; }
-.ct-ic-f { display:flex; align-items:center; gap:8px; margin-bottom:8px; } .ct-ic-f .ct-av { width:28px; height:28px; font-size:10.5px; } .ct-ic-f b { color:var(--navy); font-size:14px; } .ct-ic-f em { margin-left:auto; font-style:normal; font-size:12px; font-weight:700; color:var(--muted); }
-.ct-ic-l { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
-.ct-ic-n { display:inline-flex; align-items:center; gap:5px; background:#eef3fd; color:#1e3a8a; border-radius:999px; padding:4px 6px 4px 11px; font-size:12.5px; font-weight:700; }
-.ct-ic-n.auto { padding-right:5px; background:#f3effd; color:#5b21b6; } .ct-ic-n i { font-style:normal; font-size:9.5px; font-weight:800; background:#fff; border-radius:999px; padding:1px 6px; }
-.ct-ic-n button { border:0; background:none; color:inherit; opacity:.55; cursor:pointer; font-size:11px; padding:0 3px; } .ct-ic-n button:hover { opacity:1; }
-.ct-ic-add { display:inline-flex; gap:4px; flex:1 1 180px; } .ct-ic-add input { flex:1; min-width:0; height:30px; border:1px dashed var(--border); border-radius:999px; padding:0 12px; font:inherit; font-size:12.5px; }
-.ct-ic-add input:focus { outline:none; border-style:solid; border-color:var(--blue); }
-.ct-ic-add button { height:30px; border:0; border-radius:999px; background:var(--navy); color:#fff; font:inherit; font-size:12px; font-weight:700; padding:0 12px; cursor:pointer; }
+.ct-info-ov > .ct-info-m { background:#f6f8fb; }
+.ct-ic { padding:2px 0; }
+.ct-ic-f { display:flex; align-items:center; gap:8px; margin:0 2px 7px; } .ct-ic-f .ct-av { width:24px; height:24px; font-size:9.5px; } .ct-ic-f b { color:var(--navy); font-size:13px; text-transform:uppercase; letter-spacing:.04em; }
+.ct-ic-f em { margin-left:auto; font-style:normal; font-size:11.5px; font-weight:800; color:#475569; background:#e8edf4; border-radius:999px; padding:2px 9px; }
+.ct-ic-l { display:flex; flex-direction:column; gap:6px; }
+.ct-ic-sor, .ct-ic-add { display:flex; align-items:center; gap:10px; background:#fff; border:1px solid #e3e8f0; border-radius:12px; padding:7px 10px; min-height:48px; }
+.ct-ic-av { flex:none; width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font-size:10.5px; font-weight:800; background:#eef2f7; color:#64748b; }
+.ct-ic-sor .t { flex:1; min-width:0; } .ct-ic-sor .t b { display:block; font-size:13.5px; color:var(--navy); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .ct-ic-sor .t small { display:block; font-size:11px; color:var(--muted); }
+.ct-ic-cimke { flex:none; font-size:10.5px; font-weight:800; color:#6d28d9; background:#f3effd; border-radius:999px; padding:3px 9px; }
+.ct-ic-del { flex:none; border:0; background:none; width:28px; height:28px; border-radius:8px; color:#94a3b8; cursor:pointer; display:grid; place-items:center; } .ct-ic-del svg { width:15px; height:15px; } .ct-ic-del:hover { background:#fee2e2; color:#dc2626; }
+.ct-ic-add { border-style:dashed; background:transparent; } .ct-ic-add:focus-within { border-style:solid; border-color:var(--blue); background:#fff; }
+.ct-ic-add .ct-ic-av { background:#fff; color:var(--blue); font-size:16px; border:1px dashed #cbd5e1; }
+.ct-ic-add input { flex:1; min-width:0; border:0; background:none; font:inherit; font-size:13px; outline:none; }
+.ct-ic-add button { flex:none; height:30px; border:0; border-radius:9px; background:var(--navy); color:#fff; font:inherit; font-size:12px; font-weight:700; padding:0 12px; cursor:pointer; }
 .ct-im-tipp { margin:12px 0 0; font-size:12px; color:var(--muted); }
 @media (max-width:1200px){
     .ct3-kpik { grid-template-columns:1fr 1fr; }
@@ -17316,12 +17321,14 @@ function ctInfoModal(){
     const hozzaad = box => { const inp = box && box.querySelector('[data-ciin]'); if(!inp) return; const n = inp.value.trim(); if(!n) { inp.focus(); return; }
         const id = box.dataset.cicsop; info.push(id === '_' ? n : { n, v: id, vn: box.dataset.cinev || '' }); ment();
         const uj = ov.querySelector(`.ct-ic[data-cicsop="${CSS.escape(id)}"] [data-ciin]`); if(uj) uj.focus(); };
+    // résztvevő-sor a 10 perces füzet sorainak mintájára: monogram, név, alatta a forrás, jobbra címke / törlés
+    const sorR = (n, jobb, al) => { const c = avatarColor(n); return `<div class="ct-ic-sor"><span class="ct-ic-av" style="background:${c.bg};color:${c.fg}">${esc(regInitials(n))}</span><div class="t"><b>${esc(n)}</b><small>${al}</small></div>${jobb}</div>`; };
     const rajz = () => { const cs = ctInfoCsoportok(), db = cs.l.reduce((a, c) => a + c.auto.length + c.kezi.length, 0);
         ov.innerHTML = `<div role="dialog" aria-modal="true" class="ct-info-m"><div class="ct-im-fej"><div><h3>INFO résztvevők</h3>
             <p>${cs.kov ? `Következő INFO: <b>${esc(ketInfoNev(cs.kov))}</b> · ${db} fő` : 'Még nincs következő INFO időpont megadva (admin beállítások).'}</p></div><button type="button" class="ct-im-x" data-cizar aria-label="Bezárás">✕</button></div>
             <div class="ct-im-l">${cs.l.map(c => `<div class="ct-ic" data-cicsop="${esc(c.id)}" data-cinev="${esc(c.nev)}"><div class="ct-ic-f"><span class="ct-av" style="background:${avatarColor(c.nev).bg};color:${avatarColor(c.nev).fg}">${esc(initialsTt(c.nev))}</span><b>${esc(c.nev)}</b><em>${c.auto.length + c.kezi.length} fő</em></div>
-                <div class="ct-ic-l">${c.auto.map(n => `<span class="ct-ic-n auto" title="A 2 órás füzetben erre az INFO-ra tervezve">${esc(n)}<i>2 órás</i></span>`).join('')}${c.kezi.map(k => `<span class="ct-ic-n">${esc(k.n)}<button type="button" data-cidel="${k.i}" title="Törlés" aria-label="Törlés">✕</button></span>`).join('')}
-                <span class="ct-ic-add"><input data-ciin placeholder="+ név" maxlength="60"><button type="button" data-ciadd>Hozzáad</button></span></div></div>`).join('')}</div>
+                <div class="ct-ic-l">${c.auto.map(n => sorR(n, '<span class="ct-ic-cimke">2 órás füzet</span>', 'Tervezett INFO a 2 órás füzetben')).join('')}${c.kezi.map(k => sorR(k.n, `<button type="button" class="ct-ic-del" data-cidel="${k.i}" title="Törlés" aria-label="Törlés">${RC_DEL_IC}</button>`, 'Kézzel felvéve')).join('')}
+                <div class="ct-ic-add"><span class="ct-ic-av">+</span><input data-ciin placeholder="Új résztvevő neve…" maxlength="60"><button type="button" data-ciadd>Hozzáad</button></div></div></div>`).join('')}</div>
             <p class="ct-im-tipp">A 2 órás füzetben a jelölt adatlapján a „Tervezett INFO” mezővel kerül ide magától – a többi nevet itt kézzel írhatod be.</p></div>`; };
     rajz();
     const elso = ov.querySelector('[data-ciin]'); if(elso) elso.focus();
