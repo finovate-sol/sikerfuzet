@@ -2862,6 +2862,13 @@ html body #page-csapatterv #ctInfo { display:none !important; }
 .ct-nyit-b { padding:10px 14px 0; }
 .ct-hetek { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; }
 .ct-het { background:#f6f8fb; border-radius:10px; padding:8px 10px; font-size:11.5px; color:var(--muted); } .ct-het small { display:block; } .ct-het b { color:var(--navy); font-size:13px; margin-right:4px; }
+.ct-uf3 { margin-top:12px; display:flex; flex-direction:column; gap:6px; }
+.ct-uf3-f { display:flex; align-items:baseline; gap:10px; margin:0 2px 2px; } .ct-uf3-f b { font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:#475569; } .ct-uf3-f span { font-size:12px; color:var(--muted); }
+.ct-uf3-s { display:flex; align-items:center; gap:10px; background:#fff; border:1px solid #e3e8f0; border-radius:12px; padding:7px 12px; }
+.ct-uf3-s.lez { background:#f3fbf5; border-color:#cdebd6; }
+.ct-uf3-s .t { flex:1; min-width:0; } .ct-uf3-s .t b { display:block; font-size:13.5px; color:var(--navy); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .ct-uf3-s .t small { display:block; font-size:11px; color:var(--muted); }
+.ct-uf3-st { flex:none; font-size:11px; font-weight:800; color:var(--c); background:color-mix(in srgb, var(--c) 12%, #fff); border-radius:999px; padding:3px 10px; white-space:nowrap; }
+.ct-uf3-s .eh { flex:none; min-width:76px; text-align:right; font-size:14px; color:var(--navy); } .ct-uf3-s .eh em { font-style:normal; font-size:11.5px; color:var(--muted); font-weight:600; }
 .ct-pip { display:flex; gap:5px; flex-wrap:wrap; align-items:center; margin-top:10px; font-size:11.5px; }
 .ct-pip span { font-weight:700; padding:3px 9px; border-radius:999px; background:#f1f5f9; color:#475569; } .ct-pip span.v { color:#fff; } .ct-pip span.c { background:none; padding-left:0; color:var(--muted); }
 .ct-pip .ct-szerk { margin-left:auto; border:1px solid var(--border); background:#fff; border-radius:9px; padding:5px 11px; font:inherit; font-size:12px; font-weight:700; color:var(--navy); cursor:pointer; }
@@ -17349,13 +17356,23 @@ function ctLanc(van, cel){ return `<div class="ct-lanc">${CT_AKT.map(([k, n]) =>
     ? `<span class="szv" title="Szerviz: ${ctFt(van[k])}">${n}<b>${ctFt(van[k])}</b></span>`
     : `<span class="${ctAktSzin(van[k], cel[k])}" title="${esc(HAVI_METRICS[k])}: ${ctFt(van[k])} / ${cel[k] ? ctFt(cel[k]) : '–'}">${n}<b>${ctFt(van[k])}/${cel[k] ? ctFt(cel[k]) : '–'}</b></span>`).join('')}</div>`; }
 function ctNyitHtml(t, h){
-    const { cs } = ctPipeCsop(t);
+    const { l, cs } = ctPipeCsop(t);
+    // a hónapra tervezett ügyfelek listája: kiből lesz egység (a legnagyobb EH elöl)
+    const szak = r => cs.find(c => c.x.includes(r)) || { n: 'Új', szin: '#94a3b8' };
+    const lez = r => regStatusNorm(r.status) === 'Lezárt – Ügyfél';
+    const ehO = l.reduce((a, r) => a + ctUfEH(r), 0), ehL = l.filter(lez).reduce((a, r) => a + ctUfEH(r), 0);
+    const ufLista = !t.uid ? '' : `<div class="ct-uf3"><div class="ct-uf3-f"><b>Tervezett ügyfelek ebben a hónapban</b><span>${l.length} ügyfél${ehO ? ` · ${ctFt(ehO)} EH, ebből ${ctFt(ehL)} EH lezárva` : ''}</span></div>
+        ${l.length ? [...l].sort((a, b) => ctUfEH(b) - ctUfEH(a) || String(a.name || '').localeCompare(String(b.name || ''), 'hu')).map(r => { const c = avatarColor(r.name || '?'), sz = szak(r);
+            return `<div class="ct-uf3-s${lez(r) ? ' lez' : ''}"><span class="ct-ic-av" style="background:${c.bg};color:${c.fg}">${esc(regInitials(r.name || '?'))}</span>
+                <div class="t"><b>${esc(r.name || 'Névtelen')}</b><small>${r.ajanlo ? 'ajánló: ' + esc(r.ajanlo) : esc(r.phone || '')}</small></div>
+                <span class="ct-uf3-st" style="--c:${sz.szin}">${esc(r.status || 'Új')}</span><b class="eh">${ctUfEH(r) ? ctFt(ctUfEH(r)) + ' <em>EH</em>' : '<em>nincs EH</em>'}</b></div>`; }).join('')
+        : '<div class="ct-ures">Ehhez a hónaphoz még nincs tervezett ügyfél – a 10 perces füzetben az ügyfél adatlapján a „Tervezett hónap” mezőben állítható.</div>'}</div>`;
     const n = haviWeekRanges(ctHo).length || 4, het = [];
     for(let w = 0; w < n; w++){ const x = (h && h.weeks || [])[w] || {}, v = x.van || [], van = k => ctSzam(v[k]);
         het.push(`<div class="ct-het"><small>${w + 1}. hét · KW${haviWeekKW(ctHo, w)}</small><b>Egység ${ctFt(van(6))}</b><span>${ctFt(van(0))} kont. · ${ctFt(van(2))} elem. · ${ctFt(van(4))} tan. · ${ctFt(ctSzam(x.szv))} szerv.</span></div>`); }
     return `<div class="ct-nyit-b">${t.uid ? `<div class="ct-hetek">${het.join('')}</div>` : ''}
-        <div class="ct-pip"><span class="c">Tervezett ügyfelek:</span>${t.uid ? cs.map(c => `<span class="${c.x.length ? 'v' : ''}" style="${c.x.length ? `background:${c.szin}` : ''}" title="${esc(c.x.map(r => r.name || 'Névtelen').join(', '))}">${esc(c.n)} ${c.x.length}${c.eh ? ` · ${ctFt(c.eh)} EH` : ''}</span>`).join('') : '<span>Kézzel felvett munkatárs – nincs Havi terve a Sikerfüzetben.</span>'}
-        ${t.kezi ? `<button type="button" class="ct-szerk" data-ctszerk="${esc(t.id)}">Számok szerkesztése</button>` : ''}</div></div>`;
+        ${ufLista}
+        ${t.kezi ? `<div class="ct-pip"><span>Kézzel felvett munkatárs – nincs Havi terve a Sikerfüzetben.</span><button type="button" class="ct-szerk" data-ctszerk="${esc(t.id)}">Számok szerkesztése</button></div>` : ''}</div>`;
 }
 function ctHtml(){
     const d = ctAdat(), k = ctKulcs(ctHo), honap = ctHonap(k), tagok = ctTagok(), ics = ctInfoCsoportok();
