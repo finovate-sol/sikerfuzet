@@ -2899,7 +2899,18 @@
     .ct3-sor > .ct-x { position:absolute; right:10px; top:10px; }
     .ct3-sor.ossz > span { display:none; }
 }
-@media (max-width:640px){ .ct3-fej { flex-direction:column; } .ct-info-gomb { align-self:stretch; } .ct3-kpik { grid-template-columns:1fr; } .ct3-sor { grid-template-columns:1fr 1fr; } .ct3-sor > .ct3-m:nth-child(2) { grid-column:1 / -1; } }
+/* keskeny kijelzőn: az INFO a Várható / Lezárt mellé kerül, az aktivitás alá – kevesebb sor, tömörebb kártya */
+@media (max-width:1200px){ .ct3-sor > .ct3-m:nth-child(5) { order:2; } .ct3-sor > .ct3-m:nth-child(6) { order:1; } }
+@media (max-width:640px){
+    .ct3-fej { flex-direction:column; } .ct-info-gomb { align-self:stretch; }
+    .ct3-kpik { grid-template-columns:1fr 1fr; gap:8px; } .ct3-kpik > .ct3-kpi:first-child { grid-column:1 / -1; } .ct3-kpik > .ct3-kpi:last-child { grid-column:1 / -1; }
+    .ct3-kpi { padding:11px 12px; } .ct3-kpi > b { font-size:21px; } .ct3-kpi > b em { font-size:12.5px; } .ct3-sav { margin-top:7px; height:6px; }
+    .ct3-sor { grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px 10px; padding:10px 12px; } .ct3-sor > .ct3-m:nth-child(2) { grid-column:1 / -1; }
+    .ct3-m .v { font-size:13.5px; } .ct3-m > small { font-size:9.5px; }
+    .ct-lanc span { font-size:9px; } .ct-lanc span b { font-size:12px; }
+    .ct-nyit-b { padding:10px 10px 0; } .ct-hetek { grid-template-columns:1fr 1fr; gap:6px; }
+    .ct-uf3-f { flex-direction:column; gap:2px; } .ct-uf3-s { padding:7px 10px; gap:8px; } .ct-uf3-s .eh { min-width:0; }
+}
 
         .ct-fej { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; flex-wrap:wrap; margin:0 0 14px; }
         .ct-fej h2 { margin:0; font-size:24px; color:var(--navy); } .ct-fej p { margin:2px 0 0; font-size:13px; color:var(--muted); }
@@ -3581,6 +3592,9 @@
         /* ===== Telefonparty – új design (fehér kártyák, Hívólista-szerű ügyfélsorok) ===== */
         .tp-kpik .tp3-kpi { min-width:0; } .tp3-kpi > b { color:var(--c); } .tp3-kpi > span { display:block; font-size:12px; color:var(--muted); margin-top:2px; }
         .tp3-cel > b { color:var(--navy); }
+        @media (max-width:560px){ .tp-kpik { grid-template-columns:repeat(3, minmax(0, 1fr)) !important; gap:8px !important; }
+            .tp3-kpi { padding:10px 11px; } .tp3-kpi > small { font-size:9.5px; letter-spacing:.03em; } .tp3-kpi > b { font-size:22px; } .tp3-kpi > span { display:none; }
+            .tp3-cel > b em { font-size:12px; } }
         .tp3-mt { background:#fff; border:1px solid #e3e8f0; border-radius:16px; padding:14px 14px 12px; min-width:0; }
         .tp3-mt-f { display:flex; align-items:center; gap:10px; }
         .tp3-mt-f .t { flex:1; min-width:0; } .tp3-mt-f .t b { display:block; font-size:15px; color:var(--navy); } .tp3-mt-f .t small { display:block; font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -9187,7 +9201,7 @@
             #page-home .rail { display:none; }
             #page-home .col-side { display:none; }
             body.sf-mob-oldal #page-home .col-side { display:flex; position:fixed; left:0; right:0; bottom:0; z-index:60; max-height:82vh; max-height:82dvh; overflow-y:auto;
-                overscroll-behavior:contain; background:var(--bg); border-radius:24px 24px 0 0; padding:22px 12px calc(16px + env(safe-area-inset-bottom, 0px)); box-shadow:0 -12px 40px rgba(15,23,42,.18); }
+                overscroll-behavior:contain; background:var(--bg); border-radius:24px 24px 0 0; padding:22px 12px calc(110px + env(safe-area-inset-bottom, 0px)); box-shadow:0 -12px 40px rgba(15,23,42,.18); }   /* alul a lebegő menüsáv alá is görgethető */
             body.sf-mob-oldal #page-home .col-side::before { content:""; position:absolute; top:8px; left:50%; width:40px; height:5px; margin-left:-20px; border-radius:3px; background:#cbd5e1; }
             body.sf-mob-oldal #page-home .side-panel.collapsed { display:flex; }
             #mbOldalHatter { position:fixed; inset:0; z-index:59; background:rgba(15,23,42,.35); }
@@ -11573,7 +11587,9 @@ html body #sideViewSikerfuzet > .ps-oszto { flex:none; height:12px; margin:-6px 
 html body #sideViewSikerfuzet > .ps-oszto i { position:absolute; left:50%; top:4px; width:44px; height:4px; margin-left:-22px; border-radius:3px; background:#cbd5e1; opacity:.55; transition:opacity .15s, background .15s; }
 html body #sideViewSikerfuzet > .ps-oszto:hover i, body.ps-osztas #sideViewSikerfuzet > .ps-oszto i { opacity:1; background:var(--blue); }
 body.ps-osztas, body.ps-osztas * { cursor:row-resize !important; user-select:none !important; }
-html body #page-home .content.ps-csuk .ps-oszto { display:none !important; } html body #sideViewSikerfuzet > #mtKartya { flex:1 1 0 !important; border-top:1px solid #e3e8ef !important; }
+html body #page-home .content.ps-csuk .ps-oszto { display:none !important; }
+/* telefonon az alsó lapban nincs rögzített magasság: a Hívólista a tartalma szerint nő, elválasztó nélkül */
+@media (max-width:1000px){ html body #sideViewSikerfuzet > #hlKartya, html body #sideViewSikerfuzet > #mtKartya { flex:none !important; } html body #sideViewSikerfuzet > .ps-oszto { display:none !important; } } html body #sideViewSikerfuzet > #mtKartya { flex:1 1 0 !important; border-top:1px solid #e3e8ef !important; }
 #hlBody, #mtBody { flex:1; min-height:0; overflow-y:auto; padding:0 16px 12px; }
 .hl-fej { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:16px 16px 10px; }
 .hl-fej b { font-size:14.5px; font-weight:800; color:var(--navy); } .hl-fej span { font-size:12px; color:var(--muted); white-space:nowrap; }
@@ -12004,7 +12020,7 @@ html:not(.sf-sotet) body:not(.sf-privat) :is(#sideViewSikerfuzet, .s3-havi) .s3-
                                 <button type="button" id="calMReteg" title="Naptárak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></svg><i></i></button>
                                 <button type="button" id="calMNezet" title="Nézet és panelek"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg></button>
                             </span>
-                            <div class="cal-m-menu" id="calMMenu" hidden><button type="button" data-mview="day">Nap</button><button type="button" data-mview="week">Hét</button><button type="button" data-mview="month">Hónap</button><button type="button" data-mview="clients">Ügyfelek</button><hr><button type="button" data-mboldal="sikerfuzet">Sikerfüzet</button><button type="button" data-mboldal="terv">Heti terv</button><button type="button" data-mboldal="feladatok">Feladatok</button><button type="button" data-mboldal="info">INFO / STARTER</button></div>
+                            <div class="cal-m-menu" id="calMMenu" hidden><button type="button" data-mview="day">Nap</button><button type="button" data-mview="week">Hét</button><button type="button" data-mview="month">Hónap</button><button type="button" data-mview="clients">Ügyfelek</button><hr><button type="button" data-mboldal="sikerfuzet">Sikerfüzet</button><button type="button" data-mboldal="terv">Heti terv</button><button type="button" data-mboldal="feladatok">Feladatok</button><button type="button" data-infonyit>INFO résztvevők</button></div>
                         </div>
                         <div class="cal-m-het" id="calMHet"></div>
                         <div class="cal-m-nap"><span id="calMHetSz"></span><b id="calMCim"></b><span></span></div>
@@ -41410,7 +41426,7 @@ document.addEventListener('click', e => { const a = e.target.closest('.nav a[dat
         const menu = document.getElementById("calMMenu");
         document.getElementById("calMHo").addEventListener("click", () => nezet(viewMode === "month" ? "day" : "month"));
         document.getElementById("calMNezet").addEventListener("click", e => { e.stopPropagation(); menu.hidden = !menu.hidden; });
-        menu.addEventListener("click", e => { if (e.target.closest("[data-mboldal]")){ menu.hidden = true; return; }
+        menu.addEventListener("click", e => { if (e.target.closest("[data-mboldal], [data-infonyit]")){ menu.hidden = true; return; }
             const b = e.target.closest("[data-mview]"); if (!b) return; menu.hidden = true; nezet(b.dataset.mview); });
         // telefonon a naptár felső sora (‹ Hónap + kapszula) a ☰ mellé, az app fejlécébe kerül
         const slot = document.getElementById("mbCal"), m1 = fej.querySelector(".cal-m1"); if (slot && m1) slot.appendChild(m1);
