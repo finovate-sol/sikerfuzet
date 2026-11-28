@@ -149,6 +149,14 @@ export async function getTeams(){
     const snap = await getDocs(collection(db, "teams"));
     return snap.docs.map(d => ({ id: d.id, ...(d.data() || {}) }));
 }
+// Csapat törlése (csak üres csapat): a csapat, a hozzáférés-térképe és az alapbeállításai
+export async function deleteTeam(id){
+    if(!isConfigured || !db) throw new Error("A Firebase nincs beállítva.");
+    if(id === ALAP_CSAPAT) throw new Error("Az alap csapat nem törölhető.");
+    const b = writeBatch(db);
+    b.delete(doc(db, "teams", id)); b.delete(doc(db, "team_access", id)); b.delete(doc(db, "team_config", id));
+    await b.commit();
+}
 export async function saveTeam(id, data){
     if(!isConfigured || !db) throw new Error("A Firebase nincs beállítva.");
     await setDoc(doc(db, "teams", id), data, { merge: true });
