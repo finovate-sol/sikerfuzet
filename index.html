@@ -11528,7 +11528,12 @@ html body #sfTerBox { display:none !important; }
 /* ===== Hívólista + Mai teendők (kezdőlap jobb oszlop) ===== */
 html body #sideViewSikerfuzet > #sb321, html body #sideViewSikerfuzet > #sbFd { display:none !important; }
 html body #sideViewSikerfuzet > #hlKartya, html body #sideViewSikerfuzet > #mtKartya { display:flex !important; flex-direction:column; min-height:0 !important; }
-html body #sideViewSikerfuzet > #hlKartya { flex:1.15 1 0 !important; } html body #sideViewSikerfuzet > #mtKartya { flex:1 1 0 !important; border-top:1px solid #e3e8ef !important; }
+html body #sideViewSikerfuzet > #hlKartya { flex:1.15 1 0 !important; }
+html body #sideViewSikerfuzet > .ps-oszto { flex:none; height:12px; margin:-6px 0; position:relative; z-index:6; cursor:row-resize; }
+html body #sideViewSikerfuzet > .ps-oszto i { position:absolute; left:50%; top:4px; width:44px; height:4px; margin-left:-22px; border-radius:3px; background:#cbd5e1; opacity:.55; transition:opacity .15s, background .15s; }
+html body #sideViewSikerfuzet > .ps-oszto:hover i, body.ps-osztas #sideViewSikerfuzet > .ps-oszto i { opacity:1; background:var(--blue); }
+body.ps-osztas, body.ps-osztas * { cursor:row-resize !important; user-select:none !important; }
+html body #page-home .content.ps-csuk .ps-oszto { display:none !important; } html body #sideViewSikerfuzet > #mtKartya { flex:1 1 0 !important; border-top:1px solid #e3e8ef !important; }
 #hlBody, #mtBody { flex:1; min-height:0; overflow-y:auto; padding:0 16px 12px; }
 .hl-fej { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:16px 16px 10px; }
 .hl-fej b { font-size:14.5px; font-weight:800; color:var(--navy); } .hl-fej span { font-size:12px; color:var(--muted); white-space:nowrap; }
@@ -12005,6 +12010,8 @@ html:not(.sf-sotet) body:not(.sf-privat) :is(#sideViewSikerfuzet, .s3-havi) .s3-
                     <!-- Hívólista (3-2-1): a következő hívás nagy kártyán, alatta a sor -->
                     <div class="ps-mini" id="psMini"><button type="button" class="ps-ki" data-pscsuk title="Kinyitás" aria-label="Oldalsáv kinyitása"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg></button><button type="button" class="ps-mi" data-pscsuk title="Hívólista"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg></span><b id="psMiniH"></b></button><button type="button" class="ps-mi" data-pscsuk title="Mai teendők"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1.5 1.5L7.5 4.5"/><path d="m3 12 1.5 1.5L7.5 10.5"/><path d="m3 18 1.5 1.5L7.5 16.5"/></svg></span><b id="psMiniT"></b></button></div>
                     <section class="card hl-kartya" id="hlKartya"><div class="hl-fej"><b>Hívólista</b><span class="mt-ful"><button type="button" data-hlful="penz" class="on">Ügyfél <i id="hlDbP"></i></button><button type="button" data-hlful="karr">MT <i id="hlDbK"></i></button></span><span id="hlOssz"></span><button type="button" class="ps-ki" data-pscsuk title="Összecsukás" aria-label="Oldalsáv összecsukása"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg></button></div><div id="hlBody"></div></section>
+                    <!-- húzható elválasztó: a Hívólista és a Teendők magassága (dupla kattintás: alaphelyzet) -->
+                    <div class="ps-oszto" id="psOszto" role="separator" aria-orientation="horizontal" title="Húzd a Hívólista és a Teendők méretének állításához – dupla kattintás: alaphelyzet"><i></i></div>
                     <!-- Mai teendők: pipálós lista (lejárt, mai, holnapi + a ma kipipáltak) -->
                     <section class="card hl-kartya mt-kartya" id="mtKartya"><div class="hl-fej"><b>Teendők</b><span class="mt-ful"><button type="button" data-mtful="ma" class="on">Ma</button><button type="button" data-mtful="mind">Összes</button></span><span id="mtOssz"></span></div><div id="mtBody"></div></section>
                     <!-- 3-2-1: Pénzem / Karrierem egy dobozban, fülekkel (Portál-stílusú táblázat) -->
@@ -13193,6 +13200,26 @@ document.addEventListener('click', e => {
     if(kb){ const kes = hlKesobb(); kes[kb.dataset.hlk] = Date.now(); store.save('sf_hl_kesobb', kes); hlJNyit = null; hlRender(); return; }
     const nv = e.target.closest('[data-hlnev]'); if(nv && typeof ugyModalNyit === 'function') ugyModalNyit(+nv.dataset.hlnev);
 });
+// ===== Jobb panel: a Hívólista és a Teendők közti húzható elválasztó (az arány eszközönként megmarad) =====
+(function(){
+    const o = document.getElementById('psOszto'); if(!o) return;
+    const hl = () => document.getElementById('hlKartya'), mt = () => document.getElementById('mtKartya');
+    const alkalmaz = arany => { const a = hl(), b = mt(); if(!a || !b) return;
+        if(!arany){ a.style.removeProperty('flex'); b.style.removeProperty('flex'); return; }
+        a.style.setProperty('flex', `${arany} 1 0`, 'important'); b.style.setProperty('flex', `${1 - arany} 1 0`, 'important'); };
+    let mentett = 0; try { mentett = parseFloat(localStorage.getItem('sf_ps_arany')) || 0; } catch(_){}
+    if(mentett > 0.1 && mentett < 0.9) alkalmaz(mentett);
+    o.addEventListener('pointerdown', e => {
+        const a = hl(), b = mt(); if(!a || !b) return; e.preventDefault();
+        const fent = a.getBoundingClientRect().top, ossz = a.getBoundingClientRect().height + b.getBoundingClientRect().height;
+        document.body.classList.add('ps-osztas'); o.setPointerCapture(e.pointerId);
+        const mozog = ev => { const h = Math.min(ossz - 120, Math.max(120, ev.clientY - fent)); mentett = h / ossz; alkalmaz(mentett); };
+        const vege = () => { document.body.classList.remove('ps-osztas'); o.removeEventListener('pointermove', mozog); o.removeEventListener('pointerup', vege); o.removeEventListener('pointercancel', vege);
+            try { localStorage.setItem('sf_ps_arany', String(mentett.toFixed(3))); } catch(_){} };
+        o.addEventListener('pointermove', mozog); o.addEventListener('pointerup', vege); o.addEventListener('pointercancel', vege);
+    });
+    o.addEventListener('dblclick', () => { mentett = 0; alkalmaz(0); try { localStorage.removeItem('sf_ps_arany'); } catch(_){} });
+})();
 // Hívólista: a típus (E/TA/SZ, F1/F2) a sorban módosítható
 document.addEventListener('change', e => {
     const t = e.target.closest && e.target.closest('select[data-hltip]'); if(!t) return;
