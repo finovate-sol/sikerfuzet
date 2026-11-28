@@ -26735,16 +26735,19 @@ function cliNotesHtml(i, scope){
 function cliRefreshBadges(){
     const all = window.sfAllClients || [];
     const mine = all.filter(cliIsMine);
-    const set = (page, n) => {
+    const set = (page, n, cim) => {
         const link = document.querySelector(`.nav a[data-page="${page}"]`); if(!link) return;
         let b = link.querySelector('.nav-badge');
         if(!n){ if(b) b.remove(); return; }
         if(!b){ b = document.createElement('span'); b.className = 'nav-badge'; link.appendChild(b); }
         b.textContent = n > 99 ? '99+' : String(n);
-        b.title = `${n} helyen új jegyzet`;
+        b.title = cim || `${n} helyen új jegyzet`;
     };
     set('ugyfelek', cliUnreadCount(mine.filter(c => !c.mt)));
     set('ketoras',  cliUnreadCount(mine.filter(c =>  c.mt)));
+    // Kiértékelő telefon: a nyitott (még fel nem hívott) kérések – csak a vezetőnek / adminnak, aki az oldalt látja
+    const kt = (window.sfIsLeader || window.sfIsAdmin) ? all.filter(c => c && c.kiertekelo && c.kiertekelo.status && !['elvegezve', 'nem_kell'].includes(c.kiertekelo.status) && !regIsArchived(c.status)).length : 0;
+    set('kiertekelo', kt, `${kt} kiértékelő telefon vár hívásra`);
 }
 window.sfRefreshCliBadges = cliRefreshBadges;
 
@@ -39469,6 +39472,7 @@ document.addEventListener('click', e => { const a = e.target.closest('.nav a[dat
         body.innerHTML = '<div class="card pg-loading">Kiértékelő telefonok betöltése…</div>';
         const list = isConfigured ? await getClients() : store.load("sf_registry", []);
         window.sfAllClients = list;
+        if (typeof window.sfRefreshCliBadges === "function") window.sfRefreshCliBadges();   // a menü számlálója is frissül
         const all = list.filter(c => c.kiertekelo && c.kiertekelo.status !== 'nem_kell');
         const doneN = all.filter(c => c.kiertekelo.status === "elvegezve").length;
         const requests = ktShowDone ? all : all.filter(c => c.kiertekelo.status !== "elvegezve");
