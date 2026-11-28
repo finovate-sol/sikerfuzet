@@ -11619,7 +11619,9 @@ html body .hl-li select.hl-tsel, html body .hl-kb select.hl-tsel { background-im
 .hl-kb-a a { color:var(--blue); font-weight:600; text-decoration:none; }
 .hl-kb .hl-sjm { padding:0 0 0; } .hl-kb .hl-sjm input { background:#fff; }
 .hl-kb .hl-ered { margin-top:8px; }
-html body #sideViewSikerfuzet .hl-ka-hiv { height:26px; padding:0 10px; font-size:11.5px; border-radius:8px; gap:4px; }
+html body #sideViewSikerfuzet .hl-ka-hiv { width:30px; height:30px; padding:0; justify-content:center; font-size:14px; border-radius:50%; background:#e8eefb; }
+html body #sideViewSikerfuzet .hl-ka-hiv:hover { background:#d6e1f7; filter:none; }
+html body #sideViewSikerfuzet .hl-li.kov:not(.ny) { border-color:#b9c9ec; background:#f5f8ff; box-shadow:inset 3px 0 0 var(--blue); }
 .hl-av { flex:none; width:30px; height:30px; border-radius:50%; display:grid; place-items:center; font-size:10.5px; font-weight:800; background:#e2e8f0; color:#475569; }
 .hl-lista3 { gap:6px; }
 html body #sideViewSikerfuzet .hl-li { background:#fff; border:1px solid #e3e8f0; border-radius:12px; padding:8px 10px; box-shadow:none; }
@@ -13191,8 +13193,8 @@ function hlRender(){
     // a sorra kattintva lenyílik a jegyzet és az eredmény (✓ Lebeszélve / ✕ Nem / ⏱ Később)
     const jegy = x => x.r[HET_MEZO[x.l].j] || '';
     const tel = x => x.r.phone ? String(x.r.phone).replace(/\s/g, '') : '';
-    // a kiemelt kártyán van minden teendő (jegyzet, eredmény), ezért a lista már csak a többieket mutatja
-    const lista = [...nyit.filter(x => x !== kov), ...sor.filter(x => e(x) !== 'pending')];
+    // a kiemelt kártyán van minden teendő (jegyzet, eredmény); a listában is szerepel, jelölve
+    const lista = [...nyit, ...sor.filter(x => e(x) !== 'pending')];
     // avatar a 10 perces füzet soraihoz hasonlóan: monogram, a névből számolt pasztell színnel
     const av = x => { const n = x.r.name || ''; let c = null; try { c = n.trim() ? avatarColor(n) : null; } catch(_){}   // induláskor a paletta még nem kész
         return `<span class="hl-av"${c ? ` style="background:${c.bg};color:${c.fg}"` : ''}>${esc(regInitials(n))}</span>`; };
@@ -13202,13 +13204,13 @@ function hlRender(){
     const kart = kov ? `<div class="hl-kb" ${huz(kov)}><div class="hl-kb-f">${av(kov)}<div class="hl-kb-t"><small>Következő · ${hely} / ${nyit.length}${kes[kov.gi] ? ' · újra' : ''}${kov.l === 'karr' ? ' · Karrier' : ''}</small>
             <div class="hl-kb-n"><b data-hlnev="${kov.gi}">${esc(kov.r.name || '(névtelen)')}</b>${tipSel(kov)}</div>
             <small class="hl-kb-a">${tel(kov) ? `<a href="tel:${esc(tel(kov))}" draggable="false">${esc(szam(kov.r.phone))}</a>` : 'Nincs telefonszám'}</small></div>
-            ${tel(kov) ? `<a class="hl-ka-hiv" href="tel:${esc(tel(kov))}" draggable="false" title="Hívás">📞 Hívás</a>` : ''}</div>
+            ${tel(kov) ? `<a class="hl-ka-hiv" href="tel:${esc(tel(kov))}" draggable="false" title="Hívás" aria-label="Hívás">📞</a>` : ''}</div>
             <div class="hl-sjm hl-ka"><input type="text" class="hl-jegy" data-hljegy="${kov.l}:${kov.gi}" value="${esc(jegy(kov))}" placeholder="Mi történt? Jegyzet a hívásról… (Enter: mentés)" maxlength="300"><button type="button" data-hljment="${kov.l}:${kov.gi}">Mentés</button></div>
             ${eredGombok(kov)}</div>`
         : `<div class="hl-kesz">${sor.length ? '🎉 Mindenkit felhívtál ezen a héten.' : hlFul === 'karr' ? 'Még nincs TP-vel jelölt MT-jelölt – a 2 órás füzetben jelölhető.' : 'Még nincs TP-vel jelölt ügyfél – a 10 perces füzetben jelölhető.'}</div>`;
     // lista: a 10 perces füzet sorai mintájára kártyasor (avatar · név + típus · alatta telefon és jegyzet · jobbra az eredmény)
     const sorHtml = x => { const j = JEL[e(x)] || JEL.pending, kv = { pending: 'ok', ok: 'no', no: 'pending' }[e(x)], ny = hlJNyit === x.gi;
-        return `<div class="hl-li${ny ? ' ny' : ''}" data-hlsor="${x.gi}" ${huz(x)}>
+        return `<div class="hl-li${x === kov ? ' kov' : ''}${ny ? ' ny' : ''}" data-hlsor="${x.gi}" ${huz(x)}>
             <div class="hl-li-f">${av(x)}<div class="hl-li-t"><div class="hl-li1"><b data-hlnev="${x.gi}">${esc(x.r.name || '(névtelen)')}</b>${tipSel(x)}</div>
             <div class="hl-li2">${tel(x) ? `<a href="tel:${esc(tel(x))}" draggable="false" title="Hívás">${esc(szam(x.r.phone))}</a>` : '<span class="hl-mh">Nincs telefonszám</span>'}${jegy(x) ? `<span class="hl-li-j"> · 📝 ${esc(jegy(x))}</span>` : ''}</div></div>
             <button type="button" class="hl-e ${j[0]}" data-hl="${x.l}:${x.gi}:${kv}" title="${j[2]} – kattints a váltáshoz">${j[1]}</button></div>
