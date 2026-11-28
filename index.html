@@ -26657,7 +26657,7 @@ function cliEmptyWhy(){
     const viewed = window.sfViewedUid || cliMyUid();
     const own = cliMyUid();
     const who = (viewed && viewed !== own)
-        ? ((window.sfViewAsEmployees || []).find(e => e.uid === viewed) || {})
+        ? ((window.sfViewAsMind || window.sfViewAsEmployees || []).find(e => e.uid === viewed) || {})
         : null;
     const nev = who ? (who.name || who.email || 'a munkatárs') : 'nálad';
     return `A rendszerben ${all} ügyfél van, de ${who ? nev + ' nézetében' : nev} egy sem — a „Kezelő" oszlopban máshoz tartoznak.`;
@@ -39258,8 +39258,11 @@ document.addEventListener('click', e => { const a = e.target.closest('.nav a[dat
             // a fő admin minden csapat tagjára ránézhet – a lista csapatonként csoportosítva
             // (csak aki a belépési listán is rajta van – a korábban eltávolítottak nem)
             if (window.sfIsAdmin) Promise.all([getAllEmployees(), getTeams().catch(() => []), listTeamUsers(null).catch(() => null)]).then(([e, t, al]) => {
-                const bent = al ? new Set(al.map(u => u.email)) : null;
-                window.sfAdminMindenki = (e || []).filter(x => x.email && (!bent || bent.has(String(x.email).toLowerCase()))); window.sfAdminCsapatok = t || []; setupViewAsSwitcher(); }).catch(() => {});
+                const bent = al ? new Map(al.map(u => [u.email, u.team || "alap"])) : null;
+                // a csapat a belépési lista szerint (a profilban tárolt érték lehet még régi)
+                window.sfAdminMindenki = (e || []).filter(x => x.email && (!bent || bent.has(String(x.email).toLowerCase())))
+                    .map(x => bent ? Object.assign({}, x, { team: bent.get(String(x.email).toLowerCase()) }) : x);
+                window.sfAdminCsapatok = t || []; setupViewAsSwitcher(); }).catch(() => {});
         });
     });
     let currentConfig = {};
@@ -39393,7 +39396,10 @@ document.addEventListener('click', e => { const a = e.target.closest('.nav a[dat
         const employees = forras.filter(e =>
             e.uid !== window.sfCurrentUser.uid && (window.sfIsAdmin || (window.sfVisibleUids && window.sfVisibleUids.has(e.uid))));
         if (!employees.length) return;   // nincs (még) beosztott – nincs mit váltani
-        window.sfViewAsEmployees = employees;
+        // a többi oldal (Telefonparty, Feladatok MT-listája) csak a saját csapat tagjait kapja;
+        // a fő admin más csapatra is ránézhet – a ránézett munkatárs adatai a sfViewAsMind-ből
+        window.sfViewAsMind = employees;
+        window.sfViewAsEmployees = employees.filter(e => (e.team || "alap") === (window.sfTeam || "alap"));
         btn.hidden = false;
         // A lábléc szem-ikonja nyitja a listát. Ha valaki más nézetét nézed,
         // a szem borostyánszínű (és a buborékja megmondja, kiét) – így nem
@@ -40196,7 +40202,7 @@ document.addEventListener('click', e => { const a = e.target.closest('.nav a[dat
         const own = window.sfCurrentUser && window.sfCurrentUser.uid;
         const viewed = window.sfViewedUid;
         if (!viewed || viewed === own) return calOwnId ? encodeURIComponent(calOwnId) : "primary";
-        const emp = (window.sfViewAsEmployees || []).find(e => e.uid === viewed);
+        const emp = (window.sfViewAsMind || window.sfViewAsEmployees || []).find(e => e.uid === viewed);
         return emp && emp.email ? encodeURIComponent(emp.email) : "primary";
     }
     async function fetchEvents(token, start, end, calId){
@@ -43163,7 +43169,7 @@ document.addEventListener('click', e => { const a = e.target.closest('.nav a[dat
             if (viewingOther && (e.status === 401 || e.status === 403 || e.status === 404)){
                 // Más naptárát nézzük – ez NEM a saját tokenünk problémája, azt nem
                 // szabad törölni/újra-engedélyeztetni emiatt.
-                const emp = (window.sfViewAsEmployees || []).find(x => x.uid === window.sfViewedUid);
+                const emp = (window.sfViewAsMind || window.sfViewAsEmployees || []).find(x => x.uid === window.sfViewedUid);
                 showConnect(grid, "Ez a munkatárs (" + escM(emp ? (emp.name || emp.email) : "") + ") még nem osztotta meg a Google Naptárát a te fiókoddal, vagy nincs hozzá jogosultságod.");
             } else if (e.status === 401 || e.status === 403){
                 try { sessionStorage.removeItem("sf_gcal_token"); localStorage.removeItem("sf_gcal_tok"); } catch(_){}
@@ -45370,7 +45376,7 @@ document.addEventListener('click', e => { const a = e.target.closest('.nav a[dat
         // mutatható, mint a jobb sáv gyors listája vagy a PG Modul.
         const ownUid = window.sfCurrentUser && window.sfCurrentUser.uid;
         if(window.sfViewedUid && window.sfViewedUid !== ownUid){
-            const emp = (window.sfViewAsEmployees || []).find(e => e.uid === window.sfViewedUid);
+            const emp = (window.sfViewAsMind || window.sfViewAsEmployees || []).find(e => e.uid === window.sfViewedUid);
             const nev = emp ? (emp.name || emp.email) : "a munkatárs";
             body.innerHTML = `<section class="card"><div class="card-body fd-empty">A Google Tasks fiókonként privát – ${escM(nev)} Google-feladatai innen nem érhetők el. Lent látod a neki kiadott feladatokat, és újat is adhatsz neki.</div></section><div id="fdNezAk"><div class="card"><div class="card-body fd-empty">Akciótervek betöltése…</div></div></div>`;
             // Az akciótervek a Sikerfüzet saját adatbázisában vannak: amit te adtál ki neki, azt mindig látod; adminként az összeset.
@@ -45613,7 +45619,7 @@ document.addEventListener('click', e => { const a = e.target.closest('.nav a[dat
         // lehet megmutatni, ugyanúgy, mint a teljes PG Modulnál.
         const ownUid = window.sfCurrentUser && window.sfCurrentUser.uid;
         if (window.sfViewedUid && window.sfViewedUid !== ownUid){
-            const emp = (window.sfViewAsEmployees || []).find(e => e.uid === window.sfViewedUid);
+            const emp = (window.sfViewAsMind || window.sfViewAsEmployees || []).find(e => e.uid === window.sfViewedUid);
             m.innerHTML = `<div class="rf-empty">A Google Tasks fiókonként privát – ${escM(emp ? (emp.name || emp.email) : "a munkatárs")} feladatai innen nem érhetők el.</div>`;
             return;
         }
