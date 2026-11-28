@@ -218,7 +218,7 @@ export async function saveKovQuarter(key, data){
 // – így a vezető is láthatja, ki mennyi időt töltött el ténylegesen a füzettel.
 export async function saveActivityTimer(key, data){
     if(!isConfigured || !db) throw new Error("A Firebase nincs beállítva.");
-    await setDoc(doc(db, "activity_timers", key), data, { merge: true });
+    await setDoc(doc(db, "activity_timers", key), Object.assign({}, data, { team: myTeamId() }), { merge: true });
 }
 
 // Napi aktivitás (Tudásbázis és Control → Control): havonta egy dokumentum
@@ -228,7 +228,7 @@ export async function addActivityNap(uid, name, ho, nap, d){
     if(!isConfigured || !db) throw new Error("A Firebase nincs beállítva.");
     const n = {}; for(const k of ["p10", "p2", "ossz"]) if(d[k] > 0) n[k] = increment(Math.round(d[k]));
     if(!Object.keys(n).length) return;
-    await setDoc(doc(db, "activity_timers", `${uid}_nap_${ho}`), { uid, name: name || "", col: "nap", period: ho, napok: { [nap]: n }, updatedAt: Date.now() }, { merge: true });
+    await setDoc(doc(db, "activity_timers", `${uid}_nap_${ho}`), { uid, name: name || "", team: myTeamId(), col: "nap", period: ho, napok: { [nap]: n }, updatedAt: Date.now() }, { merge: true });
 }
 // Prezentáció-vetítések (Control): activity_timers/{uid}_prezi_{YYYY-MM} =
 // { nevek: { kulcs: név }, napok: { 'YYYY-MM-DD': { kulcs: { db, sec } } } } – növeléssel.
@@ -236,19 +236,21 @@ export async function addPreziNap(uid, name, ho, nap, kulcs, nev, darab, sec){
     if(!isConfigured || !db) throw new Error("A Firebase nincs beállítva.");
     const x = {}; if(darab > 0) x.db = increment(Math.round(darab)); if(sec > 0) x.sec = increment(Math.round(sec));
     if(!Object.keys(x).length) return;
-    await setDoc(doc(db, "activity_timers", `${uid}_prezi_${ho}`), { uid, name: name || "", col: "prezi", period: ho, nevek: { [kulcs]: nev || "" }, napok: { [nap]: { [kulcs]: x } }, updatedAt: Date.now() }, { merge: true });
+    await setDoc(doc(db, "activity_timers", `${uid}_prezi_${ho}`), { uid, name: name || "", team: myTeamId(), col: "prezi", period: ho, nevek: { [kulcs]: nev || "" }, napok: { [nap]: { [kulcs]: x } }, updatedAt: Date.now() }, { merge: true });
 }
 // Oldalhasználat (Control): activity_timers/{uid}_lap_{YYYY-MM} = { napok: { 'YYYY-MM-DD': { lap: db } } } – növeléssel
 export async function addLapNap(uid, name, ho, nap, d){
     if(!isConfigured || !db) throw new Error("A Firebase nincs beállítva.");
     const n = {}; for(const [k, v] of Object.entries(d || {})) if(v > 0 && /^[a-z0-9]+$/.test(k)) n[k] = increment(Math.round(v));
     if(!Object.keys(n).length) return;
-    await setDoc(doc(db, "activity_timers", `${uid}_lap_${ho}`), { uid, name: name || "", col: "lap", period: ho, napok: { [nap]: n }, updatedAt: Date.now() }, { merge: true });
+    await setDoc(doc(db, "activity_timers", `${uid}_lap_${ho}`), { uid, name: name || "", team: myTeamId(), col: "lap", period: ho, napok: { [nap]: n }, updatedAt: Date.now() }, { merge: true });
 }
 // Tervezet-jóváhagyás (és más) bejegyzések listája típus szerint (activity_timers, col mező)
 export async function listActivityByCol(col){
     if(!isConfigured || !db) return [];
-    const [snap, emps] = await Promise.all([getDocs(query(collection(db, "activity_timers"), where("col", "==", col))), getEmployees()]);
+    // a fő admin mindet listázhatja, a többiek csak a saját csapatukét (a szabály is ezt követeli)
+    const q = isAdmin(auth && auth.currentUser) ? query(collection(db, "activity_timers"), where("col", "==", col)) : query(collection(db, "activity_timers"), where("col", "==", col), where("team", "==", myTeamId()));
+    const [snap, emps] = await Promise.all([getDocs(q), getEmployees()]);
     // csak a saját csapat munkatársaié (a dokumentum-azonosító eleje a gazda uid-ja)
     const csap = new Set(emps.map(e => e.uid));
     return snap.docs.filter(d => !emps.length || csap.has(d.id.split("_")[0])).map(d => Object.assign({ _id: d.id }, d.data()));
@@ -306,6 +308,10 @@ export async function csapatIgazitas(){
     let ugyfel = 0;
     clS.docs.forEach(d => { const x = d.data() || {}, t = uidTeam.get(x.ownerUid);
         if(t && (x.team || ALAP_CSAPAT) !== t){ irasok.push([d.ref, { team: t }]); ugyfel++; } });
+    // a tevékenység-számlálók (Control) csapatjelölése a gazdájuk csapata szerint – a régiek még jelölés nélküliek
+    try { const atS = await getDocs(collection(db, "activity_timers"));
+        atS.docs.forEach(d => { const x = d.data() || {}, t = uidTeam.get(d.id.split("_")[0]); if(t && x.team !== t) irasok.push([d.ref, { team: t }]); }); }
+    catch(e){ console.warn("A számlálók csapatjelölése kimaradt:", e); }
     for(let i = 0; i < irasok.length; i += 400){ const b = writeBatch(db); irasok.slice(i, i + 400).forEach(([r, v]) => b.set(r, v, { merge: true })); await b.commit(); }
     return { iras: irasok.length, ugyfel };
 }

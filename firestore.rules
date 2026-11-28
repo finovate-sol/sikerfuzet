@@ -237,9 +237,14 @@ service cloud.firestore {
     // Tevékenység-számlálók ("10 perces füzet", "2 órás füzet" eltöltött idő).
     // Az app csak ír bele. Olvasni minden belépett munkatárs tud: a Tudásbázis
     // Control fülén mindenki ugyanazt, a teljes csapat idejét látja.
+    // Csapatonként elzárva: a saját és a csapattársak számlálóit látod (a régi, csapatjelölés
+    // nélküli dokumentumok az 'alap' csapaté). Listázni csak team-szűréssel lehet, a fő admin mindet.
     match /activity_timers/{key} {
-      allow read:   if isUser();
-      allow write:  if isUser() && uid() == ownerFromKey(key);
+      allow get:    if isUser() && (isAdmin() || uid() == ownerFromKey(key)
+                      || resource.data.get('team', 'alap') == myTeam());
+      allow list:   if isUser() && (isAdmin() || resource.data.team == myTeam());
+      allow write:  if isUser() && uid() == ownerFromKey(key)
+                    && request.resource.data.get('team', myTeam()) == myTeam();
     }
 
     // ========================================================================

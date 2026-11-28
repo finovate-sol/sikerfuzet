@@ -34,6 +34,8 @@ await env.withSecurityRulesDisabled(async c => {
   await setDoc(doc(d,'havi_terv',`${ZSOLT}_2026_8`), { x:1 });
   await setDoc(doc(d,'eves_terv',`${ADAM}_2026`), { x:1 });
   await setDoc(doc(d,'activity_timers',`${ZSOLT}_10p_2026-09-13`), { seconds:120 });
+  await setDoc(doc(d,'activity_timers','u-bori_nap_2026-09'), { col:'nap', team:'b', napok:{} });
+  await setDoc(doc(d,'activity_timers',`${ZSOLT}_nap_2026-09`), { col:'nap', team:'alap', napok:{} });
   await setDoc(doc(d,'clients','c1'), { name:'Ügyfél', ownerUid: ZSOLT, team:'alap' });
   await setDoc(doc(d,'clients','cb1'), { name:'B ügyfél', ownerUid: 'u-bori', team:'b' });
   await setDoc(doc(d,'kov_quarters','2026_Q3'), { x:1 });
@@ -135,6 +137,16 @@ await T('számláló: csapattárs is olvassa (Control)', getDoc(doc(other,'activ
 await T('számláló: kívülálló nem olvassa', getDoc(doc(out,'activity_timers',`${ZSOLT}_10p_2026-09-13`)), 'fail');
 await T('számláló: más nevében nem írható', setDoc(doc(adam,'activity_timers',`${ZSOLT}_10p_2026-09-14`),{seconds:1}), 'fail');
 await T('számláló: sajátot ír', setDoc(doc(zsolt,'activity_timers',`${ZSOLT}_10p_2026-09-14`),{seconds:1}), 'ok');
+await T('számláló: más csapat tagja NEM olvassa (régi, jelölés nélküli)', getDoc(doc(bori,'activity_timers',`${ZSOLT}_10p_2026-09-13`)), 'fail');
+await T('számláló: más csapat tagja NEM olvassa (jelölt)', getDoc(doc(zsolt,'activity_timers','u-bori_nap_2026-09')), 'fail');
+await T('számláló: a saját csapat adminja olvassa', getDoc(doc(bela,'activity_timers','u-bori_nap_2026-09')), 'ok');
+await T('számláló: a fő admin bármelyiket olvassa', getDoc(doc(mark,'activity_timers','u-bori_nap_2026-09')), 'ok');
+await T('számláló: listázás a saját csapatra szűrve megy', getDocs(query(collection(zsolt,'activity_timers'), where('col','==','nap'), where('team','==','alap'))), 'ok');
+await T('számláló: szűretlen listázás tiltott', getDocs(query(collection(zsolt,'activity_timers'), where('col','==','nap'))), 'fail');
+await T('számláló: más csapat listája tiltott', getDocs(query(collection(bori,'activity_timers'), where('col','==','nap'), where('team','==','alap'))), 'fail');
+await T('számláló: a fő admin szűretlenül listáz', getDocs(query(collection(mark,'activity_timers'), where('col','==','nap'))), 'ok');
+await T('számláló: saját írás más csapat jelölésével tiltott', setDoc(doc(bori,'activity_timers','u-bori_nap_2026-10'),{team:'alap'}), 'fail');
+await T('számláló: saját írás a saját csapatával', setDoc(doc(bori,'activity_timers','u-bori_nap_2026-10'),{team:'b'}), 'ok');
 
 // ---------- 4. Csapatszintű ----------
 await T('ügyféllista: a csapat listája minden tagnak megy (team-szűréssel)', getDocs(query(collection(zsolt,'clients'), where('team','==','alap'))), 'ok');
