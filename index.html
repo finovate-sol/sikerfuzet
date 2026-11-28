@@ -3578,6 +3578,26 @@
         #telefonpartyBody.tp-kitolt { display:flex; flex-direction:column; overflow:hidden; }
         .tp-fix { flex:none; }
         #telefonpartyBody.tp-kitolt .tp-gorg { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:2px 4px 16px; margin:0 -4px; }
+        /* ===== Telefonparty – új design (fehér kártyák, Hívólista-szerű ügyfélsorok) ===== */
+        .tp-kpik .tp3-kpi { min-width:0; } .tp3-kpi > b { color:var(--c); } .tp3-kpi > span { display:block; font-size:12px; color:var(--muted); margin-top:2px; }
+        .tp3-cel > b { color:var(--navy); }
+        .tp3-mt { background:#fff; border:1px solid #e3e8f0; border-radius:16px; padding:14px 14px 12px; min-width:0; }
+        .tp3-mt-f { display:flex; align-items:center; gap:10px; }
+        .tp3-mt-f .t { flex:1; min-width:0; } .tp3-mt-f .t b { display:block; font-size:15px; color:var(--navy); } .tp3-mt-f .t small { display:block; font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .tp3-db { text-align:right; line-height:1.1; } .tp3-db b { font-size:22px; color:var(--navy); } .tp3-db em { display:block; font-style:normal; font-size:11px; color:var(--muted); font-weight:600; }
+        .tp3-mt .tp-ki { flex:none; border:0; background:none; color:#94a3b8; width:28px; height:28px; border-radius:8px; cursor:pointer; } .tp3-mt .tp-ki:hover { background:#fee2e2; color:#dc2626; }
+        .tp3-av { flex:none; width:34px; height:34px; border-radius:50%; display:grid; place-items:center; font-size:11.5px; font-weight:800; background:#eef2f7; color:#64748b; }
+        .tp3-sav { height:7px; border-radius:4px; background:#eef1f6; margin:12px 0 8px; position:relative; overflow:hidden; } .tp3-sav s { position:absolute; left:0; top:0; bottom:0; border-radius:4px; }
+        .tp3-cimkek { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; } .tp3-cimkek span { font-size:11.5px; font-weight:700; border-radius:999px; padding:3px 10px; }
+        .tp3-cimkek .ok { background:#e3f5e9; color:#15803d; } .tp3-cimkek .no { background:#fde6eb; color:#be123c; } .tp3-cimkek .meg { background:#f1f5f9; color:#64748b; }
+        .tp3-lista { display:flex; flex-direction:column; gap:6px; max-height:var(--tp-max, none); overflow-y:auto; }
+        .tp3-sor { display:flex; align-items:center; gap:10px; border:1px solid #e3e8f0; border-radius:12px; padding:8px 10px; background:#fff; }
+        .tp3-sor.ok { background:#f3fbf5; border-color:#cdebd6; }
+        .tp3-sor .tp3-av { width:30px; height:30px; font-size:10.5px; }
+        .tp3-sor .t { flex:1; min-width:0; } .tp3-sor .n { display:flex; align-items:center; gap:6px; min-width:0; } .tp3-sor .n b { font-size:13.5px; color:var(--navy); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .tp3-sor small { display:block; font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .tp3-sor small a { color:var(--blue); font-weight:600; text-decoration:none; }
+        .tp3-all { flex:none; font-size:11.5px; font-weight:800; border-radius:999px; padding:4px 10px; white-space:nowrap; }
+        .tp3-all.ok { background:#dcf3e4; color:#15803d; } .tp3-all.elert { background:#fff2d1; color:#a16207; } .tp3-all.no { background:#fde6eb; color:#be123c; } .tp3-all.meg { background:#f1f5f9; color:#64748b; }
         .tp-racs { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:14px; align-items:start; }
         @media (max-width:760px){ .tp-racs { grid-template-columns:1fr; } }
         .tp-mt { padding:16px 18px; }
@@ -17052,13 +17072,21 @@ async function renderTelefonparty(){
     const kontakt = kliensek.filter(c => c.resPenz === 'ok' || c.resPenz === 'no' || idop(c)).length;
     const celOssz = tagok.reduce((a, t) => a + (t.cel ? t.cel.ossz : 0), 0);
     const pct = (a, b) => b ? Math.min(100, Math.round(a / b * 100)) : 0;
-    const kpi = (cim, ert, al, szin) => `<div class="card tp-kpi" style="--c:${szin}"><small>${cim}</small><b>${ert}</b>${al ? `<span>${al}</span>` : ''}</div>`;
+    const kpi = (cim, ert, al, szin) => `<div class="ct3-kpi tp3-kpi" style="--c:${szin}"><small>${cim}</small><b>${ert}</b>${al ? `<span>${al}</span>` : ''}</div>`;
     const TP_REND = { ok: 0, pending: 1, no: 2 };
     const szurt = l => (tpSzuro === 'mind' ? l : l.filter(c => res(c) === tpSzuro)).map((c, i) => [c, i]).sort((a, b) => TP_REND[res(a[0])] - TP_REND[res(b[0])] || a[1] - b[1]).map(x => x[0]);
     const CEL_NEV = { E: 'Elemzés', TA: 'Tanácsadás', SZ: 'Szerviz' };
-    const sor = c => `<tr class="${res(c) === 'ok' ? 'tp-ok' : ''}"><td><div class="h321-nev"><strong>${esc(c.name || '(névtelen)')}</strong>${c.tp321c ? `<span class="tp-cel" title="${esc(CEL_NEV[c.tp321c] || '')}">${esc(c.tp321c)}</span>` : ''}</div></td>
-        <td class="tp-tel">${esc(c.phone || '—')}</td><td>${!idop(c) && c.resPenz === 'ok' ? '<span class="tp-nincsnapt" title="A 3-2-1-ben elérve, de a naptárban még nincs rögzített időpont">elérve · nincs időpont</span>' : ''}${idop(c) ? `<span class="tp-idop" title="${esc(idop(c).cim || '')}">📅 ${esc(new Date(idop(c).at).toLocaleString('hu-HU', { month: 'short', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit' }))}</span>` : ''}${esc(c.tp321j || '') || (idop(c) ? '' : '<span class="tp-ures">—</span>')}</td><td>${esc(c.tp321t || '') || '<span class="tp-ures">—</span>'}</td>
-        <td class="het-e">${resBadge(c.resPenz || 'pending')}</td></tr>`;
+    // ügyfélsor a Hívólista mintájára: monogram, név + típus, alatta telefon · jegyzet, jobbra az állapot
+    const allapot = c => { const i = idop(c);
+        if(i) return `<span class="tp3-all ok" title="${esc(i.cim || 'Naptárban rögzítve')}">📅 ${esc(new Date(i.at).toLocaleString('hu-HU', { month: 'short', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit' }))}</span>`;
+        if(c.resPenz === 'ok') return '<span class="tp3-all elert" title="A 3-2-1-ben elérve, de a naptárban még nincs rögzített időpont">Elérve · nincs időpont</span>';
+        if(c.resPenz === 'no') return '<span class="tp3-all no">✕ Nem sikerült</span>';
+        return '<span class="tp3-all meg">Még nem hívta</span>'; };
+    const sor = c => { const av = avatarColor(c.name || '?'), tel = String(c.phone || '').replace(/[^\d+]/g, '');
+        return `<div class="tp3-sor ${res(c)}"><span class="tp3-av" style="background:${av.bg};color:${av.fg}">${esc(regInitials(c.name || '?'))}</span>
+            <div class="t"><div class="n"><b>${esc(c.name || '(névtelen)')}</b>${c.tp321c ? `<span class="tp-cel" title="${esc(CEL_NEV[c.tp321c] || '')}">${esc(c.tp321c)}</span>` : ''}</div>
+                <small>${tel ? `<a href="tel:${esc(tel)}">${esc(c.phone)}</a>` : 'nincs telefonszám'}${c.tp321j ? ` · 📝 ${esc(c.tp321j)}` : ''}${c.tp321t ? ` · ${esc(c.tp321t)}` : ''}</small></div>
+            ${allapot(c)}</div>`; };
     // heti pillanatkép az Eredmények fülhöz
     try {
         const idoSzo = c => new Date(idop(c).at).toLocaleString('hu-HU', { month: 'short', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit' });
@@ -17087,15 +17115,19 @@ async function renderTelefonparty(){
             ${kpi('Lebeszélve', ok, (kontakt ? pct(ok, kontakt) + '% a kontaktusokból · ' : '') + 'naptárban rögzítve', '#16a34a')}
             ${kpi('Nem sikerült', no, '', '#dc2626')}
             ${kpi('Még nem', ossz - ok - no, '', '#64748b')}
-            <div class="card tp-kpi tp-kpi-cel"><small>Jövő heti cél</small><b>${celOssz ? `${ok} <em>/ ${celOssz}</em>` : '—'}</b>
-                <span>${celOssz ? `EL + TA időpont · ${pct(ok, celOssz)}% teljesítve` : 'a Havi tervekből'}</span>${celOssz ? `<i class="tp-kpi-sav"><s style="width:${pct(ok, celOssz)}%"></s></i>` : ''}</div>
+            <div class="ct3-kpi tp3-kpi tp3-cel"><small>Jövő heti cél</small><b>${celOssz ? `${ok} <em>/ ${celOssz}</em>` : '—'}</b>
+                <span>${celOssz ? `EL + TA időpont · ${pct(ok, celOssz)}% teljesítve` : 'a Havi tervekből'}</span><div class="ct3-sav"><s style="width:${celOssz ? pct(ok, celOssz) : 0}%;background:#7c3aed"></s></div></div>
         </div>
         <div class="pv-chipek tp-szuro">${[['mind', 'Mind'], ['ok', '✓ Lebeszélve'], ['no', '✕ Nem sikerült'], ['pending', 'Még nem']].map(([k, n]) => `<button type="button" data-tpszur="${k}" class="${tpSzuro === k ? 'on' : ''}">${n}</button>`).join('')}</div></div>
         <div class="tp-gorg"><div class="tp-racs">${vanTag.length ? vanTag.map(t => { const l = szurt(t.l), cel = t.cel ? t.cel.ossz : 0;
-            return `<section class="card hv-k tp-mt"><div class="hv-k-fej"><h3>${esc(t.nev)}</h3><span class="het-db">${t.l.length} TP</span><button type="button" class="tp-ki" data-tpki="${esc(t.uid)}" title="Nincs jelen – kivétel a heti telefonpartyból">✕</button></div>
-                <div class="tp-sav"><div class="tp-sav-f"><span>Lebeszélve: <b>${t.ok}</b>${cel ? ` / ${cel} (jövő heti cél: EL ${t.cel.el} + TA ${t.cel.ta})` : t.cel ? ' · a jövő hétre nincs EL / TA cél' : ' · nincs havi terv a hónapra'}</span><span>✕ ${t.no} · – ${t.l.length - t.ok - t.no}</span></div>
-                    <div class="tp-sav-b"><i style="width:${pct(t.ok, cel || t.l.length)}%"></i></div></div>
-                ${l.length ? `<div class="het-tbl-w"><table class="het-tbl"><thead><tr><th>Név</th><th>Telefon</th><th>Időpont / jegyzet</th><th>Típus</th><th class="het-e" title="A 3-2-1 kapcsolója: sikerült-e elérni">3-2-1</th></tr></thead><tbody>${l.map(sor).join('')}</tbody></table></div>`
+            const nv = String(t.nev).replace(/ \(te\)$/, ''), av = avatarColor(nv), p = pct(t.ok, cel || t.l.length);
+            return `<section class="tp3-mt"><div class="tp3-mt-f"><span class="tp3-av" style="background:${av.bg};color:${av.fg}">${esc(initialsTt(nv))}</span>
+                    <div class="t"><b>${esc(t.nev)}</b><small>${t.l.length} TP-s ügyfél${cel ? ` · jövő heti cél: EL ${t.cel.el} + TA ${t.cel.ta}` : t.cel ? ' · a jövő hétre nincs EL / TA cél' : ' · nincs havi terv a hónapra'}</small></div>
+                    <div class="tp3-db"><b>${t.ok}</b><em>${cel ? `/ ${cel}` : 'lebeszélve'}</em></div>
+                    <button type="button" class="tp-ki" data-tpki="${esc(t.uid)}" title="Nincs jelen – kivétel a heti telefonpartyból">✕</button></div>
+                <div class="tp3-sav"><s style="width:${p}%;background:${p >= 100 ? '#16a34a' : 'var(--blue)'}"></s></div>
+                <div class="tp3-cimkek"><span class="ok">✓ ${t.ok} lebeszélve</span><span class="no">✕ ${t.no} nem sikerült</span><span class="meg">${t.l.length - t.ok - t.no} még nem</span></div>
+                ${l.length ? `<div class="tp3-lista">${l.map(sor).join('')}</div>`
                     : `<div class="hv-ures-sz" style="padding:8px 2px">${t.l.length ? 'Nincs a szűrésnek megfelelő ügyfél.' : 'Nincs TP-vel jelölt ügyfele.'}</div>`}
             </section>`; }).join('') : `<div class="card"><div class="card-body hv-ures-sz">Még senkinél nincs TP-vel jelölt ügyfél.</div></div>`}</div>
         ${uresTag.length ? `<p class="tp-lab">Nincs TP-s ügyfele és jövő heti terve: ${uresTag.map(t => esc(t.nev)).join(', ')}</p>` : ''}
@@ -17106,8 +17138,8 @@ async function renderTelefonparty(){
     host.querySelectorAll('[data-tpki]').forEach(b => b.addEventListener('click', () => { kint.add(b.dataset.tpki); kiMent(); }));
     host.querySelectorAll('[data-tpbe]').forEach(b => b.addEventListener('click', () => { kint.delete(b.dataset.tpbe); kiMent(); }));
     // legfeljebb 10 sor látszik, a többi görgethető
-    host.querySelectorAll('.tp-mt .het-tbl-w').forEach(wr => { const tr = wr.querySelectorAll('tbody tr'), th = wr.querySelector('thead');
-        if(tr.length > 10) wr.style.setProperty('--tp-max', (tr[10].offsetTop - (th ? 0 : 0)) + 'px'); else wr.style.removeProperty('--tp-max'); });
+    host.querySelectorAll('.tp3-lista').forEach(wr => { const tr = wr.querySelectorAll('.tp3-sor');
+        if(tr.length > 10) wr.style.setProperty('--tp-max', (tr[10].offsetTop - wr.offsetTop) + 'px'); else wr.style.removeProperty('--tp-max'); });
     host.querySelectorAll('[data-tpszur]').forEach(b => b.addEventListener('click', () => { tpSzuro = b.dataset.tpszur; renderTelefonparty(); }));
     // a csapattagok közben beírt 3-2-1 eredményei: oldalmegnyitáskor (legfeljebb percenként) frissen betöltjük
     if(typeof window.sfTpCsapatTolt === 'function' && Date.now() - tpCsapatVolt > 60000){
