@@ -11575,6 +11575,24 @@ html body #sideViewSikerfuzet > #hlKartya { flex:1.15 1 0 !important; } html bod
 .hl-jb { width:32px; height:32px; flex:none; border:1px solid #e3e8ef; border-radius:10px; background:#fff; color:var(--muted); font-size:14px; cursor:pointer; margin-right:6px; }
 .hl-jb:hover, .hl-jb.on { border-color:var(--blue); color:var(--blue); }
 .hl-sor .hl-s2 { display:flex; align-items:baseline; gap:8px; min-width:0; white-space:nowrap; }
+/* Hívólista – B: kis kártya + táblázat, a végén lekerekített eredménygomb */
+.hl-kb { display:flex; align-items:center; gap:10px; border:1px solid #e3e8ef; border-radius:12px; padding:10px 12px; margin-bottom:10px; background:#fff; cursor:grab; }
+.hl-kb-t { flex:1; min-width:0; } .hl-kb-t > small { display:block; font-size:11.5px; color:var(--muted); }
+.hl-kb-n { display:flex; align-items:center; gap:6px; flex-wrap:wrap; } .hl-kb-n b { font-size:14.5px; color:var(--navy); cursor:pointer; }
+.hl-kb-a { display:block; font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:1px; }
+table.hl-t { width:100%; border-collapse:collapse; font-size:12.5px; table-layout:auto; }
+table.hl-t th { font-size:10.5px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:#64748b; text-align:left; padding:4px 6px; }
+table.hl-t td { padding:7px 6px; border-bottom:1px solid #eef0f3; vertical-align:middle; }
+tr.hl-tr { cursor:pointer; } tr.hl-tr:hover td { background:#fafcff; }
+tr.hl-tr.kov td { background:#f5f8ff; } tr.hl-tr.kov td:first-child { box-shadow:inset 3px 0 0 var(--blue); }
+tr.hl-tr.ny td { background:#f5f8ff; border-bottom:0; }
+.hl-tn { max-width:170px; } .hl-tn b { display:block; color:var(--navy); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; }
+.hl-tn small { display:block; color:var(--muted); font-size:11.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.hl-tt a { color:var(--blue); font-weight:600; text-decoration:none; white-space:nowrap; } .hl-tt a:hover { text-decoration:underline; } .hl-mh { color:var(--muted); }
+td.hl-te { width:40px; text-align:right; } td.hl-te .hl-e { border-radius:10px; }
+tr.hl-tr-ny td { background:#f5f8ff; padding:2px 8px 10px; }
+.hl-ered { display:flex; gap:6px; margin-top:6px; } .hl-ered button { flex:1; height:30px; border:0; border-radius:9px; font:inherit; font-size:12px; font-weight:800; cursor:pointer; color:#1b2a4a; }
+.hl-ered .g { background:#c6e6a6; } .hl-ered .p { background:#ec93b8; } .hl-ered .y { background:#f6d97e; }
 .hl-sor .hl-tel { flex:none; white-space:nowrap; font-size:12.5px; color:var(--muted,#6b7280); }
 .hl-sor select.hl-tsel { appearance:none; -webkit-appearance:none; cursor:pointer; height:20px; min-width:0; font-family:inherit; text-align:center; text-align-last:center; padding:0 7px; margin:0; box-shadow:none; }
 .hl-sor select.hl-tsel:hover, .hl-sor select.hl-tsel:focus { border-color:#2e7d32; outline:none; }
@@ -13130,18 +13148,31 @@ function hlRender(){
     const JEL = { ok: ['g', '✓', 'Lebeszélve'], no: ['p', '✕', 'Nem sikerült'], pending: ['y', '?', 'Még nincs'] };
     const szam = t => { const d = String(t || '').replace(/\D/g, ''); return d.length === 11 && d.startsWith('06') ? `${d.slice(0, 2)} ${d.slice(2, 4)} ${d.slice(4, 7)} ${d.slice(7)}` : (t || ''); };
     const hely = kov ? nyit.indexOf(kov) + 1 : 0;
-    box.innerHTML = (kov ? `<div class="hl-ka" ${huz(kov)}>
-            <div class="hl-ka-t"><i class="hl-av">${esc(hlMono(kov.r.name))}</i><div><span class="hl-ka-k">Következő hívás · ${hely} / ${nyit.length}${kes[kov.gi] ? ' · újra' : ''}</span>
-                <b class="hl-kn" data-hlnev="${kov.gi}">${esc(kov.r.name || '(névtelen)')}</b>${tip(kov) ? `<span class="hl-tag">${esc(tip(kov))}</span>` : ''}${kov.l === 'karr' ? '<span class="hl-tag">Karrier</span>' : ''}
-                <span class="hl-ka-sz">${kov.r.phone ? esc(szam(kov.r.phone)) : '<i>Nincs telefonszám</i>'}</span></div>${kov.r.phone ? `<a class="hl-ka-hiv" href="tel:${esc(String(kov.r.phone).replace(/\s/g, ''))}" draggable="false" title="Hívás">📞 Hívás</a>` : ''}</div>
-            <div class="hl-ka-j">${kov.r[HET_MEZO[kov.l].j] ? `<div class="hl-utj" data-hljszerk title="Kattints a módosításhoz">📝 ${esc(kov.r[HET_MEZO[kov.l].j])} <span>✎ módosítás</span></div>` : ''}<input type="text" class="hl-jegy" data-hljegy="${kov.l}:${kov.gi}" placeholder="Jegyzet a hívásról… (Enter: mentés)" maxlength="300"></div>
-            <div class="hl-ka-e"><button type="button" class="g" data-hl="${kov.l}:${kov.gi}:ok">✓ Lebeszélve</button><button type="button" class="p" data-hl="${kov.l}:${kov.gi}:no">✕ Nem</button><button type="button" class="y" data-hlk="${kov.gi}">⏱ Később</button></div></div>`
-        : `<div class="hl-kesz">${sor.length ? '🎉 Mindenkit felhívtál ezen a héten.' : hlFul === 'karr' ? 'Még nincs TP-vel jelölt MT-jelölt – a 2 órás füzetben jelölhető.' : 'Még nincs TP-vel jelölt ügyfél – a 10 perces füzetben jelölhető.'}</div>`)
-        + (tobbi.length ? `<div class="hl-st">Sorban</div><div class="hl-lista">${tobbi.map(x => { const j = JEL[e(x)] || JEL.pending, kv = { pending: 'ok', ok: 'no', no: 'pending' }[e(x)];
-            return (hlJNyit === x.gi ? '' : '') + `<div class="hl-sor" ${huz(x)}><i class="hl-av kicsi">${esc(hlMono(x.r.name))}</i><span class="hl-sn"><span class="hl-sn1"><b data-hlnev="${x.gi}">${esc(x.r.name || '(névtelen)')}</b><select class="hl-pill hl-tsel${tip(x) ? '' : ' ures'}" data-hltip="${x.l}:${x.gi}" style="width:calc(${(tip(x) || '+ típus').length}ch + 16px)" title="Típus – kattints a módosításhoz" aria-label="Típus"><option value="">+ típus</option>${HET_CEL[x.l].map(([k, n]) => `<option value="${k}"${tip(x) === k ? ' selected' : ''} title="${n}">${k}</option>`).join('')}</select>${x.r.phone ? `<small class="hl-tel">${esc(x.r.phone)}</small>` : ''}</span>${x.r[HET_MEZO[x.l].j] ? `<small class="hl-s2"><span class="hl-sj" title="${esc(x.r[HET_MEZO[x.l].j])}">📝 ${esc(x.r[HET_MEZO[x.l].j])}</span></small>` : ''}</span><button type="button" class="hl-jb${hlJNyit === x.gi ? ' on' : ''}" data-hljnyit="${x.gi}" title="Jegyzet a hívásról">✎</button><button type="button" class="hl-e ${j[0]}" data-hl="${x.l}:${x.gi}:${kv}" title="${j[2]} – kattints a váltáshoz">${j[1]}</button></div>` + (hlJNyit === x.gi ? `<div class="hl-sjm"><input type="text" class="hl-jegy" data-hljegy="${x.l}:${x.gi}" value="${esc(x.r[HET_MEZO[x.l].j] || '')}" placeholder="Jegyzet a hívásról… (Enter: mentés)" maxlength="300"><button type="button" data-hljment="${x.l}:${x.gi}">Mentés</button></div>` : ''); }).join('')}</div>` : '');
+    // B elrendezés: fent kis kártya a következő hívandóval, alatta táblázat (név · jegyzet, telefon, típus, eredmény);
+    // a sorra kattintva lenyílik a jegyzet és az eredmény (✓ Lebeszélve / ✕ Nem / ⏱ Később)
+    const jegy = x => x.r[HET_MEZO[x.l].j] || '';
+    const tel = x => x.r.phone ? String(x.r.phone).replace(/\s/g, '') : '';
+    const lista = [...nyit, ...sor.filter(x => e(x) !== 'pending')];
+    const kart = kov ? `<div class="hl-kb" ${huz(kov)}><div class="hl-kb-t"><small>Következő · ${hely} / ${nyit.length}${kes[kov.gi] ? ' · újra' : ''}</small>
+            <div class="hl-kb-n"><b data-hlnev="${kov.gi}">${esc(kov.r.name || '(névtelen)')}</b>${tip(kov) ? `<span class="hl-tag">${esc(tip(kov))}</span>` : ''}${kov.l === 'karr' ? '<span class="hl-tag">Karrier</span>' : ''}</div>
+            <small class="hl-kb-a">${kov.r.phone ? esc(szam(kov.r.phone)) : 'Nincs telefonszám'}${jegy(kov) ? ` · 📝 ${esc(jegy(kov))}` : ''}</small></div>
+            ${tel(kov) ? `<a class="hl-ka-hiv" href="tel:${esc(tel(kov))}" draggable="false" title="Hívás">📞 Hívás</a>` : ''}</div>`
+        : `<div class="hl-kesz">${sor.length ? '🎉 Mindenkit felhívtál ezen a héten.' : hlFul === 'karr' ? 'Még nincs TP-vel jelölt MT-jelölt – a 2 órás füzetben jelölhető.' : 'Még nincs TP-vel jelölt ügyfél – a 10 perces füzetben jelölhető.'}</div>`;
+    const sorHtml = x => { const j = JEL[e(x)] || JEL.pending, kv = { pending: 'ok', ok: 'no', no: 'pending' }[e(x)], ny = hlJNyit === x.gi;
+        return `<tr class="hl-tr${x === kov ? ' kov' : ''}${ny ? ' ny' : ''}" data-hlsor="${x.gi}" ${huz(x)}>
+            <td class="hl-tn"><b data-hlnev="${x.gi}">${esc(x.r.name || '(névtelen)')}</b><small>${jegy(x) ? `📝 ${esc(jegy(x))}` : '—'}</small></td>
+            <td class="hl-tt">${tel(x) ? `<a href="tel:${esc(tel(x))}" draggable="false" title="Hívás">${esc(szam(x.r.phone))}</a>` : '<span class="hl-mh">—</span>'}</td>
+            <td><select class="hl-pill hl-tsel${tip(x) ? '' : ' ures'}" data-hltip="${x.l}:${x.gi}" style="width:calc(${(tip(x) || '+ típus').length}ch + 16px)" title="Típus – kattints a módosításhoz" aria-label="Típus"><option value="">+ típus</option>${HET_CEL[x.l].map(([k, n]) => `<option value="${k}"${tip(x) === k ? ' selected' : ''} title="${n}">${k}</option>`).join('')}</select></td>
+            <td class="hl-te"><button type="button" class="hl-e ${j[0]}" data-hl="${x.l}:${x.gi}:${kv}" title="${j[2]} – kattints a váltáshoz">${j[1]}</button></td></tr>`
+            + (ny ? `<tr class="hl-tr-ny"><td colspan="4"><div class="hl-sjm"><input type="text" class="hl-jegy" data-hljegy="${x.l}:${x.gi}" value="${esc(jegy(x))}" placeholder="Jegyzet a hívásról… (Enter: mentés)" maxlength="300"><button type="button" data-hljment="${x.l}:${x.gi}">Mentés</button></div>
+                <div class="hl-ered"><button type="button" class="g" data-hl="${x.l}:${x.gi}:ok">✓ Lebeszélve</button><button type="button" class="p" data-hl="${x.l}:${x.gi}:no">✕ Nem</button>${e(x) === 'pending' ? `<button type="button" class="y" data-hlk="${x.gi}">⏱ Később</button>` : `<button type="button" class="y" data-hl="${x.l}:${x.gi}:pending">? Még nincs</button>`}</div></td></tr>` : ''); };
+    box.innerHTML = kart + (lista.length ? `<table class="hl-t"><thead><tr><th>Név · jegyzet</th><th>Telefon</th><th>Típus</th><th></th></tr></thead><tbody>${lista.map(sorHtml).join('')}</tbody></table>` : '');
 }
 document.addEventListener('click', e => {
     const k = e.target.closest && e.target.closest('#hlKartya'); if(!k) return;
+    const tr = e.target.closest('tr[data-hlsor]');
+    if(tr && !e.target.closest('a, button, select, input, [data-hlnev]')){ const gi = +tr.dataset.hlsor; hlJNyit = hlJNyit === gi ? null : gi; hlRender();
+        setTimeout(() => { const i = document.querySelector('#hlKartya .hl-tr-ny input'); if(i){ i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 0); return; }
     const js = e.target.closest('[data-hljszerk]');
     if(js){ const inp = js.parentElement.querySelector('.hl-jegy'), [l, gi] = inp.dataset.hljegy.split(':'); inp.value = registry[+gi][HET_MEZO[l].j] || ''; inp.focus(); inp.select(); return; }
     const sj = e.target.closest('.hl-sor .hl-sj'); if(sj){ const b = sj.closest('.hl-sor').querySelector('[data-hljnyit]'); if(b) b.click(); return; }
@@ -13153,11 +13184,13 @@ document.addEventListener('click', e => {
     if(b){ const [l, gi, v] = b.dataset.hl.split(':'); const r = registry[+gi]; if(!r) return;
         // ha a kártyán írt jegyzetet, az eredménnyel együtt elmentjük
         const kj = document.querySelector(`#hlKartya .hl-ka [data-hljegy="${l}:${gi}"]`); if(kj && kj.value.trim()) hlJegyMent(l, gi, kj.value);
+        const nyj = document.querySelector(`#hlKartya .hl-tr-ny [data-hljegy="${l}:${gi}"]`); if(nyj && nyj.value.trim() !== (r[HET_MEZO[l].j] || '')) hlJegyMent(l, gi, nyj.value);
+        if(b.closest('.hl-tr-ny')) hlJNyit = null;
         r[HET_MEZO[l].e] = v; store.save('sf_registry', registry); persistReg(+gi); renderMoney(); renderCareer(); return; }
     const hf = e.target.closest('[data-hlful]');
     if(hf){ try { localStorage.setItem('sf_hlful', hf.dataset.hlful); } catch(_){} hlRender(); return; }
     const kb = e.target.closest('[data-hlk]');
-    if(kb){ const kes = hlKesobb(); kes[kb.dataset.hlk] = Date.now(); store.save('sf_hl_kesobb', kes); hlRender(); return; }
+    if(kb){ const kes = hlKesobb(); kes[kb.dataset.hlk] = Date.now(); store.save('sf_hl_kesobb', kes); hlJNyit = null; hlRender(); return; }
     const nv = e.target.closest('[data-hlnev]'); if(nv && typeof ugyModalNyit === 'function') ugyModalNyit(+nv.dataset.hlnev);
 });
 // Hívólista: a típus (E/TA/SZ, F1/F2) a sorban módosítható
