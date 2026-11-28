@@ -45517,6 +45517,8 @@ document.addEventListener('click', e => { const a = e.target.closest('.nav a[dat
     document.addEventListener("click", e => {
         const f = e.target.closest && e.target.closest("[data-sbfd]");
         if(f){ sbFdFul = f.dataset.sbfd; try { localStorage.setItem("sf_sbfd", sbFdFul); } catch(_){} renderSbFd(); return; }
+        // a pipára kattintás csak kipipál (a Mai teendők kezelője intézi) – ne nyissa meg a Feladatok oldalt
+        if(e.target.closest && e.target.closest("[data-mtpipa], .rf-check, input, button:not([data-sbfdid])")) return;
         const r = e.target.closest && e.target.closest("[data-sbfdid]"); if(!r) return;
         fdOpenId = r.dataset.sbfdid; fdFilter = "aktiv"; fdListSel = "";
         document.querySelector('.nav a[data-page="feladatok"]')?.click();
