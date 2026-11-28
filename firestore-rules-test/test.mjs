@@ -321,6 +321,12 @@ await T('a csapat-admin átadja a zárolt munkatárs ügyfelét magának', setDo
 await T('csapattag (nem admin, nem felettes) NEM adhat át', setDoc(doc(bori,'clients','ck1'), { ownerUid:'u-bori' }, { merge:true }), 'fail');
 await T('a csapat-admin zárolhat a csapatában', setDoc(doc(bela,'allowed_users','bori@ovb.hu'), { team:'b', zarolva:true }, { merge:true }), 'ok');
 await T('a csapat-admin feloldhatja a zárolást', setDoc(doc(bela,'allowed_users','bori@ovb.hu'), { team:'b', zarolva:false }, { merge:true }), 'ok');
+// ---------- megjelenített név ----------
+await T('csapat-admin átírja a csapattagja nevét', setDoc(doc(bela,'employees','u-bori'), { nevKezi:'Kovács Bori' }, { merge:true }), 'ok');
+await T('csapat-admin a nevén kívül mást nem írhat', setDoc(doc(bela,'employees','u-bori'), { team:'alap' }, { merge:true }), 'fail');
+await T('csapat-admin más csapat tagjának nevét nem írhatja', setDoc(doc(bela,'employees',ADAM), { nevKezi:'X' }, { merge:true }), 'fail');
+await T('csapattag (nem admin) más nevét nem írhatja', setDoc(doc(zsolt,'employees',ADAM), { nevKezi:'X' }, { merge:true }), 'fail');
+await T('meghívás névvel a saját csapatba', setDoc(doc(bela,'allowed_users','nevvel@ovb.hu'), { team:'b', szerep:'tag', nev:'Új Ember' }), 'ok');
 // ---------- 9. ismeretlen kollekció ----------
 await T('ismeretlen kollekció tiltott', setDoc(doc(mark,'valami_mas','x'),{a:1}), 'fail');
 

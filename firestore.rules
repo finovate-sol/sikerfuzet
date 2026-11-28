@@ -153,6 +153,9 @@ service cloud.firestore {
       allow get:    if isUser() && (isAdmin() || uid() == userId || resource.data.get('team', 'alap') == myTeam());
       allow list:   if isUser() && (isAdmin() || resource.data.team == myTeam());
       allow write:  if isUser() && (isAdmin() || (uid() == userId && request.resource.data.get('team', 'alap') == myTeam()));
+      // a csapat-admin a csapata tagjainak megjelenített nevét (nevKezi) írhatja át – mást nem
+      allow update: if isTeamAdmin() && resource.data.get('team', 'alap') == myTeam()
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nevKezi']);
     }
 
     // Megosztott app-konfiguráció (INFO időpontok, rangok, fontos infók,

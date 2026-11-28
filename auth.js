@@ -112,7 +112,7 @@ export async function listTeamUsers(team){
     if(!isConfigured || !db) return [];
     const q = team ? query(collection(db, ALLOWLIST), where("team", "==", team)) : collection(db, ALLOWLIST);
     const snap = await getDocs(q);
-    return snap.docs.map(d => { const x = d.data() || {}; return { email: d.id, team: x.team || ALAP_CSAPAT, szerep: x.szerep || "tag", vanTeam: !!x.team, zarolva: !!x.zarolva }; });
+    return snap.docs.map(d => { const x = d.data() || {}; return { email: d.id, team: x.team || ALAP_CSAPAT, szerep: x.szerep || "tag", vanTeam: !!x.team, zarolva: !!x.zarolva, nev: x.nev || "" }; });
 }
 // Felvétel / módosítás (merge): { team, szerep }
 export async function setAllowedUser(email, adat){
@@ -120,6 +120,7 @@ export async function setAllowedUser(email, adat){
     const id = String(email || "").toLowerCase().trim(); if(!id) throw new Error("Hiányzó e-mail-cím.");
     const ref = doc(db, ALLOWLIST, id);
     const ki = { team: adat.team || ALAP_CSAPAT, szerep: adat.szerep === "admin" ? "admin" : "tag" };
+    if(adat.nev !== undefined) ki.nev = String(adat.nev || "").trim();   // a vezető által megadott név (pl. meghíváskor)
     if(adat.uj) ki.added = serverTimestamp();
     await setDoc(ref, ki, { merge: true });
 }
@@ -926,6 +927,8 @@ async function ensureEmployeeProfile(user, attempt) {
             name: user.displayName || "",
             photoURL: user.photoURL || "",
             team: (myAllowData && myAllowData.team) || ALAP_CSAPAT,
+            // a vezető által megadott név (meghíváskor / Felhasználók táblázatban) – ez jelenik meg mindenhol
+            ...(myAllowData && myAllowData.nev ? { nevKezi: myAllowData.nev } : {}),
             lastLogin: serverTimestamp()
         }, { merge: true });
     } catch (e) {
