@@ -2568,6 +2568,11 @@
         .pzi-sav button.on { background:#fff; color:#0f172a; }
         .pzi-hal { flex:1; height:4px; border-radius:2px; background:rgba(255,255,255,.2); overflow:hidden; } .pzi-hal i { display:block; height:100%; background:#fff; }
         .pzi-jegyzet { position:absolute; right:16px; bottom:68px; width:min(420px, calc(100% - 32px)); background:rgba(15,23,42,.88); color:#fff; border-radius:14px; padding:14px 16px; font-size:15px; line-height:1.45; cursor:default; white-space:pre-wrap; }
+        .pzi-fent .pzi-szinpad { inset:56px 0 0 0; }
+        .pzi-fent .pzi-sav { top:0; bottom:auto; background:#29b8db; opacity:1; padding:0 20px; gap:12px; }
+        .pzi-fent .pzi-sav .tal-lep { margin-right:auto; margin-left:4px; }
+        .pzi-fent .pzi-sav .pzi-hal { flex:0 1 220px; }
+        .pzi-fent .pzi-jegyzet { bottom:16px; top:auto; }
         .pzi-jegyzet b { display:block; font-size:11px; letter-spacing:.08em; text-transform:uppercase; opacity:.6; margin-bottom:6px; }
         .idd-ujk { margin-left:auto; }
         .idd-q-gombok { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
@@ -16130,7 +16135,8 @@ function pziVetit(p, kit, opt){
             <button type="button" data-v="jegyzet" title="Előadói jegyzet (J)">Jegyzet</button>
             ${opt.vegen ? `<button type="button" class="pzi-tovabb" data-v="tovabb" hidden>${esc(opt.vegeCim || 'Tovább')} ›</button>` : ''}
             <button type="button" data-v="teljes" title="Teljes képernyő (F)">⛶</button><button type="button" data-v="ki" title="Kilépés (Esc)">✕</button></div>`;
-    if(opt.lepes) v.querySelector('.pzi-sav').insertAdjacentHTML('afterbegin', talLepesHtml(opt.lepes));
+    // a találkozó közben a sáv felül van, ugyanúgy, mint az elemzésnél és az értékelésnél
+    if(opt.lepes){ v.classList.add('pzi-fent'); v.querySelector('.pzi-sav').insertAdjacentHTML('afterbegin', '<span class="ef-logo">Pénzügyi elemzés</span>' + talLepesHtml(opt.lepes)); }
     document.body.appendChild(v); document.body.classList.add('pzi-vetit');
     const mer = pziMeresIndit(p);
     const szinpad = v.querySelector('.pzi-szinpad'), jegyz = v.querySelector('.pzi-jegyzet');
