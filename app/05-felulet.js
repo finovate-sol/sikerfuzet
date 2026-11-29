@@ -568,8 +568,10 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
                     const on = window.sfSotetMod() === k;
                     return `<button type="button" data-blsotet="${k}" class="${on ? 'on' : ''}" aria-pressed="${on}"><i style="background:${bg}"><b style="background:${kt}"></b><b style="background:${kt}"></b></i><span>${n}</span></button>`; }).join('')}</div></section>`;
             // az app-ikonok is itt (korábban külön menüpont volt)
-            host.insertAdjacentHTML('beforeend', `<section class="card bl-k"><h3>App-ikon – Stoa</h3><p class="bl-megj">A privát rész ikonja – a saját eszközeiden.</p><div class="bl-beagy bl-szemikon"></div></section>${window.sfVanAdmin() ? '<div class="bl-sfikon"></div>' : ''}`);
-            if(window.sfSzemBeallit) await window.sfSzemBeallit(host.querySelector('.bl-szemikon'), 'ikon');
+            // a Stoa app-ikonja csak a Stoa (privát) beállításaiban állítható, a Sikerfüzet felületén nem
+            const stoaBen = document.body.classList.contains('sf-privat');
+            host.insertAdjacentHTML('beforeend', `${stoaBen ? '<section class="card bl-k"><h3>App-ikon – Stoa</h3><p class="bl-megj">A privát rész ikonja – a saját eszközeiden.</p><div class="bl-beagy bl-szemikon"></div></section>' : ''}${window.sfVanAdmin() ? '<div class="bl-sfikon"></div>' : ''}`);
+            if(stoaBen && window.sfSzemBeallit) await window.sfSzemBeallit(host.querySelector('.bl-szemikon'), 'ikon');
             if(window.sfVanAdmin() && typeof window.sfAdmSzekcio === 'function') await window.sfAdmSzekcio('ikon', host.querySelector('.bl-sfikon'));
         } else if(k === 'kapcs'){
             const nk = window.sfNaptarKapcs, van = nk && nk.van();
