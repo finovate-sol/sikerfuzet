@@ -1675,7 +1675,10 @@ function pziVetit(p, kit, opt){
             ${opt.vegen ? `<button type="button" class="pzi-tovabb" data-v="tovabb" hidden>${esc(opt.vegeCim || 'Tovább')} ›</button>` : ''}
             <button type="button" data-v="teljes" title="Teljes képernyő (F)">⛶</button><button type="button" data-v="ki" title="Kilépés (Esc)">✕</button></div>`;
     // a találkozó közben a sáv felül van, ugyanúgy, mint az elemzésnél és az értékelésnél
-    if(opt.lepes){ v.classList.add('pzi-fent'); v.querySelector('.pzi-sav').insertAdjacentHTML('afterbegin', '<span class="ef-logo">Pénzügyi elemzés</span>' + talLepesHtml(opt.lepes)); }
+    // a navigációs sáv mindig felül van: a találkozón a lépésekkel, máskor a prezentáció nevével
+    v.classList.add('pzi-fent');
+    if(opt.lepes) v.querySelector('.pzi-sav').insertAdjacentHTML('afterbegin', '<span class="ef-logo">Pénzügyi elemzés</span>' + talLepesHtml(opt.lepes));
+    else v.querySelector('.pzi-sav').insertAdjacentHTML('afterbegin', `<span class="ef-logo pzi-cim" title="${esc(p.n || '')}">${esc(p.n || 'Prezentáció')}</span>`);
     document.body.appendChild(v); document.body.classList.add('pzi-vetit');
     const mer = pziMeresIndit(p);
     const szinpad = v.querySelector('.pzi-szinpad'), jegyz = v.querySelector('.pzi-jegyzet');
