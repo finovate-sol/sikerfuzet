@@ -2092,6 +2092,20 @@ function gdrKepTomorit(file){
         img.src = url;
     });
 }
+// kép elforgatása 90°-kal (irany: 1 = jobbra, -1 = balra) – az új változat JPEG-ként
+function gdrKepForgat(url, irany){
+    return new Promise((ok, hiba) => {
+        const img = new Image();
+        img.onload = () => {
+            const c = document.createElement('canvas'); c.width = img.naturalHeight; c.height = img.naturalWidth;
+            const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+            x.translate(c.width / 2, c.height / 2); x.rotate(irany * Math.PI / 2); x.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+            const d = c.toDataURL('image/jpeg', .86); ok({ mime: 'image/jpeg', data: d.split(',')[1], url: d });
+        };
+        img.onerror = () => hiba(new Error('A képet nem sikerült elforgatni.'));
+        img.src = url;
+    });
+}
 const gdrKepCache = new Map();
 function gdrKep(kid){
     if(!kid) return Promise.resolve(null);
@@ -2178,7 +2192,7 @@ async function gdrSzerk(id){
     const regi = id ? d.lista.find(y => y.id === id) : null; if(id && !regi) return;
     const x = regi ? JSON.parse(JSON.stringify(regi)) : { kat: gdrKat, evsz: [gdrMostEvsz()] };
     x.evsz = x.evsz || [];
-    let ujKep = null, kepTorles = false, ment = false;
+    let ujKep = null, kepTorles = false, ment = false, forog = false;
     if(x.uj) x.alapNev = x.n;
     // a következő kitöltendő darab (ugyanabban a kategóriában) – a „Mentés és következő” gombhoz
     const kovetkezo = () => gdrElsoUj(d.lista, x.kat || 'cipo', x.id);
@@ -2186,11 +2200,11 @@ async function gdrSzerk(id){
     const ov = document.createElement('div'); ov.className = 'modal-overlay';
     const rajz = () => {
         const tipek = [...(GDR_TIP[x.kat] || GDR_TIP.cipo)]; if(x.tip && !tipek.includes(x.tip)) tipek.unshift(x.tip);
-        ov.innerHTML = `<div class="modal pv-modal gdr-modal"><div class="modal-head"><h3>${regi ? esc(x.n || 'Darab') : (x.kat === 'ruha' ? 'Új ruha' : 'Új cipő')}</h3><button class="modal-x" data-gdrx aria-label="Bezárás">&times;</button></div>
+        ov.innerHTML = `<div class="modal pv-modal gdr-modal"><div class="modal-head"><h3>${regi ? esc(x.n || x.alapNev || 'Darab') : (x.kat === 'ruha' ? 'Új ruha' : 'Új cipő')}</h3><button class="modal-x" data-gdrx aria-label="Bezárás">&times;</button></div>
             <div class="modal-body">
                 <div class="gdr-m-foto"><span class="gdr-foto nagy${ujKep || (x.kep && !kepTorles) ? ' van' : ''}">${ujKep ? `<img src="${ujKep.url}" alt="">` : x.kep && !kepTorles ? `<img data-gdrkep="${esc(x.kep)}" alt="">` : ''}<i>${GDR_IKON}</i></span>
                     <div class="gdr-m-fg"><label class="pv-kapsz gdr-fel">${ujKep || (x.kep && !kepTorles) ? 'Másik fotó' : 'Fotó készítése / feltöltése'}<input type="file" accept="image/*" data-gdrfajl hidden></label>
-                    ${ujKep || (x.kep && !kepTorles) ? '<button type="button" class="gdr-kepki" data-gdrkepki>Fotó törlése</button>' : ''}<small>Telefonon rögtön a kamera is választható.</small></div></div>
+                    ${ujKep || (x.kep && !kepTorles) ? '<span class="gdr-forgat"><button type="button" class="gdr-kepki" data-gdrforgat="-1" title="Forgatás balra" aria-label="Forgatás balra">↺</button><button type="button" class="gdr-kepki" data-gdrforgat="1" title="Forgatás jobbra" aria-label="Forgatás jobbra">↻</button><button type="button" class="gdr-kepki" data-gdrkepki>Fotó törlése</button></span>' : ''}<small>Telefonon rögtön a kamera is választható.</small></div></div>
                 ${x.uj ? `<p class="gdr-m-uj">Kitöltendő · még ${d.lista.filter(y => y.uj && y.id !== x.id && (y.kat || 'cipo') === (x.kat || 'cipo')).length} vár utána</p>` : ''}
                 <label class="pv-mezo"><span>Megnevezés</span><input type="text" data-f="n" value="${esc(x.uj && x.n === x.alapNev ? '' : x.n || '')}" maxlength="80" placeholder="${x.uj ? esc(x.n) : x.kat === 'ruha' ? 'pl. Kék farmerdzseki' : 'pl. Fekete bőr bakancs'}"></label>
                 <label class="pv-mezo"><span>Hol található?</span><input type="text" data-f="hely" value="${esc(x.hely || '')}" maxlength="80" list="gdrHelyek" placeholder="pl. Előszoba szekrény, felső polc"></label>
@@ -2223,6 +2237,12 @@ async function gdrSzerk(id){
         if(e.target === ov || e.target.closest('[data-gdrx]')) return ov.remove();
         const t = s => e.target.closest(s);
         if(t('[data-gdrkepki]')){ mezok(); ujKep = null; kepTorles = true; rajz(); return; }
+        const fg = t('[data-gdrforgat]');
+        if(fg){ mezok(); if(forog) return; forog = true;
+            try { const src = ujKep ? ujKep.url : await gdrKep(x.kep); if(!src) throw new Error('A kép még töltődik – próbáld újra egy pillanat múlva.');
+                ujKep = await gdrKepForgat(src, +fg.dataset.gdrforgat); kepTorles = false; rajz(); }
+            catch(err){ const h = ov.querySelector('[data-gdrh]'); if(h) h.textContent = err.message || String(err); }
+            forog = false; return; }
         if(t('[data-gdrhelyv]')){ const i = ov.querySelector('[data-f="hely"]'); i.value = t('[data-gdrhelyv]').dataset.gdrhelyv; return; }
         const ev = t('[data-gdrme]'); if(ev){ mezok(); const k = ev.dataset.gdrme;
             if(k === 'egesz') x.evsz = x.evsz.length === 4 ? [] : GDR_EVSZ.map(z => z[0]); else x.evsz = x.evsz.includes(k) ? x.evsz.filter(z => z !== k) : [...x.evsz, k];
