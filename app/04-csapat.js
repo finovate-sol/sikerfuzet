@@ -369,6 +369,7 @@ async function tpEredBetolt(){
     }
     return Object.entries(l).sort((a, b) => b[0].localeCompare(a[0]));
 }
+// Eredmények fül – az Aktuális fül kártyás stílusában: hónaponként fejléc, hetenként egy kártya, lenyitva a munkatársak
 function tpEredHtml(lista){
     const pct = (a, b) => b ? Math.min(100, Math.round(a / b * 100)) : 0;
     const szin = p => p >= 100 ? '#16a34a' : p >= 60 ? '#eab308' : '#ef4444';
@@ -377,26 +378,27 @@ function tpEredHtml(lista){
     const csop = new Map();
     lista.forEach(([k, h]) => { const d = new Date(k + 'T12:00:00'); d.setDate(d.getDate() + 3); const m = haviWeekForDate(d).monthDate;
         const hk = `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, '0')}`; if(!csop.has(hk)) csop.set(hk, { m, l: [] }); csop.get(hk).l.push([k, h]); });
-    const fej = '<tr><th>Hét</th><th>Potenciál</th><th>Kontaktus</th><th>Lebeszélve</th><th>Nem sikerült</th><th>Még nem</th><th>Cél</th><th>Teljesítés</th><th></th></tr>';
     const chev = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m9 6 6 6-6 6"/></svg>';
-    const sor = (k, h) => { const o = h.ossz || {}, p = pct(o.ok, o.cel), ny = tpEredNyit.has(k), kp = pct(o.kont, o.pot);
-        return `<tr class="tp-e-sor${ny ? ' nyitva' : ''}" data-tpered="${esc(k)}">
-            <td><div class="tp-e-het"><span class="tp-e-kw">${esc(String(h.kw || ''))}</span><span><b>KW ${esc(String(h.kw || ''))}</b><small>${esc(h.ablak || '')}</small></span></div></td>
-            <td><span class="tp-e-n">${o.pot || 0}</span></td>
-            <td><span class="tp-e-n">${o.kont || 0}</span><small class="tp-e-al">${kp}%</small></td>
-            <td><span class="tp-e-pill ok">${o.ok || 0}</span></td>
-            <td><span class="tp-e-pill no">${o.no || 0}</span></td>
-            <td><span class="tp-e-pill meg">${o.meg || 0}</span></td>
-            <td><span class="tp-e-n">${o.cel || '—'}</span></td>
-            <td>${o.cel ? `<div class="tp-e-p"><i><s style="width:${p}%;background:${szin(p)}"></s></i><em style="--c:${szin(p)}">${p}%</em></div>` : '<span class="tp-e-al">nincs cél</span>'}</td>
-            <td class="tp-e-chev">${chev}</td></tr>`
-            + (ny ? `<tr class="tp-e-bel"><td colspan="9"><table class="tp-e-tag"><thead><tr><th>Munkatárs</th><th>Potenciál</th><th>Kontaktus</th><th>Lebeszélve / cél</th><th>Nem sikerült</th><th>Lebeszélt időpontok</th></tr></thead><tbody>${Object.values(h.tagok || {}).sort((a, b) => (b.ok || 0) - (a.ok || 0)).map(t =>
-                `<tr><td><b>${esc(t.nev || '')}</b></td><td>${t.pot || 0}</td><td>${t.kont || 0}</td><td class="ok">${t.ok || 0}${t.cel ? ` / ${t.cel}` : ''}</td><td class="no">${t.no || 0}</td><td class="nevek">${(t.idok || []).map(x => `<span>${esc(x)}</span>`).join('') || '—'}</td></tr>`).join('')}</tbody></table></td></tr>` : ''); };
+    const mezo = (cim, ert, al) => `<div class="tpe-m"><small>${cim}</small><b>${ert}</b>${al ? `<em>${al}</em>` : ''}</div>`;
+    const tagSor = t => { const nev = t.nev || '', av = avatarColor(nev || '?'), p = pct(t.ok || 0, t.cel || 0);
+        return `<div class="tpe-tag"><div class="tpe-tag-f"><span class="tp3-av" style="background:${av.bg};color:${av.fg}">${esc(initialsTt(nev))}</span>
+                <div class="t"><b>${esc(nev)}</b><small>${t.pot || 0} TP-s ügyfél · ${t.kont || 0} felhívva</small></div>
+                <span class="tp3-all ok">✓ ${t.ok || 0}${t.cel ? ` / ${t.cel}` : ''}</span>${t.no ? `<span class="tp3-all no">✕ ${t.no}</span>` : ''}
+                ${t.cel ? `<span class="tpe-pct" style="--c:${szin(p)}">${p}%</span>` : ''}</div>
+            ${(t.idok || []).length ? `<div class="tpe-idok">${t.idok.map(x => `<span>📅 ${esc(x)}</span>`).join('')}</div>` : ''}</div>`; };
+    const het = (k, h) => { const o = h.ossz || {}, p = pct(o.ok, o.cel), ny = tpEredNyit.has(k), kp = pct(o.kont, o.pot);
+        return `<section class="tpe-het${ny ? ' ny' : ''}"><div class="tpe-het-f" data-tpered="${esc(k)}" role="button" tabindex="0" aria-expanded="${ny}">
+                <span class="tpe-kw">${esc(String(h.kw || ''))}</span><div class="tpe-cim"><b>KW ${esc(String(h.kw || ''))}</b><small>${esc(h.ablak || '')}</small></div>
+                ${mezo('Potenciál', o.pot || 0)}${mezo('Kontaktus', o.kont || 0, o.pot ? kp + '%' : '')}
+                <div class="tp3-cimkek tpe-cimkek"><span class="ok">✓ ${o.ok || 0} lebeszélve</span><span class="no">✕ ${o.no || 0} nem sikerült</span><span class="meg">${o.meg || 0} még nem</span></div>
+                <div class="tpe-cel">${o.cel ? `<div class="tpe-cel-f"><span>Cél: <b>${o.ok || 0} / ${o.cel}</b></span><em style="--c:${szin(p)}">${p}%</em></div><div class="tp3-sav"><s style="width:${p}%;background:${szin(p)}"></s></div>` : '<span class="tpe-nincs">nincs cél</span>'}</div>
+                <span class="tpe-chev">${chev}</span></div>
+            ${ny ? `<div class="tpe-tagok">${Object.values(h.tagok || {}).sort((a, b) => (b.ok || 0) - (a.ok || 0)).map(tagSor).join('') || '<p class="hv-ures-sz">Nincs munkatársankénti adat.</p>'}</div>` : ''}</section>`; };
     return [...csop.values()].map(({ m, l }) => {
         const o = l.reduce((a, [, h]) => { const x = h.ossz || {}; a.ok += x.ok || 0; a.cel += x.cel || 0; a.kont += x.kont || 0; a.no += x.no || 0; return a; }, { ok: 0, cel: 0, kont: 0, no: 0 }), p = pct(o.ok, o.cel);
-        return `<section class="card tp-e-k"><div class="tp-e-ho"><h3>${m.getFullYear()}. ${esc(HU_MONTHS_FULL[m.getMonth()].toLowerCase())}</h3><span class="tp-e-hodb">${l.length} hét</span>
-            <div class="tp-e-hosum"><span>Kontaktus <b>${o.kont}</b></span><span class="ok">Lebeszélve <b>${o.ok}</b>${o.cel ? ` / ${o.cel}` : ''}</span><span class="no">Nem sikerült <b>${o.no}</b></span>${o.cel ? `<span class="tp-e-hop" style="--c:${szin(p)}">${p}%</span>` : ''}</div></div>
-            <div class="het-tbl-w"><table class="tp-e"><thead>${fej}</thead><tbody>${l.map(([k, h]) => sor(k, h)).join('')}</tbody></table></div></section>`;
+        return `<div class="tpe-ho"><div class="tpe-ho-f"><h3>${m.getFullYear()}. ${esc(HU_MONTHS_FULL[m.getMonth()].toLowerCase())}</h3><span class="tpe-hodb">${l.length} hét</span>
+                <div class="tpe-hosum"><span>Kontaktus <b>${o.kont}</b></span><span class="ok">Lebeszélve <b>${o.ok}</b>${o.cel ? ` / ${o.cel}` : ''}</span><span class="no">Nem sikerült <b>${o.no}</b></span>${o.cel ? `<span class="tpe-pct" style="--c:${szin(p)}">${p}%</span>` : ''}</div></div>
+            <div class="tpe-lista">${l.map(([k, h]) => het(k, h)).join('')}</div></div>`;
     }).join('') + '<p class="tp-e-megj">Hetente a péntektől a következő hét vasárnapjáig tartó időszak végső állása. Kattints egy hétre a munkatársankénti bontásért.</p>';
 }
 const tpHavi = {};
