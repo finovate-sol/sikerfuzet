@@ -197,14 +197,15 @@ async function renderControl(host){
         <div class="ctrl-het"><button type="button" class="tt-gomb" data-ctrlhet="-1" aria-label="Előző hét">‹</button><span>${ctrlHet === 0 ? 'Ez a hét' : ctrlHet === -1 ? 'Előző hét' : esc(cim)}</span><button type="button" class="tt-gomb" data-ctrlhet="1" aria-label="Következő hét"${ctrlHet >= 0 ? ' disabled' : ''}>›</button></div></div>`;
     if(typeof window.sfAktivitasOlvas !== 'function'){ host.innerHTML = fej + sfVaz(); return; }
     const emb = ctrlEmberek(true);
-    host.innerHTML = fej + ctrlAlakKartya() + sfVaz();
+    host.innerHTML = fej + sfVaz() + ctrlAlakKartya();
     haviAlakBetolt();
     const [adat, pz, la] = await Promise.all([Promise.all(emb.map(e => ctrlAdat(e.uid, napok).catch(() => null))),
         Promise.all(emb.map(e => ctrlPreziAdat(e.uid, napok).catch(() => null))), Promise.all(emb.map(e => ctrlLapAdat(e.uid, napok).catch(() => ({}))))]);
     if(!host.isConnected || host.dataset.stat !== 'control') return;
     const sor = (nev, k, l, cel) => `<tr><th>${nev}</th>${l.map((x, i) => { const p = ctrlPerc(x[k]), nk = ctrlNapK(napok[i]);
         return `<td class="${nk === ma ? 'ma' : ''}${cel && p >= cel ? ' ok' : ''}${p ? '' : ' nulla'}">${p ? p + '′' : '–'}</td>`; }).join('')}<td class="ossz">${ctrlPerc(l.reduce((a, x) => a + x[k], 0)) || '–'}${l.some(x => x[k] >= 30) ? '′' : ''}</td></tr>`;
-    host.innerHTML = fej + ctrlAlakKartya() + ctrlLapHtml(emb, la) + ctrlPreziOsszesito(emb, pz) + `<p class="ctrl-megj">Percben. Csak a Sikerfüzetben aktívan töltött idő számít (látható fül, az elmúlt 5 percben volt mozgás); a privát rész nem. A 10 perces füzetnél zöld, ha megvan a napi 10 perc.</p>
+    // elöl a munkatársankénti napi idő (a fő nézet), utána az alakulás, az oldalhasználat és a prezentációk
+    host.innerHTML = fej + `<p class="ctrl-megj">Percben. Csak a Sikerfüzetben aktívan töltött idő számít (látható fül, az elmúlt 5 percben volt mozgás); a privát rész nem. A 10 perces füzetnél zöld, ha megvan a napi 10 perc.</p>
         <div class="ctrl-racs">${emb.map((e, i) => { const l = adat[i];
             if(!l) return `<div class="card ctrl-k"><div class="ctrl-nev"><span class="tt-av">${esc(initialsTt(e.name))}</span><b>${esc(e.name)}</b></div><p class="ctrl-hiba">Nem sikerült betölteni.</p></div>`;
             const o = k => ctrlPerc(l.reduce((a, x) => a + x[k], 0));
@@ -212,7 +213,7 @@ async function renderControl(host){
                 <span class="ctrl-sum"><i class="c10">${o('p10')}′</i><i class="c2">${o('p2')}′</i><i class="co">${o('ossz')}′</i></span></div>
                 <div class="ctrl-tabla-k"><table class="ctrl-tabla"><thead><tr><th></th>${napok.map(d => `<th class="${ctrlNapK(d) === ma ? 'ma' : ''}">${CTRL_NAPN[(d.getDay() + 6) % 7]}<small>${d.getDate()}</small></th>`).join('')}<th>Össz.</th></tr></thead>
                 <tbody>${sor('10 perces', 'p10', l, 10)}${sor('2 órás', 'p2', l, 0)}${sor('Oldalon', 'ossz', l, 0)}</tbody></table></div>
-                <div class="ctrl-pz-sz"><span>Prezentációk</span>${ctrlPreziSorok(pz[i])}</div></div>`; }).join('')}</div>`;
+                <div class="ctrl-pz-sz"><span>Prezentációk</span>${ctrlPreziSorok(pz[i])}</div></div>`; }).join('')}</div>` + ctrlAlakKartya() + ctrlLapHtml(emb, la) + ctrlPreziOsszesito(emb, pz);
 }
 // a saját havi tervek Van számai, utolsó 12 hónap (a Havi tervből áthozva)
 function ctrlAlakKartya(){ return `<section class="card hv-k ctl-alak" id="ctlAlak">${haviAlakHtml(new Date())}</section>`; }
