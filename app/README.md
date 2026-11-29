@@ -5,7 +5,7 @@ Az `index.html` csak a váz (HTML + pár apró indító szkript). A stílusok é
 
 | Fájl | Tartalom |
 |---|---|
-| `stilus-1.css`, `stilus-2.css` | a fő stílusok |
+| `stilus-1-01-alap.css` … `stilus-1-09-kontraszt-egyeb.css`, `stilus-2.css` | a fő stílusok, témakörönként (alap, ügyfelek, elemzés/prezi/csapat, tervek, naptár/feladatok, pénzügyek, mobil/téma/privát, kontraszt) |
 | `00-kozos.js` | közös függvények, amelyeket több fájl már **betöltéskor** használ |
 | `01-kezdolap.js` | tárolás, kezdőlap: heti terv, 3-2-1, Hívólista, INFO, oldalváltás |
 | `02-prezentaciok.js` | sablonok, diaszerkesztő, prezentációk |
@@ -20,9 +20,12 @@ Az `index.html` csak a váz (HTML + pár apró indító szkript). A stílusok é
 | `11-privat.js` | a privát rész (szokások, olvasás, egészség, feladatok, Ma oldal …) |
 | `12-kozos-vege.js` | közös sor-megnyitás, ajánlási fa, globális kereső, képnéző, Mai nap |
 | `modul.js` | Firebase-es modulszkript (bejelentkezés, adatbetöltés) – az `auth.js`-t importálja |
-| `stilus-3.css`, `app-2.js` | Tervezet-készítő V2 és a többi késői rész |
+| `stilus-3-01-terv-tervezet.css`, `stilus-3-02-stoa.css`, `app-2.js` | tervezés és Tervezet-készítő V2, a Stoa (privát rész) dizájnja, késői szkriptek |
 
 ## Szabályok
+
+- A CSS-fájlok sorrendje a kaszkád miatt számít: ugyanaz a szabály a későbbi fájlban felülírja a korábbit.
+  Új stílus a témájához illő fájl végére kerüljön.
 
 - A `00`–`12` fájlok **egy közös globális térben** futnak (sima `<script>`, nem modul), ezért egymás
   függvényeit szabadon hívhatják – de csak akkor, amikor a hívott fájl már betöltődött.
