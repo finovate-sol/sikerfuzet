@@ -2064,13 +2064,13 @@ document.addEventListener('click', async e => {
 const GDR_KAT = [['cipo', 'Cipők', 'pár cipő', 'Új cipő'], ['ruha', 'Ruhák', 'ruhadarab', 'Új ruha']];
 const GDR_EVSZ = [['tavasz', 'Tavasz', '🌸', '#16a34a'], ['nyar', 'Nyár', '☀️', '#ea9a0c'], ['osz', 'Ősz', '🍂', '#c2410c'], ['tel', 'Tél', '❄️', '#2563eb']];
 const GDR_TIP = {
-    cipo: ['Sportcipő', 'Utcai cipő', 'Alkalmi cipő', 'Bakancs', 'Csizma', 'Szandál', 'Papucs', 'Túracipő', 'Otthoni', 'Egyéb'],
+    cipo: ['Edzőcipő', 'Futócipő', 'Elmenős cipő', 'Elegáns cipő', 'Hétköznapi cipő', 'Bakancs', 'Csizma', 'Túracipő', 'Szandál', 'Papucs', 'Otthoni', 'Egyéb'],
     ruha: ['Póló / felső', 'Ing / blúz', 'Pulóver', 'Nadrág', 'Szoknya / ruha', 'Kabát / dzseki', 'Öltöny / zakó', 'Sportruha', 'Egyéb'],
 };
 const GDR_ALK = ['Hétköznapi', 'Munka', 'Elegáns', 'Sport', 'Otthon'];
 const GDR_ALL = [['uj', 'Új', '#16a34a'], ['jo', 'Jó', '#2563eb'], ['kopott', 'Kopott', '#a16207'], ['javit', 'Javításra vár', '#c2410c'], ['selejt', 'Kiselejtezendő', '#be123c']];
 const GDR_REG_NAP = 180;   // ennyi nap után számít „rég nem hordott”-nak
-let gdrKat = 'cipo', gdrEvsz = 'mind', gdrHely = '', gdrKeres = '', gdrRegi = false;
+let gdrKat = 'cipo', gdrEvsz = 'mind', gdrHely = '', gdrTip = '', gdrKeres = '', gdrRegi = false;
 const gdrMostEvsz = () => { const h = new Date().getMonth(); return h >= 2 && h <= 4 ? 'tavasz' : h >= 5 && h <= 7 ? 'nyar' : h >= 8 && h <= 10 ? 'osz' : 'tel'; };
 const gdrNapja = d => d ? Math.floor((Date.now() - new Date(d + 'T12:00:00').getTime()) / 86400000) : null;
 const gdrHordvaSzo = d => { const n = gdrNapja(d); if(n == null) return ''; return n <= 0 ? 'ma hordtad' : n === 1 ? 'tegnap hordtad' : n < 30 ? `${n} napja hordtad` : n < 365 ? `${Math.round(n / 30)} hónapja hordtad` : 'több mint egy éve hordtad'; };
@@ -2127,9 +2127,12 @@ async function renderGardrob(){
     const sajat = d.lista.filter(x => (x.kat || 'cipo') === kat[0]);
     const helyek = [...new Set(sajat.map(x => (x.hely || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'hu'));
     if(gdrHely && !helyek.includes(gdrHely)) gdrHely = '';
+    // típusok a listában: az alaplista sorrendjében, majd a régebbi / egyéni típusok
+    const alapTip = GDR_TIP[kat[0]] || [], tipusok = [...alapTip, ...new Set(sajat.map(x => x.tip).filter(t => t && !alapTip.includes(t)))].filter(t => sajat.some(x => x.tip === t));
+    if(gdrTip && !tipusok.includes(gdrTip)) gdrTip = '';
     const most = gdrMostEvsz(), q = nlNorm(gdrKeres || '');
     const latszik = sajat.filter(x => (gdrEvsz === 'mind' || (x.evsz || []).includes(gdrEvsz)) && (!gdrHely || (x.hely || '').trim() === gdrHely)
-        && (!gdrRegi || (gdrNapja(x.hordva) ?? 9999) >= GDR_REG_NAP)
+        && (!gdrTip || x.tip === gdrTip) && (!gdrRegi || (gdrNapja(x.hordva) ?? 9999) >= GDR_REG_NAP)
         && (!q || nlNorm([x.n, x.hely, x.tip, x.szin, x.marka, x.megj].join(' ')).includes(q)))
         .sort((a, b) => String(a.hely || '~').localeCompare(String(b.hely || '~'), 'hu') || String(a.n || '').localeCompare(String(b.n || ''), 'hu'));
     const szezonDb = sajat.filter(x => (x.evsz || []).includes(most)).length;
@@ -2153,6 +2156,7 @@ async function renderGardrob(){
             <input type="search" class="gdr-keres" data-gdrkeres value="${esc(gdrKeres)}" placeholder="Keresés: név, hely, szín, márka…" aria-label="Keresés">
             <div class="pv-chipek">${chip('data-gdrevsz', 'mind', 'Mind', gdrEvsz === 'mind')}${GDR_EVSZ.map(([k, n, ik, c]) => chip('data-gdrevsz', k, `${ik} ${n}${k === most ? ' <i>most</i>' : ''}`, gdrEvsz === k, c)).join('')}
                 ${regiDb ? chip('data-gdrregi', '1', `Rég nem hordott <span>${regiDb}</span>`, gdrRegi) : ''}</div>
+            ${tipusok.length > 1 ? `<div class="pv-chipek gdr-helyek"><span class="gdr-c">Típus</span>${chip('data-gdrtip', '', 'Mind', !gdrTip)}${tipusok.map(t => chip('data-gdrtip', t, `${esc(t)} <span>${sajat.filter(x => x.tip === t).length}</span>`, gdrTip === t)).join('')}</div>` : ''}
             ${helyek.length > 1 ? `<div class="pv-chipek gdr-helyek"><span class="gdr-c">Hely</span>${chip('data-gdrhely', '', 'Mind', !gdrHely)}${helyek.map(h => chip('data-gdrhely', h, '📍 ' + esc(h), gdrHely === h)).join('')}</div>` : ''}
         </section>` : ''}
         ${latszik.length ? `<div class="gdr-racs">${latszik.map(kartya).join('')}</div>`
@@ -2172,7 +2176,7 @@ async function gdrSzerk(id){
     const helyek = [...new Set(d.lista.map(y => (y.hely || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'hu'));
     const ov = document.createElement('div'); ov.className = 'modal-overlay';
     const rajz = () => {
-        const tipek = GDR_TIP[x.kat] || GDR_TIP.cipo;
+        const tipek = [...(GDR_TIP[x.kat] || GDR_TIP.cipo)]; if(x.tip && !tipek.includes(x.tip)) tipek.unshift(x.tip);
         ov.innerHTML = `<div class="modal pv-modal gdr-modal"><div class="modal-head"><h3>${regi ? esc(x.n || 'Darab') : (x.kat === 'ruha' ? 'Új ruha' : 'Új cipő')}</h3><button class="modal-x" data-gdrx aria-label="Bezárás">&times;</button></div>
             <div class="modal-body">
                 <div class="gdr-m-foto"><span class="gdr-foto nagy${ujKep || (x.kep && !kepTorles) ? ' van' : ''}">${ujKep ? `<img src="${ujKep.url}" alt="">` : x.kep && !kepTorles ? `<img data-gdrkep="${esc(x.kep)}" alt="">` : ''}<i>${GDR_IKON}</i></span>
@@ -2245,10 +2249,11 @@ document.addEventListener('click', e => {
     const t = s => e.target.closest(s);
     if(t('[data-gdruj]')){ gdrSzerk(null); return; }
     const sz = t('[data-gdrszerk]'); if(sz){ gdrSzerk(sz.dataset.gdrszerk); return; }
-    const k = t('[data-gdrkat]'); if(k){ gdrKat = k.dataset.gdrkat; gdrHely = ''; gdrKeres = ''; renderGardrob(); return; }
+    const k = t('[data-gdrkat]'); if(k){ gdrKat = k.dataset.gdrkat; gdrHely = ''; gdrTip = ''; gdrKeres = ''; renderGardrob(); return; }
     const ev = t('[data-gdrevsz]'); if(ev){ gdrEvsz = ev.dataset.gdrevsz; renderGardrob(); return; }
     const h = t('[data-gdrhely]'); if(h){ gdrHely = h.dataset.gdrhely; renderGardrob(); return; }
     if(t('[data-gdrregi]')){ gdrRegi = !gdrRegi; renderGardrob(); return; }
+    const tp = t('[data-gdrtip]'); if(tp){ gdrTip = tp.dataset.gdrtip; renderGardrob(); return; }
 });
 document.addEventListener('input', e => {
     if(!e.target.matches || !e.target.matches('#gdrBody [data-gdrkeres]')) return;
