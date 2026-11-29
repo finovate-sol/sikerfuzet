@@ -1,0 +1,1795 @@
+// Sikerfüzet – Sablonok, diaszerkesztő, prezentációk és vetítés
+// (Az app/app.js-ből kiszervezve. A fájlok sorrendje az index.html-ben számít: mind ugyanabban a globális térben futnak.)
+
+// ===================== SABLONOK (kimásolható szövegek, pl. Skool-posztok) =====================
+// Három fő rész: Skool (saját siker-poszt és komment mások posztjára – generált változatok),
+// E-mail és Telefon (saját, menthető sablonok {helyettesítő} mezőkkel). A Skool-mezők és a
+// kitöltött helyettesítők ebben a böngészőben maradnak (sf_sb_*); a mentett sablonok a
+// privat/{uid}_sablonok dokumentumban vannak, csak a gazdájuk látja.
+const SB_FO = [['skool', 'Skool', 'poszt és komment'], ['email', 'E-mail', 'mentett levelek'], ['telefon', 'Telefon', 'hívás-segédletek']];
+const SB_SKOOL = [['siker', 'Saját poszt', 'Siker 🏆'], ['komment', 'Komment', 'mások posztjára']];
+let sbFo = store.load('sf_sb_fo', 'skool'), sbSkool = store.load('sf_sb_skool', 'siker');
+// [cím, mit ismerhetett meg az ügyfél (tárgyesetben, névelővel), zárómondat]
+const SB_TERMEK = [
+    ['Nyugdíjbiztosítás', 'a nyugdíj célú megtakarítás lehetőségeit', ''],
+    ['Nyugdíjbiztosítás - EGYEDI ajánlat', 'a nyugdíj célú megtakarítás lehetőségeit', ''],
+    ['Vagyonfelépítés', 'a befektetés és megtakarítás lehetőségeit', ''],
+    ['Befektetés', 'a befektetési lehetőségeket', ''],
+    ['Gyermekmegtakarítás', 'a gyermekek jövőjét támogató megtakarítás lehetőségeit', ''],
+    ['Életbiztosítás', 'a család anyagi biztonságát védő életbiztosítás lehetőségeit', ''],
+    ['Egészségbiztosítás', 'az egészségbiztosítás nyújtotta biztonságot', ''],
+    ['Ingóság biztosítás', 'a minősített fogyasztóbarát ingóságbiztosítást', 'Előre a teljesebb körű védelemért!'],
+    ['Lakásbiztosítás', 'a minősített fogyasztóbarát otthonbiztosítást', 'Előre a teljesebb körű védelemért!'],
+    ['Utasbiztosítás', '', ''],
+    ['Gépjármű-biztosítás', 'a gépjármű-biztosítás lehetőségeit', ''],
+    ['Lakáscélú megtakarítás', 'a lakáscélú megtakarítás lehetőségeit', ''],
+    ['Hitel', 'a finanszírozási lehetőségeket', ''],
+];
+let sbAdat = Object.assign({ termek: 'Nyugdíjbiztosítás', cim: '', leiras: null, zaro: null, mikor: 'ma', nev: '', eh: '', emoji: true }, store.load('sf_sb_siker', {}));
+const sbMent = () => store.save('sf_sb_siker', sbAdat);
+const sbPreset = () => SB_TERMEK.find(x => x[0] === sbAdat.termek) || null;
+const sbCim = () => (sbAdat.termek === '__sajat' ? sbAdat.cim : sbAdat.termek).trim();
+const sbLeiras = () => (sbAdat.leiras != null ? sbAdat.leiras : (sbPreset() || [, ''])[1]).trim();
+const sbZaro = () => (sbAdat.zaro != null ? sbAdat.zaro : (sbPreset() || [, , ''])[2]).trim();
+const sbEh = () => { const v = String(sbAdat.eh || '').trim().replace('.', ','); return v ? v.replace(/,$/, '') : ''; };
+// A változatok: mindegyik függvény ugyanabból az adatból más megfogalmazást ad.
+// l = leírás (lehet üres), z = zárómondat, e = EH-sor, N/n = Ma/ma vagy Tegnap/tegnap.
+const SB_VALT = [
+    ['Klasszikus', ({ N, nev, l, z, e }) => `${N} egy újabb ügyfélkapcsolati folyamat zárult sikeresen${l ? `. ${nev} szakmai támogatásával az ügyfél megismerhette ${l}.` : ` ${nev} szakmai támogatásával.`}${z ? ' ' + z : ''}${e}`],
+    ['Lelkes', ({ n, nev, l, z, e, em }) => `Újabb sikeres ügyfélkapcsolat ${n}!${em ? ' 🎉' : ''} ${nev} szakmai támogatásával ${l ? `ügyfelünk megismerhette ${l}.` : 'egy újabb ügyfél kapott valódi segítséget.'}${z ? ' ' + z : ''}${e}`],
+    ['Hálás', ({ n, nev, l, z, e }) => `Hálás vagyok ${nev} szakmai támogatásáért: ${n} ${l ? `egy újabb ügyfél ismerhette meg ${l}.` : 'egy újabb ügyfélkapcsolati folyamat zárult sikeresen.'}${z ? ' ' + z : ''}${e}`],
+    ['Köszönet', ({ nev, l, z, e }) => `Sikeresen lezárult egy újabb ügyfélkapcsolati folyamat. Köszönet ${nev} szakmai támogatásáért${l ? ` – az ügyfél megismerhette ${l}.` : '!'}${z ? ' ' + z : ''}${e}`],
+    ['Lendületes', ({ N, nev, l, z, e, em }) => `Egy lépéssel közelebb a célhoz!${em ? ' 🚀' : ''} ${N} ${nev} szakmai támogatásával ${l ? `egy újabb ügyfél ismerhette meg ${l}.` : 'újabb ügyfélkapcsolati folyamat zárult sikeresen.'}${z ? ' ' + z : ''}${e}`],
+    ['Ügyfélközpontú', ({ N, nev, l, z, e }) => `${N} ismét egy ügyfél kapott segítséget a pénzügyei rendbetételéhez: ${nev} szakmai támogatásával ${l ? `megismerhette ${l}.` : 'sikeresen zárult az ügyfélkapcsolati folyamat.'}${z ? ' ' + z : ''}${e}`],
+    ['Rövid', ({ N, nev, cim, e, em }) => `${N} újabb siker${em ? ' 🏆' : ''} – ${nev} szakmai támogatásával.${cim ? ` Téma: ${cim}.` : ''}${e}`],
+    ['Csapat', ({ n, nev, l, z, e, em }) => `Csapatmunka a javából${em ? ' 💪' : ''}: ${n} ${nev} szakmai támogatásával újabb ügyfélkapcsolati folyamat zárult sikeresen${l ? `, az ügyfél megismerhette ${l}.` : '.'}${z ? ' ' + z : ''}${e}`],
+];
+function sbValtozatok(){
+    const nev = '@' + (sbAdat.nev.trim().replace(/^@/, '') || 'Név'), eh = sbEh();
+    const ctx = { N: sbAdat.mikor === 'tegnap' ? 'Tegnap' : 'Ma', n: sbAdat.mikor === 'tegnap' ? 'tegnap' : 'ma', nev, l: sbLeiras(), z: sbZaro(), cim: sbCim(),
+        e: eh ? ` Szakmai elismerés: ${eh} EH` : '', em: sbAdat.emoji };
+    return SB_VALT.map(([n, f]) => [n, f(ctx).replace(/\s+/g, ' ').trim()]);
+}
+async function sbMasol(szoveg){
+    try { await navigator.clipboard.writeText(szoveg); return true; }
+    catch(e){
+        const t = document.createElement('textarea'); t.value = szoveg; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select();
+        let ok = false; try { ok = document.execCommand('copy'); } catch(_){}
+        t.remove(); return ok;
+    }
+}
+function sbJelzes(gomb, ok){
+    const er = gomb.dataset.sbcimke || gomb.textContent; gomb.dataset.sbcimke = er;
+    gomb.textContent = ok ? 'Kimásolva ✓' : 'Nem sikerült'; gomb.classList.toggle('kesz', ok);
+    clearTimeout(gomb._t); gomb._t = setTimeout(() => { gomb.textContent = er; gomb.classList.remove('kesz'); }, 1600);
+}
+function sbSikerHtml(){
+    const valt = sbValtozatok(), cim = sbCim();
+    const termekek = [...SB_TERMEK.map(x => x[0]), '__sajat'];
+    return `<div class="sb-lay">
+        <section class="card sb-urlap">
+            <div class="sb-mezo"><span>Termék / a poszt címe</span>
+                <div class="sb-chipek">${termekek.map(t => `<button type="button" class="sb-chip${sbAdat.termek === t ? ' on' : ''}" data-sbtermek="${esc(t)}">${t === '__sajat' ? '+ Saját cím' : esc(t)}</button>`).join('')}</div>
+                ${sbAdat.termek === '__sajat' ? `<input type="text" class="sb-in" data-sbmezo="cim" value="${esc(sbAdat.cim)}" maxlength="80" placeholder="pl. Hitelkiváltás">` : ''}</div>
+            <div class="sb-mezo"><span>Mikor?</span>
+                <div class="sb-seg">${[['ma', 'Ma'], ['tegnap', 'Tegnap']].map(([k, n]) => `<button type="button" class="${sbAdat.mikor === k ? 'on' : ''}" data-sbmikor="${k}">${n}</button>`).join('')}</div></div>
+            <label class="sb-mezo"><span>Kinek a szakmai támogatásával? (@név)</span>
+                <input type="text" class="sb-in" data-sbmezo="nev" value="${esc(sbAdat.nev)}" maxlength="60" placeholder="pl. Kovács Anna"></label>
+            <label class="sb-mezo"><span>Szakmai elismerés (EH)</span>
+                <input type="text" class="sb-in sb-in-eh" data-sbmezo="eh" value="${esc(sbAdat.eh)}" inputmode="decimal" maxlength="10" placeholder="pl. 81,6"></label>
+            <label class="sb-mezo"><span>Mit ismerhetett meg az ügyfél? <i>(üresen hagyva kimarad)</i></span>
+                <input type="text" class="sb-in" data-sbmezo="leiras" value="${esc(sbLeiras())}" maxlength="160"></label>
+            <label class="sb-mezo"><span>Zárómondat <i>(nem kötelező)</i></span>
+                <input type="text" class="sb-in" data-sbmezo="zaro" value="${esc(sbZaro())}" maxlength="120" placeholder="pl. Előre a teljesebb körű védelemért!"></label>
+            <label class="sb-kapcs"><input type="checkbox" data-sbemoji${sbAdat.emoji ? ' checked' : ''}> Emojik a szövegben</label>
+        </section>
+        <div class="sb-jobb">
+            <section class="card sb-cim-k"><span class="c">Cím</span><b>${esc(cim || '—')}</b>
+                <button type="button" class="sb-masol" data-sbmasolcim${cim ? '' : ' disabled'}>Cím másolása</button></section>
+            <div class="sb-valt">${valt.map(([n, t], i) => `<section class="card sb-v">
+                <div class="sb-v-fej"><span>${i + 1}. ${esc(n)}</span><button type="button" class="sb-masol" data-sbmasol="${i}">Másolás</button></div>
+                <p>${esc(t).replace(/(@[^\s.,!–:]+(?: [A-ZÁÉÍÓÖŐÚÜŰ][^\s.,!–:]*)?)/g, '<b class="sb-em">$1</b>')}</p></section>`).join('')}</div>
+            <p class="sb-tipp">Tipp: a Skoolban a <b>@név</b> beillesztés után csak szöveg – ha jelölésként szeretnéd, töröld ki és írd be újra a @ jellel, majd válaszd ki a listából.</p>
+        </div></div>`;
+}
+// ---- Skool: komment mások siker-posztjára ----
+// Valódi kommentek a Skoolból (a csapattagok által írtak, böngésző-bővítménnyel kigyűjtve).
+// [NÉV] helyére a megadott név kerül; név nélkül a [NÉV] kimarad. A bővítmény is ebből választ majd.
+const SF_KOMMENT_SABLONOK = [
+    "Gratulálok [NÉV]! :)",
+    "Grat [NÉV]! 🔥",
+    "Szép munka [NÉV]! 💪🔥",
+    "Bravo [NÉV] 🤝🏻😉",
+    "Csak így tovább [NÉV]! ;)",
+    "Nyomod [NÉV]!! 🚀",
+    "Gratula [NÉV], ügyes vagy! 🔥",
+    "Hajrá [NÉV]! :)",
+    "Az igen [NÉV], gratulálok! 🎉🏆",
+    "Wow, gratulálok [NÉV]! Szép teljesítmény 💯",
+    "Gratulálok [NÉV], megérdemled! :)",
+    "Szép volt [NÉV]! Nincs megállás 🚀💪",
+    "Gratulálok, csak így tovább! :)",
+    "Szép munka! 💪",
+    "Ez igen! 🔥🔥",
+    "Wow! Őszintén gratulálok! :)",
+    "Csak így tovább, sok kicsi sokra megy! ;)",
+    "Grat, grat!! 😉",
+    "Ez a beszéd, csak így tovább! 💪",
+    "Minden számít! Gratulálok 🔥",
+];
+window.SF_KOMMENT_SABLONOK = SF_KOMMENT_SABLONOK;
+let sbKom = Object.assign({ nev: '' }, store.load('sf_sb_kom', {}));
+const sbKomMent = () => store.save('sf_sb_kom', sbKom);
+// a sablon a megadott névvel (név nélkül a [NÉV] és az előtte álló szóköz kimarad)
+const sbKomKesz = (t, nev) => { nev = String(nev || '').trim();
+    return nev ? t.replace(/\[NÉV\]/g, nev) : t.replace(/\s*\[NÉV\]/g, '').replace(/\s{2,}/g, ' ').trim(); };
+const sbKomElo = (t, nev) => String(nev || '').trim()
+    ? esc(t).replace(/\[NÉV\]/g, `<b class="sb-em">${esc(nev.trim())}</b>`)
+    : esc(t).replace(/\[NÉV\]/g, '<mark class="sb-ph">[NÉV]</mark>');
+function sbKommentHtml(){
+    const nevvel = SF_KOMMENT_SABLONOK.map((t, i) => [t, i]).filter(([t]) => t.includes('[NÉV]'));
+    const nelkul = SF_KOMMENT_SABLONOK.map((t, i) => [t, i]).filter(([t]) => !t.includes('[NÉV]'));
+    const kartya = ([t, i]) => `<section class="card sb-v sb-kom"><p>${sbKomElo(t, sbKom.nev)}</p><button type="button" class="sb-masol" data-sbkommasol="${i}">Másolás</button></section>`;
+    return `<div class="sb-lay">
+        <section class="card sb-urlap">
+            <label class="sb-mezo"><span>Kinek a posztjára? (név)</span>
+                <input type="text" class="sb-in" data-sbkom="nev" value="${esc(sbKom.nev)}" maxlength="60" placeholder="pl. Marci"></label>
+            <p class="sb-tipp" style="margin:0">A <b>[NÉV]</b> helyére ez kerül. Üresen hagyva a név kimarad a szövegből.</p>
+            <button type="button" class="sb-masol sb-veletlen" data-sbkomveletlen>${sfIkon('kocka')} Véletlen komment másolása</button>
+            <p class="sb-tipp" style="margin:0">${SF_KOMMENT_SABLONOK.length} valódi komment a Skoolból – ezek közül választ majd a böngésző-bővítmény is.</p>
+        </section>
+        <div class="sb-jobb">
+            <div class="sb-kom-cim">Névvel · ${nevvel.length}</div>
+            <div class="sb-valt sb-kom-racs">${nevvel.map(kartya).join('')}</div>
+            <div class="sb-kom-cim">Név nélkül · ${nelkul.length}</div>
+            <div class="sb-valt sb-kom-racs">${nelkul.map(kartya).join('')}</div>
+        </div></div>`;
+}
+// ---- E-mail és Telefon: mentett sablonok {helyettesítő} mezőkkel ----
+const SB_ALAP = [
+    { id: 'e1', tip: 'email', n: 'Időpont visszaigazolása', targy: 'Találkozónk: {időpont}', sz: 'Kedves {név}!\n\nKöszönöm, hogy időt szán a találkozóra. Ezúton visszaigazolom az egyeztetett időpontot:\n\n📅 {időpont}\n📍 {helyszín}\n\nA beszélgetés nagyjából egy órát vesz igénybe. Ha bármi közbejönne, kérem, jelezzen, és keresünk új időpontot.\n\nÜdvözlettel:\n{saját név}' },
+    { id: 'e2', tip: 'email', n: 'Köszönő levél találkozó után', targy: 'Köszönöm a mai beszélgetést', sz: 'Kedves {név}!\n\nKöszönöm a mai találkozót és a bizalmát. Röviden összefoglalom, amiről beszéltünk:\n\n– {1. pont}\n– {2. pont}\n\nA következő lépés: {következő lépés}. Ha közben bármilyen kérdése merülne fel, keressen bátran.\n\nÜdvözlettel:\n{saját név}' },
+    { id: 'e3', tip: 'email', n: 'Ajánlás megköszönése', targy: 'Köszönöm az ajánlást', sz: 'Kedves {név}!\n\nSzeretném megköszönni, hogy ajánlott engem {ajánlott neve} figyelmébe. Sokat jelent számomra ez a bizalom, és mindent megteszek, hogy ő is elégedett legyen.\n\nÜdvözlettel:\n{saját név}' },
+    { id: 't1', tip: 'telefon', n: 'Időpont-egyeztetés ajánlás alapján', sz: 'Jó napot kívánok! {saját név} vagyok. Jól hívom {név} telefonszámát?\n– {ajánló neve} ajánlotta, hogy keressem meg Önt. Most alkalmas két percet beszélni?\n\nHA IGEN:\n– Pénzügyi tanácsadóként abban segítek, hogy átláthatóbb legyen a megtakarítás, a nyugdíj és a biztosítások kérdése.\n– Egy kötetlen, nagyjából egyórás beszélgetést javasolnék. {1. időpont} vagy inkább {2. időpont} lenne jobb Önnek?\n\nHA MOST NEM ALKALMAS:\n– Semmi gond! Mikor hívhatom vissza?\n\nZÁRÁS:\n– Köszönöm, akkor {időpont} találkozunk. Küldök egy visszaigazoló e-mailt is.' },
+    { id: 't2', tip: 'telefon', n: 'Utánkövetés ajánlat után', sz: 'Jó napot kívánok! {saját név} vagyok, a múlt heti találkozónk kapcsán keresem.\n– Volt ideje átnézni az ajánlatot, amit küldtem?\n\nHA IGEN:\n– Milyen kérdések merültek fel?\n– Ha minden világos, mikor tudnánk véglegesíteni? {1. időpont} vagy {2. időpont}?\n\nHA MÉG NEM:\n– Semmi gond. Mikor tudná átnézni? Akkor visszahívom, és együtt végigmegyünk rajta.\n\nZÁRÁS:\n– Köszönöm az idejét, további szép napot!' },
+    { id: 't3', tip: 'telefon', n: 'Gyakori ellenvetések', sz: '„NINCS RÁ IDŐM.”\n– Megértem, épp ezért javaslom, hogy egy rövid, félórás beszélgetéssel kezdjük. Reggel vagy inkább munka után lenne jobb?\n\n„MÁR VAN TANÁCSADÓM / BIZTOSÍTÁSOM.”\n– Nagyszerű, annál könnyebb lesz összevetni. Egy második vélemény sosem árt – ha minden rendben, azt is jó tudni.\n\n„NINCS RÁ PÉNZEM.”\n– Pont ezért érdemes átnézni: sokszor a meglévő kiadások átrendezésével is lehet spórolni.\n\n„MÉG GONDOLKODOM RAJTA.”\n– Persze, ez fontos döntés. Mi az, amin még gondolkodik? Segítek tisztázni.' },
+];
+let sbValaszt = store.load('sf_sb_valaszt', {}), sbKitolt = store.load('sf_sb_kitolt', {});
+// Közös sablonok: az admin e-mail sablonjai és hívás-segédletei mindenkinél megjelennek (config/sablonok_kozos);
+// a többiek csak olvassák, a „Másolat” gombbal vehetik át a sajátjaik közé.
+let sbKozos = store.load('sf_sb_kozos', []) || [], sbKozosVolt = 0, sbKozosKuldott = '';
+async function sbKozosFrissit(d){
+    if(typeof window.sfGetConfigDoc !== 'function') return;
+    if(window.sfIsAdmin){
+        if(prvNemFriss('sablonok') || typeof window.sfSaveConfigDoc !== 'function') return;
+        const lista = d.lista.map(x => ({ id: x.id, tip: x.tip, n: x.n || '', sz: x.sz || '', ...(x.targy != null ? { targy: x.targy } : {}) }));
+        const j = JSON.stringify(lista); if(j === sbKozosKuldott) return;
+        sbKozosKuldott = j;
+        window.sfSaveConfigDoc('sablonok_kozos', { lista, nev: (window.sfCurrentUser && window.sfCurrentUser.name) || '', frissitve: Date.now() }).catch(e => { sbKozosKuldott = ''; console.warn('Közös sablonok mentése sikertelen:', e); });
+        return;
+    }
+    if(Date.now() - sbKozosVolt < 60000) return;
+    sbKozosVolt = Date.now();
+    try { const v = await window.sfGetConfigDoc('sablonok_kozos');
+        sbKozos = ((v && v.lista) || []).map(x => ({ ...x, id: 'k:' + x.id, kozos: 1, gazda: (v && v.nev) || '' }));
+        store.save('sf_sb_kozos', sbKozos);
+    } catch(e){ console.warn('Közös sablonok betöltése sikertelen:', e); }
+}
+async function sbSablonok(){
+    const d = await prvBetolt('sablonok');
+    if(!Array.isArray(d.lista)) d.lista = [];
+    // első használatkor induló példák (átírhatók, törölhetők) – csak ha a szerver állapota már ismert
+    if(!d.alap && !prvNemFriss('sablonok')){ d.lista = [...SB_ALAP.map(x => ({ ...x })), ...d.lista]; d.alap = 1; prvMent('sablonok'); }
+    await sbKozosFrissit(d);
+    return d;
+}
+// a közös sablonok közül azok, amelyek nem egyeznek egy sajáttal (pl. a mindenkinél meglévő induló példák)
+const sbKozosLista = (d, tip) => window.sfIsAdmin ? [] : sbKozos.filter(x => x.tip === tip && !d.lista.some(y => y.tip === x.tip && (y.n || '') === (x.n || '') && (y.sz || '') === (x.sz || '') && (y.targy || '') === (x.targy || '')));
+const sbHelyek = t => [...new Set(String(t || '').match(/\{[^{}\n]{1,30}\}/g) || [])].map(x => x.slice(1, -1));
+const sbKitoltott = t => String(t || '').replace(/\{([^{}\n]{1,30})\}/g, (m, k) => (sbKitolt[k] || '').trim() || m);
+const sbElonezet = t => esc(String(t || '')).replace(/\{([^{}\n]{1,30})\}/g, (m, k) => (sbKitolt[k] || '').trim() ? `<b class="sb-ph-ki">${esc(sbKitolt[k].trim())}</b>` : `<mark class="sb-ph">{${k}}</mark>`);
+// telefonos segédlet: a CSUPA NAGYBETŰS sor (pl. „HA IGEN:”) fejléc, a „–” kezdetű sor mondandó
+const sbForgatokonyv = t => String(t || '').split('\n').map(sor => {
+    const h = sbElonezet(sor);
+    if(!sor.trim()) return '<div class="sb-fk-ures"></div>';
+    if(/^[^a-záéíóöőúüű]*[A-ZÁÉÍÓÖŐÚÜŰ]{3}[^a-záéíóöőúüű]*$/.test(sor.replace(/\{[^}]*\}/g, ''))) return `<div class="sb-fk-cim">${h}</div>`;
+    if(/^\s*[–-]\s/.test(sor)) return `<div class="sb-fk-mond">${h.replace(/^\s*[–-]\s/, '')}</div>`;
+    return `<div class="sb-fk-sor">${h}</div>`;
+}).join('');
+function sbMentettHtml(d, tip){
+    const sajat = d.lista.filter(x => x.tip === tip), koz = sbKozosLista(d, tip), l = [...sajat, ...koz];
+    const akt = l.find(x => x.id === sbValaszt[tip]) || l[0];
+    const email = tip === 'email';
+    const elem = x => `<button type="button" class="sb-ml-e${akt && x.id === akt.id ? ' on' : ''}" data-sbvalaszt="${esc(x.id)}">
+            <b>${esc(x.n || 'Névtelen')}</b><em>${esc((email ? x.targy : '') || String(x.sz || '').split('\n').find(s => s.trim()) || '')}</em></button>`;
+    const lista = `<section class="card sb-ml">
+        <div class="sb-ml-fej"><b>${email ? 'E-mail sablonok' : 'Hívás-segédletek'}</b><button type="button" class="sb-masol" data-sbuj="${tip}">+ Új</button></div>
+        ${koz.length && sajat.length ? '<div class="sb-ml-cs">Sajátjaim</div>' : ''}
+        ${sajat.length ? sajat.map(elem).join('')
+            : `<p class="sb-tipp" style="padding:4px 4px 8px">Még nincs saját ${email ? 'e-mail sablonod' : 'segédleted'}. Az <b>+ Új</b> gombbal vehetsz fel egyet.</p>`}
+        ${koz.length ? `<div class="sb-ml-cs kozos">Közös${koz[0].gazda ? ' · ' + esc(koz[0].gazda) : ''}</div>${koz.map(elem).join('')}` : ''}
+        ${window.sfIsAdmin ? '<p class="sb-ml-megj">A sablonjaid a csapat többi tagjánál is megjelennek (közösként).</p>' : ''}
+    </section>`;
+    if(!akt) return `<div class="sb-m-lay">${lista}<div></div></div>`;
+    const helyek = sbHelyek((email ? akt.targy + '\n' : '') + akt.sz);
+    const reszlet = `<div class="sb-jobb">
+        <section class="card sb-m-fej"><button type="button" class="sb-vissza" data-sbvissza aria-label="Vissza a listához">‹ Vissza</button><div><b>${esc(akt.n || 'Névtelen')}</b><em>${email ? 'E-mail' : 'Telefonos segédlet'}</em></div>
+            <span class="sb-m-gombok">${akt.kozos ? `<span class="sb-kozos-c" title="Közös sablon – csak a másolatát szerkesztheted">Közös${akt.gazda ? ' · ' + esc(akt.gazda) : ''}</span><button type="button" class="sb-g2" data-sbmasolat="${esc(akt.id)}">Másolat a sajátjaim közé</button></span>` : `<button type="button" class="sb-g2" data-sbszerk="${esc(akt.id)}">Szerkesztés</button><button type="button" class="sb-g2" data-sbmasolat="${esc(akt.id)}">Másolat</button><button type="button" class="sb-g2 piros" data-sbtorol="${esc(akt.id)}">Törlés</button></span>`}</section>
+        ${helyek.length ? `<section class="card sb-ph-k"><span class="c">Kitöltendő mezők</span><div class="sb-ph-racs">${helyek.map(k => `<label><span>${esc(k)}</span><input type="text" class="sb-in" data-sbph="${esc(k)}" value="${esc(sbKitolt[k] || '')}" maxlength="120"></label>`).join('')}</div>
+            <button type="button" class="ez-link sb-ph-tor" data-sbphtor>Mezők ürítése</button></section>` : ''}
+        <section class="card sb-v sb-elo" data-sbelo>${sbElonezetBlokk(akt)}</section>
+    </div>`;
+    return `<div class="sb-m-lay ${sbMobReszlet ? 'mob-reszlet' : 'mob-lista'}">${lista}${reszlet}</div>`;
+}
+function sbElonezetBlokk(akt){
+    const email = akt.tip === 'email';
+    return `${email ? `<div class="sb-targy"><span>Tárgy</span><b>${sbElonezet(akt.targy || '')}</b><button type="button" class="sb-masol" data-sbmtargy="${esc(akt.id)}">Tárgy másolása</button></div>` : ''}
+        <div class="${email ? 'sb-level' : 'sb-fk'}">${email ? sbElonezet(akt.sz) : sbForgatokonyv(akt.sz)}</div>
+        <div class="sb-elo-gombok"><button type="button" class="sb-masol" data-sbmszoveg="${esc(akt.id)}">Szöveg másolása</button>
+            ${email ? `<a class="sb-g2" href="mailto:?subject=${encodeURIComponent(sbKitoltott(akt.targy || ''))}&body=${encodeURIComponent(sbKitoltott(akt.sz))}">Megnyitás levelezőben ↗</a>` : ''}</div>`;
+}
+function sbSzerkModal(d, x){
+    const uj = !x.id, email = x.tip === 'email';
+    const ov = document.createElement('div'); ov.className = 'modal-overlay';
+    ov.innerHTML = `<div class="modal sb-modal"><div class="modal-head">${uj ? 'Új' : 'Sablon szerkesztése:'} ${email ? 'e-mail sablon' : 'hívás-segédlet'}</div>
+        <div class="modal-body">
+            <label class="sb-mezo"><span>Megnevezés</span><input type="text" class="sb-in" data-f="n" value="${esc(x.n || '')}" maxlength="80" placeholder="${email ? 'pl. Időpont visszaigazolása' : 'pl. Hideg hívás'}"></label>
+            ${email ? `<label class="sb-mezo"><span>Tárgy</span><input type="text" class="sb-in" data-f="targy" value="${esc(x.targy || '')}" maxlength="160"></label>` : ''}
+            <label class="sb-mezo"><span>${email ? 'Levél szövege' : 'Segédlet szövege'}</span><textarea class="sb-in sb-ta" data-f="sz" rows="13" maxlength="6000">${esc(x.sz || '')}</textarea></label>
+            <p class="sb-tipp">Kapcsos zárójelbe írt szó – pl. <b>{név}</b>, <b>{időpont}</b> – kitölthető mező lesz.${email ? '' : ' A CSUPA NAGYBETŰS sor (pl. HA IGEN:) fejlécként, a „–” jellel kezdődő sor mondandóként jelenik meg.'}</p>
+            <div class="sb-hiba" data-sbhiba></div>
+        </div>
+        <div class="modal-foot"><button type="button" class="btn" data-sbmx>Mégse</button><button type="button" class="btn primary" data-sbment>Mentés</button></div></div>`;
+    document.body.appendChild(ov);
+    ov.querySelector('[data-f="n"]').focus();
+    ov.addEventListener('click', e => {
+        if(e.target === ov || e.target.closest('[data-sbmx]')) return ov.remove();
+        if(!e.target.closest('[data-sbment]')) return;
+        const v = k => (ov.querySelector(`[data-f="${k}"]`) || {}).value || '';
+        if(!v('n').trim() || !v('sz').trim()){ ov.querySelector('[data-sbhiba]').textContent = 'A megnevezés és a szöveg kötelező.'; return; }
+        const y = { id: x.id || 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), tip: x.tip, n: v('n').trim(), sz: v('sz').replace(/\s+$/, ''), ...(email ? { targy: v('targy').trim() } : {}) };
+        d.lista = uj ? [...d.lista, y] : d.lista.map(z => z.id === y.id ? y : z);
+        sbValaszt[x.tip] = y.id; store.save('sf_sb_valaszt', sbValaszt);
+        prvMent('sablonok'); ov.remove(); renderSablonok();
+    });
+}
+// telefonon: előbb csak a lista, egy sablonra koppintva csak a sablon (Vissza gombbal)
+let sbMobReszlet = false;
+async function renderSablonok(){
+    const host = document.getElementById('sablonokBody'); if(!host) return;
+    if(!sbAdat.nev && window.sfCurrentUser && window.sfCurrentUser.displayName) sbAdat.nev = window.sfCurrentUser.displayName;
+    if(sbKitolt['saját név'] == null && window.sfCurrentUser && window.sfCurrentUser.displayName) sbKitolt['saját név'] = window.sfCurrentUser.displayName;
+    const ae = document.activeElement, fokusz = ae && ae.dataset ? (ae.dataset.sbmezo ? ['sbmezo', ae.dataset.sbmezo] : ae.dataset.sbkom ? ['sbkom', ae.dataset.sbkom] : null) : null;
+    const poz = fokusz ? ae.selectionStart : 0;
+    if(!SB_FO.some(x => x[0] === sbFo)) sbFo = 'skool';
+    let tartalom;
+    if(sbFo === 'skool'){
+        tartalom = `<div class="sb-alful" role="tablist">${SB_SKOOL.map(([k, n, al]) => `<button type="button" role="tab" class="${sbSkool === k ? 'on' : ''}" data-sbskool="${k}" aria-selected="${sbSkool === k}">${esc(n)}<em>${esc(al)}</em></button>`).join('')}</div>
+            ${sbSkool === 'komment' ? sbKommentHtml() : sbSikerHtml()}`;
+    } else {
+        if(!host.querySelector('[data-sbmentett]')) host.innerHTML = sfVaz();
+        const d = await sbSablonok();
+        if(!prvLap('sablonok')) return;
+        tartalom = `<div data-sbmentett>${sbMentettHtml(d, sbFo)}</div>`;
+    }
+    host.innerHTML = `<div class="sb-fej"><div><h2>Sablonok</h2><p>Kimásolható szövegek – Skool-posztok, e-mailek, hívás-segédletek.</p></div>
+        <div class="sb-ful" role="tablist">${SB_FO.map(([k, n, al]) => `<button type="button" role="tab" class="${sbFo === k ? 'on' : ''}" data-sbfo="${k}" aria-selected="${sbFo === k}">${esc(n)}<em>${esc(al)}</em></button>`).join('')}</div></div>
+        ${tartalom}`;
+    if(fokusz){ const el = host.querySelector(`[data-${fokusz[0]}="${fokusz[1]}"]`); if(el){ el.focus(); try { el.setSelectionRange(poz, poz); } catch(e){} } }
+}
+window.sfShowSablonok = function(){ renderSablonok(); };
+// ===== PREZENTÁCIÓK =====
+// Beépített sablonok (nem törölhetők, másolattal testre szabhatók) + saját
+// prezentációk a privát tárolóban (privat/{uid}_prezik). Vetítés teljes képernyőn,
+// nyilakkal / koppintással léptetve; a {mező} helyek induláskor kitölthetők.
+// Dia-típusok: cim (cím + alcím), lista (cím + pontok, opcionális kép), lepesek
+// (cím + egymás utáni lépések), szam (nagy szám/szöveg + magyarázat), idezet.
+const PZI_TIPUSOK = [['cim', 'Címdia'], ['lista', 'Felsorolás'], ['lepesek', 'Lépések'], ['szam', 'Kiemelt szám'], ['idezet', 'Idézet / üzenet']];
+// Egyetlen téma: minden prezentáció világos (a régi p.tema érték megmarad az adatban, de nem számít).
+const PZI_TEMA = 'vilagos';
+// Feltöltött (PDF / kép) diák: oldalanként egy JPEG a Firestore-ban, ugyanott, ahol a
+// jegyzetek képei vannak (note_images, a gazdájáé) – a prezentáció csak az azonosítót tárolja.
+const pziKepCache = new Map();
+async function pziKepUrl(id){
+    if(!id) return '';
+    if(pziKepCache.has(id)) return pziKepCache.get(id);
+    let u = '';
+    try { const d = window.sfNlKep ? await window.sfNlKep.get(id) : null; if(d && d.data) u = `data:${d.mime || 'image/jpeg'};base64,${d.data}`; } catch(e){}
+    if(!u) try { const d = typeof window.sfGetConfigDoc === 'function' ? await window.sfGetConfigDoc('pzikep_' + id) : null; if(d && d.data){ u = `data:${d.mime || 'image/jpeg'};base64,${d.data}`; pziKozosKepek.add(id); } } catch(e){}
+    if(u) pziKepCache.set(id, u);
+    return u;
+}
+function pziKepekBetolt(root){
+    (root || document).querySelectorAll('img[data-pzikep]:not([src])').forEach(async el => {
+        const u = await pziKepUrl(el.dataset.pzikep);
+        if(u) el.src = u; else el.replaceWith(Object.assign(document.createElement('div'), { className: 'pzi-kep-hiany', textContent: 'A dia képe nem tölthető be' }));
+    });
+}
+// A már nem használt képek törlése (egy képre több prezentáció is hivatkozhat a másolatok miatt).
+function pziKepTakarit(ids, d){
+    const hKepek = x => [...String(x.h || '').matchAll(/data-pzikep="([^"]+)"/g)].map(m => m[1]);
+    const hasznalt = new Set([...d.lista, ...Object.values(d.sablonok || {})].flatMap(p => p.diak.flatMap(x => [x.kepId, ...hKepek(x)])).filter(Boolean));
+    ids.filter(id => id && !hasznalt.has(id)).forEach(id => { pziKepCache.delete(id); if(window.sfNlKep) window.sfNlKep.del(id); });
+}
+async function pziMentKep(c, nev){
+    let q = .82, url;
+    for(;;){
+        url = c.toDataURL('image/jpeg', q);
+        if(url.length < 900000) break;
+        if(q > .5){ q -= .12; continue; }
+        const k = document.createElement('canvas'); k.width = Math.round(c.width * .75); k.height = Math.round(c.height * .75);
+        k.getContext('2d').drawImage(c, 0, 0, k.width, k.height); c = k; q = .75;
+    }
+    const id = await window.sfNlKep.add({ mime: 'image/jpeg', data: url.split(',')[1], nev });
+    if(!id) throw new Error('A kép mentése nem sikerült.');
+    pziKepCache.set(id, url);
+    return { t: 'kep', kepId: id, c: '', s: '', j: '' };
+}
+async function pziFeltolt(files){
+    files = [...(files || [])]; if(!files.length) return;
+    if(!window.sfIsAdmin){ alert('Prezentációt csak az admin tölthet fel.'); return; }
+    if(files.some(f => /\.(pptx?|key|odp)$/i.test(f.name))){
+        alert('A PowerPoint / Keynote fájlt előbb mentsd el PDF-ként, és azt töltsd fel:\n\n• PowerPoint: Fájl → Mentés másként → PDF\n• Keynote: Fájl → Exportálás → PDF\n• Google Diák: Fájl → Letöltés → PDF-dokumentum');
+        return;
+    }
+    const pdf = files.find(f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
+    const kepek = files.filter(f => /^image\//.test(f.type)).sort((a, b) => a.name.localeCompare(b.name, 'hu', { numeric: true }));
+    if(!pdf && !kepek.length){ alert('PDF-et vagy képeket (JPG, PNG) tölthetsz fel.'); return; }
+    if(!window.sfNlKep){ alert('A feltöltéshez be kell jelentkezni.'); return; }
+    const nev = (pdf ? pdf.name : kepek[0].name).replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'Feltöltött prezentáció';
+    const ov = document.createElement('div'); ov.className = 'modal-overlay';
+    ov.innerHTML = `<div class="modal sb-modal"><div class="modal-head">Feltöltés: ${esc(nev)}</div><div class="modal-body"><p class="pzi-fel-all">Előkészítés…</p><i class="pzi-fel-hal"><i></i></i></div></div>`;
+    document.body.appendChild(ov);
+    const all = (t, x) => { ov.querySelector('.pzi-fel-all').textContent = t; ov.querySelector('.pzi-fel-hal i').style.width = (x * 100) + '%'; };
+    const diak = [];
+    try {
+        if(pdf){
+            const pdfjs = await regPdfJs();
+            const doc = await pdfjs.getDocument({ data: new Uint8Array(await pdf.arrayBuffer()) }).promise;
+            const n = Math.min(doc.numPages, 80);
+            for(let i = 1; i <= n; i++){
+                all(`${i}. / ${n} oldal feldolgozása…`, (i - 1) / n);
+                const page = await doc.getPage(i);
+                const v0 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: 1600 / Math.max(v0.width, v0.height * 16 / 9) });
+                const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+                const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+                await page.render({ canvasContext: ctx, viewport: vp }).promise;
+                diak.push(await pziMentKep(c, `${nev} – ${i}. dia`));
+            }
+        } else {
+            for(let i = 0; i < kepek.length; i++){
+                all(`${i + 1}. / ${kepek.length} kép feldolgozása…`, i / kepek.length);
+                const url = URL.createObjectURL(kepek[i]);
+                const img = await new Promise((ok, hiba) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => hiba(new Error('Nem olvasható kép: ' + kepek[i].name)); im.src = url; });
+                const sk = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight * 16 / 9));
+                const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * sk); c.height = Math.round(img.naturalHeight * sk);
+                c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+                diak.push(await pziMentKep(c, `${nev} – ${i + 1}. dia`));
+            }
+        }
+    } catch(e){
+        ov.remove();
+        if(diak.length) pziKepTakarit(diak.map(x => x.kepId), await pziAdat());
+        alert('A feltöltés nem sikerült: ' + (e && e.message || e));
+        return;
+    }
+    ov.remove();
+    const d = await pziAdat();
+    // a feltöltött anyag rögtön közös: mindenki ugyanazt használja (a képei a kiadáskor a közös tárba másolódnak)
+    const p = { id: 'tpl-u' + pziId(), n: nev, tema: PZI_TEMA, feltoltott: 1, diak };
+    d.sablonok = d.sablonok || {}; d.sablonok[p.id] = p; prvMent('prezik');
+    pziSzerk = null; renderPrezik();
+}
+// ---- „Gondtalan nyugdíjas élet” – a Keynote-prezentáció újraépítve (1280×720) ----
+// Animáció: data-a = belépés módja (fel, bal, jobb, zoom, nyit), --d = késleltetés.
+// A .fr elemek kattintásra (→ / szóköz) jelennek meg, sorban. A data-szam elem
+// megjelenéskor felpörgeti a benne lévő számot.
+const NYD_K = 'prezi/nyugdij/';
+const nydPoz = (l, t, w, h) => `left:${l}px;top:${t}px;${w ? `width:${w}px;` : ''}${h ? `height:${h}px;` : ''}`;
+const nydLogo = `<img class="ab nyd-logo" src="${NYD_K}ovb.png" alt="OVB">`;
+const nydFej = (kick, cim) => (kick ? `<div class="ab nyd-kick" data-a="fel">${kick}</div>` : '') + `<div class="ab nyd-cim${kick ? '' : ' fent'}" data-a="fel" style="--d:.08s">${cim}</div>`;
+const nydForras = t => `<div class="ab nyd-forras" data-a="fel" style="--d:.6s">${t}</div>`;
+const NYD_ICON = {
+    haz: '<svg viewBox="0 0 24 24" fill="none" stroke="#4a6280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h5v-6h4v6h5V9.5"/></svg>',
+    pajzs: '<svg viewBox="0 0 24 24" fill="none" stroke="#66cccc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>',
+    ora: '<svg viewBox="0 0 24 24" fill="none" stroke="#ff99cc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'
+};
+const NYD_DIAK = [
+    // 1. Címdia
+    { t: 'html', j: 'Nyitás az oktatási anyag szerint: „Kedves …! Említette az elemzés során, hogy Önnek fontos a nyugdíj témaköre. Biztosan hallott már a nyugdíjproblémáról? Rengeteget lehet olvasni erről a médiában, hallani a rádióban és látni a tévében.”',
+      h: `<div class="nyd sotet">
+        <div class="ab nyd-foto" data-a="jobb" style="${nydPoz(660, 0, 620, 720)}"><img src="${NYD_K}par.jpg" alt=""></div>
+        <div class="ab nyd-c1" data-a="fel" style="${nydPoz(48, 200, 580)}--d:.25s">Gondtalan nyugdíjas élet</div>
+        <div class="ab nyd-c1-al" data-a="fel" style="${nydPoz(48, 352, 580)}--d:.45s">a megfelelő nyugdíj-előtakarékossággal</div>
+        <div class="ab nyd-c1-nev" data-a="fel" style="${nydPoz(48, 420, 580)}--d:.6s">{előadó|Szécsi Márk · Fiókvezető}</div>
+        <img class="ab" src="${NYD_K}ovb.png" alt="OVB" data-a="fel" style="${nydPoz(37, 580, 65)}--d:.75s">
+      </div>` },
+    // 2.
+    { t: 'html', j: '„Biztosan hallott már a nyugdíjproblémáról? Rengeteget lehet olvasni erről a médiában, hallani a rádióban és látni a tévében.” Kérdezze meg, ő mit hallott róla.',
+      h: `<div class="nyd">${nydFej('', 'Közeleg a nyugdíjkatasztrófa')}
+        <div class="ab nyd-kep" data-a="zoom" style="${nydPoz(235, 104, 809, 507)}--d:.2s"><img src="${NYD_K}ujsagcikkek.jpg" alt=""></div>${nydLogo}</div>` },
+    // 3.
+    { t: 'html', j: '„Ennek az oka, hogy Magyarországon egy felosztó-kirovó nyugdíjrendszer működik. Ez azt jelenti, hogy jelenleg két adófizető tart el egy nyugdíjast; a múltban 3 ember tartott el egy nyugdíjast, és a demográfiai adatok alapján 2030-ra érjük el, hogy 1 ember fog eltartani 1 nyugdíjast. Mit gondol, le lehet vonni egy ember fizetéséből annyit, hogy egy másik ember megéljen belőle?” Várja meg a választ.',
+      h: `<div class="nyd">${nydFej('', 'Felosztó-kirovó rendszer')}
+        <div class="ab nyd-kep" data-a="bal" style="${nydPoz(48, 111, 707, 413)}--d:.2s"><img src="${NYD_K}felosztas.png" alt=""></div>
+        <div class="ab nyd-szov" data-a="fel" style="${nydPoz(792, 200, 453)}--d:.55s">Ma két adófizető tart el egy nyugdíjast. Régen hárman voltak, a demográfiai adatok szerint hamarosan egy az egyhez lesz az arány.</div>
+        <div class="ab nyd-szov nyd-kerdes fr" data-a="fel" style="${nydPoz(792, 318, 453)}">Le lehet vonni egy ember fizetéséből annyit, hogy egy másik ember megéljen belőle?</div>${nydLogo}</div>` },
+    // 4.
+    { t: 'html', j: 'Sokan meglepődnek: azt hiszik, a befizetett járulék „gyűlik” nekik. Tisztázza egyszerűen: a nyugdíj összege nem az ügyfélen múlik.',
+      h: `<div class="nyd sotet">${nydFej('Hogyan működik?', 'Az Ön befizetése nem az Ön számlájára megy')}
+        <div class="ab nyd-doboz feher" data-a="bal" style="${nydPoz(48, 152, 519, 140)}--d:.25s"><b>Mai dolgozók</b><span>nyugdíjjárulékot fizetnek</span></div>
+        <svg class="ab nyd-nyil" data-a="nyit" style="${nydPoz(593, 196, 93, 50)}--d:.6s" viewBox="0 0 280 140"><path d="M0 42h168V14l111 56-111 56V98H0z" fill="#ff3399"/></svg>
+        <div class="ab nyd-doboz feher" data-a="jobb" style="${nydPoz(713, 152, 519, 140)}--d:.85s"><b>Mai nyugdíjasok</b><span>ebből kapják a havi nyugdíjat</span></div>
+        <div class="ab nyd-szov vil fr" data-a="fel" style="${nydPoz(48, 329, 1190)}">Az Ön nyugdíját a <em>jövő dolgozói</em> fizetik majd. A Ratkó-unokák 2039–2042 közötti nyugdíjba vonulása újabb terhet tesz a kasszára.</div>
+        ${nydForras('Forrás: economx.hu – a nyugdíjrendszer fenntarthatósága (2025. dec.)')}${nydLogo}</div>` },
+    // 5.
+    { t: 'html', j: 'Kérdezze: szerinte ez a rendszer 20–30 év múlva több vagy kevesebb nyugdíjat fog tudni fizetni, mint ma?',
+      h: `<div class="nyd">${nydFej('Miért lesz nehezebb?', 'Egyre kevesebb befizető, egyre több nyugdíjas')}
+        <div class="ab nyd-stat" data-a="fel" style="${nydPoz(48, 160, 384)}--d:.25s"><b data-szam>186 000</b><span>új nyugdíjas (és egyéb ellátott) évente – szemben <strong>83 000</strong> új érettségizővel (2000–2020 átlaga)</span></div>
+        <div class="ab nyd-stat fr" data-a="fel" style="${nydPoz(453, 160, 384)}"><b>20% →<br>33%</b><span>ennyire nőhet a nyugdíjasok aránya 40 éven belül, ha a korhatár nem változik</span></div>
+        <div class="ab nyd-stat fr" data-a="fel" style="${nydPoz(859, 160, 384)}"><b>1 : 1</b><span>2050-re két aktív korúra jut egy 65 év feletti</span></div>
+        ${nydForras('Forrás: bankmonitor.hu – Három grafikon a közelgő nyugdíjkatasztrófáról (KSH-adatok alapján)')}${nydLogo}</div>` },
+    // 6.
+    { t: 'html', j: 'Hagyja hatni a számot. Kérdezze meg: ebből ki tudná fizetni a mostani havi kiadásait? Rezsi, élelmiszer, gyógyszer, autó?',
+      h: `<div class="nyd sotet">${nydFej('Mit ad ma az állam?', 'Az átlagos öregségi nyugdíj 2026-ban')}
+        <div class="ab nyd-nagyszam" data-a="zoom" data-szam style="${nydPoz(48, 160)}--d:.3s">~259 000 Ft</div>
+        <div class="ab nyd-szov vil" data-a="fel" style="${nydPoz(48, 292, 700)}--d:.5s">átlagos havi öregségi nyugdíj, 2026. januártól</div>
+        <div class="ab nyd-vonal fr" data-a="fel" style="${nydPoz(805, 166, 2, 160)}"></div>
+        <div class="ab nyd-median fr" data-a="jobb" style="${nydPoz(889, 160, 353)}"><b data-szam>217 260 Ft</b><span>a medián nyugdíj (2025. október) – a nyugdíjasok <strong>fele ennél is kevesebbet</strong> kap</span></div>
+        ${nydForras('Forrás: KSH-adatok alapján – biztosdontes.hu (2026-os emelés), bankmonitor.hu (medián, 2025. okt.)')}${nydLogo}</div>` },
+    // 7.
+    { t: 'html', j: 'Tegye személyessé: ha holnaptól a fizetése felét kapná, mit hagyna el először? Hagyja, hogy ő sorolja.',
+      h: `<div class="nyd">${nydFej('A nyugdíjszakadék', 'Nyugdíjba vonuláskor a jövedelem kb. a felére esik')}
+        <div class="ab nyd-cimke" data-a="fel" style="${nydPoz(48, 152)}--d:.2s">Nettó átlagkereset (2026. július)</div>
+        <div class="ab nyd-sav teal" data-a="nyit" style="${nydPoz(48, 188, 800, 67)}--d:.35s"></div>
+        <div class="ab nyd-savertek" data-a="fel" data-szam style="${nydPoz(869, 196)}--d:.9s">523 300 Ft</div>
+        <div class="fr" data-a="fade">
+          <div class="ab nyd-cimke" style="${nydPoz(48, 281)}">Átlagos öregségi nyugdíj (2026)</div>
+          <div class="ab nyd-sav pink nyd-nyilo" style="${nydPoz(48, 317, 396, 67)}"></div>
+          <div class="ab nyd-savertek" data-szam style="${nydPoz(465, 325)}">~259 000 Ft</div>
+        </div>
+        <div class="ab nyd-szov nyd-kerdes fr" data-a="fel" style="${nydPoz(48, 411, 1100)}">≈ 49% · havonta kb. 264 000 Ft-tal kevesebb</div>
+        ${nydForras('Forrás: KSH, 2026. júliusi keresetek (adozona.hu); átlagnyugdíj: biztosdontes.hu. Átlagokra számolt arány.')}${nydLogo}</div>` },
+    // 8.
+    { t: 'html', j: '„Nyugdíjas éveiben nem fog éhezni… de nem biztos, hogy azt fog ebédelni, amit szeretne, hanem ami belefér a költségvetésbe. Normális dolgok luxussá válnak. Normális életöröm nem lesz megfizethető.” Kérdezze: milyen életszínvonal-változást fog ez okozni Önnél?',
+      h: `<div class="nyd">${nydFej('', 'Ha a jövedelme több, mint felére csökken…')}
+        <div class="ab nyd-kep" data-a="fel" style="${nydPoz(263, 104, 755, 507)}--d:.2s"><img src="${NYD_K}eletszinvonal.jpg" alt=""></div>${nydLogo}</div>` },
+    // 9.
+    { t: 'html', j: '„Lesznek olyan emberek, akik nyugdíjas éveikben lakótársat keresnek, visszaadják a telefonjukat, eladják az autójukat. Fennáll a veszély, hogy ezek az emberek mi leszünk!”',
+      h: `<div class="nyd">${nydFej('', 'Ha a jövedelme több, mint felére csökken…')}
+        <div class="ab nyd-kep" data-a="fel" style="${nydPoz(204, 104, 872, 507)}--d:.2s"><img src="${NYD_K}valtozas.jpg" alt=""></div>${nydLogo}</div>` },
+    // 10.
+    { t: 'html', j: 'Az eredeti dián szereplő cikkcím: „Ez lehet a magyar nyugdíjasok veszte: totális összeomlás jön”. Kérdezze: Ön mire számít – munkából vagy megtakarításból lesz plusz bevétele?',
+      h: `<div class="nyd sotet">${nydFej('Ha a jövedelme több, mint felére csökken…', 'A magyarok harmada már nem bízik az állami nyugdíjban')}
+        <div class="ab nyd-harmad" data-a="zoom" style="${nydPoz(48, 168, 357)}--d:.3s">1/3</div>
+        <div class="ab nyd-szov vil nyd-vastag" data-a="fel" style="${nydPoz(432, 152, 824)}--d:.55s">biztos benne, hogy a nyugdíja mellett <strong>más jövedelemforrása is lesz</strong> időskorában – vagyis úgy gondolja, hogy a mostani rendszer így fenntarthatatlan.</div>
+        <div class="ab nyd-szov nyd-teal nyd-vastag fr" data-a="fel" style="${nydPoz(432, 265, 824)}">Nem mindegy, hogy ez a bevétel munkából vagy megtakarításból származik majd.</div>${nydLogo}</div>` },
+    // 11.
+    { t: 'html', j: 'Kérdezze: Ön hány évesen szeretné abbahagyni a munkát? És mi van, ha addig egészségileg nem bírja? Aki magára számít, az dönthet arról, mikor áll meg.',
+      h: `<div class="nyd">${nydFej('Mit gondolnak az emberek?', 'Már ők sem hisznek a 65 éves nyugdíjban')}
+        <div class="ab nyd-kartya vilagos teal-cs" data-a="fel" style="${nydPoz(48, 152, 576, 253)}--d:.25s"><span>A hivatalos korhatár ma</span><b class="nyd-ev teal" data-szam>65 év</b></div>
+        <div class="ab nyd-kartya sotet pink-cs fr" data-a="fel" style="${nydPoz(656, 152, 576, 253)}"><span>Amire a 30–59 évesek átlagosan számítanak</span><b class="nyd-ev pink" data-szam>69 év</b><em>A 30-as és 40-es korosztály leggyakoribb válasza: <strong>70 év</strong></em></div>
+        ${nydForras('Forrás: K&amp;H Biztosító reprezentatív felmérése (infostart.hu, 2022); korhatár 2026-ban: Nyugdíjguru (infostart.hu)')}${nydLogo}</div>` },
+    // 12.
+    { t: 'html', j: 'Minden lépés kicsi és érthető döntésnek tűnik, mégis lefelé visz. Kérdezze: ezek közül melyik állomáson van most? Mit mondott magának eddig, amikor szóba került?',
+      h: `<div class="nyd sotet">${nydFej('És ha nem tesz semmit?', 'Így néz ki a „majd ráérek” útvonal')}
+        <div class="ab nyd-lepcso" data-a="fel" style="${nydPoz(48, 147, 284, 143)}--d:.3s"><b>1. Ma</b><span>„Most nem fér bele, majd jövőre.”</span></div>
+        <div class="ab nyd-lepcso fr" data-a="fel" style="${nydPoz(348, 187, 284, 143)}"><b>2. 5–10 év</b><span>Lakás, autó, gyerekek – mindig van fontosabb.</span></div>
+        <div class="ab nyd-lepcso fr" data-a="fel" style="${nydPoz(648, 227, 284, 168)}"><b>3. 55 évesen</b><span>Feltűnik, hogy közel a vége – a szükséges havi összeg többszörös.</span></div>
+        <div class="ab nyd-lepcso pink fr" data-a="fel" style="${nydPoz(948, 267, 284, 137)}"><b>4. 65 évesen</b><span>Fél fizetés. Tovább dolgozni, vagy a gyerekekre szorulni.</span></div>${nydLogo}</div>` },
+    // 13.
+    { t: 'html', j: 'Ezek az emberek nyugdíjas korukban is dolgoznak, mert a nyugdíjukból nem tudnak megélni. Kérdezze: Ön hány évesen szeretne még dolgozni?',
+      h: `<div class="nyd">${nydFej('', 'A nyugdíjkatasztrófa már elkezdődött!')}
+        <div class="ab nyd-kep" data-a="zoom" style="${nydPoz(285, 104, 708, 507)}--d:.2s"><img src="${NYD_K}dolgozo-nyugdijasok.jpg" alt=""></div>${nydLogo}</div>` },
+    // 14. – az ügyfél számai: vetítés előtt kitölthetők
+    { t: 'html', j: 'A célösszeg: kívánt havi összeg × 12 hónap × a nyugdíjban várhatóan töltött évek (férfiaknál kb. 14 év). Kérdezze vissza: jól emlékszem, hogy ennyit keres havonta? Ha nincs teljes bejelentés, a várható állami nyugdíj ennél is alacsonyabb lehet.',
+      h: `<div class="nyd">${nydFej('Kiértékelés', 'Az Ön számai')}
+        <div class="ab nyd-kartya vilagos teal-cs kicsi" data-a="fel" style="${nydPoz(48, 147, 380, 203)}--d:.25s"><span>Mai munkabér</span><b data-szam>{mai munkabér|490 000 Ft}</b></div>
+        <div class="ab nyd-kartya vilagos pink-cs kicsi" data-a="fel" style="${nydPoz(449, 147, 380, 203)}--d:.45s"><span>Várható állami nyugdíj</span><b class="pinkszin" data-szam>{várható állami nyugdíj|147 000 Ft}</b><em>{állami nyugdíj megjegyzés|a bér kb. 30%-a (nem teljes bejelentés miatt)}</em></div>
+        <div class="ab nyd-kartya vilagos teal-cs kicsi" data-a="fel" style="${nydPoz(852, 147, 380, 203)}--d:.65s"><span>Kívánt havi összeg nyugdíjasként</span><b data-szam>{kívánt havi összeg|343 000 Ft}</b><em>{kívánt összeg megjegyzés|a mai nettó 100%-a, 14 évre}</em></div>
+        <div class="ab nyd-celdoboz fr" data-a="fel" style="${nydPoz(48, 381, 1184, 161)}"><div><span>Öngondoskodás célösszege</span><b data-szam>{célösszeg|57 624 000 Ft}</b></div><div class="jobb"><p>Rendelkezésre álló idő: <strong>{rendelkezésre álló idő|30 év}</strong></p><p>Cél: <strong>{az ügyfél célja|pecázni Magyarországon}</strong></p></div></div>
+        ${nydLogo}</div>` },
+    // 15.
+    { t: 'html', j: 'Foglalja össze még egyszer az előnyöket: teljes piaci hozam a bank helyett, szétterített kockázat világszerte, 20% állami támogatás, és az idő Ön mellett dolgozik.',
+      h: `<div class="nyd">${nydFej('A megoldás', 'A nyugdíja három lábon áll – kettő Önön múlik')}
+        <div class="ab nyd-lab vilagos" data-a="fel" style="${nydPoz(48, 152, 380, 244)}--d:.25s">${NYD_ICON.haz}<b>Állami nyugdíj</b><span>Az alap – de átlagosan a mai fizetés kb. fele.</span></div>
+        <div class="ab nyd-lab sotet fr" data-a="fel" style="${nydPoz(449, 152, 380, 244)}">${NYD_ICON.pajzs}<b>Öngondoskodás</b><span>Nyugdíjbiztosítás befektetési alapokkal – az állam 20% SZJA-visszatérítéssel támogatja.</span></div>
+        <div class="ab nyd-lab sotet fr" data-a="fel" style="${nydPoz(852, 152, 380, 244)}">${NYD_ICON.ora}<b>Idő</b><span>A legerősebb tényező: minél korábban kezdi, annál kevesebb kell havonta.</span></div>
+        ${nydForras('SZJA-visszatérítés: nyugdíjbiztosításnál évi max. 130 000 Ft, nyugdíjpénztárnál évi max. 150 000 Ft (az aktuális szabályok szerint).')}${nydLogo}</div>` }
+];
+// Mező a diákon: {név} vagy {név|alapérték} – az alapérték látszik, ha nem töltöd ki.
+const PZI_HELY_RE = /\{([^{}\n]{1,80})\}/g;
+const pziHelyBont = m => { const i = m.indexOf('|'); return i < 0 ? [m.trim(), ''] : [m.slice(0, i).trim(), m.slice(i + 1)]; };
+// A „Cégbemutató 2024” (OVB) diái – a PowerPoint-fájlból átalakítva (prezi/ceg), az eredeti animációs sorrenddel.
+const CEG_DIAK = [
+    { t: 'html', j: "", h: "<div class=\"ce\" style=\"background:#fff\"><div class=\"ab ce-pic\" style=\"left:0.0px;top:0.0px;width:1280.0px;height:720.0px;\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image1.jpg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-sp\" style=\"left:141.0px;top:240.0px;width:707.0px;height:253.73px;\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:64.0px;font-weight:400;color:#ffffff;font-family:'Poppins',sans-serif;\">NÉHÁNY LÉPÉS</span></p><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:72.0px;font-weight:700;color:#ffffff;font-family:'Poppins',sans-serif;\">A PÉNZÜGYI </span></p><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:0.99;\"><span style=\"font-size:72.0px;font-weight:700;color:#ffffff;font-family:'Poppins',sans-serif;\">ELÉGEDETTSÉGHEZ</span></p></div></div></div>" },
+    { t: 'html', j: "", h: "<div class=\"ce\" style=\"background:#fff\"><div class=\"ab ce-pic\" style=\"left:0.0px;top:0.0px;width:1280.0px;height:720.0px;\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image2.jpg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-sp fr\" style=\"left:982.54px;top:585.56px;width:313.42px;height:17.78px;--d:0.0s;--t:1.0s;\" data-a=\"jobb\" data-k=\"2\"><div class=\"ce-in\" style=\"background:#00b7e5;\"></div></div><div class=\"ab ce-sp\" style=\"left:872.67px;top:253.67px;width:21.67px;height:33.83px;\"><div class=\"ce-tx\" style=\"padding:0.0px 0.0px 0.0px 0.0px;justify-content:flex-start;white-space:nowrap;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:14.67px;font-weight:700;color:#ffffff;font-family:'Poppins',sans-serif;\">L</span></p></div></div><div class=\"ab ce-sp\" style=\"left:880.0px;top:253.67px;width:23.5px;height:33.83px;\"><div class=\"ce-tx\" style=\"padding:0.0px 0.0px 0.0px 0.0px;justify-content:flex-start;white-space:nowrap;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:14.67px;font-weight:700;color:#ffffff;font-family:'Poppins',sans-serif;\">T</span></p></div></div><div class=\"ab ce-sp\" style=\"left:889.0px;top:253.67px;width:23.83px;height:33.83px;\"><div class=\"ce-tx\" style=\"padding:0.0px 0.0px 0.0px 0.0px;justify-content:flex-start;white-space:nowrap;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:14.67px;font-weight:700;color:#ffffff;font-family:'Poppins',sans-serif;\">P</span></p></div></div><div class=\"ab ce-sp\" style=\"left:846.33px;top:193.83px;width:56.17px;height:55.83px;\"><svg class=\"ce-g\" viewBox=\"0 0 56.17 55.83\" preserveAspectRatio=\"none\"><path d=\"M1.46 22.50 C1.46 10.83 10.82 1.46 22.26 1.46 C33.91 1.46 43.27 10.83 43.27 22.50 C43.27 34.17 33.91 43.75 22.26 43.75 C10.82 43.75 1.46 34.17 1.46 22.50 M55.54 53.54 C45.35 43.75 45.35 43.75 45.35 43.75 C44.93 43.33 44.31 43.33 43.89 43.54 C38.48 38.13 38.48 38.13 38.48 38.13 C42.23 34.17 44.52 28.54 44.52 22.50 C44.52 10.21 34.53 0.00 22.26 0.00 C9.99 0.00 0.00 10.21 0.00 22.50 C0.00 35.00 9.99 45.00 22.26 45.00 C28.08 45.00 33.49 42.92 37.44 39.17 C43.06 44.58 43.06 44.58 43.06 44.58 C43.06 45.00 43.06 45.42 43.48 45.63 C53.88 55.63 53.88 55.63 53.88 55.63 C54.09 55.83 54.29 55.83 54.71 55.83 C55.13 55.83 55.33 55.83 55.75 55.42 C56.17 55.00 56.17 54.17 55.54 53.54\" fill=\"#ffffff\" stroke=\"none\"/></svg></div><div class=\"ab ce-sp\" style=\"left:846.33px;top:193.83px;width:56.17px;height:55.83px;\"><svg class=\"ce-g\" viewBox=\"0 0 56.17 55.83\" preserveAspectRatio=\"none\"><path d=\"M1.46 22.50 C1.46 10.83 10.82 1.46 22.26 1.46 C33.91 1.46 43.27 10.83 43.27 22.50 C43.27 34.17 33.91 43.75 22.26 43.75 C10.82 43.75 1.46 34.17 1.46 22.50 Z M55.54 53.54 C45.35 43.75 45.35 43.75 45.35 43.75 C44.93 43.33 44.31 43.33 43.89 43.54 C38.48 38.13 38.48 38.13 38.48 38.13 C42.23 34.17 44.52 28.54 44.52 22.50 C44.52 10.21 34.53 0.00 22.26 0.00 C9.99 0.00 0.00 10.21 0.00 22.50 C0.00 35.00 9.99 45.00 22.26 45.00 C28.08 45.00 33.49 42.92 37.44 39.17 C43.06 44.58 43.06 44.58 43.06 44.58 C43.06 45.00 43.06 45.42 43.48 45.63 C53.88 55.63 53.88 55.63 53.88 55.63 C54.09 55.83 54.29 55.83 54.71 55.83 C55.13 55.83 55.33 55.83 55.75 55.42 C56.17 55.00 56.17 54.17 55.54 53.54 Z\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"0.33\"/></svg></div><div class=\"ab ce-pic fr\" style=\"left:821.8px;top:119.09px;width:163.39px;height:202.83px;--d:0.0s;--t:1.0s;\" data-a=\"jobb\" data-k=\"6\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image3.png\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-pic fr\" style=\"left:641.12px;top:119.09px;width:163.39px;height:202.83px;--d:0.0s;--t:1.0s;\" data-a=\"jobb\" data-k=\"8\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image4.png\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-pic fr\" style=\"left:548.77px;top:284.44px;width:163.8px;height:203.33px;--d:0.0s;--t:1.0s;\" data-a=\"jobb\" data-k=\"9\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image5.png\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-pic fr\" style=\"left:639.33px;top:451.0px;width:163.5px;height:202.97px;--d:0.0s;--t:1.0s;\" data-a=\"jobb\" data-k=\"10\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image6.png\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-pic fr\" style=\"left:819.17px;top:450.91px;width:163.49px;height:203.06px;--d:0.0s;--t:1.0s;\" data-a=\"jobb\" data-k=\"2\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image7.png\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-pic fr\" style=\"left:915.19px;top:285.64px;width:163.49px;height:203.06px;--d:0.0s;--t:1.0s;\" data-a=\"jobb\" data-k=\"4\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image8.png\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-pic fr\" style=\"left:751.07px;top:318.54px;width:123.35px;height:132.36px;--d:0.0s;--t:1.0s;\" data-a=\"fade\" data-k=\"14\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image9.png\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-sp fr\" style=\"left:878.79px;top:585.56px;width:44.13px;height:29.08px;--d:0.0s;--t:0.5s;\" data-a=\"fade\" data-k=\"3\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;white-space:nowrap;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.2;\"><span style=\"font-size:16.0px;font-weight:700;color:#ffffff;font-family:Calibri,'Carlito',sans-serif;\">277</span></p></div></div><div class=\"ab ce-sp fr\" style=\"left:976.94px;top:421.83px;width:35.88px;height:29.08px;--d:0.0s;--t:0.5s;\" data-a=\"fade\" data-k=\"5\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;white-space:nowrap;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.2;\"><span style=\"font-size:16.0px;font-weight:700;color:#ffffff;font-family:Calibri,'Carlito',sans-serif;\">44</span></p></div></div><div class=\"ab ce-sp fr\" style=\"left:887.42px;top:257.14px;width:27.63px;height:29.08px;--d:0.0s;--t:0.5s;\" data-a=\"fade\" data-k=\"7\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;white-space:nowrap;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.2;\"><span style=\"font-size:16.0px;font-weight:700;color:#ffffff;font-family:Calibri,'Carlito',sans-serif;\">3</span></p></div></div><div class=\"ab ce-sp fr\" style=\"left:695.06px;top:587.18px;width:74.76px;height:61.39px;--d:0.0s;--t:0.5s;\" data-a=\"fade\" data-k=\"11\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;white-space:nowrap;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.2;\"><span style=\"font-size:10.67px;font-weight:700;color:#ffffff;font-family:Calibri,'Carlito',sans-serif;\">-  ADÓ</span></p><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.2;\"><span style=\"font-size:10.67px;font-weight:700;color:#ffffff;font-family:Calibri,'Carlito',sans-serif;\">+ ADÓKEDV.</span></p><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.2;\"><span style=\"font-size:10.67px;font-weight:700;color:#ffffff;font-family:Calibri,'Carlito',sans-serif;\">+ ÁLL. TÁM.</span></p><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.2;\"><span style=\"font-size:10.67px;font-weight:700;color:#ffffff;font-family:Calibri,'Carlito',sans-serif;\">&#8203;</span></p></div></div><div class=\"ab ce-sp fr\" style=\"left:20.02px;top:623.27px;width:496.93px;height:61.39px;--d:0.0s;--t:0.5s;\" data-a=\"wjobb\" data-k=\"15\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;white-space:nowrap;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.2;\"><span style=\"font-size:42.67px;font-weight:700;color:#053366;font-family:Calibri,'Carlito',sans-serif;\">NINCS SAJÁT TERMÉKÜNK!</span></p></div></div><div class=\"ab ce-sp fr\" style=\"left:756.6px;top:49.45px;width:112.29px;height:61.39px;--d:0.0s;--t:0.5s;\" data-a=\"wjobb\" data-k=\"1\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;white-space:nowrap;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.2;\"><span style=\"font-size:42.67px;font-weight:700;color:#053366;font-family:Calibri,'Carlito',sans-serif;\">PÉNZ</span></p></div></div><div class=\"ab ce-sp\" style=\"left:23.7px;top:33.19px;width:67.56px;height:60.44px;\"><div class=\"ce-in\" style=\"background:#ffffff;border-radius:10.07px;\"></div></div></div>" },
+    { t: 'html', j: "", h: "<div class=\"ce\" style=\"background:#ffffff\"><div class=\"ab ce-pic\" style=\"left:0.0px;top:0.0px;width:1280.0px;height:720.0px;\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image10.jpg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-sp\" style=\"left:62.4px;top:43.31px;width:663.36px;height:38.78px;\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:24.0px;font-weight:600;color:#000000;font-family:'Poppins',sans-serif;\">Az OVB, mint vállalat</span></p></div></div><div class=\"ab ce-pic fr\" style=\"left:278.45px;top:333.25px;width:84.17px;height:84.17px;--d:0.0s;--t:1.0s;\" data-a=\"fel\" data-k=\"4\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image11.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-pic fr\" style=\"left:73.79px;top:333.25px;width:84.17px;height:84.17px;--d:0.0s;--t:1.0s;\" data-a=\"fel\" data-k=\"3\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image12.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-pic fr\" style=\"left:72.71px;top:492.69px;width:84.17px;height:84.17px;--d:0.0s;--t:1.0s;\" data-a=\"fel\" data-k=\"5\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image13.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-pic fr\" style=\"left:278.45px;top:163.67px;width:84.05px;height:84.05px;--d:0.0s;--t:1.0s;\" data-a=\"fel\" data-k=\"2\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image14.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-pic fr\" style=\"left:74.17px;top:163.56px;width:84.17px;height:84.17px;--d:0.0s;--t:1.0s;\" data-a=\"fel\" data-k=\"1\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image15.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-sp fr\" style=\"left:62.37px;top:254.99px;width:201.6px;height:54.93px;--d:0.0s;--t:1.0s;\" data-a=\"fel\" data-k=\"1\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:18.67px;font-weight:400;color:#000000;font-family:'Poppins',sans-serif;\">1970-ben, Kölnben </span><br><span style=\"font-size:18.67px;font-weight:400;color:#000000;font-family:'Poppins',sans-serif;\">alapították</span></p></div></div><div class=\"ab ce-sp fr\" style=\"left:278.3px;top:425.19px;width:297.34px;height:32.31px;--d:0.0s;--t:1.0s;\" data-a=\"fel\" data-k=\"4\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:18.67px;font-weight:400;color:#000000;font-family:'Poppins',sans-serif;\">16 európai országban</span></p></div></div><div class=\"ab ce-sp fr\" style=\"left:62.37px;top:425.84px;width:201.6px;height:54.93px;--d:0.0s;--t:1.0s;\" data-a=\"fel\" data-k=\"3\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:18.67px;font-weight:400;color:#000000;font-family:'Poppins',sans-serif;\">4 500 000 ügyféllel</span><br></p></div></div><div class=\"ab ce-sp fr\" style=\"left:56.07px;top:583.06px;width:297.34px;height:54.93px;--d:0.0s;--t:1.0s;\" data-a=\"fel\" data-k=\"5\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:18.67px;font-weight:400;color:#000000;font-family:'Poppins',sans-serif;\">Több, mint 30 000</span><br><span style=\"font-size:18.67px;font-weight:400;color:#000000;font-family:'Poppins',sans-serif;\">munkatárssal rendelkezik</span></p></div></div><div class=\"ab ce-sp fr\" style=\"left:278.3px;top:254.99px;width:274.28px;height:54.93px;--d:0.0s;--t:1.0s;\" data-a=\"fel\" data-k=\"2\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:18.67px;font-weight:400;color:#000000;font-family:'Poppins',sans-serif;\">1992 óta jelen van Magyarországon is</span></p></div></div><div class=\"ab ce-pic\" style=\"left:509.82px;top:106.4px;width:750.52px;height:563.98px;\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image16.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-sp\" style=\"left:386.98px;top:465.01px;width:313.42px;height:17.78px;--d:0.0s;--t:0.5s;\" data-a=\"fel\"><div class=\"ce-in\" style=\"transform:rotate(270.0deg);background:#00b7e5;\"></div></div></div>" },
+    { t: 'html', j: "", h: "<div class=\"ce\" style=\"background:#fff\"><div class=\"ab ce-pic\" style=\"left:0.0px;top:0.0px;width:1280.0px;height:720.0px;\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image17.jpg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-sp\" style=\"left:62.4px;top:43.2px;width:663.36px;height:38.78px;\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:24.0px;font-weight:600;color:#000000;font-family:'Poppins',sans-serif;\">Az OVB története idővonalon</span></p></div></div><div class=\"ab ce-pic fr\" style=\"left:62.4px;top:-12.28px;width:1083.53px;height:766.31px;--d:0.0s;--t:1.2s;\" data-a=\"wle\" data-k=\"1\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image18.png\" alt=\"\" style=\"width:100%;height:100%;\"></div></div></div>" },
+    { t: 'html', j: "", h: "<div class=\"ce\" style=\"background:#fff\"><div class=\"ab ce-pic\" style=\"left:0.3px;top:0.0px;width:1280.0px;height:720.0px;\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image17.jpg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-sp\" style=\"left:62.4px;top:43.08px;width:663.36px;height:38.78px;\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:24.0px;font-weight:600;color:#000000;font-family:'Poppins',sans-serif;\">Miért NEM kerül pénzbe a szolgáltatásunk?</span></p></div></div><div class=\"ab ce-sp\" style=\"left:454.62px;top:-107.98px;width:365.58px;height:1301.55px;\"><div class=\"ce-in\" style=\"transform:rotate(90.0deg);background:#c6c6c6;\"></div></div><div class=\"ab ce-pic\" style=\"left:552.79px;top:264.28px;width:174.42px;height:174.42px;\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image19.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-sp\" style=\"left:523.53px;top:224.61px;width:240.0px;height:240.0px;\"><div class=\"ce-in\" style=\"background:#ffffff;box-shadow:inset 0 0 0 1.33px #ffffff;border-radius:50%;\"></div></div><div class=\"ab ce-pic\" style=\"left:542.58px;top:242.9px;width:203.42px;height:203.42px;\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image20.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-pic fr\" style=\"left:226.97px;top:296.99px;width:126.01px;height:126.01px;--d:0.0s;--t:1.0s;\" data-a=\"bal\" data-k=\"3\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image21.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-pic fr\" style=\"left:75.71px;top:296.99px;width:126.01px;height:126.01px;--d:0.0s;--t:1.0s;\" data-a=\"bal\" data-k=\"4\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image22.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-pic fr\" style=\"left:378.23px;top:296.99px;width:126.01px;height:126.01px;--d:0.0s;--t:1.0s;\" data-a=\"bal\" data-k=\"2\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image23.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-sp fr\" style=\"left:411.04px;top:258.82px;width:90.42px;height:27.47px;--d:0.0s;--t:1.0s;\" data-a=\"bal\" data-k=\"2\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:14.67px;font-weight:500;color:#003366;font-family:'Poppins',sans-serif;\">BANK</span></p></div></div><div class=\"ab ce-sp fr\" style=\"left:200.39px;top:241.05px;width:175.9px;height:63.01px;--d:0.0s;--t:1.0s;\" data-a=\"bal\" data-k=\"3\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:center;line-height:1.1;\"><span style=\"font-size:14.67px;font-weight:500;color:#003366;font-family:'Poppins',sans-serif;\">BANKI </span><br><span style=\"font-size:14.67px;font-weight:500;color:#003366;font-family:'Poppins',sans-serif;\">ALKALMAZOTT</span><br></p></div></div><div class=\"ab ce-sp fr\" style=\"left:99.94px;top:258.82px;width:150.2px;height:27.47px;--d:0.0s;--t:1.0s;\" data-a=\"bal\" data-k=\"4\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:14.67px;font-weight:500;color:#003366;font-family:'Poppins',sans-serif;\">MEGOLDÁS</span></p></div></div><div class=\"ab ce-sp fr\" style=\"left:552.97px;top:157.63px;width:182.63px;height:61.39px;--d:0.0s;--t:0.5s;\" data-a=\"fade\" data-k=\"1\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;white-space:nowrap;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.2;\"><span style=\"font-size:42.67px;font-weight:400;color:#002060;font-family:Calibri,'Carlito',sans-serif;\">40 000 Ft</span></p></div></div></div>" },
+    { t: 'html', j: "", h: "<div class=\"ce\" style=\"background:#fff\"><div class=\"ab ce-pic\" style=\"left:0.3px;top:0.0px;width:1280.0px;height:720.0px;\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image17.jpg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-sp\" style=\"left:454.62px;top:-107.98px;width:365.58px;height:1301.55px;\"><div class=\"ce-in\" style=\"transform:rotate(90.0deg);background:#c6c6c6;\"></div></div><div class=\"ab ce-pic\" style=\"left:552.79px;top:264.28px;width:174.42px;height:174.42px;\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image19.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-sp\" style=\"left:523.53px;top:224.61px;width:240.0px;height:240.0px;\"><div class=\"ce-in\" style=\"background:#ffffff;box-shadow:inset 0 0 0 1.33px #ffffff;border-radius:50%;\"></div></div><div class=\"ab ce-pic\" style=\"left:542.58px;top:242.9px;width:203.42px;height:203.42px;\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image20.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-pic\" style=\"left:378.23px;top:296.99px;width:126.01px;height:126.01px;\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image24.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-pic fr\" style=\"left:782.58px;top:296.99px;width:126.01px;height:126.01px;--d:0.0s;--t:1.0s;\" data-a=\"jobb\" data-k=\"1\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image13.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-pic\" style=\"left:226.97px;top:296.99px;width:126.01px;height:126.01px;\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image21.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-pic fr\" style=\"left:933.84px;top:296.99px;width:126.01px;height:126.01px;--d:0.0s;--t:1.0s;\" data-a=\"jobb\" data-k=\"2\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image25.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-pic\" style=\"left:75.71px;top:296.99px;width:126.01px;height:126.01px;\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image22.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-pic fr\" style=\"left:1085.1px;top:296.99px;width:126.01px;height:126.01px;--d:0.0s;--t:1.0s;\" data-a=\"jobb\" data-k=\"3\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image22.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-sp\" style=\"left:411.04px;top:258.82px;width:90.42px;height:27.47px;\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:14.67px;font-weight:500;color:#003366;font-family:'Poppins',sans-serif;\">BANK</span></p></div></div><div class=\"ab ce-sp\" style=\"left:200.39px;top:241.05px;width:175.9px;height:63.01px;\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:center;line-height:1.1;\"><span style=\"font-size:14.67px;font-weight:500;color:#003366;font-family:'Poppins',sans-serif;\">BANKI </span><br><span style=\"font-size:14.67px;font-weight:500;color:#003366;font-family:'Poppins',sans-serif;\">ALKALMAZOTT</span><br></p></div></div><div class=\"ab ce-sp fr\" style=\"left:1105.77px;top:258.82px;width:150.2px;height:27.47px;--d:0.0s;--t:1.0s;\" data-a=\"jobb\" data-k=\"3\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:14.67px;font-weight:500;color:#003366;font-family:'Poppins',sans-serif;\">MEGOLDÁS</span></p></div></div><div class=\"ab ce-sp fr\" style=\"left:820.21px;top:259.89px;width:150.2px;height:27.47px;--d:0.0s;--t:1.0s;\" data-a=\"jobb\" data-k=\"1\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:14.67px;font-weight:500;color:#003366;font-family:'Poppins',sans-serif;\">OVB</span></p></div></div><div class=\"ab ce-sp fr\" style=\"left:921.75px;top:241.05px;width:150.2px;height:45.24px;--d:0.0s;--t:1.0s;\" data-a=\"jobb\" data-k=\"2\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:center;line-height:1.1;\"><span style=\"font-size:14.67px;font-weight:500;color:#003366;font-family:'Poppins',sans-serif;\">OVB</span><br><span style=\"font-size:14.67px;font-weight:500;color:#003366;font-family:'Poppins',sans-serif;\">MUNKATÁRS</span></p></div></div><div class=\"ab ce-pic fr\" style=\"left:291.41px;top:439.48px;width:149.83px;height:57.34px;--d:0.0s;--t:0.5s;\" data-a=\"wjobb\" data-k=\"4\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image26.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-pic fr\" style=\"left:845.59px;top:439.48px;width:149.83px;height:57.5px;--d:0.0s;--t:0.5s;\" data-a=\"wle\" data-k=\"5\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image27.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-sp fr\" style=\"left:304.79px;top:517.49px;width:144.25px;height:27.47px;--d:0.0s;--t:0.5s;\" data-a=\"wjobb\" data-k=\"4\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:14.67px;font-weight:500;color:#003366;font-family:'Poppins',sans-serif;\">FIZETÉS/JUTALÉK</span></p></div></div><div class=\"ab ce-sp fr\" style=\"left:846.55px;top:517.1px;width:186.91px;height:27.47px;--d:0.0s;--t:1.0s;\" data-a=\"fade\" data-k=\"5\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:14.67px;font-weight:500;color:#003366;font-family:'Poppins',sans-serif;\">FIZETÉS/JUTALÉK</span></p></div></div><div class=\"ab ce-sp fr\" style=\"left:78.69px;top:568.03px;width:144.25px;height:29.08px;--d:1.0s;--t:1.0s;\" data-a=\"fade\" data-k=\"6\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:16.0px;font-weight:600;color:#003366;font-family:'Poppins',sans-serif;\">SAJÁT TERMÉK</span></p></div></div><div class=\"ab ce-pic fr\" style=\"left:1059.85px;top:553.1px;width:186.39px;height:49.32px;--d:0.0s;--t:1.0s;\" data-a=\"wbal\" data-k=\"7\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image28.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-sp fr\" style=\"left:1059.85px;top:566.4px;width:186.39px;height:29.08px;--d:1.0s;--t:1.0s;\" data-a=\"fade\" data-k=\"7\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:16.0px;font-weight:600;color:#003366;font-family:'Poppins',sans-serif;\">100%-OS MEGOLDÁS</span></p></div></div><div class=\"ab ce-pic fr\" style=\"left:119.08px;top:441.85px;width:40.05px;height:96.47px;--d:0.0s;--t:1.0s;\" data-a=\"wfel\" data-k=\"6\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image29.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-pic fr\" style=\"left:1131.82px;top:441.85px;width:40.05px;height:96.47px;--d:0.0s;--t:1.0s;\" data-a=\"wfel\" data-k=\"7\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image29.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-pic\" style=\"left:543.07px;top:242.9px;width:203.42px;height:203.42px;--d:0.0s;--t:0.5s;\" data-a=\"wle\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image30.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-sp\" style=\"left:99.94px;top:258.82px;width:150.2px;height:27.47px;\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:14.67px;font-weight:500;color:#003366;font-family:'Poppins',sans-serif;\">MEGOLDÁS</span></p></div></div><div class=\"ab ce-sp\" style=\"left:552.97px;top:157.63px;width:182.63px;height:61.39px;\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;white-space:nowrap;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.2;\"><span style=\"font-size:42.67px;font-weight:400;color:#002060;font-family:Calibri,'Carlito',sans-serif;\">40 000 Ft</span></p></div></div><div class=\"ab ce-sp\" style=\"left:62.4px;top:43.08px;width:663.36px;height:38.78px;\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:24.0px;font-weight:600;color:#000000;font-family:'Poppins',sans-serif;\">Miért NEM kerül pénzbe a szolgáltatásunk?</span></p></div></div></div>" },
+    { t: 'html', j: "", h: "<div class=\"ce\" style=\"background:#fff\"><div class=\"ab ce-pic\" style=\"left:0.0px;top:0.0px;width:1280.0px;height:720.0px;\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image31.jpg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-sp\" style=\"left:62.4px;top:43.08px;width:663.36px;height:38.78px;\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:24.0px;font-weight:600;color:#000000;font-family:'Poppins',sans-serif;\">Pénzügyi célok</span></p></div></div><div class=\"ab ce-pic\" style=\"left:465.77px;top:191.18px;width:337.5px;height:337.63px;\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image32.png\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-pic fr\" style=\"left:485.31px;top:238.87px;width:164.68px;height:149.19px;--d:0.0s;--t:0.5s;\" data-a=\"fel\" data-k=\"3\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image33.png\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-pic fr\" style=\"left:634.52px;top:423.99px;width:164.68px;height:149.19px;--d:0.0s;--t:0.5s;\" data-a=\"fel\" data-k=\"4\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image33.png\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-pic fr\" style=\"left:629.23px;top:217.87px;width:164.68px;height:149.19px;--d:0.0s;--t:0.5s;\" data-a=\"fel\" data-k=\"5\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image33.png\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-sp fr\" style=\"left:-3.28px;top:623.45px;width:1297.14px;height:19.05px;--d:0.5s;--t:1.0s;\" data-a=\"bal\" data-k=\"2\"><div class=\"ce-in\" style=\"background:#00b8e6;\"></div></div><div class=\"ab ce-sp fr\" style=\"left:418.75px;top:642.5px;width:442.5px;height:61.39px;--d:0.0s;--t:0.5s;\" data-a=\"fade\" data-k=\"2\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;white-space:nowrap;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.2;\"><span style=\"font-size:42.67px;font-weight:400;color:#002060;font-family:Calibri,'Carlito',sans-serif;\">PÉNZÜGYI ALAPHELYZET</span></p></div></div><div class=\"ab ce-sp fr\" style=\"left:563.38px;top:67.21px;width:131.7px;height:61.39px;--d:0.0s;--t:0.5s;\" data-a=\"fade\" data-k=\"1\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;white-space:nowrap;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.2;\"><span style=\"font-size:42.67px;font-weight:400;color:#002060;font-family:Calibri,'Carlito',sans-serif;\">CÉLOK</span></p></div></div></div>" },
+    { t: 'html', j: "Az 1. rész vége. Tovább lépve megnyílik az ügyfél elemzőfüzete – kitöltés után innen, az ABS-diától folytatjuk.", h: "<div class=\"ce\" style=\"background:#fff\"><div class=\"ab ce-pic\" style=\"left:0.0px;top:0.0px;width:1280.0px;height:720.0px;\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image34.jpg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-sp fr\" style=\"left:407.48px;top:164.33px;width:173.0px;height:473.89px;--d:0.0s;--t:1.0s;\" data-a=\"fel\" data-k=\"1\"><div class=\"ce-in\" style=\"background:#00b8e6;\"></div></div><div class=\"ab ce-sp fr\" style=\"left:701.15px;top:169.75px;width:171.36px;height:468.46px;--d:0.0s;--t:1.0s;\" data-a=\"fel\" data-k=\"5\"><div class=\"ce-in\" style=\"background:#003366;box-shadow:inset 0 0 0 1.33px #223962;\"></div></div><div class=\"ab ce-sp fr\" style=\"left:417.91px;top:323.03px;width:152.14px;height:35.54px;--d:0.5s;--t:0.5s;\" data-a=\"fade\" data-k=\"2\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:center;line-height:1.1;\"><span style=\"font-size:21.33px;font-weight:500;color:#ffffff;font-family:'Poppins',sans-serif;\">Diagnózis</span></p></div></div><div class=\"ab ce-sp fr\" style=\"left:415.27px;top:441.07px;width:152.14px;height:35.54px;--d:0.5s;--t:0.5s;\" data-a=\"fade\" data-k=\"3\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:center;line-height:1.1;\"><span style=\"font-size:21.33px;font-weight:500;color:#ffffff;font-family:'Poppins',sans-serif;\">Recept</span></p></div></div><div class=\"ab ce-sp fr\" style=\"left:417.91px;top:551.81px;width:152.14px;height:35.54px;--d:0.5s;--t:0.5s;\" data-a=\"fade\" data-k=\"4\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:center;line-height:1.1;\"><span style=\"font-size:21.33px;font-weight:500;color:#ffffff;font-family:'Poppins',sans-serif;\">Gyógyulás</span></p></div></div><div class=\"ab ce-sp fr\" style=\"left:417.91px;top:217.51px;width:152.14px;height:35.54px;--d:1.0s;--t:0.5s;\" data-a=\"fade\" data-k=\"1\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:center;line-height:1.1;\"><span style=\"font-size:21.33px;font-weight:500;color:#ffffff;font-family:'Poppins',sans-serif;\">Vizsgálat</span></p></div></div><div class=\"ab ce-sp fr\" style=\"left:709.45px;top:322.87px;width:154.78px;height:35.54px;--d:0.0s;--t:0.5s;\" data-a=\"fade\" data-k=\"9\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:center;line-height:1.1;\"><span style=\"font-size:21.33px;font-weight:500;color:#ffffff;font-family:'Poppins',sans-serif;\">Kiértékelés</span></p></div></div><div class=\"ab ce-sp fr\" style=\"left:709.45px;top:441.07px;width:152.14px;height:35.54px;--d:0.0s;--t:0.5s;\" data-a=\"fade\" data-k=\"7\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:center;line-height:1.1;\"><span style=\"font-size:21.33px;font-weight:500;color:#ffffff;font-family:'Poppins',sans-serif;\">Tervezet</span></p></div></div><div class=\"ab ce-sp fr\" style=\"left:712.09px;top:551.53px;width:152.14px;height:61.39px;--d:1.0s;--t:0.5s;\" data-a=\"fade\" data-k=\"5\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:center;line-height:1.1;\"><span style=\"font-size:21.33px;font-weight:500;color:#ffffff;font-family:'Poppins',sans-serif;\">Célok elérése</span></p></div></div><div class=\"ab ce-sp fr\" style=\"left:710.77px;top:217.51px;width:152.14px;height:35.54px;--d:0.0s;--t:0.5s;\" data-a=\"fade\" data-k=\"11\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:center;line-height:1.1;\"><span style=\"font-size:21.33px;font-weight:500;color:#ffffff;font-family:'Poppins',sans-serif;\">Elemzés</span></p></div></div><div class=\"ab ce-pic fr\" style=\"left:463.34px;top:258.43px;width:60.92px;height:60.92px;--d:0.0s;--t:0.5s;\" data-a=\"split\" data-k=\"2\"><div class=\"ce-in\" style=\"transform:rotate(90.0deg);overflow:hidden;\"><img src=\"prezi/ceg/image35.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-pic fr\" style=\"left:463.85px;top:370.98px;width:60.92px;height:60.92px;--d:0.0s;--t:0.5s;\" data-a=\"split\" data-k=\"3\"><div class=\"ce-in\" style=\"transform:rotate(90.0deg);overflow:hidden;\"><img src=\"prezi/ceg/image35.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-pic fr\" style=\"left:463.34px;top:483.53px;width:60.92px;height:60.92px;--d:0.0s;--t:0.5s;\" data-a=\"split\" data-k=\"4\"><div class=\"ce-in\" style=\"transform:rotate(90.0deg);overflow:hidden;\"><img src=\"prezi/ceg/image35.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-pic fr\" style=\"left:756.37px;top:258.43px;width:60.92px;height:60.92px;--d:0.0s;--t:0.5s;\" data-a=\"split\" data-k=\"10\"><div class=\"ce-in\" style=\"transform:rotate(270.0deg);overflow:hidden;\"><img src=\"prezi/ceg/image35.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-pic fr\" style=\"left:755.05px;top:370.81px;width:60.92px;height:60.92px;--d:0.0s;--t:0.5s;\" data-a=\"split\" data-k=\"8\"><div class=\"ce-in\" style=\"transform:rotate(270.0deg);overflow:hidden;\"><img src=\"prezi/ceg/image35.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-pic fr\" style=\"left:755.05px;top:483.53px;width:60.92px;height:60.92px;--d:0.0s;--t:0.5s;\" data-a=\"split\" data-k=\"6\"><div class=\"ce-in\" style=\"transform:rotate(270.0deg);overflow:hidden;\"><img src=\"prezi/ceg/image35.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-sp\" style=\"left:23.7px;top:33.19px;width:67.56px;height:60.44px;\"><div class=\"ce-in\" style=\"background:#ffffff;border-radius:10.07px;\"></div></div></div>" },
+    { t: 'html', j: "", h: "<div class=\"ce\" style=\"background:#fff\"><div class=\"ab ce-pic\" style=\"left:0.0px;top:0.0px;width:1280.0px;height:720.0px;\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image17.jpg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-sp fr\" style=\"left:0.0px;top:535.49px;width:1280.0px;height:187.27px;--d:0.0s;--t:1.0s;\" data-a=\"fel\" data-k=\"1\"><div class=\"ce-in\" style=\"background:#00b8e6;\"></div></div><div class=\"ab ce-sp\" style=\"left:62.4px;top:43.08px;width:663.36px;height:38.78px;\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:24.0px;font-weight:600;color:#000000;font-family:'Poppins',sans-serif;\">ABS rendszerben dolgozunk</span></p></div></div><div class=\"ab ce-pic fr\" style=\"left:277.07px;top:124.93px;width:436.71px;height:472.89px;--d:0.0s;--t:1.0s;\" data-a=\"fade\" data-k=\"1\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image37.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-pic\" style=\"left:348.38px;top:246.15px;width:294.07px;height:230.46px;\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image38.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-sp fr\" style=\"left:730.16px;top:332.65px;width:462.84px;height:42.01px;--d:0.0s;--t:1.0s;\" data-a=\"jobb\" data-k=\"2\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:26.67px;font-weight:500;color:#000000;font-family:'Poppins',sans-serif;\">A pénzügyi biztonság jegyében</span></p></div></div><div class=\"ab ce-sp fr\" style=\"left:694.03px;top:383.67px;width:462.84px;height:18.21px;--d:0.0s;--t:1.0s;\" data-a=\"jobb\" data-k=\"2\"><div class=\"ce-in\" style=\"background:#00b8e6;\"></div></div></div>" },
+    { t: 'html', j: "", h: "<div class=\"ce\" style=\"background:#fff\"><div class=\"ab ce-pic\" style=\"left:0.0px;top:0.0px;width:1280.0px;height:720.0px;\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image39.jpg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-sp\" style=\"left:62.4px;top:43.08px;width:663.36px;height:38.78px;\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:24.0px;font-weight:600;color:#000000;font-family:'Poppins',sans-serif;\">ABS rendszerben dolgozunk</span></p></div></div><div class=\"ab ce-sp\" style=\"left:754.49px;top:176.15px;width:525.51px;height:412.18px;\"><div class=\"ce-in\" style=\"background:#c6c6c6;\"></div></div><div class=\"ab ce-sp fr\" style=\"left:824.37px;top:190.61px;width:402.5px;height:38.78px;--d:0.0s;--t:1.0s;\" data-a=\"jobb\" data-k=\"1\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:24.0px;font-weight:600;color:#000000;font-family:'Poppins',sans-serif;\">A, mint analízis</span></p></div></div><div class=\"ab ce-sp fr\" style=\"left:824.37px;top:341.67px;width:455.63px;height:67.86px;--d:0.0s;--t:1.0s;\" data-a=\"fade\" data-k=\"2\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:24.0px;font-weight:400;color:#000000;font-family:'Poppins',sans-serif;\">Az elkészült elemzést</span></p><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:24.0px;font-weight:400;color:#000000;font-family:'Poppins',sans-serif;\">több pénzügyi szakértő fogja kiértékelni.</span></p></div></div><div class=\"ab ce-sp fr\" style=\"left:725.76px;top:199.13px;width:98.61px;height:18.78px;--d:0.0s;--t:1.0s;\" data-a=\"jobb\" data-k=\"1\"><div class=\"ce-in\" style=\"background:#00b8e6;\"></div></div></div>" },
+    { t: 'html', j: "", h: "<div class=\"ce\" style=\"background:#fff\"><div class=\"ab ce-pic\" style=\"left:0.0px;top:0.0px;width:1280.0px;height:720.0px;\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image40.jpg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-sp\" style=\"left:62.4px;top:43.08px;width:663.36px;height:38.78px;\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:24.0px;font-weight:600;color:#000000;font-family:'Poppins',sans-serif;\">ABS rendszerben dolgozunk</span></p></div></div><div class=\"ab ce-sp\" style=\"left:754.49px;top:176.15px;width:525.51px;height:412.18px;\"><div class=\"ce-in\" style=\"background:#c6c6c6;\"></div></div><div class=\"ab ce-sp fr\" style=\"left:824.37px;top:189.77px;width:402.5px;height:38.78px;--d:0.0s;--t:1.0s;\" data-a=\"jobb\" data-k=\"1\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:24.0px;font-weight:600;color:#000000;font-family:'Poppins',sans-serif;\">B, mint bevizsgálás</span></p></div></div><div class=\"ab ce-sp fr\" style=\"left:725.76px;top:199.77px;width:98.61px;height:18.78px;--d:0.0s;--t:1.0s;\" data-a=\"jobb\" data-k=\"1\"><div class=\"ce-in\" style=\"background:#00b8e6;\"></div></div><div class=\"ab ce-sp fr\" style=\"left:787.95px;top:379.61px;width:192.38px;height:38.78px;--d:0.0s;--t:0.5s;\" data-a=\"jobb\" data-k=\"3\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:24.0px;font-weight:600;color:#000000;font-family:'Poppins',sans-serif;\">Tanácsadás</span></p></div></div><div class=\"ab ce-ln fr\" style=\"left:872.18px;top:239.14px;width:1px;height:120.86px;--d:0.0s;--t:0.5s;\" data-a=\"jobb\" data-k=\"2\"><svg class=\"ce-g\" style=\"overflow:visible\" viewBox=\"0 0 1 120.85700787401575\"><defs><marker id=\"m11\" viewBox=\"0 0 10 10\" refX=\"0\" refY=\"5\" markerWidth=\"3\" markerHeight=\"3\" orient=\"auto-start-reverse\"><path d=\"M0 0L10 5L0 10z\" fill=\"#00b8e6\"/></marker></defs><line x1=\"0\" y1=\"0\" x2=\"0.0\" y2=\"80.87\" stroke=\"#00b8e6\" stroke-width=\"13.33\" marker-end=\"url(#m11)\"/></svg></div><div class=\"ab ce-sp fr\" style=\"left:862.07px;top:249.24px;width:402.5px;height:96.94px;--d:0.0s;--t:0.5s;\" data-a=\"jobb\" data-k=\"4\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:center;line-height:1.1;\"><span style=\"font-size:24.0px;font-weight:400;color:#000000;font-family:'Poppins',sans-serif;\">3-5 év</span></p><p style=\"margin:0.0px 0 0.0px;text-align:center;line-height:1.1;\"><span style=\"font-size:24.0px;font-weight:400;color:#000000;font-family:'Poppins',sans-serif;\"> </span><span style=\"font-size:24.0px;font-weight:400;color:#000000;font-family:'Poppins',sans-serif;\">p</span><span style=\"font-size:24.0px;font-weight:400;color:#000000;font-family:'Poppins',sans-serif;\">énzügyi</span><span style=\"font-size:24.0px;font-weight:400;color:#000000;font-family:'Poppins',sans-serif;\"> </span><span style=\"font-size:24.0px;font-weight:400;color:#000000;font-family:'Poppins',sans-serif;\">előny</span></p><p style=\"margin:0.0px 0 0.0px;text-align:center;line-height:1.2;\"><span style=\"font-size:24.0px;font-weight:400;color:#000000;font-family:'Poppins',sans-serif;\">&#8203;</span></p></div></div><div class=\"ab ce-sp fr\" style=\"left:855.49px;top:422.06px;width:134.78px;height:87.24px;--d:0.0s;--t:1.0s;\" data-a=\"jobb\" data-k=\"5\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:64.0px;font-weight:600;color:#000000;font-family:'Poppins',sans-serif;\">?</span></p></div></div><div class=\"ab ce-sp fr\" style=\"left:1009.06px;top:375.26px;width:255.51px;height:38.78px;--d:0.0s;--t:1.0s;\" data-a=\"jobb\" data-k=\"6\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:24.0px;font-weight:600;color:#000000;font-family:'Poppins',sans-serif;\">Pénzügyi döntés</span></p></div></div><div class=\"ab ce-sp fr\" style=\"left:1026.46px;top:450.69px;width:73.71px;height:38.78px;--d:0.0s;--t:1.0s;\" data-a=\"jobb\" data-k=\"7\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:24.0px;font-weight:600;color:#000000;font-family:'Poppins',sans-serif;\">Igen</span></p></div></div><div class=\"ab ce-sp fr\" style=\"left:1127.92px;top:450.69px;width:109.29px;height:38.78px;--d:0.0s;--t:1.0s;\" data-a=\"jobb\" data-k=\"8\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:24.0px;font-weight:600;color:#000000;font-family:'Poppins',sans-serif;\">Nem</span></p></div></div><div class=\"ab ce-sp fr\" style=\"left:1130.25px;top:482.72px;width:73.71px;height:96.94px;--d:0.0s;--t:1.0s;\" data-a=\"jobb\" data-k=\"9\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:24.0px;font-weight:600;color:#000000;font-family:'Poppins',sans-serif;\">-...</span></p><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:24.0px;font-weight:600;color:#000000;font-family:'Poppins',sans-serif;\">-...</span></p><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:24.0px;font-weight:600;color:#000000;font-family:'Poppins',sans-serif;\">-...</span></p></div></div><div class=\"ab ce-pic fr\" style=\"left:1031.18px;top:497.31px;width:96.0px;height:72.14px;--d:0.0s;--t:0.5s;\" data-a=\"wjobb\" data-k=\"10\"><div class=\"ce-in\" style=\"transform:rotate(245.52455deg);overflow:hidden;\"><img src=\"prezi/ceg/image41.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-pic fr\" style=\"left:845.03px;top:523.61px;width:108.47px;height:34.57px;--d:0.0s;--t:0.5s;\" data-a=\"wjobb\" data-k=\"11\"><div class=\"ce-in\" style=\"transform:rotate(342.6256666666667deg);overflow:hidden;\"><img src=\"prezi/ceg/image28.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-sp fr\" style=\"left:827.0px;top:525.81px;width:135.53px;height:38.78px;--d:0.0s;--t:0.5s;\" data-a=\"wjobb\" data-k=\"11\"><div class=\"ce-in\" style=\"transform:rotate(342.6256666666667deg);\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:center;line-height:1.1;\"><span style=\"font-size:24.0px;font-weight:600;color:#000000;font-family:'Poppins',sans-serif;\">Aláírás</span></p></div></div></div></div>" },
+    { t: 'html', j: "", h: "<div class=\"ce\" style=\"background:#fff\"><div class=\"ab ce-pic\" style=\"left:0.0px;top:0.0px;width:1280.0px;height:720.0px;\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image43.jpg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-sp\" style=\"left:62.4px;top:43.08px;width:663.36px;height:38.78px;\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:24.0px;font-weight:600;color:#000000;font-family:'Poppins',sans-serif;\">ABS rendszerben dolgozunk</span></p></div></div><div class=\"ab ce-sp\" style=\"left:754.49px;top:176.15px;width:525.51px;height:412.18px;\"><div class=\"ce-in\" style=\"background:#c6c6c6;\"></div></div><div class=\"ab ce-sp fr\" style=\"left:824.37px;top:190.61px;width:402.5px;height:38.78px;--d:0.0s;--t:1.0s;\" data-a=\"jobb\" data-k=\"1\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:24.0px;font-weight:600;color:#000000;font-family:'Poppins',sans-serif;\">S, mint szervízszolgáltatás</span></p></div></div><div class=\"ab ce-sp fr\" style=\"left:824.37px;top:341.67px;width:402.5px;height:126.02px;--d:0.0s;--t:1.0s;\" data-a=\"fade\" data-k=\"2\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:24.0px;font-weight:400;color:#000000;font-family:'Poppins',sans-serif;\">Kölcsönös információcsere annak érdekében, hogy pénzügyei mindig a jó irányba haladjanak.</span><span style=\"font-size:24.0px;font-weight:400;color:#000000;font-family:'Poppins',sans-serif;\"> </span></p></div></div><div class=\"ab ce-sp fr\" style=\"left:725.76px;top:199.13px;width:98.61px;height:18.78px;--d:0.0s;--t:1.0s;\" data-a=\"jobb\" data-k=\"1\"><div class=\"ce-in\" style=\"background:#00b8e6;\"></div></div></div>" },
+    { t: 'html', j: "", h: "<div class=\"ce\" style=\"background:#fff\"><div class=\"ab ce-pic\" style=\"left:0.0px;top:0.0px;width:1280.0px;height:720.0px;\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image44.jpg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-sp\" style=\"left:23.7px;top:33.19px;width:67.56px;height:60.44px;\"><div class=\"ce-in\" style=\"background:#ffffff;border-radius:10.07px;\"></div></div></div>" },
+    { t: 'html', j: "", h: "<div class=\"ce\" style=\"background:#fff\"><div class=\"ab ce-pic\" style=\"left:0.0px;top:0.0px;width:1280.0px;height:720.0px;\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image45.jpg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-sp fr\" style=\"left:0.0px;top:409.41px;width:1280.0px;height:101.55px;--d:0.0s;--t:1.0s;\" data-a=\"jobb\" data-k=\"1\"><div class=\"ce-in\" style=\"background:#00b8e6;\"></div></div><div class=\"ab ce-sp fr\" style=\"left:0.0px;top:510.8px;width:1280.0px;height:209.2px;--d:0.0s;--t:1.0s;\" data-a=\"fel\" data-k=\"2\"><div class=\"ce-in\" style=\"background:#003366;\"></div></div><div class=\"ab ce-grp fr\" style=\"left:430.94px;top:564.61px;width:409.88px;height:160.87px;--d:0.0s;--t:1.0s;\" data-a=\"fade\" data-k=\"2\"><div class=\"ce-grp\" style=\"left:-430.9363779527559px;top:-564.6077690288714px\"><div class=\"ab ce-sp\" style=\"left:605.99px;top:564.61px;width:59.64px;height:59.77px;\"><svg class=\"ce-g\" viewBox=\"0 0 59.64 59.77\" preserveAspectRatio=\"none\"><path d=\"M29.82 59.77 C46.32 59.77 59.64 46.42 59.64 29.89 C59.64 13.35 46.32 0.00 29.82 0.00 C13.52 0.00 0.00 13.35 0.00 29.89 C0.00 46.42 13.52 59.77 29.82 59.77 Z M29.82 8.37 C41.75 8.37 51.29 18.13 51.29 29.89 C51.29 41.84 41.75 51.41 29.82 51.41 C18.09 51.41 8.35 41.84 8.35 29.89 C8.35 18.13 18.09 8.37 29.82 8.37 Z\" fill=\"#ffffff\" stroke=\"none\"/></svg></div><div class=\"ab ce-sp\" style=\"left:601.17px;top:663.64px;width:8.54px;height:62.12px;\"><svg class=\"ce-g\" viewBox=\"0 0 8.54 62.12\" preserveAspectRatio=\"none\"><path d=\"M4.17 0.00 C1.99 0.00 0.00 2.00 0.00 4.19 C0.00 57.92 0.00 57.92 0.00 57.92 C0.00 60.32 1.99 62.12 4.17 62.12 C6.55 62.12 8.54 60.32 8.54 57.92 C8.54 4.19 8.54 4.19 8.54 4.19 C8.54 2.00 6.55 0.00 4.17 0.00 Z\" fill=\"#ffffff\" stroke=\"none\"/></svg></div><div class=\"ab ce-sp\" style=\"left:662.05px;top:663.64px;width:8.26px;height:62.12px;\"><svg class=\"ce-g\" viewBox=\"0 0 8.26 62.12\" preserveAspectRatio=\"none\"><path d=\"M4.13 0.00 C1.77 0.00 0.00 2.00 0.00 4.19 C0.00 57.92 0.00 57.92 0.00 57.92 C0.00 60.32 1.77 62.12 4.13 62.12 C6.49 62.12 8.26 60.32 8.26 57.92 C8.26 4.19 8.26 4.19 8.26 4.19 C8.26 2.00 6.49 0.00 4.13 0.00 Z\" fill=\"#ffffff\" stroke=\"none\"/></svg></div><div class=\"ab ce-sp\" style=\"left:532.17px;top:573.84px;width:59.64px;height:59.77px;\"><svg class=\"ce-g\" viewBox=\"0 0 59.64 59.77\" preserveAspectRatio=\"none\"><path d=\"M29.82 59.77 C46.12 59.77 59.64 46.42 59.64 29.89 C59.64 13.35 46.12 0.00 29.82 0.00 C13.32 0.00 0.00 13.35 0.00 29.89 C0.00 46.42 13.32 59.77 29.82 59.77 Z M29.82 8.37 C41.55 8.37 51.09 18.13 51.09 29.89 C51.09 41.64 41.55 51.41 29.82 51.41 C17.89 51.41 8.35 41.64 8.35 29.89 C8.35 18.13 17.89 8.37 29.82 8.37 Z\" fill=\"#ffffff\" stroke=\"none\"/></svg></div><div class=\"ab ce-sp\" style=\"left:527.21px;top:672.86px;width:8.54px;height:52.89px;\"><svg class=\"ce-g\" viewBox=\"0 0 8.54 52.89\" preserveAspectRatio=\"none\"><path d=\"M4.37 0.00 C4.37 0.00 4.37 0.00 4.37 0.00 C1.99 0.00 0.20 1.80 0.20 4.19 C0.00 48.50 0.00 48.50 0.00 48.50 C0.00 50.89 1.79 52.89 4.17 52.89 C4.17 52.89 4.17 52.89 4.17 52.89 C6.55 52.89 8.34 50.89 8.34 48.70 C8.54 4.19 8.54 4.19 8.54 4.19 C8.54 2.00 6.75 0.00 4.37 0.00 Z\" fill=\"#ffffff\" stroke=\"none\"/></svg></div><div class=\"ab ce-sp\" style=\"left:458.21px;top:582.93px;width:59.64px;height:59.77px;\"><svg class=\"ce-g\" viewBox=\"0 0 59.64 59.77\" preserveAspectRatio=\"none\"><path d=\"M29.82 59.77 C46.32 59.77 59.64 46.42 59.64 29.89 C59.64 13.35 46.32 0.00 29.82 0.00 C13.32 0.00 0.00 13.35 0.00 29.89 C0.00 46.42 13.32 59.77 29.82 59.77 Z M29.82 8.37 C41.55 8.37 51.29 17.93 51.29 29.89 C51.29 41.64 41.55 51.41 29.82 51.41 C18.09 51.41 8.35 41.64 8.35 29.89 C8.35 17.93 18.09 8.37 29.82 8.37 Z\" fill=\"#ffffff\" stroke=\"none\"/></svg></div><div class=\"ab ce-sp\" style=\"left:453.25px;top:682.09px;width:8.54px;height:43.66px;\"><svg class=\"ce-g\" viewBox=\"0 0 8.54 43.66\" preserveAspectRatio=\"none\"><path d=\"M4.37 0.00 C4.37 0.00 4.37 0.00 4.37 0.00 C2.18 0.00 0.20 1.79 0.20 4.19 C0.00 39.27 0.00 39.27 0.00 39.27 C0.00 41.67 1.99 43.46 4.17 43.66 C4.17 43.66 4.17 43.66 4.17 43.66 C6.55 43.66 8.34 41.67 8.34 39.47 C8.54 4.19 8.54 4.19 8.54 4.19 C8.54 1.79 6.75 0.00 4.37 0.00 Z\" fill=\"#ffffff\" stroke=\"none\"/></svg></div><div class=\"ab ce-sp\" style=\"left:679.95px;top:573.84px;width:59.64px;height:59.77px;\"><svg class=\"ce-g\" viewBox=\"0 0 59.64 59.77\" preserveAspectRatio=\"none\"><path d=\"M29.82 59.77 C46.32 59.77 59.64 46.42 59.64 29.89 C59.64 13.35 46.32 0.00 29.82 0.00 C13.32 0.00 0.00 13.35 0.00 29.89 C0.00 46.42 13.32 59.77 29.82 59.77 Z M29.82 8.37 C41.55 8.37 51.29 18.13 51.29 29.89 C51.29 41.64 41.55 51.41 29.82 51.41 C17.89 51.41 8.35 41.64 8.35 29.89 C8.35 18.13 17.89 8.37 29.82 8.37 Z\" fill=\"#ffffff\" stroke=\"none\"/></svg></div><div class=\"ab ce-sp\" style=\"left:735.87px;top:672.86px;width:8.68px;height:52.89px;\"><svg class=\"ce-g\" viewBox=\"0 0 8.68 52.89\" preserveAspectRatio=\"none\"><path d=\"M4.34 0.00 C1.97 0.00 0.00 2.00 0.20 4.19 C0.20 48.70 0.20 48.70 0.20 48.70 C0.39 50.89 2.17 52.89 4.54 52.89 C4.54 52.89 4.54 52.89 4.54 52.89 C6.70 52.89 8.68 50.89 8.68 48.50 C8.48 4.19 8.48 4.19 8.48 4.19 C8.48 1.80 6.51 0.00 4.34 0.00 Z\" fill=\"#ffffff\" stroke=\"none\"/></svg></div><div class=\"ab ce-sp\" style=\"left:753.91px;top:582.93px;width:59.5px;height:59.77px;\"><svg class=\"ce-g\" viewBox=\"0 0 59.5 59.77\" preserveAspectRatio=\"none\"><path d=\"M29.65 59.77 C46.17 59.77 59.50 46.42 59.50 29.89 C59.50 13.35 46.17 0.00 29.65 0.00 C13.33 0.00 0.00 13.35 0.00 29.89 C0.00 46.42 13.33 59.77 29.65 59.77 Z M29.65 8.37 C41.59 8.37 51.14 17.93 51.14 29.89 C51.14 41.64 41.59 51.41 29.65 51.41 C17.91 51.41 8.36 41.64 8.36 29.89 C8.36 17.93 17.91 8.37 29.65 8.37 Z\" fill=\"#ffffff\" stroke=\"none\"/></svg></div><div class=\"ab ce-sp\" style=\"left:431.07px;top:630.03px;width:409.47px;height:95.72px;\"><svg class=\"ce-g\" viewBox=\"0 0 409.47 95.72\" preserveAspectRatio=\"none\"><path d=\"M373.47 18.35 C331.51 18.35 331.51 18.35 331.51 18.35 C328.93 18.35 326.54 18.55 324.35 18.94 C317.79 12.96 309.24 9.17 299.69 9.17 C257.53 9.17 257.53 9.17 257.53 9.17 C255.15 9.17 252.76 9.37 250.37 9.77 C244.01 3.79 235.26 0.00 225.72 0.00 C183.56 0.00 183.56 0.00 183.56 0.00 C174.01 0.00 165.46 3.79 159.09 9.77 C156.71 9.37 154.32 9.17 151.74 9.17 C109.78 9.17 109.78 9.17 109.78 9.17 C100.23 9.17 91.48 12.96 85.12 18.94 C82.73 18.55 80.34 18.35 77.96 18.35 C35.80 18.35 35.80 18.35 35.80 18.35 C16.11 18.35 0.00 34.30 0.00 54.24 C0.20 91.53 0.20 91.53 0.20 91.53 C0.20 93.73 2.19 95.72 4.38 95.72 C4.38 95.72 4.38 95.72 4.38 95.72 C6.76 95.52 8.55 93.73 8.55 91.33 C8.35 54.24 8.35 54.24 8.35 54.24 C8.35 39.09 20.68 26.72 35.80 26.72 C77.96 26.72 77.96 26.72 77.96 26.72 C78.35 26.72 78.55 26.72 78.95 26.72 C75.77 32.11 73.98 38.29 73.98 45.07 C74.18 91.53 74.18 91.53 74.18 91.53 C74.18 93.73 75.97 95.72 78.35 95.72 C78.35 95.72 78.35 95.72 78.35 95.72 C80.74 95.52 82.53 93.73 82.53 91.33 C82.33 45.07 82.33 45.07 82.33 45.07 C82.33 29.91 94.66 17.55 109.78 17.55 C151.74 17.55 151.74 17.55 151.74 17.55 C152.13 17.55 152.53 17.55 152.93 17.55 C149.55 22.93 147.76 29.31 147.76 35.90 C147.76 91.53 147.76 91.53 147.76 91.53 C147.76 93.93 149.75 95.72 151.94 95.72 C154.32 95.72 156.11 93.93 156.11 91.53 C156.11 35.90 156.11 35.90 156.11 35.90 C156.11 20.74 168.44 8.38 183.56 8.38 C225.72 8.38 225.72 8.38 225.72 8.38 C240.83 8.38 253.16 20.74 253.16 35.90 C253.16 91.53 253.16 91.53 253.16 91.53 C253.16 93.93 255.15 95.72 257.34 95.72 C259.72 95.72 261.51 93.93 261.51 91.53 C261.51 35.90 261.51 35.90 261.51 35.90 C261.51 29.31 259.72 22.93 256.54 17.55 C256.94 17.55 257.14 17.55 257.53 17.55 C299.69 17.55 299.69 17.55 299.69 17.55 C314.81 17.55 327.14 29.91 327.14 45.07 C326.94 91.33 326.94 91.33 326.94 91.33 C326.94 93.73 328.73 95.52 331.12 95.72 C331.12 95.72 331.12 95.72 331.12 95.72 C333.30 95.72 335.29 93.73 335.29 91.53 C335.49 45.07 335.49 45.07 335.49 45.07 C335.49 38.29 333.70 32.11 330.52 26.72 C330.72 26.72 331.12 26.72 331.51 26.72 C373.47 26.72 373.47 26.72 373.47 26.72 C388.59 26.72 400.92 39.09 400.92 54.24 C400.72 91.33 400.72 91.33 400.72 91.33 C400.72 93.73 402.71 95.52 404.90 95.72 C404.90 95.72 404.90 95.72 404.90 95.72 C407.28 95.72 409.07 93.73 409.07 91.53 C409.47 54.24 409.47 54.24 409.47 54.24 C409.47 34.30 393.36 18.35 373.47 18.35 Z\" fill=\"#ffffff\" stroke=\"none\"/></svg></div><div class=\"ab ce-sp\" style=\"left:809.83px;top:682.09px;width:8.54px;height:43.66px;\"><svg class=\"ce-g\" viewBox=\"0 0 8.54 43.66\" preserveAspectRatio=\"none\"><path d=\"M4.17 0.00 C4.17 0.00 4.17 0.00 4.17 0.00 C1.79 0.00 0.00 1.79 0.00 4.19 C0.20 39.47 0.20 39.47 0.20 39.47 C0.20 41.67 2.18 43.66 4.37 43.66 C4.37 43.66 4.37 43.66 4.37 43.66 C6.75 43.46 8.54 41.67 8.54 39.27 C8.34 4.19 8.34 4.19 8.34 4.19 C8.34 1.79 6.55 0.00 4.17 0.00 Z\" fill=\"#ffffff\" stroke=\"none\"/></svg></div></div></div><div class=\"ab ce-sp fr\" style=\"left:382.59px;top:114.52px;width:514.82px;height:294.89px;--d:0.0s;--t:1.0s;\" data-a=\"fade\" data-k=\"3\"><div class=\"ce-in\" style=\"background:rgba(89,89,89,0.8);\"></div></div><div class=\"ab ce-pic fr\" style=\"left:511.57px;top:138.44px;width:248.47px;height:248.47px;--d:0.0s;--t:1.0s;\" data-a=\"fade\" data-k=\"3\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image46.svg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-sp fr\" style=\"left:448.47px;top:433.34px;width:383.06px;height:61.39px;--d:0.0s;--t:1.0s;\" data-a=\"fade\" data-k=\"1\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:center;line-height:1.1;\"><span style=\"font-size:42.67px;font-weight:600;color:#ffffff;font-family:'Poppins',sans-serif;\">200 000 Ft</span></p></div></div><div class=\"ab ce-sp\" style=\"left:23.7px;top:33.19px;width:67.56px;height:60.44px;\"><div class=\"ce-in\" style=\"background:#ffffff;border-radius:10.07px;\"></div></div></div>" },
+    { t: 'html', j: "A bemutató vége. Tovább lépve az ügyfél értékeli a találkozót, utána jön az ajánláskérés.", h: "<div class=\"ce\" style=\"background:#fff\"><div class=\"ab ce-pic\" style=\"left:0.0px;top:0.0px;width:1280.0px;height:720.0px;\"><div class=\"ce-in\" style=\"overflow:hidden;\"><img src=\"prezi/ceg/image48.jpg\" alt=\"\" style=\"width:100%;height:100%;\"></div></div><div class=\"ab ce-sp fr\" style=\"left:71.34px;top:182.53px;width:688.15px;height:313.42px;--d:0.0s;--t:1.0s;\" data-a=\"bal\" data-k=\"1\"><div class=\"ce-in\" style=\"background:#c6c6c6;\"></div></div><div class=\"ab ce-sp fr\" style=\"left:155.23px;top:307.08px;width:663.36px;height:67.86px;--d:1.0s;--t:1.0s;\" data-a=\"fade\" data-k=\"1\"><div class=\"ce-tx\" style=\"padding:4.8px 9.6px 4.8px 9.6px;justify-content:flex-start;\"><p style=\"margin:0.0px 0 0.0px;text-align:left;line-height:1.1;\"><span style=\"font-size:24.0px;font-weight:500;color:#000000;font-family:'Poppins',sans-serif;\">Az igazán sikeres orvosok és ügyvédek </span><br><span style=\"font-size:24.0px;font-weight:500;color:#000000;font-family:'Poppins',sans-serif;\">ajánlás alapján dolgoznak, akárcsak mi.</span></p></div></div><div class=\"ab ce-sp fr\" style=\"left:412.34px;top:487.07px;width:313.42px;height:17.78px;--d:2.0s;--t:1.0s;\" data-a=\"bal\" data-k=\"1\"><div class=\"ce-in\" style=\"background:#00b7e5;\"></div></div><div class=\"ab ce-sp\" style=\"left:23.7px;top:33.19px;width:67.56px;height:60.44px;\"><div class=\"ce-in\" style=\"background:#ffffff;border-radius:10.07px;\"></div></div></div>" }
+];
+const CEG_ABS = 8;   // a 2. rész (ABS) első diája
+// Bedolgozás 2026 (BD Judik Igazgatóság) – a Keynote-anyag diái képként (prezi/bedolgozas/bNN.jpg, 16:9).
+// Fejezetek: 1 borító · 2–14 Felvételi · 15–21 Starter PG (újraépítve, lásd SPC_DIAK) · 22–25 Relikvia (REL_DIAK) · 26–27 PG 1 · 28–36 PG 2 (PG2_DIAK) · 37–42 PG 3 (PG3_DIAK) · 43–46 PG 4.
+// A bedolgozás lépései ebből kapják a saját diáikat (BED_ALAP_DIAK).
+const BED_JEGYZET = { 10: 'Mindegyik életkorban ugyanaz a cél: 55 millió Ft 65 éves korra – a kezdés időpontja dönti el, mennyi kell hozzá havonta.',
+    12: 'Háttér: 9,9 Mio. lakosság · 2,8 Mio. nyugdíjas · 600 E nem lesz nyugdíja.' };
+// Léptetés: a diák képén a tartalmi blokkok (dia % koordinátákban: x0, y0, x1, y1, a háttér színe) kattintásra jelennek meg.
+// A blokk helyét előbb a háttér színével letakarjuk, fölé kerül a blokk képrészlete .fr elemként (a vetítő sorban felfedi).
+const BED_LEP = {"2":[[2,44,40,52,"#003466"],[2,55,40,63,"#003466"],[2,66,40,74,"#003466"]],"3":[[3.75,22.22,33.75,54.44,"#ffffff"],[35.0,22.22,65.0,54.44,"#ffffff"],[66.25,22.22,96.25,54.44,"#ffffff"],[3.75,56.67,33.75,87.78,"#ffffff"],[35.0,56.67,65.0,87.78,"#ffffff"],[66.25,56.67,96.25,87.78,"#ffffff"]],"4":[[2,18,50,92,"#ffffff"],[50,18,98,88,"#ffffff"]],"5":[[2,18,58,90,"#ffffff"],[58,13,99,44,"#ffffff"],[58,44,99,88,"#ffffff"]],"6":[[3,20,50,88,"#ffffff"],[50,20,97,88,"#ffffff"]],"7":[[8,24,90,72,"#ffffff"],[6,72,20,82,"#ffffff"],[74,72,94,82,"#ffffff"]],"8":[[3.12,21.11,55.0,87.78,"#ffffff"],[56.88,36.67,85.62,51.11,"#ffffff"]],"9":[[3.75,26.67,45.62,42.22,"#ffffff"],[3.75,58.89,33.75,81.11,"#ffffff"],[35.0,58.89,65.0,81.11,"#ffffff"],[66.25,58.89,96.25,81.11,"#ffffff"]],"10":[[3,20,22.5,60,"#ffffff"],[22.5,20,41,60,"#ffffff"],[41,20,60,60,"#ffffff"],[60,20,78.5,60,"#ffffff"],[78.5,20,98,60,"#ffffff"],[3,60,98,88,"#ffffff"]],"11":[[16.88,40.0,26.25,48.89,"#ffffff"],[56.25,40.0,68.12,48.89,"#ffffff"],[5.62,50.0,92.5,65.56,"#ffffff"]],"12":[[3,20,50,90,"#ffffff"],[50,20,97,88,"#ffffff"]],"13":[[3,17,58,94,"#ffffff"],[58,20,96,64,"#ffffff"]],"26":[[2,44,40,52,"#003466"],[2,55,40,63,"#003466"],[2,66,40,74,"#003466"]],"27":[[3.75,22.22,68.12,85.56,"#ffffff"],[69.38,23.33,86.88,72.22,"#ffffff"],[70.0,73.33,85.0,83.33,"#ffffff"]],"43":[[2,44,40,52,"#003466"],[2,55,40,63,"#003466"],[2,66,40,74,"#003466"]],"44":[[3,20,49,92,"#ffffff"],[49,20,97,88,"#ffffff"]],"45":[[3,22,33,94,"#ffffff"],[33,22,66,94,"#ffffff"],[66,22,98,88,"#ffffff"]],"46":[[49,62,98,88,"#ffffff"]]};
+const bedDiaHtml = n => { const src = `prezi/bedolgozas/b${String(n).padStart(2, '0')}.jpg`, L = BED_LEP[n] || [], px = (v, m) => (v / 100 * m).toFixed(1) + 'px';
+    const fedo = L.map(([x0, y0, x1, y1, c]) => `<div class="ab" style="left:${px(x0, 1280)};top:${px(y0, 720)};width:${px(x1 - x0, 1280)};height:${px(y1 - y0, 720)};background:${c}"></div>`).join('');
+    const resz = L.map(([x0, y0, x1, y1], i) => `<div class="ab ce-pic fr" data-a="fade" data-k="${i + 1}" style="left:${px(x0, 1280)};top:${px(y0, 720)};width:${px(x1 - x0, 1280)};height:${px(y1 - y0, 720)};"><div class="ce-in" style="overflow:hidden;"><img src="${src}" alt="" style="position:absolute;left:-${px(x0, 1280)};top:-${px(y0, 720)};width:1280px;height:720px;max-width:none;"></div></div>`).join('');
+    return `<div class="ce" style="background:#fff"><div class="ab ce-pic" style="left:0;top:0;width:1280px;height:720px;"><div class="ce-in" style="overflow:hidden;"><img src="${src}" alt="" style="width:100%;height:100%;object-fit:cover;"></div></div>${fedo}${resz}</div>`; };
+// ---- Bedolgozás 2026 · Starter PG (15–21. dia) – a Keynote-képek helyett újraépítve (1280×720) ----
+// Tervezet-stílus. A képek (fotók, QR-kódok, app-képernyő) a prezi/bedolgozas/starter/ mappában.
+// data-a = belépés, a .fr[data-k] elemek kattintásra jelennek meg, sorban.
+const SPC_K = 'prezi/bedolgozas/starter/';
+const SPC_I = {
+    eszkoz: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/><path d="m13.5 6.5 4 4"/>',
+    ugyfel: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
+    nyil: '<path d="M4 12h12M12 6l6 6-6 6"/>',
+    nyugdij: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    gyerek: '<circle cx="12" cy="6" r="2.5"/><path d="M7 11h10M12 11v10M8.5 21l3.5-5 3.5 5"/>',
+    befektet: '<path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+    szerviz: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/>',
+    elemzes: '<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+    kiert: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    tanacs: '<path d="M21 12a8.5 8.5 0 0 1-12.3 7.6L3.5 21l1.4-4.9A8.5 8.5 0 1 1 21 12z"/>',
+    pipa: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+    naptar: '<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>',
+    telefon: '<rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M11 18h2"/>',
+    repulo: '<path d="M21 15.5 13.5 11V5a1.5 1.5 0 0 0-3 0v6L3 15.5v2l7.5-2.3V19L8 20.5V22l4-1 4 1v-1.5L13.5 19v-3.8l7.5 2.3z"/>',
+    kulcs: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8M17 6l3 3M14.5 8.5l2 2"/>',
+    reteg: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
+    csillag: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+    szorzo: '<path d="M6 6l12 12M18 6 6 18"/>',
+    lepcso: '<path d="M3 20h5v-5h5v-5h5V5h3"/>',
+    csoport: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+    korte: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/>',
+    stopper: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V10M10 2.5h4M18.5 6.5 17 8"/>'
+};
+const spcIc = (k, s) => `<svg class="i" width="${s || 26}" height="${s || 26}" viewBox="0 0 24 24">${SPC_I[k]}</svg>`;
+const spcLogo = (c, w) => `<svg width="${w}" height="${Math.round(w * 52 / 60)}" viewBox="0 0 60 52"><path d="M14 14l9-3v16h-9zM26 10l9-3v20h-9zM38 6l12-5v26H38z" fill="${c}"/><text x="30" y="49" text-anchor="middle" font-family="Georgia,serif" font-size="17" fill="${c}" letter-spacing="1">OVB</text></svg>`;
+const spcPoz = (l, t, w, h) => `left:${l}px;top:${t}px;${w ? `width:${w}px;` : ''}${h ? `height:${h}px;` : ''}`;
+const spcFr = (k, a) => `class="ab fr" data-a="${a || 'fel'}" data-k="${k}"`;
+// közös váz: csík, fejezetszám, felső címke, cím, logó, oldalszám
+const spcFej = (n, eb, cim) => `<div class="ab spc-strip"></div><div class="ab spc-num">0${n}</div>
+    <div class="ab spc-eb" data-a="fel"><b></b>${eb}</div><div class="ab spc-tt" data-a="fel" style="--d:.08s">${cim}</div>
+    <div class="ab spc-lg">${spcLogo('#0e3a6b', 46)}</div><div class="ab spc-pgn">Starter PG · ${n} / 7</div>`;
+const spcDia = (h, j) => ({ t: 'html', j: j || '', h: `<div class="spc">${h}</div>` });
+const SPC_ELSOK = [['nyugdij', 'Kata', 'Nyugdíj', '15.000 Ft'], ['gyerek', 'Tamás', 'Gyermek', '20.000 Ft'], ['befektet', 'Csaba', 'Befektetés', '50 M Ft']];
+const SPC_LEPES = [['elemzes', 'Elemzés', 'elemzes'], ['kiert', 'Kiértékelés', 'kiertekeles'], ['tanacs', 'Tanácsadás', 'tanacsadas']];
+const SPC_ADATOK = ['Fénykép', 'Személyi igazolvány', 'Lakcímkártya', 'Adókártya', 'Legmagasabb iskolai végzettség', 'Bankszámlaszerződés / számlakivonat', 'TAJ-szám'];
+const SPC_AKADEMIA = [['A', 'július 6–9.', '20.000 Ft', 'augusztus 2.'], ['B', 'július 27–30.', '20.000 Ft', 'szeptember 6.']];
+const SPC_DIAK = [
+    // 1. Címdia
+    spcDia(`<div class="ab" style="${spcPoz(0, 0, 420, 720)}background:linear-gradient(160deg,#0e3a6b 0,#0f6f8e 60%,#0f9b8e 100%)"></div>
+        <div class="ab" data-a="zoom" style="${spcPoz(250, 110, 500, 500)}border-radius:50%;padding:14px;background:#f7f5f1"><div class="spc-ph" style="width:100%;height:100%;border-radius:50%;background-image:url(${SPC_K}portre.jpg);background-position:center 20%"></div></div>
+        <div class="ab" style="${spcPoz(56, 60)}font-size:14px;font-weight:600;letter-spacing:.14em;color:rgba(255,255,255,.75)">BEDOLGOZÁS 2026</div>
+        <div class="ab" style="left:56px;bottom:50px">${spcLogo('#fff', 60)}</div>
+        <div class="ab" data-a="fel" style="${spcPoz(810, 150)}font-size:14px;font-weight:600;letter-spacing:.14em;color:#0f9b8e">2. FEJEZET</div>
+        <div class="ab" data-a="fel" style="${spcPoz(806, 176)}--d:.1s;font-size:76px;font-weight:700;color:#0e3a6b;line-height:1;letter-spacing:-.02em;white-space:nowrap">Starter PG</div>
+        <div class="ab spc-muted" data-a="fel" style="${spcPoz(810, 270)}--d:.2s;font-size:19px">BD Judik Igazgatóság</div>
+        ${[['eszkoz', 'Munkaeszköz'], ['ugyfel', 'Ügyfél'], ['nyil', 'Munkafolyamat']].map(([k, t], i) =>
+            `<div ${spcFr(i + 1)} style="${spcPoz(810, 340 + i * 60)}"><div class="spc-sor" style="font-size:21px;font-weight:600"><span class="spc-ic spc-k${i + 1}" style="width:46px;height:46px;border-radius:15px">${spcIc(k, 22)}</span>${t}</div></div>`).join('')}`),
+    // 2. Elemzőfüzet
+    spcDia(spcFej(2, 'Munkaeszköz', 'Az Elemzőfüzet') + `
+        <div ${spcFr(1, 'zoom')} style="${spcPoz(96, 176, 470, 400)}">
+            <div style="width:400px;height:400px;border-radius:50%;padding:12px;background:linear-gradient(135deg,#0e3a6b,#0f9b8e)"><div class="spc-ph" style="width:100%;height:100%;border-radius:50%;background-image:url(${SPC_K}csapat.jpg)"></div></div>
+            <div style="position:absolute;left:304px;top:324px;background:#e2007a;color:#fff;font-weight:600;font-size:15px;padding:10px 18px;border-radius:999px;box-shadow:0 8px 20px rgba(226,0,122,.3);white-space:nowrap">Pénzügyi elemzés</div></div>
+        <div ${spcFr(2)} style="${spcPoz(590, 176, 280, 190)}"><div class="spc-card" style="height:190px;padding:30px"><div style="font-size:60px;font-weight:700;color:#0e3a6b;line-height:1">4,0 M</div><div class="spc-muted" style="font-size:17px;margin-top:10px">ügyfél</div></div></div>
+        <div ${spcFr(3)} style="${spcPoz(590, 386, 280, 190)}"><div class="spc-card" style="height:190px;padding:30px"><div style="font-size:60px;font-weight:700;color:#0f9b8e;line-height:1">95%</div><div class="spc-muted" style="font-size:17px;margin-top:10px">ajánlás</div></div></div>
+        <div ${spcFr(4)} style="${spcPoz(890, 176, 310, 400)}"><div class="spc-card" style="height:400px;padding:34px;display:flex;flex-direction:column"><span class="spc-ic spc-k2">${spcIc('szerviz')}</span>
+            <div style="margin-top:auto;font-size:30px;font-weight:700;color:#0e3a6b;line-height:1.15">Szerviz<br>szolgáltatás</div></div></div>`),
+    // 3. Kikkel kezdünk?
+    spcDia(spcFej(3, 'Ügyfél', 'Kikkel kezdünk?') + SPC_ELSOK.map(([k, n, c, o], i) => `
+        <div ${spcFr(i + 1)} style="${spcPoz(96 + i * 250, 190, 230, 380)}"><div class="spc-card" style="height:380px;padding:28px;display:flex;flex-direction:column">
+            <span class="spc-ic spc-k${i + 1}">${spcIc(k)}</span><div style="font-size:26px;font-weight:700;color:#0e3a6b;margin-top:26px">${n}</div><div class="spc-muted" style="font-size:15px">${c}</div>
+            <div style="margin-top:auto;font-size:13px;color:#9aa5b4;text-transform:uppercase;letter-spacing:.08em">Cél</div><div style="font-size:26px;font-weight:700">${o}</div></div></div>`).join('') + `
+        <div ${spcFr(4, 'zoom')} style="${spcPoz(870, 190, 330, 380)}"><div class="spc-gr" style="height:380px;border-radius:28px;padding:36px;display:flex;flex-direction:column">
+            <div style="font-size:14px;font-weight:600;letter-spacing:.16em;opacity:.8">MAXIMUM</div>
+            <div style="font-size:150px;font-weight:700;line-height:1;margin-top:auto">5</div><div style="font-size:28px;font-weight:600">elemzés</div></div></div>`),
+    // 4. Munkafolyamatok – a három lépés egymás után, mindegyikből nyíl fut a „Munkatárs vezetése” sávba
+    spcDia(spcFej(4, 'Munkafolyamat', 'Munkafolyamatok') + SPC_LEPES.map(([k, t, kep], i) => `
+        <div ${spcFr(i + 1)} style="${spcPoz(130 + i * 380, 172, 260)}text-align:center">
+            <div style="width:190px;height:190px;margin:0 auto;border-radius:50%;padding:8px;background:#fff;box-shadow:0 10px 30px rgba(14,58,107,.1)"><div class="spc-ph" style="width:100%;height:100%;border-radius:50%;background-image:url(${SPC_K}${kep}.jpg)"></div></div>
+            <div class="spc-ic spc-k${i + 1}" style="margin:-30px auto 0;position:relative;border:4px solid #f7f5f1">${spcIc(k, 22)}</div>
+            <div style="font-size:22px;font-weight:700;color:#0e3a6b;margin-top:10px">${i + 1}. ${t}</div></div>` +
+        (i < 2 ? `<svg class="ab" data-a="fel" style="${spcPoz(390 + i * 380, 257)}" width="120" height="20"><path d="M4 10h108m-9-7 9 7-9 7" fill="none" stroke="#c9cfd8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>` : '')).join('') + `
+        <svg class="ab fr" data-a="fade" data-k="4" style="${spcPoz(0, 448)}" width="1280" height="100" viewBox="0 0 1280 100">${[[260, 540], [640, 640], [1020, 740]].map(([x0, x1]) =>
+            `<path d="M${x0} 4C${x0} 50 ${x1} 40 ${x1} 84" fill="none" stroke="#e2007a" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 9"/><path d="m${x1 - 8} 78 8 10 8-10" fill="none" stroke="#e2007a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}</svg>
+        <div ${spcFr(4)} style="${spcPoz(420, 546, 440, 84)}"><div class="spc-sor" style="height:84px;gap:20px;padding:0 30px 0 10px;border-radius:999px;background:linear-gradient(120deg,#e2007a,#a1005a);color:#fff;box-shadow:0 12px 30px rgba(161,0,90,.25)">
+            <div class="spc-ph" style="width:62px;height:62px;border-radius:50%;border:3px solid rgba(255,255,255,.45);background-image:url(${SPC_K}hegy.jpg)"></div>
+            <div style="font-size:26px;font-weight:700">Munkatárs vezetése</div></div></div>`),
+    // 5. OVB Tools
+    spcDia(spcFej(5, 'Munkaeszköz', 'Applikáció: OVB Tools') + `
+        <div class="ab spc-card" data-a="fel" style="${spcPoz(96, 180, 440, 400)}--d:.2s;padding:40px;display:flex;flex-direction:column">
+            <div style="width:110px;height:110px;border-radius:30px;background:linear-gradient(135deg,#0e3a6b,#1b6aa8);display:grid;place-items:center">${spcLogo('#fff', 72)}</div>
+            <div style="font-size:34px;font-weight:700;color:#0e3a6b;margin-top:30px">OVB Tools</div>
+            <div class="spc-muted" style="font-size:17px;margin-top:10px;line-height:1.5">Töltsd le a telefonodra: olvasd be a QR-kódot a kamerával.</div></div>` +
+        [['qr-apple', 'App Store', 'k1'], ['qr-google', 'Google Play', 'k2']].map(([q, t, k], i) => `
+        <div ${spcFr(i + 1)} style="${spcPoz(570 + i * 320, 180, 300, 400)}"><div class="spc-card" style="height:400px;padding:28px;text-align:center">
+            <div class="spc-ph" style="width:244px;height:244px;border-radius:12px;background-image:url(${SPC_K}${q}.jpg)"></div>
+            <div class="spc-sor" style="justify-content:center;gap:10px;margin-top:22px;font-size:20px;font-weight:700;color:#0e3a6b"><span class="spc-ic spc-${k}" style="width:34px;height:34px;border-radius:11px">${spcIc('telefon', 18)}</span>${t}</div></div></div>`).join('')),
+    // 6. Start App – szükséges adatok
+    spcDia(spcFej(6, 'Munkaeszköz', 'Start App – szükséges adatok') + `
+        <div ${spcFr(1)} style="${spcPoz(96, 176, 680, 420)}"><div class="spc-card" style="height:420px;padding:22px 34px">${SPC_ADATOK.map((t, i) =>
+            `<div class="spc-sor" style="padding:12.5px 0;font-size:19px;font-weight:500;${i ? 'border-top:1px dashed #e3e6eb' : ''}"><span style="width:30px;height:30px;border-radius:10px;background:#e6f6f4;color:#0f9b8e;display:grid;place-items:center">${spcIc('pipa', 16)}</span>${t}<span style="margin-left:auto;font-size:13px;color:#b0b8c4;font-weight:600">${String(i + 1).padStart(2, '0')}</span></div>`).join('')}</div></div>
+        <div ${spcFr(2, 'jobb')} style="${spcPoz(820, 176, 380, 420)}"><div class="spc-gr" style="height:420px;border-radius:28px;padding:18px"><div class="spc-ph" style="width:100%;height:100%;border-radius:16px;background-image:url(${SPC_K}app.jpg);background-size:contain;background-repeat:no-repeat"></div></div></div>`),
+    // 7. Akadémia jelentkezés
+    spcDia(spcFej(7, 'Akadémia', 'Akadémia jelentkezés') + SPC_AKADEMIA.map(([b, hat, dij, nap], i) => `
+        <div ${spcFr(i + 1)} style="${spcPoz(96 + i * 560, 180, 540, 330)}"><div class="spc-card" style="height:330px;overflow:hidden">
+            <div class="spc-sor" style="height:120px;gap:20px;padding:0 34px;color:#fff;background:${i ? 'linear-gradient(120deg,#0f9b8e,#36c2a8)' : 'linear-gradient(120deg,#0e3a6b,#1b6aa8)'}">
+                <span style="width:70px;height:70px;border-radius:22px;background:rgba(255,255,255,.2);font-size:38px;font-weight:700;display:grid;place-items:center">${b}</span>
+                <div><div style="font-size:14px;opacity:.85;letter-spacing:.1em">KÉPZÉS NAPJA</div><div style="font-size:32px;font-weight:700">${nap}</div></div></div>
+            <div style="padding:16px 34px">${[['naptar', 'Befizetési határidő', hat], ['kiert', 'Képzés díja', dij]].map(([k, l, v], j) =>
+                `<div class="spc-sor" style="padding:26px 0;${j ? 'border-top:1px dashed #e3e6eb' : ''}"><span style="color:#0f9b8e;display:flex">${spcIc(k, 24)}</span><span class="spc-muted" style="font-size:17px">${l}</span><span style="margin-left:auto;font-size:24px;font-weight:700">${v}</span></div>`).join('')}</div></div></div>`).join(''))
+];
+// ---- Bedolgozás 2026 · Relikvia (22–25. dia) – újraépítve, a Starter PG vázában, lila fejezetszínnel ----
+const REL_K = 'prezi/bedolgozas/relikvia/';
+const relFej = (n, eb, cim) => spcFej(n, eb, cim).replace('Starter PG · ' + n + ' / 7', 'Relikvia · ' + n + ' / 4');
+const relDia = (h, j) => ({ t: 'html', j: j || '', h: `<div class="spc lila">${h}</div>` });
+const REL_UTAK = [['Horvátország', 'horvat'], ['Görögország', 'gorog'], ['Kuba', 'kuba']];
+const REL_DIAK = [
+    // 1. Címdia
+    relDia(`<div class="ab" style="${spcPoz(0, 0, 420, 720)}background:linear-gradient(160deg,#0e3a6b 0,#5b4fb8 60%,#8e5bd6 100%)"></div>
+        <div class="ab" data-a="zoom" style="${spcPoz(250, 110, 500, 500)}border-radius:50%;padding:14px;background:#f7f5f1"><div class="spc-ph" style="width:100%;height:100%;border-radius:50%;background-image:url(${REL_K}tengerpart.jpg)"></div></div>
+        <div class="ab" style="${spcPoz(56, 60)}font-size:14px;font-weight:600;letter-spacing:.14em;color:rgba(255,255,255,.75)">BEDOLGOZÁS 2026</div>
+        <div class="ab" style="left:56px;bottom:50px">${spcLogo('#fff', 60)}</div>
+        <div class="ab" data-a="fel" style="${spcPoz(810, 150)}font-size:14px;font-weight:600;letter-spacing:.14em;color:#8e5bd6">3. FEJEZET</div>
+        <div class="ab" data-a="fel" style="${spcPoz(806, 176)}--d:.1s;font-size:76px;font-weight:700;color:#0e3a6b;line-height:1;letter-spacing:-.02em;white-space:nowrap">Relikvia</div>
+        <div class="ab spc-muted" data-a="fel" style="${spcPoz(810, 270)}--d:.2s;font-size:19px">BD Judik Igazgatóság</div>
+        ${[['repulo', 'Utazás', 'k1'], ['kulcs', 'Relikvia', 'k2'], ['pipa', 'Kritérium', 'k4']].map(([k, t, c], i) =>
+            `<div ${spcFr(i + 1)} style="${spcPoz(810, 340 + i * 60)}"><div class="spc-sor" style="font-size:21px;font-weight:600"><span class="spc-ic spc-${c}" style="width:46px;height:46px;border-radius:15px">${spcIc(k, 22)}</span>${t}</div></div>`).join('')}`),
+    // 2. Utazás – képeslapszerű, a kártyát kitöltő fotók
+    relDia(relFej(2, 'Utazás', 'Utazás') + REL_UTAK.map(([n, f], i) => `
+        <div ${spcFr(i + 1)} style="${spcPoz(96 + i * 375, 168, 350, 430)}border-radius:26px;overflow:hidden;box-shadow:0 14px 34px rgba(14,58,107,.18)">
+            <div class="spc-ph" style="position:absolute;inset:0;background-image:url(${REL_K}${f}.jpg)"></div>
+            <div style="position:absolute;inset:0;background:linear-gradient(0deg,rgba(40,30,110,.85) 0,rgba(40,30,110,0) 45%)"></div>
+            <div style="position:absolute;left:26px;bottom:24px;color:#fff"><div style="font-size:13px;letter-spacing:.14em;opacity:.8;font-weight:600">0${i + 1} · ÚTI CÉL</div><div style="font-size:30px;font-weight:700">${n}</div></div>
+            <span class="spc-ic spc-k4" style="position:absolute;right:20px;top:20px;width:46px;height:46px;border-radius:15px">${spcIc('repulo', 22)}</span></div>`).join('')),
+    // 3. Az OVB kulcstartó – középen, háttérfénnyel
+    relDia(relFej(3, 'Relikvia', 'Az OVB kulcstartó') + `
+        <div class="ab" data-a="fade" style="${spcPoz(300, 150, 680, 470)}background:radial-gradient(closest-side,rgba(142,91,214,.28),rgba(142,91,214,0))"></div>
+        <div ${spcFr(1, 'zoom')} style="${spcPoz(470, 170, 340, 340)}border-radius:50%;padding:12px;background:linear-gradient(135deg,#0e3a6b,#8e5bd6);box-shadow:0 20px 50px rgba(91,79,184,.35)">
+            <div class="spc-ph" style="width:100%;height:100%;border-radius:50%;background-image:url(${REL_K}kulcstarto.jpg)"></div>
+            <span class="spc-ic spc-k4" style="position:absolute;left:290px;top:10px;width:64px;height:64px;border-radius:50%;border:4px solid #f7f5f1">${spcIc('kulcs', 30)}</span></div>
+        <div ${spcFr(2)} style="${spcPoz(340, 540, 600)}text-align:center;font-size:44px;font-weight:700;color:#0e3a6b">OVB kulcstartó</div>`),
+    // 4. A kritérium – óriási „1”, mellette az igényfelmérő és a fotó
+    relDia(relFej(4, 'Kritérium', 'A kritérium') + `
+        <div class="ab spc-card" data-a="fel" style="${spcPoz(96, 176, 1104, 400)}--d:.15s"></div>
+        <div ${spcFr(1, 'bal')} style="${spcPoz(96, 176, 400, 400)}border-radius:24px 0 0 24px;background:linear-gradient(150deg,#0e3a6b,#8e5bd6);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center">
+            <div style="font-size:220px;font-weight:700;line-height:.9">1</div><div style="font-size:28px;font-weight:600;letter-spacing:.1em">DARAB</div></div>
+        <div ${spcFr(2)} style="${spcPoz(536, 262, 370)}"><span class="spc-ic spc-k4">${spcIc('elemzes')}</span>
+            <div style="font-size:48px;font-weight:700;color:#0e3a6b;margin-top:26px">Igényfelmérő</div><div class="spc-muted" style="font-size:22px">(Pénzügyi elemzés)</div></div>
+        <div ${spcFr(3, 'zoom')} style="${spcPoz(930, 251, 250, 250)}border-radius:50%;background:url(${SPC_K}csapat.jpg) center/cover"></div>`)
+];
+// ---- Bedolgozás 2026 · PG 2 – Karrierbeszélgetés (28–36. dia) – újraépítve, a Starter PG vázában, lila fejezetszínnel ----
+const PG2_K = 'prezi/bedolgozas/pg2/';
+const pg2Fej = (n, eb, cim) => spcFej(n, eb, cim).replace('Starter PG · ' + n + ' / 7', 'PG 2 · ' + n + ' / 9');
+const pg2Dia = (h, j) => ({ t: 'html', j: j || '', h: `<div class="spc" style="--spc-sav:linear-gradient(180deg,#0e3a6b 0,${PG2_P.k} 55%,${PG2_P.f} 100%);--spc-szin:${PG2_P.f}">${h}</div>` });
+// A fejezet színe egy helyen: f = fő, k = átmenet közepe, s/d/dd = sötétebbek, v/vv = világosabbak, a = árnyék (rgba eleje).
+const PG2_P = { f: '#e58a1f', k: '#a8673a', s: '#cf7414', d: '#b36310', dd: '#94520c', v: '#f0a94e', vv: '#f7cd93', a: 'rgba(207,116,20,' };
+const PG2_SZIN = { fv: PG2_P.d, fvg: `linear-gradient(150deg,${PG2_P.dd},${PG2_P.f})`, r1: '#0f9b8e', r2: PG2_P.v, r3: PG2_P.s, navy: '#0e3a6b' };
+const pg2Sor = (l, t, w, h, x) => `<div ${spcFr(x.k)} style="${spcPoz(l, t, w, h)}"><div class="spc-sor" style="height:${h}px;padding:0 26px;border-radius:18px;background:#fff;box-shadow:0 6px 18px rgba(14,58,107,.06)">
+    <span style="width:34px;height:34px;border-radius:50%;background:${x.szin};flex:none"></span>
+    <div style="width:250px"><div style="font-size:21px;font-weight:700;color:#0e3a6b;line-height:1.15">${x.nev}</div><div class="spc-muted" style="font-size:13px">${x.al}</div></div>
+    <div style="width:200px;text-align:right;font-size:24px;font-weight:700;color:#0e3a6b">${x.eh}</div>
+    <div style="width:200px;text-align:right;font-size:24px;font-weight:700;color:${x.ftSzin || '#0e3a6b'}">${x.ft}</div>
+    <div style="margin-left:auto;font-size:24px;font-weight:700;color:#0e3a6b">${x.jov}</div></div></div>`;
+const pg2Tabla = sorok => `<div class="ab" data-a="fel" style="${spcPoz(96, 176, 1104)}display:flex;font-size:12px;font-weight:700;letter-spacing:.1em;color:#9aa5b4;padding:0 26px">
+        <span style="width:300px"></span><span style="width:216px;text-align:right">EGYSÉG</span><span style="width:216px;text-align:right">× FT / EH</span><span style="margin-left:auto">= JÖVEDELEM</span></div>`
+    + sorok.map((x, i) => pg2Sor(96, 204 + i * 88, 1104, 74, { ...x, k: i + 1 })).join('');
+const pg2Osszesen = (k, ossz) => `<div ${spcFr(k, 'jobb')} style="${spcPoz(700, 486, 500, 84)}"><div class="spc-sor" style="height:84px;padding:0 30px;border-radius:20px;background:${PG2_SZIN.fvg};color:#fff;box-shadow:0 12px 28px ${PG2_P.a}.3)">
+        <span style="font-size:20px;opacity:.9">Összesen</span><span style="margin-left:auto;font-size:36px;font-weight:700">${ossz}</span></div></div>`;
+// idővonal: hónapok (x), fent a teendők, lent az egység-célok
+const PG2_HO = ['Okt.', 'Nov.', 'Dec.', 'Jan.', 'Febr.', 'Márc.', 'Ápr.', 'Máj.', 'Jún.', 'Júl.'];
+const pg2X = i => 150 + i * 112;
+const PG2_UT = [[1, 'fent', 'MNB képzés<br>MNB vizsga'], [2, 'lent', '500 ES'], [3, 'fent', 'Előkészítő<br>szeminárium'], [4, 'lent', '1.000 ES'],
+    [6, 'fent', 'Esély<br>szeminárium'], [7, 'lent', '2.000 ES'], [9, 'cel', 'Fiókvezető<br>2026.07.01.']];
+const PG2_DIAK = [
+    // 1. Címdia
+    pg2Dia(`<div class="ab" style="${spcPoz(0, 0, 420, 720)}background:linear-gradient(160deg,#0e3a6b 0,${PG2_P.k} 60%,${PG2_P.f} 100%)"></div>
+        <div class="ab" data-a="zoom" style="${spcPoz(250, 110, 500, 500)}border-radius:50%;padding:14px;background:#f7f5f1"><div class="spc-ph" style="width:100%;height:100%;border-radius:50%;background-image:url(${PG2_K}irany.jpg)"></div></div>
+        <div class="ab" style="${spcPoz(56, 60)}font-size:14px;font-weight:600;letter-spacing:.14em;color:rgba(255,255,255,.75)">BEDOLGOZÁS 2026</div>
+        <div class="ab" style="left:56px;bottom:50px">${spcLogo('#fff', 60)}</div>
+        <div class="ab" data-a="fel" style="${spcPoz(810, 104)}font-size:14px;font-weight:600;letter-spacing:.14em;color:${PG2_P.f}">5. FEJEZET</div>
+        <div class="ab" data-a="fel" style="${spcPoz(806, 130)}--d:.1s;font-size:76px;font-weight:700;color:#0e3a6b;line-height:1;letter-spacing:-.02em;white-space:nowrap">PG 2</div>
+        <div class="ab" data-a="fel" style="${spcPoz(810, 212)}--d:.15s;font-size:30px;font-weight:700;color:${PG2_P.k};white-space:nowrap">Karrierbeszélgetés</div>
+        <div class="ab spc-muted" data-a="fel" style="${spcPoz(810, 258)}--d:.2s;font-size:19px">BD Judik Igazgatóság</div>
+        ${[['reteg', 'Egység', 'k1'], ['befektet', 'Karrier', 'k2'], ['csillag', 'Fiókvezető', ''], ['szorzo', 'Szorzók', ''], ['lepcso', 'Felépítés', 'k1']].map(([k, t, c], i) =>
+            `<div ${spcFr(i + 1)} style="${spcPoz(810, 318 + i * 56)}"><div class="spc-sor" style="font-size:21px;font-weight:600"><span class="spc-ic${c ? ' spc-' + c : ''}" style="width:44px;height:44px;border-radius:14px;${c ? '' : `background:linear-gradient(135deg,${PG2_P.dd},${PG2_P.f})`}">${spcIc(k, 21)}</span>${t}</div></div>`).join('')}`),
+    // 2. Mi az egység?
+    pg2Dia(pg2Fej(2, 'Egység', 'Mi az egység (EH / ES)?') + `
+        <div ${spcFr(1)} style="${spcPoz(96, 170, 420, 250)}"><div class="spc-card" style="height:250px;padding:26px 30px">
+            <div style="font-size:12px;font-weight:700;letter-spacing:.12em;color:${PG2_P.f}">EGY ÜGYFÉL</div>
+            ${['20.000 Ft nyugdíj', '5.500 Ft BB / év', '50 milliós hitel'].map(t => `<div style="font-size:22px;font-weight:500;margin-top:20px">${t}</div>`).join('')}</div></div>
+        <svg ${spcFr(2, 'bal')} style="${spcPoz(530, 268)}" width="44" height="40" viewBox="0 0 44 40"><path d="M2 20h34M24 6l14 14-14 14" fill="none" stroke="${PG2_P.f}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div ${spcFr(2, 'zoom')} style="${spcPoz(590, 170, 250, 250)}"><div style="height:250px;border-radius:26px;background:${PG2_SZIN.fvg};color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 14px 30px ${PG2_P.a}.3)">
+            <div style="font-size:96px;font-weight:700;line-height:1">108</div><div style="font-size:24px;opacity:.9;margin-top:6px">EH</div></div></div>
+        <div ${spcFr(3)} style="${spcPoz(870, 170, 330, 250)}"><div class="spc-card" style="height:250px;padding:26px 30px">
+            <div style="font-size:12px;font-weight:700;letter-spacing:.12em;color:${PG2_P.f}">EGYSÉGEK</div>
+            ${['360 EH', '86 EH', '5 EH', '108 EH'].map(t => `<div style="font-size:22px;font-weight:700;color:#0e3a6b;text-align:right;margin-top:12px">${t}</div>`).join('')}</div></div>
+        <div ${spcFr(4)} style="${spcPoz(96, 450, 560, 120)}"><div class="spc-sor" style="height:120px;padding:0 34px;border-radius:24px;background:linear-gradient(120deg,#0e3a6b,#1b6aa8);color:#fff">
+            <span style="font-size:26px;font-weight:700">1 ügyfél</span><span style="margin-left:auto;font-size:44px;font-weight:700">≈ 100 EH</span></div></div>
+        <div ${spcFr(4)} style="${spcPoz(680, 450, 520, 120)}"><div class="spc-card spc-sor" style="height:120px;padding:0 34px">
+            <span style="font-size:26px;font-weight:700;color:#0e3a6b">EH / ES</span><span style="margin-left:auto;font-size:44px;font-weight:700;color:${PG2_P.s}">500 EH</span></div></div>`),
+    // 3. Fiókvezető vs. munkatárs
+    pg2Dia(pg2Fej(3, 'Szerepkör', 'Fiókvezető vs. munkatárs') + [['Fiókvezető', PG2_SZIN.fvg, `${PG2_P.s}`, ['Elemzés', 'Tanácsadás', 'Munkatárs vezetése'], 'Vezetői pótlék'],
+        ['Munkatárs', 'linear-gradient(120deg,#0f9b8e,#36c2a8)', '#0f9b8e', ['Saját elemzés', 'Saját tanácsadás'], 'Fizetés']].map(([cim, hatter, szin, pontok, ered], i) => `
+        <div ${spcFr(i + 1)} style="${spcPoz(96 + i * 330, 170, 310, 420)}"><div class="spc-card" style="height:420px;overflow:hidden;display:flex;flex-direction:column">
+            <div style="height:76px;background:${hatter};color:#fff;font-size:24px;font-weight:700;display:grid;place-items:center">${cim}</div>
+            <div style="padding:22px 28px">${pontok.map(p => `<div class="spc-sor" style="gap:12px;font-size:19px;font-weight:500;padding:7px 0"><span style="width:9px;height:9px;border-radius:50%;background:${szin};flex:none"></span>${p}</div>`).join('')}</div>
+            <div style="margin-top:auto;padding:0 28px 28px;text-align:center"><svg width="30" height="34" viewBox="0 0 30 34" style="display:block;margin:0 auto 12px"><path d="M15 2v26M5 19l10 11 10-11" fill="none" stroke="${szin}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <div style="border:2.5px solid ${szin};border-radius:14px;padding:12px;font-size:19px;font-weight:700;color:${szin}">${ered}</div></div></div></div>`).join('') + `
+        <div ${spcFr(3, 'zoom')} style="${spcPoz(800, 170, 400, 420)}"><div style="height:420px;border-radius:24px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 14px 30px ${PG2_P.a}.25)">
+            <div style="flex:4;background:${PG2_SZIN.fvg};color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center"><div style="font-size:120px;font-weight:700;line-height:1">80</div></div>
+            <div style="flex:1;background:linear-gradient(120deg,#0f9b8e,#36c2a8);color:#fff;display:flex;align-items:center;justify-content:center;gap:12px"><span style="font-size:40px;font-weight:700">20</span></div></div></div>`),
+    // 4. Karrierszintek és jövedelem – lépcsőzetes oszlopok
+    pg2Dia(pg2Fej(4, 'Karrier', 'Karrierszintek és jövedelem') + [['Rep 1', '281 Ft / EH', '500 EH', '140.500 Ft', 190, 'linear-gradient(170deg,#0f9b8e,#36c2a8)'],
+        ['Rep 2', '562 Ft / EH', '1.000 EH', '562.000 Ft', 270, `linear-gradient(170deg,${PG2_P.v},${PG2_P.vv})`],
+        ['Rep 3', '675 Ft / EH', '1.000 EH', '675.000 Ft', 310, `linear-gradient(170deg,${PG2_P.dd},${PG2_P.f})`],
+        ['FV', '1.012 Ft / EH', '1.000 EH', '1.012.000 Ft', 380, 'linear-gradient(170deg,#0e3a6b,#1b6aa8)']].map(([n, ft, eh, jov, m, h], i) => `
+        <div ${spcFr(i + 1)} style="${spcPoz(96 + i * 222, 590 - m - 50, 200, m + 50)}">
+            <div style="height:42px;text-align:center;font-size:22px;font-weight:700;color:#0e3a6b">${jov}</div>
+            <div style="height:${m}px;margin-top:8px;border-radius:20px 20px 8px 8px;background:${h};color:#fff;text-align:center;padding-top:22px">
+                <div style="font-size:28px;font-weight:700">${n}</div><div style="font-size:15px;opacity:.9;margin-top:6px;line-height:1.5">${ft}<br>${eh}</div></div></div>`).join('') + `
+        <div ${spcFr(5, 'jobb')} style="${spcPoz(990, 170, 210, 420)}"><div class="spc-card" style="height:420px;padding:26px;text-align:center">
+            <div style="font-size:13px;font-weight:700;letter-spacing:.08em;color:#0f9b8e">REP 1 = 500 EH</div>
+            ${[['5', 'elemzés', '5 óra'], ['5', 'tanácsadás', '5 óra']].map(([n, t, o]) => `<div style="margin-top:30px"><div style="font-size:58px;font-weight:700;color:#0e3a6b;line-height:1">${n}</div><div style="font-size:17px;font-weight:600;margin-top:6px">${t}</div><div class="spc-muted" style="font-size:15px">${o}</div></div>`).join('')}</div></div>`),
+    // 5. Fiókvezetői jövedelem
+    pg2Dia(pg2Fej(5, 'Fiókvezető', 'Fiókvezetői jövedelem') + pg2Tabla([
+        { szin: PG2_SZIN.navy, nev: 'Fiókvezető', al: 'saját egység', eh: '500 EH', ft: '1.012 Ft', jov: '506.000 Ft' },
+        { szin: PG2_SZIN.r1, nev: 'Rep 1', al: 'különbözet: 1.012 – 281', eh: '500 EH', ft: '731 Ft', ftSzin: PG2_SZIN.r1, jov: '365.500 Ft' },
+        { szin: PG2_SZIN.r2, nev: 'Rep 2', al: 'különbözet: 1.012 – 562', eh: '500 EH', ft: '450 Ft', ftSzin: PG2_SZIN.r2, jov: '225.000 Ft' }]) + pg2Osszesen(4, '1.096.500 Ft')),
+    // 6. Fiókvezető → kitartás
+    pg2Dia(pg2Fej(6, 'Fiókvezető', 'Fiókvezető → kitartás') + pg2Tabla([
+        { szin: PG2_SZIN.navy, nev: 'Fiókvezető', al: 'saját egység', eh: '500 EH', ft: '1.012 Ft', jov: '506.000 Ft' },
+        { szin: PG2_SZIN.r1, nev: '3 × Rep 1', al: '3 × 400 EH', eh: '1.200 EH', ft: '731 Ft', ftSzin: PG2_SZIN.r1, jov: '877.200 Ft' },
+        { szin: PG2_SZIN.r2, nev: '3 × Rep 2', al: '3 × 400 EH', eh: '1.200 EH', ft: '450 Ft', ftSzin: PG2_SZIN.r2, jov: '540.000 Ft' }]) + pg2Osszesen(4, '1.923.200 Ft')),
+    // 7. Szorzók – vízszintes oszlopok, jobbra a különbözet a GST-hez
+    pg2Dia(pg2Fej(7, 'Szorzók', 'Szorzók') + `<div class="ab" data-a="fel" style="${spcPoz(900, 172, 300)}font-size:12px;font-weight:700;letter-spacing:.1em;color:#9aa5b4">KÜLÖNBÖZET A GST-HEZ</div>` +
+        [['GST', 1012, '1.012 Ft', 'linear-gradient(90deg,#0e3a6b,#1b6aa8)', ''], ['R3', 675, '675 Ft', `linear-gradient(90deg,${PG2_P.dd},${PG2_P.f})`, '+337 Ft'],
+         ['R2', 562, '562 Ft', `linear-gradient(90deg,${PG2_P.v},${PG2_P.vv})`, '+450 Ft'], ['R1', 281, '281 Ft', 'linear-gradient(90deg,#0f9b8e,#36c2a8)', '+731 Ft']].map(([n, v, ft, h, kul], i) => `
+        <div ${spcFr(i + 1, 'wbal')} style="${spcPoz(96, 204 + i * 96, 760, 74)}"><div class="spc-sor" style="height:74px;gap:14px">
+            <span style="width:80px;height:74px;border-radius:16px;background:#fff;box-shadow:0 6px 18px rgba(14,58,107,.06);display:grid;place-items:center;font-size:22px;font-weight:700;color:#0e3a6b;flex:none">${n}</span>
+            <span style="width:${Math.round(v / 1012 * 650)}px;height:74px;border-radius:16px;background:${h};color:#fff;font-size:22px;font-weight:700;display:flex;align-items:center;padding-left:22px;white-space:nowrap">${ft}</span></div></div>` +
+        (kul ? `<div ${spcFr(i + 1)} style="${spcPoz(900, 204 + i * 96, 300, 74)}"><div class="spc-card spc-sor" style="height:74px;padding:0 24px;border-radius:16px">
+            <span class="spc-muted" style="font-size:17px">${n}</span><span style="margin-left:auto;font-size:26px;font-weight:700;color:#0f9b8e">${kul}</span></div></div>` : '')).join('')),
+    // 8. Karrierterv – a két dokumentum
+    pg2Dia(pg2Fej(8, 'Karrierterv', 'Karrierterv') + `
+        <div ${spcFr(1)} style="${spcPoz(96, 166, 330, 440)}"><div class="spc-card" style="height:440px;padding:16px"><div class="spc-ph" style="width:100%;height:100%;border-radius:12px;background-image:url(${PG2_K}karrierterv.jpg);background-size:contain;background-repeat:no-repeat"></div></div></div>
+        <div ${spcFr(2)} style="${spcPoz(450, 166, 750, 440)}"><div class="spc-card" style="height:440px;padding:16px"><div class="spc-ph" style="width:100%;height:100%;border-radius:12px;background-image:url(${PG2_K}kriteriumok.jpg);background-size:contain;background-repeat:no-repeat"></div></div></div>`),
+    // 9. Az út a fiókvezetésig – idővonal, a lépések időrendben jönnek
+    pg2Dia(pg2Fej(9, 'Felépítés', 'Az út a fiókvezetésig') + `
+        <div class="ab" data-a="nyit" style="${spcPoz(pg2X(0), 398, pg2X(9) - pg2X(0), 6)}border-radius:3px;background:#e2e5ea"></div>
+        <div class="ab" data-a="fel" style="${spcPoz(pg2X(0) - 20, 168)}font-size:18px;font-weight:700;color:#0e3a6b">2025</div>
+        <div class="ab" data-a="fel" style="${spcPoz(pg2X(3) - 20, 168)}font-size:18px;font-weight:700;color:#0e3a6b">2026</div>
+        ${PG2_HO.map((h, i) => `<div class="ab" data-a="fel" style="${spcPoz(pg2X(i) - 40, PG2_UT.some(u => u[0] === i && u[1] === 'lent') ? 350 : 424, 80)}--d:${(.05 * i).toFixed(2)}s;text-align:center;font-size:15px;color:#6b7788">${h}</div>
+            <div class="ab" data-a="zoom" style="${spcPoz(pg2X(i) - 8, 393, 16, 16)}--d:${(.05 * i).toFixed(2)}s;border-radius:50%;background:#c9cfd8"></div>`).join('')}
+        ${PG2_UT.map(([i, hol, t], n) => { const x = pg2X(i), cel = hol === 'cel', fent = hol !== 'lent', szin = hol === 'lent' ? `${PG2_P.f}` : cel ? `${PG2_P.d}` : '#0f9b8e';
+            const doboz = fent ? `<div style="position:absolute;left:-75px;top:-196px;width:150px;height:76px;border-radius:14px;background:${cel ? PG2_SZIN.fvg : 'linear-gradient(120deg,#0f9b8e,#36c2a8)'};color:#fff;font-size:15px;font-weight:700;line-height:1.25;display:grid;place-items:center;text-align:center;box-shadow:0 8px 20px rgba(14,58,107,.15)">${t}</div>
+                    <div style="position:absolute;left:-1.5px;top:-120px;width:3px;height:108px;background:${szin}"></div>`
+                : `<div style="position:absolute;left:-1.5px;top:12px;width:3px;height:80px;background:${szin}"></div>
+                    <div style="position:absolute;left:-70px;top:92px;width:140px;height:62px;border-radius:14px;background:#fff;border:2.5px solid ${szin};color:${szin};font-size:20px;font-weight:700;display:grid;place-items:center">${t}</div>`;
+            return `<div ${spcFr(n + 1, 'fade')} style="${spcPoz(x, 401, 1, 1)}">${doboz}<div style="position:absolute;left:-14px;top:-14px;width:28px;height:28px;border-radius:50%;background:${szin};border:4px solid #f7f5f1;box-sizing:border-box"></div></div>`; }).join('')}
+        <div ${spcFr(8)} style="${spcPoz(96, 590, 1104)}font-size:16px;color:#6b7788">ES = egység. Ha később kezdesz (pl. júliusban), a lépések ugyanígy, eltolva követik egymást.</div>`)
+];
+// ---- Bedolgozás 2026 · PG 3 (37–42. dia) – újraépítve, a Starter PG vázában, magenta fejezetszínnel ----
+const PG3_K = 'prezi/bedolgozas/pg3/';
+// a fejezet színe egy helyen (mint a PG2_P): f = fő, k = átmenet közepe, s/d/dd = sötétebbek, v/vv = világosabbak, a = árnyék
+const PG3_P = { f: '#d62f7f', k: '#8a3a86', s: '#b8236b', d: '#9c1d5c', dd: '#7d174b', v: '#e6609f', vv: '#f39cc4', a: 'rgba(184,35,107,' };
+const pg3Fej = (n, eb, cim) => spcFej(n, eb, cim).replace('Starter PG · ' + n + ' / 7', 'PG 3 · ' + n + ' / 6');
+const pg3Dia = (h, j) => ({ t: 'html', j: j || '', h: `<div class="spc" style="--spc-sav:linear-gradient(180deg,#0e3a6b 0,${PG3_P.k} 55%,${PG3_P.f} 100%);--spc-szin:${PG3_P.f}">${h}</div>` });
+const pg3Gr = (a, b, sz) => `linear-gradient(${sz || 120}deg,${a},${b})`;
+// tölcsér: soronként szélesedő → keskenyedő sávok, mellette az eredmény
+const pg3Tolcser = (sorok, eredmeny, eredHatter) => sorok.map(([n, t, h], i) => `
+        <div ${spcFr(i + 1, 'zoom')} style="${spcPoz(96 + i * 46, 180 + i * 82, 720 - i * 92, 68)}"><div style="height:68px;border-radius:16px;background:${h};color:#fff;display:flex;align-items:baseline;justify-content:center;gap:10px;padding-top:14px;box-shadow:0 8px 20px rgba(14,58,107,.1)">
+            <span style="font-size:30px;font-weight:700">${n}</span><span style="font-size:20px;opacity:.95">${t}</span></div></div>`).join('') + `
+        <svg ${spcFr(sorok.length + 1, 'bal')} style="${spcPoz(850, 345)}" width="60" height="44" viewBox="0 0 60 44"><path d="M4 22h46M34 6l16 16-16 16" fill="none" stroke="#c9cfd8" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div ${spcFr(sorok.length + 1, 'zoom')} style="${spcPoz(940, 220, 260, 290)}"><div style="height:290px;border-radius:26px;background:${eredHatter};color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 16px 34px rgba(14,58,107,.2)">
+            <div style="font-size:13px;font-weight:700;letter-spacing:.14em;opacity:.85">EREDMÉNY</div><div style="font-size:44px;font-weight:700;margin-top:34px">${eredmeny}</div><div style="font-size:22px;opacity:.9;margin-top:6px">Ft</div></div></div>`;
+const pg3Hajo = szin => `<svg width="70" height="66" viewBox="0 0 70 66"><path d="M34 4v38H8z" fill="${szin}"/><path d="M38 12v30h20z" fill="${szin}"/><path d="M4 48h62l-6 8H10z" fill="${szin}"/><path d="M4 62c6-4 10-4 16 0s10 4 16 0 10-4 16 0 10 4 16 0" fill="none" stroke="${szin}" stroke-width="3" stroke-linecap="round"/></svg>`;
+const PG3_DIAK = [
+    // 1. Címdia
+    pg3Dia(`<div class="ab" style="${spcPoz(0, 0, 420, 720)}background:linear-gradient(160deg,#0e3a6b 0,${PG3_P.k} 60%,${PG3_P.f} 100%)"></div>
+        <div class="ab" data-a="zoom" style="${spcPoz(250, 110, 500, 500)}border-radius:50%;padding:14px;background:#f7f5f1"><div class="spc-ph" style="width:100%;height:100%;border-radius:50%;background-image:url(${PG3_K}portre.jpg);background-position:center 30%"></div></div>
+        <div class="ab" style="${spcPoz(56, 60)}font-size:14px;font-weight:600;letter-spacing:.14em;color:rgba(255,255,255,.75)">BEDOLGOZÁS 2026</div>
+        <div class="ab" style="left:56px;bottom:50px">${spcLogo('#fff', 60)}</div>
+        <div class="ab" data-a="fel" style="${spcPoz(810, 150)}font-size:14px;font-weight:600;letter-spacing:.14em;color:${PG3_P.f}">6. FEJEZET</div>
+        <div class="ab" data-a="fel" style="${spcPoz(806, 176)}--d:.1s;font-size:76px;font-weight:700;color:#0e3a6b;line-height:1;letter-spacing:-.02em;white-space:nowrap">PG 3</div>
+        <div class="ab spc-muted" data-a="fel" style="${spcPoz(810, 270)}--d:.2s;font-size:19px">BD Judik Igazgatóság</div>
+        ${[['csoport', 'Ügyfélkör', 'k1'], ['tanacs', 'Ajánlás', 'k2'], ['korte', 'Megoldás', '']].map(([k, t, c], i) =>
+            `<div ${spcFr(i + 1)} style="${spcPoz(810, 340 + i * 60)}"><div class="spc-sor" style="font-size:21px;font-weight:600"><span class="spc-ic${c ? ' spc-' + c : ''}" style="width:46px;height:46px;border-radius:15px;${c ? '' : `background:${pg3Gr(PG3_P.dd, PG3_P.f, 135)}`}">${spcIc(k, 22)}</span>${t}</div></div>`).join('')}`),
+    // 2. Ügyfélkör – koncentrikus körök
+    pg3Dia(pg3Fej(2, 'Ügyfélkör', 'Ügyfélkör') + `
+        <div ${spcFr(1, 'zoom')} style="${spcPoz(110, 160, 440, 440)}">${[[440, PG3_P.vv], [340, PG3_P.s], [250, PG3_P.vv], [164, PG3_P.s]].map(([d, h], i) =>
+            `<div style="position:absolute;left:${(440 - d) / 2}px;top:${(440 - d) / 2}px;width:${d}px;height:${d}px;border-radius:50%;background:${h};border:3px solid #f7f5f1;box-sizing:border-box"></div>`).join('')}
+            <div style="position:absolute;left:175px;top:175px;width:90px;height:90px;border-radius:50%;background:#fff;display:grid;place-items:center;text-align:center;font-size:14px;font-weight:700;color:${PG3_P.s};line-height:1.15">Ügyfél-<br>kör</div>
+            ${[[1, 280, '#fff'], [2, 318, PG3_P.d], [3, 362, '#fff'], [4, 405, PG3_P.d]].map(([n, y, c]) => `<div style="position:absolute;left:205px;top:${y - 10}px;width:30px;text-align:center;font-size:16px;font-weight:700;color:${c}">${n}</div>`).join('')}</div>
+        <div ${spcFr(2)} style="${spcPoz(610, 196, 330)}">${['Család / barátok', 'Közeli ismerős', 'Távoli ismerős', 'Ismerős'].map((t, i) =>
+            `<div class="spc-sor" style="height:72px;font-size:21px;font-weight:500"><span style="width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:17px;font-weight:700;background:${i % 2 ? PG3_P.vv : PG3_P.s};color:${i % 2 ? PG3_P.d : '#fff'}">${i + 1}</span>${t}</div>`).join('')}</div>
+        <div ${spcFr(3, 'jobb')} style="${spcPoz(960, 180, 240, 190)}"><div style="height:190px;border-radius:24px;background:${pg3Gr(PG3_P.dd, PG3_P.f, 150)};color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 14px 30px ${PG3_P.a}.3)">
+            <div style="font-size:58px;font-weight:700;line-height:1">25 db</div><div style="font-size:21px;margin-top:12px;opacity:.95">ügyfél</div></div></div>
+        <div ${spcFr(4, 'jobb')} style="${spcPoz(960, 394, 240, 190)}"><div style="height:190px;border-radius:24px;background:${pg3Gr('#0e3a6b', '#1b6aa8', 150)};color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 14px 30px rgba(14,58,107,.25)">
+            <div style="font-size:58px;font-weight:700;line-height:1">5 db</div><div style="font-size:21px;margin-top:12px;opacity:.95">ajánlás</div></div></div>`),
+    // 3. Az ügyfélkör ereje – tölcsér
+    pg3Dia(pg3Fej(3, 'Ügyfélkör', 'Az ügyfélkör ereje') + pg3Tolcser([['500', 'ismerős', pg3Gr('#0e3a6b', '#1b6aa8')], ['300', 'ügyfél', pg3Gr(PG3_P.dd, PG3_P.k)],
+        ['100', 'elemzés', pg3Gr(PG3_P.d, PG3_P.s)], ['50', 'tanácsadás', pg3Gr(PG3_P.s, PG3_P.f)], ['25', 'szerződés', pg3Gr(PG3_P.v, PG3_P.vv)]], '1.062.500', pg3Gr(PG3_P.dd, PG3_P.f, 150))),
+    // 4. Az ajánlás ereje – tölcsér
+    pg3Dia(pg3Fej(4, 'Ajánlás', 'Az ajánlás ereje') + pg3Tolcser([['100', 'elemzés', pg3Gr('#0e3a6b', '#1b6aa8')], ['300', 'ajánlás', pg3Gr(PG3_P.dd, PG3_P.k)],
+        ['100', 'elemzés', pg3Gr(PG3_P.d, PG3_P.s)], ['50', 'tanácsadás', pg3Gr(PG3_P.s, PG3_P.f)], ['25', 'szerződés', pg3Gr(PG3_P.v, PG3_P.vv)]], '1.800.500', pg3Gr('#0e3a6b', '#1b6aa8', 150))),
+    // 5. Út a Kincses Szigetre – hullámzó és egyenletes út
+    pg3Dia(pg3Fej(5, 'Megoldás', 'Út a Kincses Szigetre') + `
+        <div ${spcFr(3, 'zoom')} style="${spcPoz(940, 250, 260, 260)}"><div style="height:260px;border-radius:50%;background:${pg3Gr('#0e3a6b', '#1b6aa8', 150)};color:#fff;display:grid;place-items:center;text-align:center;font-size:32px;font-weight:700;line-height:1.2;box-shadow:0 16px 34px rgba(14,58,107,.25)">Kincses<br>Sziget</div></div>
+        <div ${spcFr(1, 'wbal')} style="${spcPoz(96, 186, 840, 150)}">
+            <div style="position:absolute;left:0;top:30px">${pg3Hajo('#0e3a6b')}</div>
+            <div style="position:absolute;left:90px;top:0;font-size:18px;font-weight:700;color:${PG3_P.f}">Hullámzó út</div>
+            <svg style="position:absolute;left:84px;top:22px" width="760" height="130" viewBox="0 0 760 130"><path d="M6 60 C 60 0, 120 0, 170 60 S 290 130, 350 60 S 470 -10, 530 60 S 660 128, 750 92" fill="none" stroke="${PG3_P.f}" stroke-width="6" stroke-linecap="round"/></svg></div>
+        <div ${spcFr(2, 'wbal')} style="${spcPoz(96, 400, 840, 140)}">
+            <div style="position:absolute;left:0;top:40px">${pg3Hajo('#0e3a6b')}</div>
+            <svg style="position:absolute;left:84px;top:0" width="760" height="90" viewBox="0 0 760 90"><path d="M6 76 L 750 10" fill="none" stroke="#0f9b8e" stroke-width="6" stroke-linecap="round"/></svg>
+            <div style="position:absolute;left:90px;top:96px;font-size:18px;font-weight:700;color:#0f9b8e">Egyenletes út</div></div>`),
+    // 6. 10 perces füzet
+    pg3Dia(pg3Fej(6, 'Megoldás', '10 perces füzet') + `
+        <div ${spcFr(1)} style="${spcPoz(96, 166, 460, 440)}"><div class="spc-card" style="height:440px;padding:22px;display:flex;justify-content:center"><div class="spc-ph" style="width:280px;height:396px;border-radius:10px;background-image:url(${PG3_K}fuzet.jpg);box-shadow:0 10px 24px rgba(14,58,107,.18)"></div></div></div>
+        <div ${spcFr(2)} style="${spcPoz(640, 250, 560)}"><span class="spc-ic" style="width:84px;height:84px;border-radius:26px;background:${pg3Gr(PG3_P.dd, PG3_P.f, 135)}">${spcIc('stopper', 40)}</span>
+            <div style="font-size:56px;font-weight:700;color:#0e3a6b;margin-top:30px;line-height:1.1">10 perces füzet</div></div>`)
+];
+// újraépítve: Starter PG (15–21.), Relikvia (22–25.), PG 2 (28–36.), PG 3 (37–42.); a többi még a Keynote-képekből
+const BED_UJ = { 15: SPC_DIAK, 22: REL_DIAK, 28: PG2_DIAK, 37: PG3_DIAK };
+const BED_DIAK = Array.from({ length: 46 }, (_, x) => { for(const [k, l] of Object.entries(BED_UJ)) if(x + 1 >= +k && x + 1 < +k + l.length) return l[x + 1 - k];
+    return { t: 'html', j: BED_JEGYZET[x + 1] || '', h: bedDiaHtml(x + 1) }; });
+// fejezetenként külön prezentáció is (a teljes anyag mellett)
+const BED_FEJEZET = [['felveteli', 'Felvételi', 2, 14], ['starter', 'Starter PG', 15, 21], ['relikvia', 'Relikvia', 22, 25], ['pg1', 'PG 1', 26, 27], ['pg2', 'PG 2 – Karrierbeszélgetés', 28, 36], ['pg3', 'PG 3', 37, 42], ['pg4', 'PG 4', 43, 46]];
+// megszűnt beépített sablonok: egy korábbi módosításuk se jelenjen meg saját sablonként
+const PZI_MEGSZUNT = ['tpl-bedolgozas'];
+const PZI_SABLONOK = [
+    ...BED_FEJEZET.map(([id, n, a, b], i) => ({ id: 'tpl-bed-' + id, sablon: 1, n: `Bedolgozás 2026 · ${i + 1}. ${n}`, tema: 'vilagos', diak: BED_DIAK.slice(a - 1, b) })),
+    { id: 'tpl-cegbemutato', sablon: 1, n: 'Cégbemutató 2024 – OVB (elemzés előtt és után)', tema: 'vilagos', diak: CEG_DIAK },
+    { id: 'tpl-gondtalan-nyugdij', sablon: 1, n: 'Gondtalan nyugdíjas élet – nyugdíj-előtakarékosság', tema: 'kek', diak: NYD_DIAK },
+    { id: 'tpl-elemzes', sablon: 1, n: 'Pénzügyi elemzés – ügyféltalálkozó', tema: 'kek', diak: [
+        { t: 'cim', c: 'Pénzügyi helyzetelemzés', s: '{ügyfél neve} részére · {dátum}', j: 'Köszönd meg az időt, mondd el, meddig tart a beszélgetés (kb. 60 perc).' },
+        { t: 'lista', c: 'Miről lesz szó ma?', s: 'Megismerjük egymást\nÁtnézzük a jelenlegi helyzetet\nMegfogalmazzuk a céljaidat\nMegbeszéljük a következő lépéseket', j: 'Kérdezz rá: van-e valami, amiről mindenképp beszélni szeretne?' },
+        { t: 'lista', c: 'Kik vagyunk?', s: 'Független pénzügyi tanácsadás\nTöbb szolgáltató termékei közül választunk\nHosszú távú kapcsolat, rendszeres felülvizsgálat\nAz ügyfél céljai az elsők', j: 'Röviden, max. 2 perc – a hangsúly az ügyfélen legyen.' },
+        { t: 'lepesek', c: 'Hogyan dolgozunk?', s: 'Elemzés\nTanácsadás\nMegvalósítás\nSzerviz', j: 'Minden lépésnél hangsúlyozd: az ügyfél dönt, mi segítünk.' },
+        { t: 'lista', c: 'A pénzügyi piramis', s: 'Védelem – kockázatok fedezése\nTartalék – 3–6 havi kiadás\nMegtakarítás – rövid- és középtávú célok\nBefektetés – hosszú távú vagyonépítés\nNyugdíj – öngondoskodás', j: 'Alulról építkezünk: előbb a biztonság, aztán a hozam.' },
+        { t: 'lista', c: 'A te céljaid', s: 'Rövid táv (1–3 év): {rövid cél}\nKözéptáv (3–10 év): {középtávú cél}\nHosszú táv (10+ év): {hosszú cél}', j: 'Itt hallgass: a célokat ő mondja, te csak rögzítsd.' },
+        { t: 'szam', c: '{havi összeg} Ft', s: 'ennyit tudsz havonta a céljaidra fordítani', j: 'A számot az elemzés során közösen határozzátok meg.' },
+        { t: 'lista', c: 'Következő lépések', s: 'Összeállítom a javaslatot\nTanácsadási időpont: {következő időpont}\nAddig: a szükséges dokumentumok összegyűjtése', j: 'Rögzítsd az időpontot még a találkozón.' },
+        { t: 'idezet', c: 'Kit ismersz még, akinek hasznos lenne egy ilyen beszélgetés?', s: 'Köszönöm a bizalmat!', j: 'Ajánláskérés: kérj 3 nevet, és kérdezd meg, mennyire közeli az ismeretség.' }
+    ] },
+    { id: 'tpl-karrier', sablon: 1, n: 'Karrierlehetőség – 2 órás bemutató', tema: 'sotet', diak: [
+        { t: 'cim', c: 'Karrierlehetőség a pénzügyi tanácsadásban', s: 'Bemutató {jelölt neve} részére', j: 'Kezdd azzal, miért gondoltál rá.' },
+        { t: 'lista', c: 'Miért érdemes?', s: 'Saját időbeosztás\nTeljesítményalapú jövedelem\nFolyamatos képzés és fejlődés\nCsapat és közösség\nValódi segítség az embereknek', j: 'Kérdezd meg: ezek közül mi a legfontosabb neked?' },
+        { t: 'lista', c: 'Kinek való?', s: 'Szeret emberekkel foglalkozni\nNyitott a tanulásra\nCélja van, és tenni is akar érte\nKitartó, nem adja fel az első nemnél', j: 'Hagyd, hogy ő mondja: melyik igaz rá.' },
+        { t: 'lepesek', c: 'Hogyan épül fel a karrier?', s: 'Alapképzés\nVizsga és regisztráció\nElső ügyfelek mentorral\nÖnálló tanácsadó\nCsapatépítés', j: 'A karrier-létra lépcsőit a Struktúra oldalon is megmutathatod.' },
+        { t: 'lista', c: 'Képzés és támogatás', s: 'Strukturált alapképzés\nGyakorlati tréningek\nMentor az első hónapokban\nKész eszközök, sablonok, prezentációk', j: '' },
+        { t: 'lista', c: 'Egy átlagos hét', s: 'Ügyféltalálkozók\nTelefonos időpont-egyeztetés\nKépzés, csapatmegbeszélés\nAdminisztráció, felkészülés', j: 'Legyél őszinte: ez munka, de a beosztás a tiéd.' },
+        { t: 'idezet', c: 'A következő lépés: egy felvételi beszélgetés.', s: 'Mikor lenne jó neked? {időpont}', j: 'Egyeztess időpontot még most.' }
+    ] },
+    { id: 'tpl-nyugdij', sablon: 1, n: 'Nyugdíj-előtakarékosság', tema: 'vilagos', diak: [
+        { t: 'cim', c: 'Mennyi lesz a nyugdíjad?', s: 'Öngondoskodás – időben elkezdve', j: '' },
+        { t: 'lista', c: 'A helyzet', s: 'Egyre több nyugdíjas jut egy aktív dolgozóra\nAz állami nyugdíj jellemzően kevesebb, mint az utolsó fizetés\nMinél később kezded, annál többet kell félretenni', j: 'Ne ijesztgess – tényeket mondj, és mutasd meg a megoldást.' },
+        { t: 'szam', c: '{évek száma} év', s: 'van még a nyugdíjig – ennyi idő dolgozik a megtakarításodért', j: 'Számold ki együtt az ügyféllel.' },
+        { t: 'lista', c: 'Az öngondoskodás eszközei', s: 'Önkéntes nyugdíjpénztár\nNyugdíjbiztosítás\nNyugdíj-előtakarékossági számla (NYESZ)\nMindháromnál állami támogatás (adójóváírás) igényelhető', j: 'Az aktuális támogatási összegeket mindig a hatályos szabályok szerint add meg.' },
+        { t: 'lepesek', c: 'Hogyan induljunk el?', s: 'Cél: mennyi havi jövedelem kell?\nMennyi idő van hátra?\nHavi összeg meghatározása\nTermékválasztás', j: '' },
+        { t: 'idezet', c: 'A legjobb időpont a kezdésre tegnap volt. A második legjobb: ma.', s: '', j: '' }
+    ] },
+    { id: 'tpl-csapat', sablon: 1, n: 'Heti csapatmegbeszélés', tema: 'zold', diak: [
+        { t: 'cim', c: 'Heti csapatmegbeszélés', s: '{dátum}', j: '' },
+        { t: 'szam', c: '{heti egység} EH', s: 'a csapat eredménye a héten', j: 'Ünnepeld meg – akkor is, ha kevés.' },
+        { t: 'lista', c: 'Elismerések', s: '{név 1} – {eredmény 1}\n{név 2} – {eredmény 2}\n{név 3} – {eredmény 3}', j: 'Név szerint, konkrétan.' },
+        { t: 'lista', c: 'Fókusz a következő hétre', s: 'Időpont-egyeztetések: {cél darab}\nElemzések: {elemzés cél}\nToborzás: 2 órás füzet bővítése', j: '' },
+        { t: 'idezet', c: 'Kérdések, ötletek?', s: 'Jó hetet mindenkinek!', j: '' }
+    ] }
+];
+let pziSzerk = null, pziDia = 0;
+async function pziAdat(){
+    const d = await prvBetolt('prezik');
+    if(!Array.isArray(d.lista)) d.lista = [];
+    await pziKozosBetolt(d);
+    return d;
+}
+// A sablonok (a beépítettek módosításai, a saját sablonok, a törölt beépítettek) közösek: a
+// config/prezi_sablonok dokumentumban élnek, mindenki ugyanazt látja, módosítani az admin tud.
+// A sablonok képei a config/pzikep_{id} dokumentumokba másolódnak, hogy mindenki betölthesse.
+let pziKozos = null, pziKozosJson = '', pziKozosKer = null;
+const pziKozosAdat = d => ({ sablonok: d.sablonok || {}, rejtettSablonok: d.rejtettSablonok || [] });
+function pziKozosBetolt(d){
+    if(!pziKozosKer) pziKozosKer = (async () => {
+        let v = null, ok = false;
+        try { if(typeof window.sfGetConfigDoc === 'function'){ v = await window.sfGetConfigDoc('prezi_sablonok'); ok = true; } } catch(e){ console.warn('A közös sablonok nem töltődtek be:', e); }
+        if(!v){ v = store.load('sf_kozos_prezi_sablonok', null);
+            // első alkalom: az admin eddigi saját sablonjai lesznek a közösek
+            if(ok && !v && window.sfIsAdmin){ const sajat = pziKozosAdat(d); if(Object.keys(sajat.sablonok).length || sajat.rejtettSablonok.length){ v = JSON.parse(JSON.stringify(sajat)); pziKozosKiad(v); } } }
+        pziKozos = { sablonok: (v && v.sablonok) || {}, rejtettSablonok: (v && v.rejtettSablonok) || [] };
+        pziKozosJson = JSON.stringify(pziKozos); store.save('sf_kozos_prezi_sablonok', pziKozos);
+    })();
+    return pziKozosKer.then(() => {
+        // aki nem admin, és voltak saját sablonjai: azok a saját prezentációi közé kerülnek (nem vesznek el)
+        if(!window.sfIsAdmin && d.sablonok && !d._kozosAtk){ const sajat = Object.values(d.sablonok).filter(t => !PZI_SABLONOK.some(b => b.id === t.id));
+            sajat.forEach(t => { const c = JSON.parse(JSON.stringify(t)); c.id = pziId(); delete c.sablon; delete c.sajatSablon; d.lista.push(c); });
+            d._kozosAtk = 1; delete d.sablonok; delete d.rejtettSablonok; prvMent('prezik'); }
+        d.sablonok = pziKozos.sablonok; d.rejtettSablonok = pziKozos.rejtettSablonok;
+    });
+}
+// a közös sablonok kiadása (csak admin): a képek a közös helyre másolódnak
+async function pziKozosKiad(v){
+    if(!window.sfIsAdmin || typeof window.sfSaveConfigDoc !== 'function') return;
+    try {
+        const kepek = [...new Set(Object.values(v.sablonok || {}).flatMap(t => (t.diak || []).flatMap(pziDiaKepek)))];
+        for(const id of kepek){
+            if(pziKozosKepek.has(id)) continue;
+            const k = window.sfNlKep ? await window.sfNlKep.get(id).catch(() => null) : null;
+            if(k && k.data){ await window.sfSaveConfigDoc('pzikep_' + id, { mime: k.mime || 'image/jpeg', data: k.data }); pziKozosKepek.add(id); }
+        }
+        await window.sfSaveConfigDoc('prezi_sablonok', JSON.parse(JSON.stringify(v)));
+    } catch(e){ pzHibaJelzes('A közös sablonok mentése nem sikerült', e); }
+}
+const pziKozosKepek = new Set();
+// minden prezentáció-mentéskor: ha a sablonok változtak, az admin kiadja őket
+function pziKozosFigyel(){
+    const d = PRV.prezik; if(!d || !pziKozos) return;
+    d.sablonok = d.sablonok || pziKozos.sablonok; d.rejtettSablonok = d.rejtettSablonok || [];
+    const most = JSON.stringify(pziKozosAdat(d)); if(most === pziKozosJson) return;
+    pziKozos = JSON.parse(most); pziKozosJson = most; store.save('sf_kozos_prezi_sablonok', pziKozos);
+    d.sablonok = pziKozos.sablonok; d.rejtettSablonok = pziKozos.rejtettSablonok;
+    pziKozosKiad(pziKozos);
+}
+// A sablonok: a beépítettek (ha „Mentés sablonként” felülírtad, a mentett változat) + a saját sablonjaid.
+// Sablon-hozzáférés (Admin → Hozzáférés → Prezentációk): a letiltott sablon „pzi:<id>” kulccsal
+// a munkatárs tiltott-listájában (pageAccess) áll – nála nem látszik, nem vetíthető, nem szerkeszthető.
+const pziTiltott = id => !!(window.sfBlockedPages && window.sfBlockedPages.has('pzi:' + id));
+const pziSablonok = d => pziSablonokMind(d).filter(t => !pziTiltott(t.id));
+const pziSablonokMind = d => { const ov = (d && d.sablonok) || {};
+    const rejt = new Set((d && d.rejtettSablonok) || []);
+    return [...PZI_SABLONOK.filter(t => !rejt.has(t.id)).map(t => ov[t.id] ? { ...t, ...ov[t.id], id: t.id, sablon: 1, modositott: 1 } : t),
+        ...Object.values(ov).filter(t => !PZI_SABLONOK.some(b => b.id === t.id) && !PZI_MEGSZUNT.includes(t.id)).map(t => ({ ...t, sablon: 1, sajatSablon: 1 }))]; };
+const pziMind = d => [...pziSablonok(d), ...d.lista];
+const pziDiaKepek = x => [x.kepId, ...[...String(x.h || '').matchAll(/data-pzikep="([^"]+)"/g)].map(m => m[1])].filter(Boolean);
+const pziId = () => 'pz' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+// Egy dia HTML-je – ugyanaz a vetítésben és a kártyák kis előnézetében.
+function pziDiaHtml(x, kit){
+    const k = v => String(v || '').replace(PZI_HELY_RE, (m, b) => { const [n, alap] = pziHelyBont(b); return ((kit && kit[n]) || '').trim() || alap || (alap === '' && b.includes('|') ? '' : m); });
+    const sorok = k(x.s).split('\n').map(s => s.trim()).filter(Boolean);
+    const c = esc(k(x.c));
+    let bel;
+    if(x.t === 'html') return `<div class="pzi-dia pzi-t-html">${k(x.h)}</div>`;
+    if(x.t === 'cim') bel = `<h1>${c}</h1>${sorok.length ? `<p>${sorok.map(esc).join('<br>')}</p>` : ''}`;
+    else if(x.t === 'lepesek') bel = `<h2>${c}</h2><ol class="pzi-lep">${sorok.map((s, i) => `<li><b>${i + 1}</b><span>${esc(s)}</span></li>`).join('')}</ol>`;
+    else if(x.t === 'szam') bel = `<div class="pzi-szam${k(x.c).length > 9 ? ' hosszu' : ''}">${c}</div>${sorok.length ? `<p>${sorok.map(esc).join('<br>')}</p>` : ''}`;
+    else if(x.t === 'kep') bel = `<img class="pzi-kep" data-pzikep="${esc(x.kepId || '')}"${pziKepCache.has(x.kepId) ? ` src="${pziKepCache.get(x.kepId)}"` : ''} alt="">${x.c ? `<div class="pzi-kep-cim">${c}</div>` : ''}`;
+    else if(x.t === 'idezet') bel = `<blockquote>${c}</blockquote>${sorok.length ? `<p>${sorok.map(esc).join('<br>')}</p>` : ''}`;
+    else bel = `<div class="pzi-lista-k${x.kep ? ' kepes' : ''}"><div><h2>${c}</h2><ul>${sorok.map(s => `<li>${esc(s)}</li>`).join('')}</ul></div>${x.kep ? `<img src="${esc(x.kep)}" alt="" loading="lazy">` : ''}</div>`;
+    return `<div class="pzi-dia pzi-t-${esc(x.t || 'lista')}">${bel}</div>`;
+}
+// [[név, alapérték], …] – az összes kitölthető mező a prezentációban, első előfordulás szerint
+const pziHelyek = p => { const m = new Map();
+    p.diak.forEach(x => (String(x.c || '') + '\n' + String(x.s || '') + '\n' + String(x.h || '')).replace(PZI_HELY_RE, (_, b) => { const [n, a] = pziHelyBont(b); if(!m.has(n)) m.set(n, a); return ''; }));
+    return [...m]; };
+function pziKartya(p){
+    const elso = p.diak[0] || { t: 'cim', c: p.n };
+    return `<div class="pzi-kartya">
+        <button type="button" class="pzi-elo pzi-tema-${PZI_TEMA}" data-pziindit="${esc(p.id)}" title="Vetítés indítása"><div class="pzi-elo-bel">${pziDiaHtml(elso)}</div><span class="pzi-play">▶</span></button>
+        <div class="pzi-k-info"><b>${esc(p.n || 'Névtelen prezentáció')}</b><em>${p.diak.length} dia${p.feltoltott ? ' · feltöltött' : ''}${p.regi ? ' · csak te látod' : ''}</em></div>
+        <div class="pzi-k-gombok">
+            <button type="button" class="btn primary" data-pziindit="${esc(p.id)}">▶ Indítás</button>
+            ${window.sfIsAdmin ? `${p.regi ? `<button type="button" class="btn" data-pzikozze="${esc(p.id)}" title="Mindenki számára elérhető lesz a Prezentációk között">Közzététel</button>` : ''}
+            <button type="button" class="btn" data-pziszerk="${esc(p.id)}">Szerkesztés</button>
+            <button type="button" class="btn pzi-tor" data-pzitorol="${esc(p.id)}" title="Törlés">✕</button>` : ''}
+        </div></div>`;
+}
+async function renderPrezik(){
+    const host = document.getElementById('prezikBody'); if(!host) return;
+    if(!host.firstChild) host.innerHTML = sfVaz();
+    const d = await pziAdat();
+    if(!prvLap('prezik')) return;
+    if(pziSzerk){ pziEdSel = []; pziEdSzoveg = null; pziEdTx = null;
+        const x = pziSzerk.diak[pziDia];
+        if(x && x.t !== 'html'){ pziSzerk.diak[pziDia] = { ...pziAtalakit(x, PZI_TEMA), ...(x.o != null ? { o: x.o } : {}), ...(x.rejt ? { rejt: 1 } : {}) }; pziMent(); }
+        // diaváltáskor / mentéskor ne ugorjon el se az oldal, se a dialista
+        const lst = host.querySelector('.pzi-sz-lista'), lPoz = lst ? lst.scrollTop : 0, aPoz = window.scrollY, volt = !!lst;
+        host.innerHTML = pziSzerkHtml();
+        if(volt){ const l2 = host.querySelector('.pzi-sz-lista'); if(l2) l2.scrollTop = lPoz; if(Math.abs(window.scrollY - aPoz) > 1) window.scrollTo(0, aPoz);
+            requestAnimationFrame(() => { if(Math.abs(window.scrollY - aPoz) > 1) window.scrollTo(0, aPoz); }); } pziSkala(); pziKepekBetolt(host); pziEdKeret(); return; }
+    // Egyetlen közös lista: mindenki ugyanazokat a prezentációkat használja, feltölteni / szerkeszteni csak az admin tud.
+    // (A régi saját prezentációk csak az adminnak látszanak, „Közzététel” gombbal – a többieknél rejtve maradnak.)
+    const admin = !!window.sfIsAdmin, kozos = pziSablonok(d), regi = admin ? d.lista.map(p => ({ ...p, regi: 1 })) : [];
+    host.innerHTML = `<div class="sb-fej"><div><h2>Prezentációk</h2><p>Indítsd el egy kattintással teljes képernyőn – ügyféltalálkozón, bemutatón, csapatmegbeszélésen.</p></div>
+            ${admin ? `<span class="pzi-sz-fg"><label class="btn" title="PDF vagy képek (a PowerPointot előbb mentsd PDF-ként)">⤒ Feltöltés<input type="file" accept="application/pdf,.pdf,image/*,.pptx,.ppt,.key" multiple hidden data-pzifajl></label>
+            <button type="button" class="btn primary" data-pziuj>+ Új prezentáció</button></span>` : ''}</div>
+        ${admin ? `<div class="pzi-drop" data-pzidrop>Húzd ide a prezentációt (PDF vagy képek) – vagy használd a <b>Feltöltés</b> gombot. Feltöltés után mindenkinél megjelenik. PowerPointból: <i>Fájl → Mentés másként → PDF</i>.</div>` : ''}
+        ${kozos.length ? `<div class="pzi-racs">${kozos.map(pziKartya).join('')}</div>` : '<p class="pzi-ures">Még nincs elérhető prezentáció.</p>'}
+        ${regi.length ? `<div class="pzi-cim">Korábbi saját prezentációid</div><p class="pzi-ures" style="margin:-4px 0 10px">Ezeket csak te látod. A <b>Közzététel</b> gombbal mindenki számára elérhetővé teheted őket.</p><div class="pzi-racs">${regi.map(pziKartya).join('')}</div>` : ''}
+        ${admin && (d.rejtettSablonok || []).length ? `<p class="pzi-ures" style="margin-top:12px;"><button type="button" class="pz-link" data-pzisablonvissza>Törölt beépített prezentációk visszaállítása (${d.rejtettSablonok.length})</button></p>` : ''}`;
+    pziSkala(); pziKepekBetolt(host);
+}
+// A kis előnézetek 1280×720-as diát kicsinyítenek a dobozuk szélességére.
+function pziSkala(){ document.querySelectorAll('#page-prezik .pzi-elo-bel').forEach(b => { const w = b.parentElement.clientWidth; if(w) b.style.setProperty('--sk', w / 1280); }); }
+addEventListener('resize', () => { if(prvLap('prezik')){ pziSkala(); pziEdKeret(); } });
+// ---- szerkesztő ----
+function pziSzerkHtml(){
+    const p = pziSzerk, x = p.diak[pziDia] || p.diak[0];
+    const lista = p.diak.map((y, i) => `<div class="pzi-sz-li${i === pziDia ? ' on' : ''}${y.rejt ? ' rejtett' : ''}" data-pzidia="${i}" draggable="true" title="Húzd a sorrend módosításához">
+        <span class="pzi-sz-n">${i + 1}</span><div class="pzi-sz-mini pzi-tema-${PZI_TEMA}"><div class="pzi-elo-bel">${pziDiaHtml(y)}</div>${y.rejt ? '<span class="pzi-sz-rejt">elrejtve</span>' : ''}</div>
+        <span class="pzi-sz-mg"><button type="button" data-pzidupl="${i}" title="Dia duplikálása">⧉</button><button type="button" data-pzirejt="${i}" title="${y.rejt ? 'Megjelenítés vetítéskor' : 'Elrejtés – vetítéskor kimarad'}">${y.rejt ? '◌' : '◉'}</button><button type="button" data-pzidel="${i}" title="Dia törlése"${p.diak.length > 1 ? '' : ' disabled'}>✕</button></span></div>`).join('');
+    const sz = x.t === 'cim' ? 'Alcím' : x.t === 'szam' ? 'Magyarázat' : x.t === 'idezet' ? 'Aláírás / kiegészítés' : x.t === 'lepesek' ? 'Lépések (soronként egy)' : 'Pontok (soronként egy)';
+    const tpl = (p.forras || p._tpl) && x.o != null ? PZI_SABLONOK.find(z => z.id === (p.forras || p._tpl)) : null;
+    const vissza = '';   // „gyári” dia-visszaállítás nincs: mindig az admin utoljára mentett változata az érvényes
+    const ed = x.t === 'html';
+    const g = ed ? (() => { const m = String(x.h || '').match(/^\s*<div[^>]*style="[^"]*background:\s*(#[0-9a-f]{3,8})/i); return m ? m[1] : '#ffffff'; })() : '';
+    const szerkeszto = ed ? `
+                <div class="card pzi-ed-sav">
+                    <span class="pzi-ed-cs"><button type="button" data-pzied="ujszoveg" title="Új szövegdoboz">＋ Szöveg</button>
+                    <label class="pzi-ed-gomb" title="Kép beszúrása">＋ Kép<input type="file" accept="image/*" hidden data-pziedkep></label>
+                    <button type="button" data-pzied="ujforma" title="Színes téglalap / kiemelés">＋ Forma</button>
+                    <button type="button" data-pzielemek title="Logók, ikonok, kiemelések a sablonokból">＋ Elem</button></span>
+                    <label class="pzi-ed-szin" title="A dia háttérszíne"><span class="tolt" style="background:${esc(g)}"></span><input type="color" data-pziedhatter value="${esc(g.length === 4 ? '#' + g.slice(1).split('').map(c => c + c).join('') : g.slice(0, 7))}"> háttér</label>
+                    <button type="button" data-pziedvissza title="Visszavonás (Ctrl+Z)"${pziEdVissza.length ? '' : ' disabled'}>↶ Vissza</button>
+                    ${vissza}
+                    <div class="pzi-ed-kij"></div>
+                </div>
+                <div class="pzi-sz-nagy pzi-ed-vaszon pzi-tema-${PZI_TEMA}" data-pzinagy><div class="pzi-elo-bel pzi-ed-bel"><div class="pzi-dia pzi-t-html">${x.h || ''}</div></div><div class="pzi-ed-keret"></div></div>` : '';
+    return `<div class="sb-fej"><div><h2>${esc(p.n || 'Új prezentáció')}</h2><p>${p._tpl ? '<b>Szerkesztés</b> – a <b>Mentés</b> után mindenkinél ez a változat jelenik meg; az <b>Elvetés</b> kilép mentés nélkül.' : 'Korábbi saját prezentáció – minden változás automatikusan mentődik (csak te látod, amíg közzé nem teszed).'} Kapcsos zárójelbe írt szó – pl. <b>{ügyfél neve}</b> – vetítéskor kitölthető.</p></div>
+            <span class="pzi-sz-fg"><button type="button" class="btn" data-pzivetitvazlat>▶ Vetítés</button>
+                ${p._tpl ? `<button type="button" class="btn" data-pzielvet title="Kilépés mentés nélkül">Elvetés</button><button type="button" class="btn primary" data-pzimentsablon title="Mentés – mindenkinél ez a változat jelenik meg">Mentés</button>`
+                : `<button type="button" class="btn primary" data-pzikesz>Kész</button>`}</span></div>
+        <div class="pzi-sz">
+            <div class="card pzi-sz-bal">
+                <label class="sb-mezo"><span>Megnevezés</span><input class="sb-in" data-pzip="n" value="${esc(p.n || '')}" maxlength="80"></label>
+                <div class="pzi-sz-lista">${lista}</div>
+                <span class="pzi-ujdia-g"><button type="button" class="btn primary" data-pziujgaleria>+ Új dia</button></span>
+            </div>
+            <div class="pzi-sz-jobb">
+                ${ed ? szerkeszto : `<div class="pzi-sz-nagy pzi-tema-${PZI_TEMA}" data-pzinagy><div class="pzi-elo-bel">${pziDiaHtml(x)}</div></div>
+                <div class="pzi-atalakit"><span>${x.t === 'kep' ? 'Feltöltött kép-dia: szöveget, képet tehetsz rá, ha szabadon szerkeszthetővé alakítod.' : 'Az elemeket (cím, pontok) szabadon mozgatnád, átméreteznéd?'}</span><button type="button" class="btn" data-pziatalakit>Szabad szerkesztés ›</button>${vissza}</div>`}
+                <div class="card pzi-sz-urlap">${x.t === 'kep' || x.t === 'html' ? `
+                    <p class="pzi-sz-kepinfo">${x.t === 'html' ? 'Kattints egy elemre: húzással mozgatod, a sarkoknál átméretezed, dupla kattintással átírod. A kapcsos zárójeles mezőket – pl. {ügyfél neve} – vetítéskor töltheted ki.' : 'Feltöltött dia – a tartalma kép, itt csak az előadói jegyzet írható hozzá.'}</p>
+                    <label class="sb-mezo"><span>Előadói jegyzet (csak te látod vetítés közben)</span><textarea class="sb-in" data-pzid="j" rows="3" maxlength="1000">${esc(x.j || '')}</textarea></label>` : `
+                    <label class="sb-mezo"><span>Dia típusa</span><select class="sb-in" data-pzid="t">${PZI_TIPUSOK.map(([k, n]) => `<option value="${k}"${x.t === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+                    <label class="sb-mezo"><span>${x.t === 'szam' ? 'Kiemelt szám / szöveg' : x.t === 'idezet' ? 'Idézet / üzenet' : 'Cím'}</span><input class="sb-in" data-pzid="c" value="${esc(x.c || '')}" maxlength="160"></label>
+                    <label class="sb-mezo"><span>${sz}</span><textarea class="sb-in" data-pzid="s" rows="5" maxlength="2000">${esc(x.s || '')}</textarea></label>
+                    ${x.t === 'lista' ? `<label class="sb-mezo"><span>Kép (webcím, nem kötelező)</span><input class="sb-in" data-pzid="kep" value="${esc(x.kep || '')}" placeholder="https://…" maxlength="500"></label>` : ''}
+                    <label class="sb-mezo"><span>Előadói jegyzet (csak te látod vetítés közben)</span><textarea class="sb-in" data-pzid="j" rows="2" maxlength="1000">${esc(x.j || '')}</textarea></label>`}
+                </div>
+            </div>
+        </div>`;
+}
+// ===== Vizuális diaszerkesztő (szabad diák: t:'html') =====
+// A dia 1280×720-as vászon, rajta abszolút pozicionált elemek (.ab). A szerkesztőben
+// az elemek kijelölhetők (Shift: több), húzással mozgathatók, a fogantyúkkal
+// átméretezhetők, dupla kattintással a szövegük átírható. Minden módosítás után a
+// dia HTML-je (x.h) visszaíródik és mentődik; a {mező} helyek érintetlenek maradnak.
+const PZI_ANIM = [['', 'Nincs'], ['fel', 'Beúszik alulról'], ['le', 'Beúszik felülről'], ['bal', 'Beúszik balról'], ['jobb', 'Beúszik jobbról'], ['fade', 'Elhalványul'], ['zoom', 'Nagyítás'], ['wbal', 'Kitörlés balról']];
+let pziEdSel = [], pziEdVissza = [], pziEdSzoveg = null;
+// Kattintási sorrend: a .fr elemek data-k értéke szerinti lépések (azonos érték = egyszerre jelennek meg).
+// A data-k nélküliek a végére kerülnek, a dián elfoglalt sorrendjükben – ahogy a vetítő is mutatja.
+function pziEdLepesek(g){
+    const csop = new Map();
+    [...g.querySelectorAll('.fr')].forEach((f, n) => { const k = f.dataset.k != null && f.dataset.k !== '' && !isNaN(+f.dataset.k) ? +f.dataset.k : 1e6 + n;
+        if(!csop.has(k)) csop.set(k, []); csop.get(k).push(f); });
+    return [...csop.keys()].sort((a, b) => a - b).map(k => csop.get(k));
+}
+// a lépések újraszámozása 1, 2, 3 … -ra (a sorrend marad)
+function pziEdSorszamoz(g){ pziEdLepesek(g).forEach((l, i) => l.forEach(f => { f.dataset.k = i + 1; })); }
+const pziEdBel = () => document.querySelector('#page-prezik .pzi-ed-bel');
+const pziEdGyoker = () => { const d = document.querySelector('#page-prezik .pzi-ed-bel .pzi-dia'); return d && (d.firstElementChild || d); };
+const pziEdSk = () => { const b = pziEdBel(); return b ? (parseFloat(getComputedStyle(b).getPropertyValue('--sk')) || b.parentElement.clientWidth / 1280) : 1; };
+const pziEdHatter = el => el.offsetWidth >= 1270 && el.offsetHeight >= 710 && el.offsetLeft <= 5 && el.offsetTop <= 5;
+const pziEdSzovegEl = el => el.querySelector('.ce-tx') || el;
+const pziEdVanSzoveg = el => !!(el.textContent || '').trim() && !el.querySelector('img, svg:not(.ce-g)');
+// Az elem szövegei: azok a (nem SVG-n belüli) elemek, amelyekben közvetlenül szöveg áll. Ikont, képet is tartalmazó
+// összetett elemeknél (kártya: ikon + cím + szám) is ezekre hat a betűméret / szín / vastagság.
+const pziEdSzovegLevelek = el => { const t = pziEdSzovegEl(el);
+    return [t, ...t.querySelectorAll('*')].filter(x => !x.closest('svg') && [...x.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())); };
+// melyik szöveg a dupla kattintás helyén: a kattintott pont legközelebbi, ikont/képet nem tartalmazó szöveges őse az elemen belül
+function pziEdSzovegCel(el, target){
+    if(pziEdVanSzoveg(el)) return pziEdSzovegEl(el);
+    for(let x = target; x && x !== el.parentElement; x = x.parentElement){
+        if(x.closest && x.closest('svg')) continue;
+        if((x.textContent || '').trim() && !x.querySelector('img, svg')) return x;
+        if(x === el) break; }
+    return null;
+}
+let pziEdTx = null;   // a szerkesztés alatt álló szöveg (az elem egésze vagy egy szövege)
+const pziEdTxEl = () => pziEdTx || (pziEdSzoveg && pziEdSzovegEl(pziEdSzoveg));
+// a dia HTML-je mentésre: szerkesztő-jelölések, betöltött képadatok nélkül
+function pziEdSorosit(){
+    const g = pziEdGyoker(); if(!g) return null;
+    const c = g.parentElement.cloneNode(true);
+    c.querySelectorAll('.pzi-ed-sel').forEach(e => e.classList.remove('pzi-ed-sel'));
+    c.querySelectorAll('[contenteditable]').forEach(e => { e.removeAttribute('contenteditable'); e.removeAttribute('spellcheck'); });
+    c.querySelectorAll('img[data-pzikep]').forEach(e => e.removeAttribute('src'));
+    c.querySelectorAll('[class=""]').forEach(e => e.removeAttribute('class'));
+    return c.innerHTML;
+}
+function pziEdElott(){
+    const x = pziSzerk && pziSzerk.diak[pziDia]; if(!x) return;
+    pziEdVissza.push({ i: pziDia, x: JSON.stringify(x) }); if(pziEdVissza.length > 60) pziEdVissza.shift();
+}
+function pziEdMentes(){
+    const x = pziSzerk && pziSzerk.diak[pziDia]; if(!x || x.t !== 'html') return;
+    const h = pziEdSorosit(); if(h == null) return;
+    x.h = h; pziMent();
+    const mini = document.querySelector(`#page-prezik [data-pzidia="${pziDia}"] .pzi-elo-bel`);
+    if(mini){ mini.innerHTML = pziDiaHtml(x); pziKepekBetolt(mini); }
+}
+function pziEdVisszavon(){
+    const u = pziEdVissza.pop(); if(!u || !pziSzerk) return;
+    pziSzerk.diak[u.i] = JSON.parse(u.x); pziDia = u.i; pziEdSel = []; pziMent(); renderPrezik();
+}
+// kijelölés-keret és fogantyúk a vászon fölött (képernyő-pixelben, így mindig jól foghatók)
+function pziEdKeret(){
+    const k = document.querySelector('#page-prezik .pzi-ed-keret'), v = document.querySelector('#page-prezik .pzi-ed-vaszon'); if(!k || !v) return;
+    pziEdSel = pziEdSel.filter(e => e.isConnected);
+    const vr = v.getBoundingClientRect();
+    k.innerHTML = pziEdSel.map((el, n) => { const r = el.getBoundingClientRect();
+        return `<div class="pzi-ed-doboz" style="left:${r.left - vr.left}px;top:${r.top - vr.top}px;width:${r.width}px;height:${r.height}px;">${pziEdSel.length === 1 && pziEdSzoveg !== el
+            ? ['nw','n','ne','e','se','s','sw','w'].map(h => `<i class="pzi-ed-h h-${h}" data-pziedh="${h}"></i>`).join('') : ''}</div>`; }).join('');
+    // Egy kijelölt elemnél: melyik másik elemmel (vagy a dia közepével) van egy vonalban, és a pontos helye.
+    const el = pziEdSel.length === 1 && !pziEdHuz && pziEdSel[0];
+    if(el){
+        const g = pziEdGyoker(), sk = pziEdSk(), br = pziEdBel().getBoundingClientRect(), r = el.getBoundingClientRect();
+        const l = el.offsetLeft, t = el.offsetTop, w = el.offsetWidth, h = el.offsetHeight;
+        const xs = [l, l + w / 2, l + w], ys = [t, t + h / 2, t + h];
+        const tobbi = g ? [...g.querySelectorAll('.ab')].filter(a => a !== el && !pziEdHatter(a) && a.offsetWidth && !el.contains(a) && !a.contains(el)) : [];
+        const vx = new Set(), vy = new Set();
+        for(const x of xs){ if(Math.abs(x - 640) < 1.5) vx.add(640); for(const a of tobbi) for(const c of [a.offsetLeft, a.offsetLeft + a.offsetWidth / 2, a.offsetLeft + a.offsetWidth]) if(Math.abs(x - c) < 1.5) vx.add(Math.round(c)); }
+        for(const y of ys){ if(Math.abs(y - 360) < 1.5) vy.add(360); for(const a of tobbi) for(const c of [a.offsetTop, a.offsetTop + a.offsetHeight / 2, a.offsetTop + a.offsetHeight]) if(Math.abs(y - c) < 1.5) vy.add(Math.round(c)); }
+        const ox = br.left - vr.left, oy = br.top - vr.top;
+        k.insertAdjacentHTML('beforeend', [...vx].map(x => `<i class="pzi-ed-vonal x halk" style="left:${ox + x * sk}px"></i>`).join('') + [...vy].map(y => `<i class="pzi-ed-vonal y halk" style="top:${oy + y * sk}px"></i>`).join('')
+            + `<span class="pzi-ed-poz" style="left:${r.left - vr.left}px;top:${r.bottom - vr.top + 6}px">X ${Math.round(l)} · Y ${Math.round(t)} · ${Math.round(w)}×${Math.round(h)}${vx.size || vy.size ? ' · <b>egy vonalban</b>' : ''}</span>`);
+    }
+    // a kattintásra előjövő elemek sorszáma (hányadik kattintásra jelennek meg)
+    const gy = pziEdGyoker();
+    if(gy && !pziEdHuz){ const frs = [...gy.querySelectorAll('.fr')];
+        k.insertAdjacentHTML('beforeend', pziEdLepesek(gy).map((l, i) => l.map(f => { const r = f.getBoundingClientRect();
+            return `<span class="pzi-ed-sorsz${pziEdSel.includes(f) ? ' on' : ''}" data-pziedsorsz="${frs.indexOf(f)}" style="left:${Math.max(r.left - vr.left, 12)}px;top:${Math.max(r.top - vr.top, 12)}px" title="${i + 1}. kattintásra jelenik meg – kattints a kijelöléshez">${i + 1}</span>`; }).join('')).join('')); }
+    pziEdSavRajz();
+}
+function pziEdSavRajz(){
+    const s = document.querySelector('#page-prezik .pzi-ed-kij'); if(!s) return;
+    const el = pziEdSel[0];
+    if(!el){ s.innerHTML = '<span class="pzi-ed-tipp">Kattints egy elemre a kijelöléshez · dupla kattintás: szöveg átírása · Shift: több elem · nyilak: finom mozgatás</span>'; return; }
+    const tx0 = pziEdSzovegEl(el), szov = pziEdSel.some(e => pziEdSzovegLevelek(e).length), cs = getComputedStyle(tx0.querySelector('span') || tx0.querySelector('p, li, b') || pziEdSzovegLevelek(el)[0] || el);
+    const rgb2hex = c => { const m = String(c).match(/\d+/g); return m ? '#' + m.slice(0, 3).map(v => (+v).toString(16).padStart(2, '0')).join('') : '#000000'; };
+    const kitolt = el.querySelector(':scope > .ce-in');
+    s.innerHTML = `${szov ? `<span class="pzi-ed-cs"><button type="button" data-pzied="kis" title="Kisebb betű">A−</button><b>${Math.round(parseFloat(cs.fontSize) || 0)}</b><button type="button" data-pzied="nagy" title="Nagyobb betű">A+</button></span>
+        <button type="button" data-pzied="felk" title="Félkövér" class="${(+cs.fontWeight || 400) >= 600 ? 'on' : ''}"><b>B</b></button>
+        <span class="pzi-ed-cs">${['left','center','right'].map(a => `<button type="button" data-pzied="ig-${a}" title="${{ left:'Balra', center:'Középre', right:'Jobbra' }[a]} igazítás" class="${cs.textAlign === a || (a === 'left' && cs.textAlign === 'start') ? 'on' : ''}">${{ left:'⯇', center:'≡', right:'⯈' }[a]}</button>`).join('')}</span>
+        <label class="pzi-ed-szin" title="Betűszín"><span style="color:${esc(cs.color)}">A</span><input type="color" data-pziedszin="betu" value="${rgb2hex(cs.color)}"></label>` : ''}
+        ${kitolt || !szov ? `<label class="pzi-ed-szin" title="Kitöltés"><span class="tolt" style="background:${esc(getComputedStyle(kitolt || el).backgroundColor)}"></span><input type="color" data-pziedszin="tolt" value="${rgb2hex(getComputedStyle(kitolt || el).backgroundColor)}"></label>` : ''}
+        <select data-pziedanim title="Megjelenés vetítéskor">${PZI_ANIM.map(([k, n]) => `<option value="${k}"${(el.dataset.a || '') === k ? ' selected' : ''}>${n}</option>`).join('')}</select>
+        <label class="pzi-ed-chk" title="Csak kattintásra / → gombra jelenik meg"><input type="checkbox" data-pziedfr${el.classList.contains('fr') ? ' checked' : ''}> kattintásra</label>
+        ${pziEdSel.every(e => e.classList.contains('fr')) ? (() => { const l = pziEdLepesek(pziEdGyoker()), most = l.findIndex(c => c.includes(el)), egyedul = l[most] && l[most].every(f => pziEdSel.includes(f));
+            return `<span class="pzi-ed-cs pzi-ed-sor" title="Hányadik kattintásra jelenjen meg – azonos szám: egyszerre jönnek"><button type="button" data-pzied="sor-elore" title="Korábbra (egy kattintással előbb)"${most <= 0 && egyedul ? ' disabled' : ''}>◀</button>
+                <select data-pziedsor>${l.map((_, i) => `<option value="${i + 1}"${i === most ? ' selected' : ''}>${i + 1}. kattintás</option>`).join('')}${egyedul ? '' : '<option value="uj">Külön, utolsóként</option>'}</select>
+                <button type="button" data-pzied="sor-hatra" title="Későbbre (egy kattintással később)"${most === l.length - 1 && egyedul ? ' disabled' : ''}>▶</button></span>`; })() : ''}
+        <span class="pzi-ed-cs"><button type="button" data-pzied="elore" title="Előrébb hozás">⬆︎ előre</button><button type="button" data-pzied="hatra" title="Hátrébb küldés">⬇︎ hátra</button></span>
+        ${pziEdSel.length > 1 && pziEdSel.every(pziEdVanSzoveg) ? '<button type="button" data-pzied="egyesit" title="A kijelölt szövegdobozok egy dobozba (pl. betűnként szétesett felirat)">Egyesítés</button>' : ''}
+        <button type="button" data-pzied="dupl" title="Duplikálás (Ctrl+D)">⧉</button><button type="button" data-pzied="torol" class="pzi-ed-tor" title="Törlés (Delete)">🗑</button>`;
+}
+function pziEdValaszt(el, plusz){
+    if(pziEdSzoveg && pziEdSzoveg !== el) pziEdSzovegVege();
+    if(!el){ pziEdSel = []; }
+    else if(plusz){ pziEdSel = pziEdSel.includes(el) ? pziEdSel.filter(e => e !== el) : [...pziEdSel, el]; }
+    else if(!pziEdSel.includes(el)) pziEdSel = [el];
+    pziEdKeret();
+}
+function pziEdSzovegKezd(el, cel){
+    const t = cel || pziEdSzovegEl(el); if(!t || !t.textContent.trim()) return;
+    pziEdElott();
+    pziEdSzoveg = el; pziEdTx = t; pziEdSel = [el];
+    t.setAttribute('contenteditable', 'true'); t.setAttribute('spellcheck', 'false'); t.focus();
+    const r = document.createRange(); r.selectNodeContents(t); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    pziEdKeret();
+}
+function pziEdSzovegVege(){
+    const el = pziEdSzoveg; if(!el) return; pziEdSzoveg = null;
+    const t = pziEdTx || pziEdSzovegEl(el); pziEdTx = null; t.removeAttribute('contenteditable'); t.removeAttribute('spellcheck');
+    pziEdMentes(); pziEdKeret();
+}
+// betűméret / szín / vastagság: a szöveg spanjain (a PowerPointból jött diák ott tárolják)
+function pziEdStilus(fn){
+    pziEdElott();
+    for(const el of pziEdSel){ const sp = [...pziEdSzovegEl(el).querySelectorAll('span, p, li, b, strong')].filter(s => s.textContent.trim()), lv = pziEdSzovegLevelek(el);
+        fn(el, sp.length ? sp : lv.length ? lv : [pziEdSzovegEl(el)]); }
+    pziEdMentes(); pziEdKeret();
+}
+function pziEdMuvelet(m){
+    const g = pziEdGyoker(); if(!g) return;
+    if(m === 'kis' || m === 'nagy') return pziEdStilus((el, l) => l.filter(s => !(s.tagName === 'P' && s.querySelector('span'))).forEach(s => { const f = parseFloat(getComputedStyle(s).fontSize) || 16; s.style.fontSize = Math.max(6, Math.round(f * (m === 'nagy' ? 1.1 : 1 / 1.1) * 10) / 10) + 'px'; }));
+    if(m === 'felk'){ const t0 = pziEdSzovegEl(pziEdSel[0]), vast = (+getComputedStyle(t0.querySelector('span') || t0.querySelector('p, b') || pziEdSel[0]).fontWeight || 400) >= 600;
+        return pziEdStilus((el, l) => l.forEach(s => { s.style.fontWeight = vast ? '400' : '700'; })); }
+    if(m.startsWith('ig-')) return pziEdStilus(el => { const t = pziEdSzovegEl(el); t.style.textAlign = m.slice(3); t.querySelectorAll('p, li').forEach(p => { p.style.textAlign = m.slice(3); }); });
+    if(!pziEdSel.length && m !== 'ujszoveg' && m !== 'ujforma') return;
+    pziEdElott();
+    if(m === 'torol'){ pziEdSel.forEach(e => e.remove()); pziEdSel = []; }
+    else if(m === 'dupl'){ pziEdSel = pziEdSel.map(e => { const c = e.cloneNode(true); c.classList.remove('pzi-ed-sel');
+        c.style.left = (e.offsetLeft + 24) + 'px'; c.style.top = (e.offsetTop + 24) + 'px'; c.style.right = 'auto'; c.style.bottom = 'auto'; e.after(c); return c; }); }
+    else if(m === 'sor-elore' || m === 'sor-hatra'){
+        // önálló lépés: helyet cserél a szomszédos lépéssel; csoportban: kiválik belőle, közvetlenül elé / mögé
+        pziEdSorszamoz(g); const most = +pziEdSel[0].dataset.k;
+        const egyedul = [...g.querySelectorAll('.fr')].filter(f => +f.dataset.k === most).every(f => pziEdSel.includes(f));
+        const uj = m === 'sor-hatra' ? (egyedul ? most + 1.5 : most + .5) : (egyedul ? most - 1.5 : most - .5);
+        pziEdSel.forEach(e => { e.dataset.k = uj; }); pziEdSorszamoz(g);
+    }
+    else if(m === 'elore') pziEdSel.forEach(e => { const n = e.nextElementSibling; if(n) n.after(e); });
+    else if(m === 'hatra') pziEdSel.slice().reverse().forEach(e => { const p = e.previousElementSibling; if(p && !pziEdHatter(p)) p.before(e); });
+    else if(m === 'egyesit'){
+        const l = pziEdSel.slice().sort((a, b) => Math.abs(a.offsetTop - b.offsetTop) > 12 ? a.offsetTop - b.offsetTop : a.offsetLeft - b.offsetLeft);
+        const x1 = Math.min(...l.map(e => e.offsetLeft)), y1 = Math.min(...l.map(e => e.offsetTop));
+        const x2 = Math.max(...l.map(e => e.offsetLeft + e.offsetWidth)), y2 = Math.max(...l.map(e => e.offsetTop + e.offsetHeight));
+        let szo = '', elozo = null;
+        for(const e of l){ const t = e.textContent.replace(/\s+/g, ' ').trim();
+            if(elozo){ const ujsor = Math.abs(e.offsetTop - elozo.offsetTop) > 12, hezag = e.offsetLeft - (elozo.offsetLeft + elozo.offsetWidth);
+                szo += ujsor ? '\n' : (t.length === 1 && elozo.textContent.trim().length === 1 && hezag < 6 ? '' : ' '); }
+            szo += t; elozo = e; }
+        const fo = l[0], sp = pziEdSzovegEl(fo).querySelector('span'), p = pziEdSzovegEl(fo).querySelector('p');
+        const tx = pziEdSzovegEl(fo);
+        tx.innerHTML = szo.split('\n').map(sor => p ? `<p style="${esc(p.getAttribute('style') || '')}">${sp ? `<span style="${esc(sp.getAttribute('style') || '')}">${esc(sor)}</span>` : esc(sor)}</p>` : esc(sor)).join(p ? '' : '<br>');
+        if(tx !== fo) tx.style.whiteSpace = 'nowrap';
+        Object.assign(fo.style, { left: x1 + 'px', top: y1 + 'px', width: (x2 - x1) + 'px', height: (y2 - y1) + 'px', right: 'auto', bottom: 'auto' });
+        l.slice(1).forEach(e => e.remove()); pziEdSel = [fo];
+    }
+    else if(m === 'ujszoveg' || m === 'ujforma'){
+        const d = document.createElement('div');
+        d.className = 'ab ce-sp';
+        if(m === 'ujszoveg'){ Object.assign(d.style, { left: '390px', top: '310px', width: '500px', height: '100px' });
+            d.innerHTML = `<div class="ce-tx" style="padding:4.8px 9.6px;justify-content:flex-start;"><p style="margin:0;text-align:left;line-height:1.2;"><span style="font-size:40px;font-weight:600;color:${pziEdSotet() ? '#ffffff' : '#0f2f5f'};font-family:'Poppins',sans-serif;">Új szöveg</span></p></div>`; }
+        else { Object.assign(d.style, { left: '490px', top: '260px', width: '300px', height: '200px' }); d.innerHTML = '<div class="ce-in" style="background:#1f5fd0;border-radius:18px;"></div>'; }
+        g.appendChild(d); pziEdSel = [d];
+        pziEdMentes(); pziEdKeret(); if(m === 'ujszoveg') pziEdSzovegKezd(d); return;
+    }
+    pziEdMentes(); pziEdKeret();
+}
+const pziEdSotet = () => { const g = pziEdGyoker(); const m = g && String(getComputedStyle(g).backgroundColor).match(/\d+/g); return m ? (+m[0] * .3 + +m[1] * .59 + +m[2] * .11) < 128 : false; };
+async function pziEdKep(file){
+    if(!file || !/^image\//.test(file.type)) return;
+    if(!window.sfNlKep){ alert('A kép feltöltéséhez be kell jelentkezni.'); return; }
+    const url = URL.createObjectURL(file);
+    const img = await new Promise((ok, hiba) => { const im = new Image(); im.onload = () => ok(im); im.onerror = hiba; im.src = url; }).catch(() => null);
+    if(!img){ alert('A kép nem olvasható.'); return; }
+    const sk = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * sk); c.height = Math.round(img.naturalHeight * sk);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+    let mentett; try { mentett = await pziMentKep(c, file.name); } catch(e){ alert('A kép mentése nem sikerült: ' + (e.message || e)); return; }
+    const g = pziEdGyoker(); if(!g) return;
+    pziEdElott();
+    const ar = c.width / c.height, w = ar >= 1 ? 480 : Math.round(360 * ar), h = ar >= 1 ? Math.round(480 / ar) : 360;
+    const d = document.createElement('div'); d.className = 'ab ce-pic';
+    Object.assign(d.style, { left: Math.round(640 - w / 2) + 'px', top: Math.round(360 - h / 2) + 'px', width: w + 'px', height: h + 'px' });
+    d.innerHTML = `<div class="ce-in" style="overflow:hidden;"><img data-pzikep="${esc(mentett.kepId)}" src="${pziKepCache.get(mentett.kepId)}" alt="" style="width:100%;height:100%;object-fit:cover;"></div>`;
+    g.appendChild(d); pziEdSel = [d]; pziEdMentes(); pziEdKeret();
+}
+// Űrlapos dia (cím / felsorolás / …) vagy feltöltött kép → szabadon szerkeszthető dia.
+// A megjelenített diát lemérjük, és minden szövegrészből külön, abszolút dobozt csinálunk.
+function pziAtalakit(x, tema){
+    if(x.t === 'kep') return { t: 'html', j: x.j || '', kepId: x.kepId,
+        h: `<div class="ce" style="background:#000"><div class="ab ce-pic" style="left:0px;top:0px;width:1280px;height:720px;"><div class="ce-in" style="overflow:hidden;"><img data-pzikep="${esc(x.kepId || '')}" alt="" style="width:100%;height:100%;object-fit:contain;"></div></div></div>` };
+    const m = document.createElement('div');
+    m.className = `pzi-tema-${PZI_TEMA}`; m.style.cssText = 'position:fixed;left:-3000px;top:0;width:1280px;height:720px;';
+    m.innerHTML = pziDiaHtml(x); document.body.appendChild(m);
+    const alap = m.getBoundingClientRect(), hs = getComputedStyle(m);
+    const hatter = hs.backgroundImage !== 'none' ? hs.backgroundImage : hs.backgroundColor;
+    const akc = hs.getPropertyValue('--akc').trim() || '#1f5fd0';
+    const dobozok = [];
+    const poz = r => `left:${Math.round(r.left - alap.left - 6)}px;top:${Math.round(r.top - alap.top - 4)}px;width:${Math.round(r.width + 12)}px;height:${Math.round(r.height + 8)}px;`;
+    const szoveg = (el, html) => { const s = getComputedStyle(el);
+        return `<div class="ab ce-sp" style="${poz(el.getBoundingClientRect())}"><div class="ce-tx" style="padding:4px 6px;justify-content:flex-start;"><p style="margin:0;text-align:${s.textAlign === 'center' ? 'center' : 'left'};line-height:${(parseFloat(s.lineHeight) / parseFloat(s.fontSize) || 1.2).toFixed(2)};"><span style="font-size:${parseFloat(s.fontSize)}px;font-weight:${s.fontWeight};color:${s.color};font-family:${esc(s.fontFamily.replace(/"/g, "'"))};">${html}</span></p></div></div>`; };
+    m.querySelectorAll('h1, h2, .pzi-szam, blockquote, .pzi-dia > p, .pzi-lista-k p, .pzi-kep-cim').forEach(el => dobozok.push(szoveg(el, esc(el.textContent.trim()))));
+    m.querySelectorAll('h1').forEach(el => { const r = el.getBoundingClientRect(); dobozok.push(`<div class="ab ce-sp" style="left:${Math.round(r.left - alap.left)}px;top:${Math.round(r.bottom - alap.top + 4)}px;width:120px;height:8px;"><div class="ce-in" style="background:${akc};border-radius:4px;"></div></div>`); });
+    m.querySelectorAll('.pzi-dia li').forEach(li => {
+        const r = li.getBoundingClientRect();
+        if(li.closest('ol')){ const b = li.querySelector('b'), sp = li.querySelector('span'); if(b) dobozok.push(szoveg(b, esc(b.textContent))); if(sp) dobozok.push(szoveg(sp, esc(sp.textContent))); return; }
+        dobozok.push(`<div class="ab ce-sp" style="left:${Math.round(r.left - alap.left)}px;top:${Math.round(r.top - alap.top + 15)}px;width:18px;height:18px;"><div class="ce-in" style="background:${akc};border-radius:50%;"></div></div>`);
+        const t = document.createElement('span'); t.textContent = li.textContent.trim(); li.style.paddingLeft = '46px';
+        const s = getComputedStyle(li);
+        dobozok.push(`<div class="ab ce-sp" style="left:${Math.round(r.left - alap.left + 40)}px;top:${Math.round(r.top - alap.top - 4)}px;width:${Math.round(r.width - 40)}px;height:${Math.round(r.height + 8)}px;"><div class="ce-tx" style="padding:4px 6px;justify-content:flex-start;"><p style="margin:0;line-height:1.3;"><span style="font-size:${parseFloat(s.fontSize)}px;color:${s.color};font-family:${esc(s.fontFamily.replace(/"/g, "'"))};">${esc(li.textContent.trim())}</span></p></div></div>`);
+    });
+    m.querySelectorAll('.pzi-dia img').forEach(img => { const r = img.getBoundingClientRect(); const src = img.getAttribute('src') || '';
+        dobozok.push(`<div class="ab ce-pic" style="${poz(r)}"><div class="ce-in" style="overflow:hidden;border-radius:16px;"><img ${img.dataset.pzikep ? `data-pzikep="${esc(img.dataset.pzikep)}"` : `src="${esc(src)}"`} alt="" style="width:100%;height:100%;object-fit:cover;"></div></div>`); });
+    m.remove();
+    return { t: 'html', j: x.j || '', h: `<div class="ce" style="background:${esc(hatter)};color:${esc(hs.color)}">${dobozok.join('')}</div>` };
+}
+// ---- egér / érintés a vásznon ----
+let pziEdHuz = null;
+document.addEventListener('pointerdown', e => {
+    const v = e.target.closest && e.target.closest('#page-prezik .pzi-ed-vaszon'); if(!v || e.button > 0) return;
+    const g = pziEdGyoker(); if(!g) return;
+    const sorsz = e.target.closest('[data-pziedsorsz]');
+    if(sorsz){ e.preventDefault(); const f = g.querySelectorAll('.fr')[+sorsz.dataset.pziedsorsz]; if(f) pziEdValaszt(f, e.shiftKey); return; }
+    const h = e.target.closest('[data-pziedh]');
+    if(pziEdSzoveg && pziEdTxEl().contains(e.target)) return;     // szövegírás közben a kurzor mozog
+    let el = null;
+    if(h) el = pziEdSel[0];
+    else {
+        // a kijelölő keret alatt lévő elemet keressük (a keret maga nem fog egeret)
+        const lista = document.elementsFromPoint(e.clientX, e.clientY);
+        for(const t of lista){ const ab = t.closest && t.closest('.ab'); if(ab && g.contains(ab) && !pziEdHatter(ab)){ el = ab; break; } }
+    }
+    if(!el){ pziEdValaszt(null); return; }
+    if(!h) pziEdValaszt(el, e.shiftKey);
+    if(!pziEdSel.includes(el)) return;
+    e.preventDefault();
+    const sk = pziEdSk();
+    pziEdHuz = { x0: e.clientX, y0: e.clientY, sk, h: h ? h.dataset.pziedh : '', mozdult: false,
+        start: pziEdSel.map(s => { const cs = getComputedStyle(s); return { el: s, l: parseFloat(cs.left) || s.offsetLeft, t: parseFloat(cs.top) || s.offsetTop, w: s.offsetWidth, hh: s.offsetHeight }; }),
+        tobbi: [...g.querySelectorAll('.ab')].filter(a => !pziEdSel.includes(a) && !pziEdHatter(a) && a.offsetWidth).map(a => [a.offsetLeft, a.offsetTop, a.offsetWidth, a.offsetHeight]) };
+    v.setPointerCapture && v.setPointerCapture(e.pointerId);
+});
+document.addEventListener('pointermove', e => {
+    const d = pziEdHuz; if(!d) return;
+    let dx = (e.clientX - d.x0) / d.sk, dy = (e.clientY - d.y0) / d.sk;
+    if(!d.mozdult){ if(Math.abs(dx) + Math.abs(dy) < 2) return; d.mozdult = true; pziEdElott(); }
+    const vonal = [];
+    if(!d.h){
+        // illesztés: a dia közepére és a többi elem széleire / közepére (6 px-en belül)
+        const s0 = d.start[0], kuszob = 6 / d.sk;
+        const xs = [[s0.l + dx, 0], [s0.l + dx + s0.w / 2, s0.w / 2], [s0.l + dx + s0.w, s0.w]];
+        const ys = [[s0.t + dy, 0], [s0.t + dy + s0.hh / 2, s0.hh / 2], [s0.t + dy + s0.hh, s0.hh]];
+        const cx = [640, 0, 1280, ...d.tobbi.flatMap(([l, , w]) => [l, l + w / 2, l + w])], cy = [360, 0, 720, ...d.tobbi.flatMap(([, t, , h]) => [t, t + h / 2, t + h])];
+        let bx = null, by = null;
+        for(const [x, o] of xs) for(const c of cx) if(Math.abs(x - c) < kuszob && (!bx || Math.abs(x - c) < Math.abs(bx[0]))) bx = [c - x, c];
+        for(const [y, o] of ys) for(const c of cy) if(Math.abs(y - c) < kuszob && (!by || Math.abs(y - c) < Math.abs(by[0]))) by = [c - y, c];
+        if(bx){ dx += bx[0]; vonal.push(['x', bx[1]]); } if(by){ dy += by[0]; vonal.push(['y', by[1]]); }
+        d.start.forEach(s => Object.assign(s.el.style, { left: Math.round(s.l + dx) + 'px', top: Math.round(s.t + dy) + 'px', right: 'auto', bottom: 'auto' }));
+    } else {
+        const s = d.start[0]; let l = s.l, t = s.t, w = s.w, h = s.hh;
+        if(d.h.includes('e')) w = Math.max(10, s.w + dx);
+        if(d.h.includes('s')) h = Math.max(10, s.hh + dy);
+        if(d.h.includes('w')){ w = Math.max(10, s.w - dx); l = s.l + s.w - w; }
+        if(d.h.includes('n')){ h = Math.max(10, s.hh - dy); t = s.t + s.hh - h; }
+        // képnél a sarok-fogantyú megtartja az arányt
+        if(d.h.length === 2 && s.el.querySelector('img') && !e.shiftKey){ const ar = s.w / s.hh; if(w / h > ar) w = h * ar; else h = w / ar; if(d.h.includes('w')) l = s.l + s.w - w; if(d.h.includes('n')) t = s.t + s.hh - h; }
+        Object.assign(s.el.style, { left: Math.round(l) + 'px', top: Math.round(t) + 'px', width: Math.round(w) + 'px', height: Math.round(h) + 'px', right: 'auto', bottom: 'auto' });
+    }
+    pziEdKeret();
+    const k = document.querySelector('#page-prezik .pzi-ed-keret');
+    if(k) k.insertAdjacentHTML('beforeend', vonal.map(([t, p]) => t === 'x' ? `<i class="pzi-ed-vonal x" style="left:${p * d.sk}px"></i>` : `<i class="pzi-ed-vonal y" style="top:${p * d.sk}px"></i>`).join(''));
+});
+document.addEventListener('pointerup', () => { const d = pziEdHuz; if(!d) return; pziEdHuz = null; if(d.mozdult){ pziEdMentes(); pziEdKeret(); } });
+document.addEventListener('dblclick', e => {
+    const v = e.target.closest && e.target.closest('#page-prezik .pzi-ed-vaszon'); if(!v) return;
+    // a dupla kattintás célja gyakran a vászon (a keret két kattintás között újrarajzolódik) – a pont alatti elemet keressük
+    const el = pziEdSel[0]; if(!el) return;
+    const alatta = document.elementsFromPoint(e.clientX, e.clientY).find(t => el.contains(t)) || el;
+    let cel = pziEdSzovegCel(el, alatta);
+    if(!cel){   // nem szövegre kattintott (pl. a kártya üres részére): a legközelebbi szöveg
+        const tav = x => { const r = x.getBoundingClientRect(); return Math.hypot(Math.max(r.left - e.clientX, 0, e.clientX - r.right), Math.max(r.top - e.clientY, 0, e.clientY - r.bottom)); };
+        cel = pziEdSzovegLevelek(el).filter(x => !x.querySelector('img, svg')).sort((a, b) => tav(a) - tav(b))[0] || null; }
+    if(cel) pziEdSzovegKezd(el, cel);
+});
+document.addEventListener('focusout', e => { if(pziEdSzoveg && e.target === pziEdTxEl()) setTimeout(() => { if(pziEdSzoveg && document.activeElement !== pziEdTxEl()) pziEdSzovegVege(); }, 0); });
+// a doboz nő a szöveggel (különben a sorok kilógnának / egymásra csúsznának)
+function pziEdNo(){
+    const el = pziEdSzoveg; if(!el) return;
+    if(pziEdTx && pziEdTx !== pziEdSzovegEl(el)){ pziEdKeret(); return; }   // összetett elem egy szövege: a doboz marad
+    const t = pziEdSzovegEl(el), kell = Math.ceil(t.scrollHeight);
+    if(kell > el.offsetHeight + 1) el.style.height = kell + 'px';
+    pziEdKeret();
+}
+document.addEventListener('input', e => { if(pziEdSzoveg && pziEdTxEl().contains(e.target)) pziEdNo(); });
+// Enter: mindig sima sortörés (<br>) az aktuális bekezdésen belül – a böngésző alapból új
+// <div>-et szúrna be, ami a rugalmas (flex) dobozokban egymás mellé, nagy hézaggal kerülne.
+document.addEventListener('keydown', e => {
+    if(!pziEdSzoveg || e.key !== 'Enter' || e.isComposing) return;
+    if(!pziEdTxEl().contains(e.target)) return;
+    e.preventDefault(); e.stopPropagation();
+    if(!document.execCommand('insertLineBreak')){
+        const s = getSelection(); if(!s.rangeCount) return;
+        const r = s.getRangeAt(0); r.deleteContents(); const br = document.createElement('br'); r.insertNode(br); r.setStartAfter(br); r.collapse(true); s.removeAllRanges(); s.addRange(r);
+    }
+    pziEdNo();
+}, true);
+document.addEventListener('keydown', e => {
+    if(!pziSzerk || !document.querySelector('#page-prezik .pzi-ed-vaszon') || document.querySelector('.modal-overlay, .pzi-vetito')) return;
+    if(pziEdSzoveg){ if(e.key === 'Escape'){ e.preventDefault(); pziEdTxEl().blur(); pziEdSzovegVege(); } return; }
+    if(e.target.closest && e.target.closest('input, textarea, select, [contenteditable]')) return;
+    const mod = e.ctrlKey || e.metaKey;
+    if(mod && e.key.toLowerCase() === 'z'){ e.preventDefault(); pziEdVisszavon(); return; }
+    if(!pziEdSel.length) return;
+    if(mod && e.key.toLowerCase() === 'd'){ e.preventDefault(); pziEdMuvelet('dupl'); return; }
+    if(e.key === 'Delete' || e.key === 'Backspace'){ e.preventDefault(); pziEdMuvelet('torol'); return; }
+    if(e.key === 'Escape'){ pziEdValaszt(null); return; }
+    if(e.key === 'Enter' && pziEdSzovegLevelek(pziEdSel[0]).length){ e.preventDefault(); const lv = pziEdSzovegLevelek(pziEdSel[0]); pziEdSzovegKezd(pziEdSel[0], pziEdVanSzoveg(pziEdSel[0]) ? null : lv[0]); return; }
+    const ny = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if(!ny) return;
+    e.preventDefault(); const lep = e.shiftKey ? 10 : 1;
+    if(!e.repeat) pziEdElott();
+    pziEdSel.forEach(s => { const cs = getComputedStyle(s); Object.assign(s.style, { left: Math.round((parseFloat(cs.left) || 0) + ny[0] * lep) + 'px', top: Math.round((parseFloat(cs.top) || 0) + ny[1] * lep) + 'px', right: 'auto', bottom: 'auto' }); });
+    pziEdKeret(); clearTimeout(window.__pziEdNyT); window.__pziEdNyT = setTimeout(pziEdMentes, 300);
+});
+function pziJelez(t){
+    const d = document.createElement('div'); d.className = 'pzi-jelzes'; d.textContent = t;
+    document.body.appendChild(d); setTimeout(() => d.classList.add('ki'), 3200); setTimeout(() => d.remove(), 3700);
+}
+// ---- Új dia: üres dia, vagy bármelyik sablon / saját prezentáció diája mintaként ----
+function pziDiaGaleria(d){
+    const forrasok = [...pziSablonok(d), ...d.lista.filter(p => p !== pziSzerk && p.id !== (pziSzerk && pziSzerk.id))];
+    const ov = document.createElement('div'); ov.className = 'modal-overlay';
+    const kis = x => `<div class="pzi-gal-elo pzi-tema-${PZI_TEMA}"><div class="pzi-elo-bel" style="--sk:${170 / 1280}">${pziDiaHtml(x)}</div></div>`;
+    const sotet = false;
+    const ures = [['Üres – világos', '#ffffff'], ['Üres – sötétkék', '#0f2f5f'], ['Üres – fekete', '#0b1020']].map(([n, bg]) => ({ n, x: { t: 'html', j: '', h: `<div class="ce" style="background:${bg}"></div>` } }));
+    const cimes = { n: 'Cím + szöveg', x: { t: 'html', j: '', h: `<div class="ce" style="background:${sotet ? '#0f2f5f' : '#ffffff'}"><div class="ab ce-sp" style="left:96px;top:70px;width:1000px;height:90px;"><div class="ce-tx" style="padding:4.8px 9.6px;justify-content:flex-start;"><p style="margin:0;line-height:1.15;"><span style="font-size:54px;font-weight:700;color:${sotet ? '#ffffff' : '#0f2f5f'};font-family:'Poppins',sans-serif;">Cím</span></p></div></div><div class="ab ce-sp" style="left:96px;top:190px;width:1080px;height:420px;"><div class="ce-tx" style="padding:4.8px 9.6px;justify-content:flex-start;"><p style="margin:0;line-height:1.45;"><span style="font-size:30px;font-weight:400;color:${sotet ? '#dbe7ff' : '#334155'};font-family:'Poppins',sans-serif;">Szöveg</span></p></div></div></div>` } };
+    ov.innerHTML = `<div class="modal pz-modal pzi-gal-modal" style="max-width:980px;"><div class="modal-head"><h3>Új dia</h3><button class="modal-x" data-x>&times;</button></div>
+        <div class="modal-body">
+            <h4 class="pzi-gal-cim">Alap</h4>
+            <div class="pzi-gal-racs">${[...ures, cimes].map((u, i) => `<button type="button" class="pzi-gal-db" data-pziga="a${i}">${kis(u.x, 'vilagos')}<span>${esc(u.n)}</span></button>`).join('')}</div>
+            ${forrasok.map((p, pi) => `<h4 class="pzi-gal-cim">${esc(p.n || 'Prezentáció')}<em>${p.sablon ? 'sablon' : 'saját'} · ${p.diak.length} dia</em></h4>
+                <div class="pzi-gal-racs">${p.diak.map((x, i) => `<button type="button" class="pzi-gal-db" data-pziga="${pi}:${i}">${kis(x)}<span>${i + 1}. dia</span></button>`).join('')}</div>`).join('')}
+        </div></div>`;
+    document.body.appendChild(ov); pziKepekBetolt(ov);
+    ov.addEventListener('click', e => {
+        if(e.target === ov || e.target.closest('[data-x]')){ ov.remove(); return; }
+        const b = e.target.closest('[data-pziga]'); if(!b) return;
+        const k = b.dataset.pziga; let x;
+        if(k[0] === 'a') x = [...ures, cimes][+k.slice(1)].x;
+        else { const [pi, i] = k.split(':').map(Number); x = forrasok[pi].diak[i]; }
+        x = JSON.parse(JSON.stringify(x)); delete x.o; delete x.rejt;
+        if(x.t !== 'html') x = pziAtalakit(x, PZI_TEMA);
+        pziSzerk.diak.splice(pziDia + 1, 0, x); pziDia++; pziMent(); ov.remove(); renderPrezik();
+    });
+}
+// ---- Elemek a sablonokból: logók, ikonok, képek, kiemelő formák ----
+function pziElemek(d){
+    const lat = new Map(), dp = new DOMParser();
+    const px = (st, k) => { const m = String(st || '').match(new RegExp('(?:^|;)\\s*' + k + ':\\s*([\\d.]+)px')); return m ? +m[1] : null; };
+    for(const p of [...pziSablonok(d), ...d.lista]) for(const x of p.diak){
+        if(x.t !== 'html' || !x.h) continue;
+        const doc = dp.parseFromString(`<div>${x.h}</div>`, 'text/html'), gy = doc.body.firstElementChild.firstElementChild; if(!gy) continue;
+        for(const el of gy.querySelectorAll(':scope > .ab')){
+            const st = el.getAttribute('style') || '', w = px(st, 'width'), h = px(st, 'height');
+            if(w == null || h == null || (w >= 1200 && h >= 650) || w < 8 || h < 4) continue;
+            if((el.textContent || '').trim()) continue;
+            const img = el.querySelector('img'), inn = el.querySelector('.ce-in');
+            let kulcs;
+            if(img){ const src = img.getAttribute('src') || ''; if(!src || /^data:/.test(src) && src.length > 200000) continue; kulcs = 'k:' + src; }
+            else if(inn && /background/.test(inn.getAttribute('style') || '')) kulcs = 'f:' + (inn.getAttribute('style') || '') + Math.round(w / 40) + 'x' + Math.round(h / 40);
+            else if(el.querySelector('svg')) kulcs = 's:' + el.innerHTML.length + ':' + Math.round(w) + 'x' + Math.round(h);
+            else continue;
+            if(lat.has(kulcs)) continue;
+            const c = el.cloneNode(true); c.classList.remove('fr'); c.removeAttribute('data-k'); c.removeAttribute('data-a');
+            ['--d', '--t'].forEach(v => c.style.removeProperty(v));
+            Object.assign(c.style, { left: '0px', top: '0px', right: 'auto', bottom: 'auto' });
+            lat.set(kulcs, { html: c.outerHTML, w, h, tipus: kulcs[0], forras: p.n });
+        }
+        if(lat.size > 160) break;
+    }
+    return [...lat.values()];
+}
+function pziElemGaleria(d){
+    const l = pziElemek(d);
+    const ov = document.createElement('div'); ov.className = 'modal-overlay';
+    const elo = e => { const sk = Math.min(1, 104 / e.w, 64 / e.h);
+        return `<div class="pzi-el-elo"><div style="position:relative;width:${e.w * sk}px;height:${e.h * sk}px;"><div style="position:absolute;left:0;top:0;width:${e.w}px;height:${e.h}px;transform:scale(${sk});transform-origin:0 0;" class="ce-elo">${e.html}</div></div></div>`; };
+    const csop = [['k', 'Képek, logók, ikonok'], ['s', 'Rajzolt ikonok'], ['f', 'Formák, kiemelő sávok']];
+    ov.innerHTML = `<div class="modal pz-modal pzi-gal-modal" style="max-width:900px;"><div class="modal-head"><h3>Elem beszúrása</h3><button class="modal-x" data-x>&times;</button></div>
+        <div class="modal-body">${l.length ? csop.map(([k, n]) => { const t = l.map((e, i) => [e, i]).filter(([e]) => e.tipus === k); return t.length ? `<h4 class="pzi-gal-cim">${n}<em>${t.length}</em></h4>
+            <div class="pzi-el-racs">${t.map(([e, i]) => `<button type="button" class="pzi-el-db" data-pziel="${i}" title="${esc(e.forras || '')}"><div class="ce" style="position:relative;inset:auto;width:100%;height:100%;background:none;">${elo(e)}</div></button>`).join('')}</div>` : ''; }).join('')
+            : '<p class="pzi-ures">A sablonokban még nincs beszúrható elem.</p>'}</div></div>`;
+    document.body.appendChild(ov); pziKepekBetolt(ov);
+    ov.addEventListener('click', e => {
+        if(e.target === ov || e.target.closest('[data-x]')){ ov.remove(); return; }
+        const b = e.target.closest('[data-pziel]'); if(!b) return;
+        const el = l[+b.dataset.pziel], g = pziEdGyoker(); if(!el || !g){ ov.remove(); return; }
+        pziEdElott();
+        const t = document.createElement('div'); t.innerHTML = el.html; const uj = t.firstElementChild;
+        Object.assign(uj.style, { left: Math.round(640 - el.w / 2) + 'px', top: Math.round(360 - el.h / 2) + 'px', right: 'auto', bottom: 'auto' });
+        g.appendChild(uj); pziKepekBetolt(g); pziEdSel = [uj]; pziEdMentes(); pziEdKeret(); ov.remove();
+    });
+}
+let pziMentT = null;
+const pziMent = () => { clearTimeout(pziMentT); pziMentT = setTimeout(() => prvMent('prezik'), 400); };
+document.addEventListener('input', e => {
+    if(!pziSzerk || !e.target.closest || !e.target.closest('#page-prezik')) return;
+    const t = e.target, x = pziSzerk.diak[pziDia];
+    if(t.dataset.pzip){ pziSzerk[t.dataset.pzip] = t.value; pziMent(); if(t.dataset.pzip === 'tema') renderPrezik(); return; }
+    if(t.dataset.pzid && x){
+        x[t.dataset.pzid] = t.value; pziMent();
+        if(t.dataset.pzid === 't'){ renderPrezik(); return; }
+        if(x.t === 'html') return;
+        // csak az előnézetek frissülnek, a mezőből nem ugrik ki a kurzor
+        const nagy = document.querySelector('#page-prezik [data-pzinagy] .pzi-elo-bel'); if(nagy) nagy.innerHTML = pziDiaHtml(x);
+        const mini = document.querySelector(`#page-prezik [data-pzidia="${pziDia}"] .pzi-elo-bel`); if(mini) mini.innerHTML = pziDiaHtml(x);
+    }
+});
+document.addEventListener('click', async e => {
+    if(!e.target.closest || !e.target.closest('#page-prezik')) return;
+    const d = await pziAdat();
+    const of = id => pziMind(d).find(p => p.id === id);
+    const ind = e.target.closest('[data-pziindit]'); if(ind){ const p = of(ind.dataset.pziindit); if(p) pziInditas(p); return; }
+    // létrehozás, szerkesztés, törlés, közzététel: csak az admin
+    if(!window.sfIsAdmin && e.target.closest('[data-pziuj], [data-pziszerk], [data-pzitorol], [data-pzikozze], [data-pzisablonvissza], [data-pzimentsablon]')){
+        alert('A prezentációk közösek – feltölteni és módosítani csak az admin tud.'); return; }
+    if(e.target.closest('[data-pziuj]')){
+        // új prezentáció: rögtön közös, a szerkesztőben „Mentés”-sel kerül ki mindenkihez
+        const p = { id: 'tpl-u' + pziId(), sablon: 1, sajatSablon: 1, n: 'Új prezentáció', tema: PZI_TEMA, diak: [{ t: 'cim', c: 'Cím', s: 'Alcím', j: '' }] };
+        pziSzerk = JSON.parse(JSON.stringify(p)); pziSzerk._tpl = p.id; pziSzerk._uj = 1; pziEdVissza = []; pziDia = 0; renderPrezik(); return;
+    }
+    const kz = e.target.closest('[data-pzikozze]');
+    if(kz){ const p = d.lista.find(z => z.id === kz.dataset.pzikozze); if(!p) return;
+        const c = JSON.parse(JSON.stringify(p)); c.id = 'tpl-u' + pziId(); delete c.forras; delete c.regi; c.tema = PZI_TEMA; c.diak.forEach(x => { delete x.o; });
+        d.sablonok = d.sablonok || {}; d.sablonok[c.id] = c; d.lista = d.lista.filter(z => z !== p); PRV.prezik.lista = d.lista; prvMent('prezik');
+        renderPrezik(); pziJelez(`„${c.n}” közzétéve – mostantól mindenkinél megjelenik.`); return; }
+    const sz = e.target.closest('[data-pziszerk]');
+    if(sz){ const p = of(sz.dataset.pziszerk); if(!p) return;
+        // sablon: munkapéldányon szerkesztünk, csak a „Mentés sajátként / sablonként” ír el bárhová
+        if(p.sablon){ pziSzerk = JSON.parse(JSON.stringify(p)); pziSzerk._tpl = p.id; pziSzerk.diak.forEach((x, i) => { if(x.o == null && !p.sajatSablon) x.o = i; }); pziEdVissza = []; }
+        else pziSzerk = p;
+        pziDia = 0; renderPrezik(); return; }
+    if(e.target.closest('[data-pzisablonvissza]')){ d.rejtettSablonok = []; prvMent('prezik'); renderPrezik(); return; }
+    const tr = e.target.closest('[data-pzitorol]');
+    if(tr){ const p = of(tr.dataset.pzitorol); if(!p || !confirm(`Törlöd a(z) „${p.n}” prezentációt?${p.sablon ? ' Mindenkinél eltűnik.' : ''}${p.sablon && !p.sajatSablon ? '\n\nA beépített prezentáció a lista alján a „Törölt beépített prezentációk visszaállítása” linkkel visszahozható.' : ''}`)) return;
+        if(p.sablon){ const ki = d.sablonok && d.sablonok[p.id];
+            if(ki){ delete d.sablonok[p.id]; pziKepTakarit(ki.diak.flatMap(pziDiaKepek), d); }
+            if(!p.sajatSablon){ d.rejtettSablonok = [...new Set([...(d.rejtettSablonok || []), p.id])]; }
+            prvMent('prezik'); renderPrezik(); return; }
+        d.lista = d.lista.filter(z => z !== p); PRV.prezik.lista = d.lista; prvMent('prezik');
+        pziKepTakarit(p.diak.flatMap(x => [x.kepId, ...[...String(x.h || '').matchAll(/data-pzikep="([^"]+)"/g)].map(m => m[1])]), d); renderPrezik(); return; }
+    if(!pziSzerk) return;
+    if(e.target.closest('[data-pzikesz]')){ prvMent('prezik'); pziSzerk = null; renderPrezik(); return; }
+    if(e.target.closest('[data-pzivetitvazlat]')){ pziInditas(pziSzerk); return; }
+    if(e.target.closest('[data-pzielvet]')){ if(!confirm('Kilépsz mentés nélkül? A módosítások elvesznek.')) return; pziSzerk = null; renderPrezik(); return; }
+    const tisztit = p => { const c = JSON.parse(JSON.stringify(p)); delete c._tpl; delete c.sablon; delete c.modositott; delete c.sajatSablon; return c; };
+    if(e.target.closest('[data-pzimentsablon]')){
+        d.sablonok = d.sablonok || {};
+        if(pziSzerk._tpl){ const c = tisztit(pziSzerk); c.id = pziSzerk._tpl; delete c._uj; d.sablonok[c.id] = c; prvMent('prezik'); pziSzerk = null; renderPrezik(); pziJelez('Elmentve – mindenkinél ez a változat jelenik meg.'); return; }
+        const n = prompt('A sablon neve:', pziSzerk.n || 'Saját sablon'); if(!n) return;
+        const c = tisztit(pziSzerk); c.id = 'tpl-u' + pziId(); c.n = n.trim().slice(0, 80); delete c.forras; c.diak.forEach(x => { delete x.o; });
+        d.sablonok[c.id] = c; prvMent('prezik'); pziJelez(`„${c.n}” felkerült a Sablonok közé.`); return; }
+    if(e.target.closest('[data-pziujgaleria]')){ pziDiaGaleria(d); return; }
+    if(e.target.closest('[data-pzielemek]')){ pziElemGaleria(d); return; }
+    const di = e.target.closest('[data-pzidia]');
+    const gomb = e.target.closest('[data-pzifel],[data-pzile],[data-pzidel]');
+    const l = pziSzerk.diak;
+    const du = e.target.closest('[data-pzidupl]'); if(du){ const i = +du.dataset.pzidupl; l.splice(i + 1, 0, JSON.parse(JSON.stringify(l[i]))); pziDia = i + 1; pziMent(); renderPrezik(); return; }
+    const rj = e.target.closest('[data-pzirejt]'); if(rj){ const y = l[+rj.dataset.pzirejt]; if(y.rejt) delete y.rejt; else y.rejt = 1; pziMent(); renderPrezik(); return; }
+    if(gomb){
+        const i = +(gomb.dataset.pzifel ?? gomb.dataset.pzile ?? gomb.dataset.pzidel);
+        if(gomb.dataset.pzifel != null && i > 0){ [l[i - 1], l[i]] = [l[i], l[i - 1]]; pziDia = i - 1; }
+        else if(gomb.dataset.pzile != null && i < l.length - 1){ [l[i + 1], l[i]] = [l[i], l[i + 1]]; pziDia = i + 1; }
+        else if(gomb.dataset.pzidel != null && l.length > 1){ const [ki] = l.splice(i, 1); pziDia = Math.min(pziDia, l.length - 1); if(ki && ki.kepId) pziKepTakarit([ki.kepId], d); }
+        pziMent(); renderPrezik(); return;
+    }
+    if(di){ pziDia = +di.dataset.pzidia; renderPrezik(); return; }
+    if(e.target.closest('[data-pziujdia]')){ l.splice(pziDia + 1, 0, { t: 'lista', c: 'Új dia', s: 'Első pont\nMásodik pont', j: '' }); pziDia++; pziMent(); renderPrezik(); return; }
+    if(e.target.closest('[data-pziujszabad]')){ const sotet = false;
+        l.splice(pziDia + 1, 0, { t: 'html', j: '', h: `<div class="ce" style="background:${sotet ? '#0f2f5f' : '#ffffff'}"></div>` }); pziDia++; pziMent(); renderPrezik(); return; }
+    const ed = e.target.closest('[data-pzied]'); if(ed){ pziEdMuvelet(ed.dataset.pzied); return; }
+    if(e.target.closest('[data-pziedvissza]')){ pziEdVisszavon(); return; }
+    if(e.target.closest('[data-pziatalakit]')){ pziEdElott(); l[pziDia] = { ...pziAtalakit(l[pziDia], PZI_TEMA), ...(l[pziDia].o != null ? { o: l[pziDia].o } : {}) }; pziMent(); renderPrezik(); return; }
+});
+document.addEventListener('change', e => { if(e.target.matches && e.target.matches('#page-prezik [data-pzifajl]')){ pziFeltolt(e.target.files); e.target.value = ''; } });
+document.addEventListener('change', e => {
+    const t = e.target; if(!t.closest || !t.closest('#page-prezik .pzi-ed-sav')) return;
+    if(t.matches('[data-pziedkep]')){ const f = t.files[0]; t.value = ''; pziEdKep(f); return; }
+    if(t.matches('[data-pziedanim]')){ pziEdElott(); pziEdSel.forEach(el => { if(t.value) el.dataset.a = t.value; else { delete el.dataset.a; el.classList.remove('fr'); delete el.dataset.k; } }); pziEdMentes(); pziEdKeret(); return; }
+    if(t.matches('[data-pziedsor]')){ pziEdElott(); const g = pziEdGyoker(); pziEdSorszamoz(g);
+        pziEdSel.forEach(el => { el.dataset.k = t.value === 'uj' ? 9999 : t.value; }); pziEdSorszamoz(g); pziEdMentes(); pziEdKeret(); return; }
+    if(t.matches('[data-pziedfr]')){ pziEdElott(); const g = pziEdGyoker();
+        const kov = Math.max(0, ...[...g.querySelectorAll('.fr[data-k]')].map(f => +f.dataset.k || 0)) + 1;
+        pziEdSel.forEach(el => { if(t.checked){ el.classList.add('fr'); el.dataset.k = kov; if(!el.dataset.a) el.dataset.a = 'fel'; } else { el.classList.remove('fr'); delete el.dataset.k; } });
+        pziEdMentes(); pziEdKeret(); return; }
+});
+document.addEventListener('input', e => {
+    const t = e.target; if(!t.closest || !t.closest('#page-prezik .pzi-ed-sav')) return;
+    if(t.matches('[data-pziedhatter]')){ const g = pziEdGyoker(); if(!g) return; if(!t.dataset.volt){ t.dataset.volt = 1; pziEdElott(); }
+        g.style.background = t.value; t.previousElementSibling.style.background = t.value; clearTimeout(window.__pziHT); window.__pziHT = setTimeout(pziEdMentes, 250); return; }
+    if(t.matches('[data-pziedszin]')){ if(!t.dataset.volt){ t.dataset.volt = 1; pziEdElott(); }
+        const tolt = t.dataset.pziedszin === 'tolt';
+        pziEdSel.forEach(el => { if(tolt){ (el.querySelector(':scope > .ce-in') || el).style.background = t.value; }
+            else { const l = [...pziEdSzovegEl(el).querySelectorAll('span, p, li, b, strong')].filter(s => s.textContent.trim()); (l.length ? l : [pziEdSzovegEl(el)]).forEach(s => { s.style.color = t.value; }); } });
+        const minta = t.previousElementSibling; if(minta) minta.style[tolt ? 'background' : 'color'] = t.value;
+        clearTimeout(window.__pziHT); window.__pziHT = setTimeout(pziEdMentes, 250); }
+});
+// diák sorrendje húzással
+let pziHuzDia = null;
+document.addEventListener('dragstart', e => { const li = e.target.closest && e.target.closest('#page-prezik [data-pzidia][draggable]'); if(!li) return; pziHuzDia = +li.dataset.pzidia; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', String(pziHuzDia)); } catch(_){} li.classList.add('huz'); });
+document.addEventListener('dragover', e => { if(pziHuzDia == null) return; const li = e.target.closest && e.target.closest('#page-prezik [data-pzidia]'); if(!li) return; e.preventDefault();
+    document.querySelectorAll('#page-prezik .pzi-sz-li').forEach(x => x.classList.remove('ide-fel', 'ide-le'));
+    const r = li.getBoundingClientRect(); li.classList.add(e.clientY < r.top + r.height / 2 ? 'ide-fel' : 'ide-le'); });
+document.addEventListener('dragend', () => { pziHuzDia = null; document.querySelectorAll('#page-prezik .pzi-sz-li').forEach(x => x.classList.remove('ide-fel', 'ide-le', 'huz')); });
+document.addEventListener('drop', e => { if(pziHuzDia == null || !pziSzerk) return; const li = e.target.closest && e.target.closest('#page-prezik [data-pzidia]'); if(!li) return; e.preventDefault(); e.stopPropagation();
+    const r = li.getBoundingClientRect(); let cel = +li.dataset.pzidia + (e.clientY < r.top + r.height / 2 ? 0 : 1);
+    const l = pziSzerk.diak, [x] = l.splice(pziHuzDia, 1); if(cel > pziHuzDia) cel--; l.splice(cel, 0, x);
+    pziDia = cel; pziHuzDia = null; pziMent(); renderPrezik(); }, true);
+document.addEventListener('dragover', e => { const z = e.target.closest && e.target.closest('#page-prezik'); if(!z) return; e.preventDefault(); const dz = z.querySelector('[data-pzidrop]'); if(dz) dz.classList.add('on'); });
+document.addEventListener('dragleave', e => { if(e.target.matches && e.target.matches('[data-pzidrop]')) e.target.classList.remove('on'); });
+document.addEventListener('drop', e => { const z = e.target.closest && e.target.closest('#page-prezik'); if(!z) return; e.preventDefault();
+    const dz = z.querySelector('[data-pzidrop]'); if(dz) dz.classList.remove('on'); pziFeltolt(e.dataTransfer && e.dataTransfer.files); });
+window.sfShowPrezik = function(){ pziSzerk = null; renderPrezik(); };
+// ---- vetítés ----
+function pziInditas(p){
+    const helyek = pziHelyek(p);
+    if(!helyek.length) return pziVetit(p, {});
+    const elozo = store.load('sf_pzi_kitolt', {});
+    const ov = document.createElement('div'); ov.className = 'modal-overlay';
+    ov.innerHTML = `<div class="modal sb-modal pzi-kit-modal"><div class="modal-head">Vetítés: ${esc(p.n)}</div>
+        <div class="modal-body"><p class="sb-tipp" style="margin-top:0">Töltsd ki a mezőket – a legutóbb beírt érték megmarad, így csak azt kell átírnod, ami változott.</p>
+            ${helyek.map(([h, a]) => `<label class="sb-mezo"><span>${esc(h)}</span><input class="sb-in" data-pzih="${esc(h)}" value="${esc(elozo[h] || a || '')}" maxlength="120"></label>`).join('')}</div>
+        <div class="modal-foot"><button type="button" class="btn" data-x>Mégse</button><button type="button" class="btn primary" data-ok>▶ Indítás</button></div></div>`;
+    document.body.appendChild(ov);
+    const elso = ov.querySelector('[data-pzih]'); if(elso) elso.focus();
+    const indit = () => { const kit = {}; ov.querySelectorAll('[data-pzih]').forEach(i => { kit[i.dataset.pzih] = i.value; });
+        store.save('sf_pzi_kitolt', Object.assign(elozo, kit)); ov.remove(); pziVetit(p, kit); };
+    ov.addEventListener('click', e => { if(e.target === ov || e.target.closest('[data-x]')) ov.remove(); else if(e.target.closest('[data-ok]')) indit(); });
+    ov.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); indit(); } });
+}
+// A dia megjelenésekor (vagy egy kattintásra előjövő elemnél) felpörgeti a számokat.
+function pziSzamlal(gyoker, fr){
+    const els = [...gyoker.querySelectorAll('[data-szam]')]; if(gyoker.matches('[data-szam]')) els.unshift(gyoker);
+    els.forEach(el => {
+        if(!fr && el.closest('.fr')) return;
+        const vege = el.dataset.vege || (el.dataset.vege = el.textContent);
+        const m = vege.match(/\d{1,3}(?:[  ]\d{3})+|\d+/); if(!m) return;
+        const cel = parseInt(m[0].replace(/\D/g, ''), 10); if(!cel) return;
+        const t0 = performance.now() + (parseFloat(getComputedStyle(el).getPropertyValue('--d')) || 0) * 1000 + 150, dur = 1300;
+        const fmt = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+        const tik = most => { if(!el.isConnected) return;
+            const t = Math.min(1, Math.max(0, (most - t0) / dur)), e = 1 - Math.pow(1 - t, 3);
+            if(t < 1){ el.textContent = vege.replace(m[0], fmt(Math.round(cel * e))); requestAnimationFrame(tik); } else el.textContent = vege; };
+        el.textContent = vege.replace(m[0], '0'); requestAnimationFrame(tik);
+    });
+}
+// opt (elemzés-találkozó): { lepes: 'b1'|'b2', vegen: fn, vegeCim } – a végén továbblép a folyamat következő lépésére
+// ===== Prezentáció-mérés (Control): hányszor nyitották meg és mennyi időt töltöttek rajta =====
+// Az idő csak látható fülön számít. Megnyitáskor +1, kilépéskor (vagy a lap bezárásakor) az eltöltött másodpercek.
+function pziMeresKulcs(p){
+    const nev = String(p.n || 'Prezentáció').trim();
+    return { kulcs: (String(p.id || 'x') + '_' + nev).replace(/[^A-Za-z0-9áéíóöőúüűÁÉÍÓÖŐÚÜŰ]+/g, '_').slice(0, 90), nev };
+}
+function pziMeresIndit(p){
+    const { kulcs, nev } = pziMeresKulcs(p), nap = todayKey();
+    let sec = 0, kesz = false;
+    const t = setInterval(() => { if(!document.hidden) sec++; }, 1000);
+    const kuld = (darab, s) => { if(typeof window.sfPreziKuld === 'function' && window.sfCurrentUser && !document.body.classList.contains('sf-privat'))
+        window.sfPreziKuld(nap.slice(0, 7), nap, kulcs, nev, darab, s).catch(e => console.warn('Prezentáció-mérés mentése sikertelen:', e)); };
+    kuld(1, 0);
+    const vege = () => { if(kesz) return; kesz = true; clearInterval(t); removeEventListener('pagehide', vege); if(sec >= 1) kuld(0, sec); };
+    addEventListener('pagehide', vege);
+    return { vege };
+}
+function pziVetit(p, kit, opt){
+    opt = opt || {};
+    if(p.diak.some(x => x.rejt)) p = { ...p, diak: p.diak.filter(x => !x.rejt) };
+    let i = 0, lepes = 0, frs = [];
+    const v = document.createElement('div');
+    v.className = `pzi-vetito pzi-tema-${PZI_TEMA}`; v.tabIndex = -1;
+    v.innerHTML = `<div class="pzi-szinpad"></div><div class="pzi-jegyzet" hidden><b>Jegyzet</b><span></span></div>
+        <div class="pzi-sav"><button type="button" data-v="elo" title="Előző (←)">‹</button><span class="pzi-szaml"></span><button type="button" data-v="kov" title="Következő (→, szóköz)">›</button>
+            <i class="pzi-hal"><i></i></i>
+            <button type="button" data-v="jegyzet" title="Előadói jegyzet (J)">Jegyzet</button>
+            ${opt.vegen ? `<button type="button" class="pzi-tovabb" data-v="tovabb" hidden>${esc(opt.vegeCim || 'Tovább')} ›</button>` : ''}
+            <button type="button" data-v="teljes" title="Teljes képernyő (F)">⛶</button><button type="button" data-v="ki" title="Kilépés (Esc)">✕</button></div>`;
+    // a találkozó közben a sáv felül van, ugyanúgy, mint az elemzésnél és az értékelésnél
+    if(opt.lepes){ v.classList.add('pzi-fent'); v.querySelector('.pzi-sav').insertAdjacentHTML('afterbegin', '<span class="ef-logo">Pénzügyi elemzés</span>' + talLepesHtml(opt.lepes)); }
+    document.body.appendChild(v); document.body.classList.add('pzi-vetit');
+    const mer = pziMeresIndit(p);
+    const szinpad = v.querySelector('.pzi-szinpad'), jegyz = v.querySelector('.pzi-jegyzet');
+    const sav = () => {
+        v.querySelector('.pzi-szaml').textContent = `${i + 1} / ${p.diak.length}`;
+        v.querySelector('.pzi-hal i').style.width = (i + 1) / p.diak.length * 100 + '%';
+        jegyz.querySelector('span').textContent = p.diak[i].j || 'Ehhez a diához nincs jegyzet.';
+        v.querySelector('[data-v="jegyzet"]').classList.toggle('on', !jegyz.hidden);
+        const tb = v.querySelector('[data-v="tovabb"]'); if(tb) tb.hidden = i < p.diak.length - 1;
+    };
+    // vissza = az előző diára lépve a végállapotot mutatjuk (minden elem kint, animáció nélkül)
+    const rajz = vissza => {
+        szinpad.innerHTML = `<div class="pzi-vaszon">${pziDiaHtml(p.diak[i], kit)}</div>`;
+        const dia = szinpad.querySelector('.pzi-dia');
+        // kattintásra előjövő elemek: az azonos data-k értékűek egyszerre (PowerPoint „kattintásra” csoport)
+        const csop = new Map();
+        (dia ? [...dia.querySelectorAll('.fr')] : []).forEach((f, n) => { const k = f.dataset.k != null ? 'k' + String(f.dataset.k).padStart(3, '0') : 'e' + n; if(!csop.has(k)) csop.set(k, []); csop.get(k).push(f); });
+        frs = [...csop.keys()].sort((a, b) => a[0] === b[0] ? (a[0] === 'k' ? a.localeCompare(b) : +a.slice(1) - +b.slice(1)) : 0).map(k => csop.get(k)); lepes = 0;
+        meretez(); pziKepekBetolt(szinpad); sav();
+        if(!dia) return;
+        if(vissza){ dia.classList.add('kesz', 'be'); frs.flat().forEach(f => f.classList.add('lat')); lepes = frs.length; }
+        else { void dia.offsetWidth; requestAnimationFrame(() => { dia.classList.add('be'); pziSzamlal(dia, false); }); }
+    };
+    // A dia 1280×720-as vásznon készül, és az ablakhoz méreteződik – így minden kijelzőn ugyanúgy néz ki.
+    const meretez = () => { const c = v.querySelector('.pzi-vaszon'); if(!c) return;
+        c.style.setProperty('--pzi-sk', Math.min(v.clientWidth / 1280, (v.clientHeight - 56) / 720)); };
+    // Előre: előbb a dia kattintásra előjövő elemei, aztán a következő dia. Vissza: fordítva.
+    const lep = d => {
+        if(d > 0 && lepes < frs.length){ const g = frs[lepes++]; g.forEach(f => { f.classList.remove('kesz'); f.classList.add('lat'); pziSzamlal(f, true); }); return; }
+        if(d < 0 && lepes > 0){ frs[--lepes].forEach(f => f.classList.remove('lat')); return; }
+        if(d > 0 && i === p.diak.length - 1 && opt.vegen){ ki(); opt.vegen(); return; }
+        const j = Math.max(0, Math.min(p.diak.length - 1, i + d)); if(j !== i){ i = j; rajz(d < 0); }
+    };
+    const ugrik = j => { i = j; rajz(false); };
+    const jegyzetValt = () => { jegyz.hidden = !jegyz.hidden; sav(); };
+    const ki = () => { removeEventListener('keydown', bill); removeEventListener('resize', meretez); document.removeEventListener('fullscreenchange', meretez);
+        // a találkozó közben a teljes képernyő a lépések között is megmarad
+        if(document.fullscreenElement && !opt.lepes) document.exitFullscreen().catch(() => {});
+        if(window.__pziKi === ki) window.__pziKi = null;
+        mer.vege();
+        v.remove(); document.body.classList.remove('pzi-vetit'); };
+    window.__pziKi = ki;
+    const bill = e => {
+        if(['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)){ e.preventDefault(); lep(1); }
+        else if(['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)){ e.preventDefault(); lep(-1); }
+        else if(e.key === 'Home') ugrik(0); else if(e.key === 'End') ugrik(p.diak.length - 1);
+        else if(e.key === 'Escape') ki();
+        else if(e.key === 'j' || e.key === 'J') jegyzetValt();
+        else if(e.key === 'f' || e.key === 'F') teljes();
+    };
+    const teljes = () => { if(document.fullscreenElement) document.exitFullscreen().catch(() => {}); else if(v.requestFullscreen) v.requestFullscreen().catch(() => {}); };
+    v.addEventListener('click', e => {
+        const b = e.target.closest('[data-v]');
+        if(b){ const k = b.dataset.v; if(k === 'elo') lep(-1); else if(k === 'kov') lep(1); else if(k === 'ki') ki(); else if(k === 'teljes') teljes(); else if(k === 'jegyzet') jegyzetValt(); else if(k === 'tovabb'){ ki(); opt.vegen(); } return; }
+        if(e.target.closest('.pzi-jegyzet, .pzi-sav')) return;
+        lep(e.clientX < innerWidth / 3 ? -1 : 1);   // bal harmad: vissza, máshol: tovább
+    });
+    let tx = null;
+    v.addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, { passive: true });
+    v.addEventListener('touchend', e => { if(tx == null) return; const dx = e.changedTouches[0].clientX - tx; tx = null; if(Math.abs(dx) > 50){ e.preventDefault(); lep(dx < 0 ? 1 : -1); } });
+    addEventListener('keydown', bill); addEventListener('resize', meretez);
+    document.addEventListener('fullscreenchange', meretez);
+    p.diak.forEach(x => { if(x.t === 'kep') pziKepUrl(x.kepId); });   // előtöltés, hogy a lapozás ne akadjon
+    rajz(false); v.focus();
+    if(opt.lepes){ if(!document.fullscreenElement && document.documentElement.requestFullscreen && innerWidth > 760) document.documentElement.requestFullscreen().catch(() => {}); }
+    else if(v.requestFullscreen && innerWidth > 760) v.requestFullscreen().catch(() => {});
+}
+document.addEventListener('input', e => {
+    if(!e.target.closest || !e.target.closest('#page-sablonok')) return;
+    const m = e.target.closest('[data-sbmezo]');
+    if(m){ sbAdat[m.dataset.sbmezo] = m.value; sbMent(); clearTimeout(window.__sbT); window.__sbT = setTimeout(renderSablonok, 250); return; }
+    const k = e.target.closest('[data-sbkom]');
+    if(k){ sbKom[k.dataset.sbkom] = k.value; sbKomMent(); clearTimeout(window.__sbT); window.__sbT = setTimeout(renderSablonok, 250); return; }
+    const ph = e.target.closest('[data-sbph]');
+    if(ph){ sbKitolt[ph.dataset.sbph] = ph.value; store.save('sf_sb_kitolt', sbKitolt);
+        // csak az előnézet frissül, a mezőből nem ugrik ki a kurzor
+        const d = PRV.sablonok, akt = d && d.lista.find(x => x.id === (document.querySelector('#page-sablonok [data-sbmszoveg]') || {}).dataset?.sbmszoveg);
+        const elo = document.querySelector('#page-sablonok [data-sbelo]'); if(akt && elo) elo.innerHTML = sbElonezetBlokk(akt); }
+});
+document.addEventListener('change', e => {
+    if(!e.target.matches) return;
+    if(e.target.matches('#page-sablonok [data-sbemoji]')){ sbAdat.emoji = e.target.checked; sbMent(); renderSablonok(); }
+});
+document.addEventListener('click', async e => {
+    if(!e.target.closest('#page-sablonok')) return;
+    const fo = e.target.closest('[data-sbfo]'); if(fo){ sbFo = fo.dataset.sbfo; store.save('sf_sb_fo', sbFo); renderSablonok(); return; }
+    const sk = e.target.closest('[data-sbskool]'); if(sk){ sbSkool = sk.dataset.sbskool; store.save('sf_sb_skool', sbSkool); renderSablonok(); return; }
+    const t = e.target.closest('[data-sbtermek]');
+    if(t){ sbAdat.termek = t.dataset.sbtermek; sbAdat.leiras = null; sbAdat.zaro = null; sbMent(); renderSablonok(); return; }
+    const mk = e.target.closest('[data-sbmikor]'); if(mk){ sbAdat.mikor = mk.dataset.sbmikor; sbMent(); renderSablonok(); return; }
+    const mc = e.target.closest('[data-sbmasolcim]'); if(mc){ sbJelzes(mc, await sbMasol(sbCim())); return; }
+    const ms = e.target.closest('[data-sbmasol]'); if(ms){ sbJelzes(ms, await sbMasol(sbValtozatok()[+ms.dataset.sbmasol][1])); return; }
+    // komment
+    const km = e.target.closest('[data-sbkommasol]'); if(km){ sbJelzes(km, await sbMasol(sbKomKesz(SF_KOMMENT_SABLONOK[+km.dataset.sbkommasol], sbKom.nev))); return; }
+    const kr = e.target.closest('[data-sbkomveletlen]');
+    if(kr){ // névvel csak akkor, ha van név; ugyanazt kétszer egymás után nem adja
+        const l = SF_KOMMENT_SABLONOK.map((t, i) => i).filter(i => sbKom.nev.trim() || !SF_KOMMENT_SABLONOK[i].includes('[NÉV]')).filter(i => i !== window.__sbKomUtolso);
+        const i = l[Math.floor(Math.random() * l.length)]; window.__sbKomUtolso = i;
+        sbJelzes(kr, await sbMasol(sbKomKesz(SF_KOMMENT_SABLONOK[i], sbKom.nev)));
+        document.querySelectorAll('#page-sablonok .sb-kom').forEach(k => k.classList.toggle('kiv', k.querySelector('[data-sbkommasol]').dataset.sbkommasol === String(i)));
+        return; }
+    // mentett sablonok
+    const d = PRV.sablonok; if(!d) return;
+    const of = id => d.lista.find(x => x.id === id) || sbKozos.find(x => x.id === id);
+    const vl = e.target.closest('[data-sbvalaszt]'); if(vl){ sbValaszt[sbFo] = vl.dataset.sbvalaszt; store.save('sf_sb_valaszt', sbValaszt); sbMobReszlet = true; renderSablonok(); window.scrollTo({ top: 0 }); return; }
+    if(e.target.closest('[data-sbvissza]')){ sbMobReszlet = false; renderSablonok(); window.scrollTo({ top: 0 }); return; }
+    const uj = e.target.closest('[data-sbuj]'); if(uj){ sbSzerkModal(d, { tip: uj.dataset.sbuj }); return; }
+    const sz = e.target.closest('[data-sbszerk]'); if(sz){ const x = of(sz.dataset.sbszerk); if(x && !x.kozos) sbSzerkModal(d, x); return; }
+    const mo = e.target.closest('[data-sbmasolat]');
+    if(mo){ const x = of(mo.dataset.sbmasolat); if(!x) return; const y = { ...x, id: 's' + Date.now().toString(36), n: x.kozos ? x.n : x.n + ' (másolat)' }; delete y.kozos; delete y.gazda;
+        d.lista = [...d.lista, y]; sbValaszt[sbFo] = y.id; store.save('sf_sb_valaszt', sbValaszt); prvMent('sablonok'); renderSablonok(); return; }
+    const tr = e.target.closest('[data-sbtorol]');
+    if(tr){ const x = of(tr.dataset.sbtorol); if(!x || x.kozos || !confirm(`Törlöd a(z) „${x.n}” sablont?`)) return; d.lista = d.lista.filter(z => z !== x); prvMent('sablonok'); renderSablonok(); return; }
+    if(e.target.closest('[data-sbphtor]')){ const akt = of((document.querySelector('#page-sablonok [data-sbmszoveg]') || {}).dataset?.sbmszoveg);
+        if(akt) sbHelyek((akt.targy || '') + '\n' + akt.sz).forEach(k => delete sbKitolt[k]); store.save('sf_sb_kitolt', sbKitolt); renderSablonok(); return; }
+    const mt = e.target.closest('[data-sbmtargy]'); if(mt){ const x = of(mt.dataset.sbmtargy); if(x) sbJelzes(mt, await sbMasol(sbKitoltott(x.targy || ''))); return; }
+    const msz = e.target.closest('[data-sbmszoveg]'); if(msz){ const x = of(msz.dataset.sbmszoveg); if(x) sbJelzes(msz, await sbMasol(sbKitoltott(x.sz))); return; }
+});

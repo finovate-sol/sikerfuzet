@@ -1,0 +1,106 @@
+// Sikerfüzet – közös függvények, amelyeket több fájl már betöltéskor használ
+// (Az app/app.js-ből kiszervezve. A fájlok sorrendje az index.html-ben számít: mind ugyanabban a globális térben futnak.)
+
+// (eredetileg: 08-negyedeves.js)
+function todayKey(){ const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+
+// (eredetileg: 09-ugyfelek.js)
+function renderRegistry(){
+    regAllapotMent();
+    const matched = regMatched();
+    const card = document.getElementById('regTableCard');
+    const pipe = document.getElementById('regPipeline');
+    if(card) card.hidden = regView !== 'tabla';
+    if(pipe) pipe.hidden = regView !== 'pipeline';
+    const fa = document.getElementById('regFa'); if(fa) fa.hidden = regView !== 'fa';
+    const ugn = document.getElementById('regUgy'); if(ugn) ugn.hidden = regView !== 'ugyletek';
+    const tog = document.getElementById('regViewTog');
+    if(tog) tog.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.view === regView));
+    if(regView === 'fa') renderRegFa();
+    else if(regView === 'ugyletek') renderRegUgyletek(matched);
+    else if(regView === 'pipeline') renderRegPipeline(matched);
+    else renderRegTable(matched);
+    regUjJegyzetSav();
+}
+
+// (eredetileg: 12-kozos-vege.js)
+function regFaAdat(){
+    const lista = registry.map((r, i) => ({ r, i })).filter(({ r }) => r && String(r.name || '').trim());
+    const kulcs = s => gkNorm(s).split(' ').filter(Boolean).sort().join(' ');
+    const nevre = new Map();
+    lista.forEach(o => { const k = kulcs(o.r.name); if(!nevre.has(k)) nevre.set(k, o.i); });
+    const csucs = new Map();   // id → { id, nev, i, r, gyerek: [] }
+    const kap = (id, nev, i) => { if(!csucs.has(id)) csucs.set(id, { id, nev, i, r: i != null ? registry[i] : null, gyerek: [], szulo: null }); return csucs.get(id); };
+    lista.forEach(({ r, i }) => kap('c' + i, r.name, i));
+    lista.forEach(({ r, i }) => {
+        const aj = String(r.ajanlo || '').trim(); if(!aj) return;
+        const k = kulcs(aj), pi = nevre.get(k);
+        if(pi === i) return;
+        const sz = pi != null ? kap('c' + pi, registry[pi].name, pi) : kap('x' + k, aj, null);
+        const gy = csucs.get('c' + i);
+        // körbe-ajánlás ellen: ha a szülő már a gyerek leszármazottja, nem kötjük be
+        for(let p = sz; p; p = p.szulo) if(p === gy) return;
+        gy.szulo = sz; sz.gyerek.push(gy);
+    });
+    const ossz = c => c._o != null ? c._o : (c._o = c.gyerek.reduce((a, g) => a + 1 + ossz(g), 0));
+    csucs.forEach(ossz);
+    const gyokerek = [...csucs.values()].filter(c => !c.szulo && c.gyerek.length).sort((a, b) => b._o - a._o || String(a.nev).localeCompare(String(b.nev), 'hu'));
+    const ajanlott = lista.filter(({ i }) => csucs.get('c' + i).szulo).length;
+    return { csucs, gyorek: gyokerek, ajanlott, ossz: lista.length, kulso: [...csucs.values()].filter(c => c.i == null).length };
+}
+
+// (eredetileg: 12-kozos-vege.js)
+function renderRegFa(){
+    const host = document.getElementById('regFa'); if(!host) return;
+    const { csucs, gyorek, ajanlott, ossz, kulso } = regFaAdat();
+    const q = gkNorm(regSearch);
+    const top = [...csucs.values()].filter(c => c._o).sort((a, b) => b._o - a._o || b.gyerek.length - a.gyerek.length).slice(0, 8);
+    const max = top.length ? top[0]._o : 1;
+    const node = (c, mely) => {
+        const zart = regFaNyitva[c.id], st = c.r ? regStatusNorm(c.r.status) || 'Új' : '';
+        const talal = q && gkNorm(c.nev).includes(q);
+        return `<li class="rf-li"><div class="rf-n${c.i == null ? ' kulso' : ''}${c.r && c.r.mt ? ' mt' : ''}${talal ? ' talal' : ''}">
+            ${c.gyerek.length ? `<button type="button" class="rf-tog" data-rfzar="${esc(c.id)}" aria-label="${zart ? 'Kinyitás' : 'Összecsukás'}">${zart ? '+' : '−'}</button>` : '<i class="rf-pont"></i>'}
+            ${c.i != null ? `<button type="button" class="rf-nev" data-rfnyit="${c.i}" title="Megnyitás">${esc(c.nev)}</button>` : `<span class="rf-nev" title="Nincs az ügyfelek között">${esc(c.nev)}</span>`}
+            ${c.i == null ? '<span class="rf-cimke">külső ajánló</span>' : c.r.mt ? '<span class="rf-cimke mt">2 órás</span>' : `<span class="rf-cimke">${esc(st)}</span>`}
+            ${c.gyerek.length ? `<span class="rf-db" title="${c.gyerek.length} közvetlen, ${c._o} összesen">${c.gyerek.length}${c._o > c.gyerek.length ? `<small> / ${c._o}</small>` : ''}</span>` : ''}
+        </div>${c.gyerek.length && !zart ? `<ul class="rf-ul">${c.gyerek.slice().sort((a, b) => b._o - a._o || String(a.nev).localeCompare(String(b.nev), 'hu')).map(g => node(g, mely + 1)).join('')}</ul>` : ''}</li>`;
+    };
+    host.innerHTML = `<div class="rf-fej card">
+            <div class="rf-stat"><b>${ajanlott}</b><span>ajánlásból jött<br>${ossz ? Math.round(ajanlott / ossz * 100) : 0}% az összesből</span></div>
+            <div class="rf-stat"><b>${gyorek.length}</b><span>ajánlási lánc<br>kiindulópontja</span></div>
+            <div class="rf-stat"><b>${kulso}</b><span>külső ajánló<br>(nem ügyfél)</span></div>
+            <div class="rf-top"><h4>Kitől jön a legtöbb ügyfél?</h4>${top.length ? top.map(c => `<button type="button" class="rf-top-s" ${c.i != null ? `data-rfnyit="${c.i}"` : 'disabled'}><span>${esc(c.nev)}</span><i><s style="width:${Math.max(6, c._o / max * 100)}%"></s></i><b>${c._o}</b></button>`).join('') : '<p class="rf-ures-p">Még nincs kitöltve az „Ajánló személy” mező.</p>'}</div>
+        </div>
+        <div class="card rf-fa">${gyorek.length ? `<p class="rf-megj">A szám: közvetlenül ajánlott / az egész ága. Névre kattintva megnyílik az ügyfél.</p><ul class="rf-ul rf-gyoker">${gyorek.map(c => node(c, 0)).join('')}</ul>`
+            : '<p class="rf-ures-p">Az ajánlási fa az ügyfelek „Ajánló személy” mezőjéből épül. Ha az ajánló maga is ügyfél, a nevével egyezően írd be – így láncba kapcsolódnak.</p>'}</div>`;
+}
+
+// (eredetileg: 09-ugyfelek.js)
+function regInitials(name){
+    const n = String(name||'').trim();
+    if(!n) return '?';
+    const parts = n.split(/\s+/);
+    if(parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+    return n.slice(0,2).toUpperCase();
+}
+
+// (eredetileg: 09-ugyfelek.js)
+const AVATAR_PALETTE = [
+    { bg:'#dcf5e6', fg:'#1c7a43' },  // zöld
+    { bg:'#ece3fb', fg:'#6b3fa0' },  // lila
+    { bg:'#d9f4f2', fg:'#147a72' },  // türkiz
+    { bg:'#fde8d6', fg:'#b35c15' },  // narancs
+    { bg:'#e3e8fb', fg:'#3949ab' },  // indigó
+    { bg:'#dbeafe', fg:'#1d4ed8' },  // kék
+    { bg:'#fbe2ea', fg:'#ad1457' },  // rózsaszín
+    { bg:'#fbf3d2', fg:'#92720a' },  // sárga
+];
+
+// (eredetileg: 09-ugyfelek.js)
+function avatarColor(name){
+    const s = String(name || '');
+    let h = 0;
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+    return AVATAR_PALETTE[h % AVATAR_PALETTE.length];
+}

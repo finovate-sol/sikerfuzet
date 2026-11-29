@@ -1,0 +1,899 @@
+// Sikerfüzet – Oldal-hozzáférés, SZEM, menük, téma, mobil menü és alsó lapok
+// (Az app/app.js-ből kiszervezve. A fájlok sorrendje az index.html-ben számít: mind ugyanabban a globális térben futnak.)
+
+// ===== Státuszsor színe: az iOS a theme-color színével rajzolja a státuszsor alatti elmosott sávot,
+// ezért ennek mindig az aktuális oldal tetejének (body::before) tényleges színét kell kapnia.
+(function(){
+    let fut = 0;
+    const igazit = () => { fut = 0;
+        let c = getComputedStyle(document.body, '::before').backgroundColor;
+        if(!c || c === 'transparent' || /rgba\(.*,\s*0\)$/.test(c)) c = getComputedStyle(document.body).backgroundColor;
+        if(!c || c === 'transparent') return;
+        const m = c.match(/\d+(\.\d+)?/g); if(m && m.length >= 3) c = '#' + m.slice(0, 3).map(x => Math.round(+x).toString(16).padStart(2, '0')).join('');
+        document.querySelectorAll('meta[name="theme-color"]').forEach(m => { if(m.getAttribute('content') !== c) m.setAttribute('content', c); });
+        if(document.documentElement.dataset.teteje !== c){ document.documentElement.dataset.teteje = c; document.documentElement.style.backgroundColor = c; }
+    };
+    const kesz = () => { if(!fut) fut = requestAnimationFrame(() => setTimeout(igazit, 30)); };
+    const indit = () => {
+        const mo = new MutationObserver(kesz);
+        mo.observe(document.body, { attributes: true, attributeFilter: ['class', 'data-stfej'] });
+        document.querySelectorAll('.page').forEach(pg => mo.observe(pg, { attributes: true, attributeFilter: ['hidden'] }));
+        document.querySelectorAll('meta[name="theme-color"]').forEach(m => mo.observe(m, { attributes: true, attributeFilter: ['content'] }));
+        mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style'] });
+        window.addEventListener('sf-ter', kesz); window.addEventListener('resize', kesz); kesz();
+    };
+    if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', indit); else indit();
+})();
+// ===== OLDAL-HOZZÁFÉRÉS (Admin → Hozzáférés) =====
+// A menüpontok munkatársanként ki-be kapcsolhatók. Csak a TILTOTT oldalakat
+// tároljuk (alapból minden látszik), és az adminra sosem vonatkozik –
+// különben ki tudná zárni magát a beállításból.
+const SF_PAGES = [
+    ['feladatok','Feladatok'], ['havi','Havi Terv'], ['eves','Éves Terv'], ['kovetkezo','Negyedéves / Incentive'],
+    ['ugyfelek','10 perces füzet'], ['ketoras','2 órás füzet'], ['pg','Bedolgozás'], ['csendes','Csendes PG'], ['sablonok','Sablonok'], ['prezik','Prezentációk'], ['idd','IDD vizsgák'], ['gst','GST vizsga'], ['tudastar','Tudásbázis és Control'],
+    ['csapatterv','Csapatterv'], ['struktura','Struktúra'], ['onismeret','Önismeret'], ['penzugyek','Pénzügyek'], ['celok','Célok'], ['edzes','Edzés'],
+];
+// A hozzáférés-beállítás oldallistája MINDIG a menüből épül (Sikerfüzet, SZEM, közös), így egy új
+// menüpont sem maradhat ki belőle. Az SF_PAGES csak tartalék, ha a menü még nem áll.
+window.sfLapLista = function(){
+    const l = [], volt = new Set();
+    document.querySelectorAll('.nav a[data-page][data-ter]').forEach(a => {
+        const k = a.dataset.page; if(k === 'home' || k === 'admin' || a.dataset.ter === 'priv' || volt.has(k)) return; volt.add(k);
+        const n = (a.querySelector('.nav-label') || a).textContent.trim() || a.title || k;
+        l.push([k, n, a.dataset.ter === 'priv' ? 'priv' : a.dataset.ter === 'ovb' ? 'ovb' : 'mind']);
+    });
+    return l.length ? l : SF_PAGES.map(([k, n]) => [k, n, 'ovb']);
+};
+window.sfBlockedPages = new Set();
+window.sfPageAccessMap = null;
+// ===== SZEM-hozzáférés: a SZEM-et csak az használhatja, akit az admin a SZEM-ben felvesz (config/szem.uids) =====
+// Független a Sikerfüzet Admin → Hozzáférés beállításaitól; az admin mindig használhatja.
+window.sfSzemCfg = (() => { try { return JSON.parse(localStorage.getItem('sf_szem_cfg') || 'null'); } catch(_) { return null; } })();
+// amíg a lista még nem jött meg (első indulás, nincs helyi másolat), nem zárunk ki senkit – a betöltés után dől el
+window.sfSzemOk = () => !window.sfCurrentUser || !!window.sfIsAdmin || !window.sfSzemCfg || !!(Array.isArray(window.sfSzemCfg.uids) && window.sfSzemCfg.uids.includes(window.sfCurrentUser.uid));
+window.sfSzemCfgBetolt = async function(){
+    if(typeof window.sfGetConfigDoc !== 'function') return;
+    try { const d = await window.sfGetConfigDoc('szem'); window.sfSzemCfg = d || { uids: [] }; try { localStorage.setItem('sf_szem_cfg', JSON.stringify(window.sfSzemCfg)); } catch(_) {} }
+    catch(e){ console.warn('SZEM-hozzáférés betöltése sikertelen:', e); }
+    if(typeof window.sfApplyPageAccess === 'function') window.sfApplyPageAccess();
+};
+function szemHozzKezelo(){
+    if(!window.sfIsAdmin) return;
+    const emps = (window.sfEmployeesList || []).filter(e => e.uid && e.uid !== (window.sfCurrentUser || {}).uid).sort((a, b) => String(a.name || a.email).localeCompare(String(b.name || b.email), 'hu'));
+    const be = new Set((window.sfSzemCfg && window.sfSzemCfg.uids) || []);
+    document.getElementById('szemHozzOv')?.remove();
+    const ov = document.createElement('div'); ov.id = 'szemHozzOv'; ov.className = 'lk-ov';
+    ov.innerHTML = `<div class="lk-m card"><div class="lk-fej"><h3>Ki használhatja a Stoát?</h3><button type="button" class="lk-mini" data-szhzar aria-label="Bezárás">✕</button></div>
+        <p class="lk-megj">A Stoa privát: a vezetők sem látnak bele, és itt dől el, kinek jelenik meg egyáltalán. Te mindig használhatod. Akit bekapcsolsz, annál megjelenik a SZEM kapcsoló – az adatait akkor is csak ő látja.</p>
+        <div class="szh-lista">${emps.length ? emps.map(e => `<label class="szh-sor"><span><b>${esc(e.name || e.email)}</b>${e.name && e.email ? `<em>${esc(e.email)}</em>` : ''}</span><input type="checkbox" data-szhuid="${esc(e.uid)}"${be.has(e.uid) ? ' checked' : ''}></label>`).join('') : '<p class="lk-ures">Még nincs munkatárs.</p>'}</div>
+        <div class="lk-lab"><span class="lk-hiba"></span><button type="button" class="btn" data-szhzar>Mégse</button><button type="button" class="btn primary" data-szhment>Mentés</button></div></div>`;
+    document.body.appendChild(ov);
+    ov.addEventListener('click', async e => {
+        if(e.target === ov || e.target.closest('[data-szhzar]')){ ov.remove(); return; }
+        if(!e.target.closest('[data-szhment]')) return;
+        const uids = [...ov.querySelectorAll('[data-szhuid]:checked')].map(x => x.dataset.szhuid);
+        try { await window.sfSaveConfigDoc('szem', { uids, mentve: Date.now() }); window.sfSzemCfg = { uids }; try { localStorage.setItem('sf_szem_cfg', JSON.stringify(window.sfSzemCfg)); } catch(_) {} ov.remove(); }
+        catch(err){ ov.querySelector('.lk-hiba').textContent = 'Nem sikerült menteni: ' + (err.message || err); }
+    });
+}
+document.addEventListener('click', e => { if(e.target.closest('#navSzemHozz')){ e.preventDefault(); szemHozzKezelo(); } });
+// a Havi Terv menüpontra (kézzel) kattintva mindig a havi nézet nyílik
+document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('.nav a[data-page="havi"]'); if(a && e.isTrusted && typeof haviNezet !== 'undefined') haviNezet = 'ho'; }, true);
+// ===== Összevont menüpontok: Vizsgák (IDD + GST), Éves terv a Havi tervben =====
+// A lapok és a hozzáférés-kapcsolóik külön maradnak (Admin → Hozzáférés), csak a menüben jelennek meg egy helyen.
+const sfNavA = p => document.querySelector(`.nav a[data-page="${p}"]`);
+const sfLapLathato = p => { const a = sfNavA(p); return !!(a && !a.hidden && !(window.sfBlockedPages && window.sfBlockedPages.has(p))); };
+function sfBelsoLap(p, aktivMenu){
+    const a = sfNavA(p); if(!a) return; a.click();
+    setTimeout(() => { document.querySelectorAll('.nav a.active').forEach(x => { if(x !== a) x.classList.remove('active'); });
+        const m = aktivMenu === 'vizsgak' ? document.getElementById('navVizsgak') : sfNavA(aktivMenu); if(m) m.classList.add('active'); }, 0);
+}
+function sfBelsoLapokFrissit(){
+    const vz = document.getElementById('navVizsgak');
+    const idd = sfLapLathato('idd'), gst = sfLapLathato('gst');
+    if(vz) vz.hidden = !(idd || gst);
+    document.querySelectorAll('[data-vizsgafulsav]').forEach(s => { s.querySelector('[data-vizsgaful="idd"]').hidden = !idd; s.querySelector('[data-vizsgaful="gst"]').hidden = !gst; s.hidden = !(idd && gst); });
+    const ev = sfLapLathato('eves'); document.querySelectorAll('[data-evesgomb]').forEach(b => b.hidden = !ev);
+}
+document.addEventListener('click', e => {
+    const vz = e.target.closest('#navVizsgak');
+    if(vz){ e.preventDefault(); let p = store.load('sf_vizsga_ful', 'idd'); if(!sfLapLathato(p)) p = sfLapLathato('idd') ? 'idd' : 'gst'; sfBelsoLap(p, 'vizsgak'); return; }
+    const vf = e.target.closest('[data-vizsgaful]'); if(vf){ store.save('sf_vizsga_ful', vf.dataset.vizsgaful); sfBelsoLap(vf.dataset.vizsgaful, 'vizsgak'); return; }
+    const ef = e.target.closest('[data-evesful]');
+    if(ef){ haviNezet = ef.dataset.evesful === 'het' ? 'het' : 'ho'; if(haviNezet === 'het'){ const m = currentHaviWeek(), hv = sfNavA('havi'); if(hv) hv.classList.remove('active'); window.sfHetMutat(m.monthDate, m.weekIdx); } else { const a = sfNavA('havi'); if(a){ a.classList.remove('active'); a.click(); } } return; }
+    // más menüpontra lépve a Vizsgák jelölése lekerül
+    const na = e.target.closest('.nav a[data-page]'); if(na && !['idd', 'gst'].includes(na.dataset.page)){ const v = document.getElementById('navVizsgak'); if(v) v.classList.remove('active'); }
+});
+
+// ===== Egyedi link-gombok (Admin állítja be; Hozzáférés fülön munkatársanként ki-be kapcsolhatók) =====
+// Tárolás: config/linkek { lista:[{ id, n, url }] } – mindenki olvassa, csak az admin írja.
+// A menüben <a data-page="lk_<id>"> elemek: így a hozzáférés-lista és a tiltás automatikusan rájuk is vonatkozik.
+let sfLinkek = (() => { try { return JSON.parse(localStorage.getItem('sf_linkek') || '[]'); } catch(_) { return []; } })();
+const LINK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>';
+function linkUrl(u){ u = String(u || '').trim(); if(!u) return ''; if(!/^https?:\/\//i.test(u)) u = 'https://' + u; try { const x = new URL(u); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch(_) { return ''; } }
+function linkekRajz(){
+    const box = document.getElementById('navLinkek'); if(!box) return;
+    // a Portál és a Camelot mellett, ugyanolyan gombként (a kezelés a Beállítások → Linkek részben)
+    box.innerHTML = sfLinkek.filter(l => linkUrl(l.url)).map(l => `<a href="${esc(linkUrl(l.url))}" target="_blank" rel="noopener" data-ter="ovb" data-page="lk_${esc(l.id)}" data-kulso title="${esc(l.n)}">${LINK_SVG}<span class="nav-label">${esc(l.n)}</span></a>`).join('');
+    if(typeof window.sfApplyPageAccess === 'function') window.sfApplyPageAccess();
+}
+async function linkekBetolt(){
+    linkekRajz();
+    if(typeof window.sfGetConfigDoc !== 'function') return;
+    try { const d = await window.sfGetConfigDoc('linkek'); sfLinkek = (d && Array.isArray(d.lista)) ? d.lista : []; try { localStorage.setItem('sf_linkek', JSON.stringify(sfLinkek)); } catch(_) {} linkekRajz(); }
+    catch(e){ console.warn('Linkek betöltése sikertelen:', e); }
+}
+async function linkekMent(){
+    try { localStorage.setItem('sf_linkek', JSON.stringify(sfLinkek)); } catch(_) {}
+    linkekRajz();
+    if(typeof window.sfSaveConfigDoc === 'function') await window.sfSaveConfigDoc('linkek', { lista: sfLinkek, mentve: Date.now() });
+}
+// a külső link nem lapot vált: a menü saját kattintás-kezelője nem fut rá (az csak a betöltéskor meglévő elemekre figyel)
+document.addEventListener('click', e => {
+    const k = e.target.closest('.nav a[data-kulso]');
+    if(k && window.sfBlockedPages && window.sfBlockedPages.has(k.dataset.page)){ e.preventDefault(); return; }
+    if(e.target.closest('[data-linkkez]')){ e.preventDefault(); e.stopPropagation(); linkKezelo(); }
+});
+function linkKezelo(){
+    if(!window.sfIsAdmin) return;
+    document.getElementById('linkKezOv')?.remove();
+    const ov = document.createElement('div'); ov.id = 'linkKezOv'; ov.className = 'lk-ov';
+    const sor = (l, i) => `<div class="lk-sor" data-i="${i}"><input type="text" class="lk-n" placeholder="Gomb neve" value="${esc(l.n || '')}"><input type="text" class="lk-u" placeholder="https://…" value="${esc(l.url || '')}">
+        <button type="button" class="lk-mini" data-lkfel="${i}" title="Feljebb"${i ? '' : ' disabled'}>↑</button><button type="button" class="lk-mini lk-tor" data-lktor="${i}" title="Törlés">✕</button></div>`;
+    const rajz = () => { ov.querySelector('.lk-lista').innerHTML = sfLinkek.length ? sfLinkek.map(sor).join('') : '<p class="lk-ures">Még nincs link. Adj hozzá egyet lent.</p>'; };
+    ov.innerHTML = `<div class="lk-m card"><div class="lk-fej"><h3>Linkek kezelése</h3><button type="button" class="lk-mini" data-lkzar aria-label="Bezárás">✕</button></div>
+        <p class="lk-megj">A gombok a menü <b>Linkek</b> csoportjában jelennek meg, és új lapon nyitják meg a címet (pl. Google Sheet, Drive-mappa, űrlap). Hogy ki látja, az <b>Admin → Hozzáférés</b> fülön állítható munkatársanként, ugyanúgy, mint az oldalaknál.</p>
+        <div class="lk-lista"></div>
+        <button type="button" class="btn" data-lkuj>+ Új link</button>
+        <div class="lk-lab"><span class="lk-hiba"></span><button type="button" class="btn" data-lkzar>Mégse</button><button type="button" class="btn primary" data-lkment>Mentés</button></div></div>`;
+    document.body.appendChild(ov);
+    const olvas = () => { ov.querySelectorAll('.lk-sor').forEach(r => { const l = sfLinkek[+r.dataset.i]; l.n = r.querySelector('.lk-n').value.trim(); l.url = r.querySelector('.lk-u').value.trim(); }); };
+    sfLinkek = sfLinkek.map(l => ({ ...l }));
+    rajz();
+    ov.addEventListener('click', async e => {
+        if(e.target === ov || e.target.closest('[data-lkzar]')){ ov.remove(); linkekBetolt(); return; }
+        if(e.target.closest('[data-lkuj]')){ olvas(); sfLinkek.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), n: '', url: '' }); rajz(); const u = ov.querySelectorAll('.lk-n'); u[u.length - 1]?.focus(); return; }
+        const f = e.target.closest('[data-lkfel]'); if(f){ olvas(); const i = +f.dataset.lkfel; [sfLinkek[i - 1], sfLinkek[i]] = [sfLinkek[i], sfLinkek[i - 1]]; rajz(); return; }
+        const t = e.target.closest('[data-lktor]'); if(t){ olvas(); const i = +t.dataset.lktor; if(sfLinkek[i].n && !confirm(`Törlöd a(z) „${sfLinkek[i].n}” linket?`)) return; sfLinkek.splice(i, 1); rajz(); return; }
+        if(e.target.closest('[data-lkment]')){
+            olvas(); const hiba = ov.querySelector('.lk-hiba');
+            sfLinkek = sfLinkek.filter(l => l.n || l.url);
+            const rossz = sfLinkek.find(l => !l.n || !linkUrl(l.url));
+            if(rossz){ hiba.textContent = 'Minden linknek kell név és érvényes cím.'; rajz(); return; }
+            sfLinkek.forEach(l => l.url = linkUrl(l.url));
+            try { await linkekMent(); ov.remove(); } catch(err){ hiba.textContent = 'Nem sikerült menteni: ' + (err.message || err); }
+        }
+    });
+}
+window.sfLinkekBetolt = linkekBetolt;
+linkekRajz();
+window.sfApplyPageAccess = function(map){
+    // A térkép és az admin-jelző két külön betöltésből érkezik, versenyben –
+    // ezért megjegyezzük az utoljára kapott térképet, és mindkét ág újra hívja.
+    if(map !== undefined) window.sfPageAccessMap = map;
+    const m = window.sfPageAccessMap;
+    const own = (window.sfCurrentUser && window.sfCurrentUser.uid) || '';
+    const viewed = window.sfViewedUid || own;
+    const isOther = !!own && viewed !== own;
+    // Saját nézetben az adminra nem vonatkozik a tiltás (különben kizárná
+    // magát a beállításból). RÁNÉZÉSBEN viszont azt mutatjuk, amit a
+    // munkatárs lát – így ellenőrizhető is, hogy mit kapcsoltál ki nála.
+    const applyTo = isOther ? viewed : (window.sfIsAdmin ? '' : own);
+    // bejegyzés nélküli (új) munkatárs: az átállás után alapból minden ki van kapcsolva
+    const mindenLap = [...document.querySelectorAll('.nav a[data-page]')].map(a => a.dataset.page).filter(p => p !== 'home' && p !== 'admin');
+    const privLapok = new Set([...document.querySelectorAll('.nav a[data-ter="priv"][data-page]')].map(a => a.dataset.page));
+    const blocked = new Set((applyTo && m && !m[applyTo] && m._ujAlapTiltva ? [...mindenLap, '_privkapcs'] : ((applyTo && m && m[applyTo]) || [])).filter(p => !privLapok.has(p)));
+    // a SZEM-oldalak: csak a saját nézetben, és csak akinek van SZEM-hozzáférése
+    if(isOther || !window.sfSzemOk()) privLapok.forEach(p => blocked.add(p));
+    window.sfBlockedPages = blocked;
+    // ha egyetlen oldal sincs bekapcsolva: a kezdőlapon üzenet a bedolgozásról
+    const ovbLapok = mindenLap.filter(p => !privLapok.has(p));
+    const semmi = !!applyTo && ovbLapok.length > 0 && ovbLapok.every(p => blocked.has(p));
+    document.body.classList.toggle('sf-nincs-hozz', semmi);
+    let uzi = document.getElementById('sfNincsHozz');
+    if(semmi && !uzi){ const h = document.getElementById('page-home');
+        if(h){ uzi = document.createElement('div'); uzi.id = 'sfNincsHozz'; uzi.className = 'card sf-nincs-hozz';
+            uzi.innerHTML = '<i>🔒</i><div><b>Még nincs hozzáférésed a rendszerhez</b><span>A bedolgozás alatt a vezetőd megadja a megfelelő hozzáféréseket a rendszerhez.</span></div>';
+            h.prepend(uzi); } }
+    if(uzi) uzi.hidden = !semmi;
+    document.querySelectorAll('.nav a[data-page]').forEach(a => {
+        const pg = a.dataset.page;
+        if(pg === 'home' || pg === 'admin') return;
+        // A Kiértékelő telefon saját jogosultságot is néz (navKiertekelo),
+        // azt nem írjuk felül – csak tiltani tudjuk.
+        if(blocked.has(pg)) a.hidden = true;
+        else if(a.id !== 'navKiertekelo') a.hidden = false;
+        else a.hidden = !window.sfIsLeader;
+    });
+    try { sfBelsoLapokFrissit(); } catch(e){}
+    document.querySelectorAll('.nav-grp[data-navcsop]').forEach(g => {
+        g.hidden = ![...document.querySelectorAll(`.nav a[data-navcs="${g.dataset.navcsop}"]`)].some(a => !a.hidden && !a.classList.contains('nav-belso'));
+    });
+    // Akinek egyetlen SZEM-lapja sincs engedélyezve, annak a Privát mód kapcsoló
+    // sem kell. Ha mégis privát állásban van (saját nézetben), visszaváltunk.
+    const vanPriv = [...document.querySelectorAll('.nav a[data-ter="priv"][data-page]')].some(a => !a.hidden);
+    // A Hozzáférés fülön a kapcsoló külön is elrejthető (_privkapcs) – ez az adminra is vonatkozik.
+    const kapcsRejt = !window.sfSzemOk() || isOther;
+    const terBox = document.getElementById('sfTerBox');
+    if(terBox) terBox.hidden = true;   // nincs átjárás az OVB és a privát rész között – a kapcsoló sehol nem látszik
+    if(!vanPriv && !isOther && window.sfTer === 'priv' && typeof window.sfTerValt === 'function') window.sfTerValt('ovb');
+    // A Prezentációk oldal kövesse a sablon-tiltásokat (ha épp nyitva van, és nem szerkesztünk).
+    try { const pg = document.getElementById('page-prezik');
+        if(pg && !pg.hidden && !pziSzerk && typeof renderPrezik === 'function') renderPrezik(); } catch(_){}
+    // Ha épp egy most letiltott oldalon állunk, visszaviszünk a kezdőoldalra.
+    const cur = document.querySelector('.nav a[data-page].active');
+    if(cur && blocked.has(cur.dataset.page)){
+        const home = document.querySelector('.nav a[data-page="home"]');
+        if(home) home.click();
+    }
+};
+
+// A mobil felső sáv magassága (a PWA-ban a biztonsági sávval együtt) – ez alá
+// tapadnak a görgetéskor fent maradó sávok (pl. a Tranzakciók keresője).
+(function(){
+    const m = () => { const b = document.querySelector('.mobile-bar'); if(b && b.offsetHeight) document.documentElement.style.setProperty('--mb-h', b.offsetHeight + 'px'); };
+    addEventListener('resize', m); addEventListener('load', m); m();
+    // Görgetéskor a világos felső sáv matt üveget kap, hogy a tartalom ne keveredjen a címmel.
+    const g = () => { const on = scrollY > 6; document.querySelector('.mobile-bar')?.classList.toggle('gorgetve', on); document.documentElement.classList.toggle('sf-gorg', on); };
+    addEventListener('scroll', g, { passive:true }); g();
+})();
+// ===== SZEM SZÍNVILÁG (választható téma) =====
+// A lila az alap. A többi téma nem kézzel átírt CSS: az app összes stílusszabályából
+// futás közben készül egy „átszínezett” másolat, ami csak privát módban (body.sf-privat)
+// érvényes. Így minden oldal és minden jövőbeli elem is egyszerre vált.
+// Egy közös paletta: mindkét rész (Sikerfüzet és SZEM) bármelyik színt választhatja.
+window.SF_TEMA_LISTA = { oceanui:['Óceán','#2f6f8f','#eaf0f1'], grafitm:['Grafit és menta','#111111','#e9e9e6'], erdo:['Erdő és vaj','#1f5c4a','#faf7ef'], kek:['Kék','#1f5fd0','#e8eef8'], lila:['Lila','#7c3aed','#e4dcfb'], ocean:['Óceán','#0891b2','#e3f4f8'], smaragd:['Smaragd','#0f8a6a','#e6f3ed'], zsalya:['Zsálya','#4f7a63','#f5f2ea'],
+    bordo:['Bordó','#9f1239','#f6eef0'], naplemente:['Naplemente','#ea580c','#fde6d8'], grafit:['Grafit','#334155','#eceef1'], ejszaka:['Éjszaka','#60a5fa','#0d1424'] };
+window.SF_TEMAK = window.SF_TEMA_LISTA;
+// A Sikerfüzet (OVB) rész témái – ugyanaz a motor, csak a body:not(.sf-privat) alatt érvényes.
+// Az ügyfélnek szóló felületek (elemzőfüzet, bemutató, ajánláskérő) mindig az eredeti OVB-színekben maradnak.
+window.SF_OVB_TEMAK = window.SF_TEMA_LISTA;
+// Automatikus sötét mód: 'ki' | 'rendszer' (a telefon beállítása szerint) | 'este' (19 és 7 óra között). Ilyenkor mindkét rész az Éjszaka témát kapja.
+// Megjelenés: 'ki' (Világos) · 'be' (Sötét) · 'rendszer' (Automatikus, a telefon szerint). A régi „este” a Világosra áll.
+window.sfSotetMod = () => { try { const m = localStorage.getItem('sf_sotet'); return ['be', 'rendszer'].includes(m) ? m : 'ki'; } catch(e){ return 'ki'; } };
+window.sfSotetMost = () => { const m = window.sfSotetMod(); if(m === 'be') return true; if(m === 'rendszer') return !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches); return false; };
+// A színek fixek (az app-ikonokhoz igazítva): Sikerfüzet – kék, SZEM – grafit; sötét módban mindkettő Éjszaka.
+window.sfOvbTema = () => window.sfSotetMost() ? 'ejszaka' : 'kek';
+window.sfOvbTemaTeteje = () => (window.SF_OVB_TEMAK[window.sfOvbTema()] || window.SF_OVB_TEMAK.kek)[2];
+window.sfTema = () => window.sfSotetMost() ? 'ejszaka' : 'oceanui';   // Stoa: „Óceán” (szem-design/handoff)
+window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK.lila)[2];
+(function(){
+    const hsl = (r, g, b) => { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let h = 0, s2 = 0; const l = (mx + mn) / 2;
+        if(mx !== mn){ const d = mx - mn; s2 = l > .5 ? d / (2 - mx - mn) : d / (mx + mn);
+            h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; }
+        return [h, s2, l]; };
+    const rgb = (h, s2, l) => { const k = n => (n + h / 30) % 12, a = s2 * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+        return [f(0), f(8), f(4)].map(v => Math.round(Math.max(0, Math.min(1, v)) * 255)); };
+    const lila = h => h >= 240 && h <= 345;
+    // téma → színátalakítás (szöveg- vagy felület-szín)
+    const ATAL = {
+        ejszaka(h, s2, l, tx){
+            // SZEM sötétben: a lila kiemelés acélkék lesz (az ikon színe), nem zöld
+            if(s2 > .22 && lila(h)){ h = 214; s2 = s2 * .4; }
+            if(tx){ if(l < .62) l = .93 - l * .45; return [h, s2, l]; }
+            if(l > .55){ l = .075 + (1 - l) * .32; if(s2 < .15){ h = 228; s2 = .38; } else s2 = Math.min(s2, .42); }
+            else if(l < .32 && s2 > .15){ h = 228; s2 = .45; }
+            return [h, s2, l]; },
+        zsalya(h, s2, l, tx){
+            if(s2 > .12 && h >= 235 && h <= 345){ h = 148; s2 = s2 * .45; }
+            else if(s2 > .25 && h >= 200 && h < 235 && !tx){ h = 150; s2 = s2 * .45; }
+            if(!tx && l > .93 && s2 < .12){ h = 42; s2 = .7; l = Math.max(l, .985); }
+            return [h, s2, l]; },
+        ocean(h, s2, l, tx){
+            if(s2 > .18 && h >= 245 && h <= 345) h = 192;
+            return [h, s2, l]; },
+        kek(h, s2, l){ if(s2 > .15 && lila(h)) h = 220; return [h, s2, l]; },
+        smaragd(h, s2, l){ if(s2 > .15 && lila(h)) h = 163; return [h, s2, l]; },
+        bordo(h, s2, l){ if(s2 > .15 && lila(h)){ h = 345; s2 = s2 * .85; } return [h, s2, l]; },
+        grafit(h, s2, l){ if(s2 > .12 && lila(h)){ s2 = s2 * .12; if(l > .3 && l < .7) l = l * .72; } return [h, s2, l]; },
+        // Stoa – „Erdő és vaj”: a lila/ibolya kiemelés erdőzöld, a halvány lila felületek vajkrémek / zsályák,
+        // a sötétkék szöveg zöldes grafit, a kékes szürkék meleg szürkék. A rózsaszín, piros, sárga jelzőszínek maradnak.
+        erdo(h, s2, l, tx){
+            const ibolya = h >= 238 && h <= 300;
+            if(ibolya && s2 > .12){
+                if(l >= .9){ h = tx ? 150 : 44; s2 = tx ? .25 : .55; l = Math.max(l, .955); }        // halvány lila felület → vaj
+                else if(l >= .75){ h = 145; s2 = Math.min(s2, .3); }                                // világos lila → zsálya
+                else { h = 162; s2 = Math.min(s2 * .55, .5); l = Math.min(l * .5, .27); }          // kiemelés → erdőzöld (#1f5c4a körül)
+                return [h, s2, l]; }
+            if(h >= 200 && h < 238){
+                if(l < .3 && s2 > .15){ h = 150; s2 = .18; l = Math.max(l, .12); return [h, s2, l]; }      // sötétkék szöveg → erdő-grafit
+                if(s2 < .3 && l >= .3 && l < .8){ h = 110; s2 = .05; return [h, s2, l]; }                // kékes szürke → meleg szürke
+                if(s2 < .4 && l >= .8 && l < .97){ h = 45; s2 = .25; return [h, s2, l]; }               // kékes világos vonal → homok
+            }
+            if(!tx && s2 < .1 && l >= .9 && l < .995){ h = 44; s2 = .45; l = Math.max(l, .955); }       // semleges halvány felület → vaj
+            return [h, s2, l]; },
+        // Stoa – „Óceán” (szem-design/handoff/README.md): bg #eaf0f1, surface #d8e3e6, text #14222a,
+        // accent (kék, bevétel/pozitív) #2f6f8f, accent-2 (korall, kiadás/figyelmeztetés) #e07a5f.
+        oceanui(h, s2, l, tx){
+            const A = [200, .505, .373], A2 = [12, .667, .625];      // accent, accent-2 (HSL)
+            const lila = h >= 238 && h <= 300, kek = h >= 200 && h < 238, zold = h >= 90 && h < 175, piros = h < 20 || h >= 340, narancs = h >= 20 && h < 45;
+            if(s2 > .12 && (lila || kek)){
+                if(l < .3) return tx ? [200, .35, .12] : [200, .45, .2];                 // sötét → mély óceán / szöveg
+                if(l < .72) return tx ? [200, .55, .3] : A;                              // kiemelés → accent
+                if(l < .9) return [200, .33, .82];                                       // világos → accent-200
+                return [190, .22, .93];                                                  // halvány → bg
+            }
+            if(s2 > .3 && zold){                                                         // pozitív → kék
+                if(l < .6) return tx ? [200, .6, .28] : A;
+                return [200, .4, .88];
+            }
+            if(s2 > .35 && (piros || narancs)){                                          // kiadás / figyelmeztetés → korall
+                if(l < .35) return [12, .55, .3];
+                if(l < .7) return tx ? [12, .6, .45] : A2;
+                if(l < .9) return [13, .7, .82];
+                return [13, .75, .955];
+            }
+            if(s2 < .15){                                                                // semlegesek: kékeszöld-szürke skála
+                if(l < .3) return [200, .35, Math.max(.1, l * .9)];
+                if(l < .8) return [198, .12, l];
+                if(!tx && l >= .9) return [190, .2, l >= .995 ? .935 : Math.min(.93, l)];
+                return [192, .15, l];
+            }
+            return [h, s2, l]; },
+        // Stoa – „Grafit és menta”: a lila/ibolya kiemelés szinte fekete, a lila felületek semleges szürkék,
+        // a sötétkék szöveg fekete, a kékes szürkék semlegesek. A jelzőszínek (zöld, piros, narancs, rózsa) maradnak.
+        grafitm(h, s2, l, tx){
+            const ibolya = h >= 238 && h <= 300;
+            if(ibolya && s2 > .12){
+                if(l >= .9){ h = 60; s2 = .05; l = Math.max(l, .945); }            // halvány lila felület → világosszürke
+                else if(l >= .72){ h = 60; s2 = .03; l = Math.min(l, .86); }       // világos lila → középszürke
+                else { h = 0; s2 = 0; l = Math.min(l * .25, .1); }                  // kiemelés → szinte fekete
+                return [h, s2, l]; }
+            if(h >= 200 && h < 238){
+                if(l < .3 && s2 > .15){ h = 0; s2 = 0; l = Math.min(l, .09); return [h, s2, l]; }   // sötétkék szöveg → fekete
+                if(s2 >= .45 && l >= .3 && l < .7){ h = 0; s2 = 0; l = tx ? .1 : .09; return [h, s2, l]; }   // kék kiemelés (gomb, link) → grafit
+                if(s2 >= .45 && l >= .7 && l < .97){ h = 60; s2 = .04; l = Math.max(l, .9); return [h, s2, l]; }   // halványkék kiemelés-háttér → szürke
+                if(s2 < .35 && l >= .3 && l < .8){ h = 0; s2 = 0; return [h, s2, l]; }            // kékes szürke → semleges
+                if(s2 < .45 && l >= .8 && l < .99){ h = 60; s2 = .04; return [h, s2, l]; }        // kékes világos → semleges
+            }
+            if(!tx && s2 < .12 && l >= .9 && l < .995){ h = 60; s2 = .05; }                    // halvány felület → hűvös világosszürke
+            return [h, s2, l]; },
+        naplemente(h, s2, l, tx){
+            if(s2 > .15 && lila(h)) h = 18;
+            if(!tx && l > .93 && s2 < .15){ h = 28; s2 = .75; l = Math.max(l, .982); }
+            return [h, s2, l]; },
+    };
+    // a Sikerfüzet témái: csak a kék árnyalatokat (az app alapszíne) cseréljük, a jelző színek (zöld, piros, sárga) maradnak
+    const kek = (h, s2) => s2 > .15 && h >= 195 && h <= 245;
+    const ATAL_OVB = {
+        ejszaka(h, s2, l, tx){
+            if(tx){ if(l < .62) l = .93 - l * .45; return [h, s2, l]; }
+            if(l > .55){ l = .085 + (1 - l) * .3; if(s2 < .2){ h = 222; s2 = .32; } else s2 = Math.min(s2, .45); }
+            else if(l < .32 && s2 > .15){ h = 222; s2 = .42; }
+            return [h, s2, l]; },
+        smaragd(h, s2, l){ if(kek(h, s2)) h = 163; else if(s2 > .05 && h >= 195 && h <= 245 && l > .9) h = 150; return [h, s2, l]; },
+        lila(h, s2, l){ if(kek(h, s2)) h = 263; else if(s2 > .05 && h >= 195 && h <= 245 && l > .9) h = 262; return [h, s2, l]; },
+        ocean(h, s2, l){ if(kek(h, s2)) h = 192; else if(s2 > .05 && h >= 195 && h <= 245 && l > .9) h = 192; return [h, s2, l]; },
+        zsalya(h, s2, l){ if(kek(h, s2)){ h = 148; s2 = s2 * .45; } else if(h >= 195 && h <= 245 && l > .9){ h = 42; s2 = .45; l = Math.max(l, .965); } return [h, s2, l]; },
+        naplemente(h, s2, l){ if(kek(h, s2)) h = 18; else if(h >= 195 && h <= 245 && l > .9){ h = 28; s2 = .7; l = Math.max(l, .975); } return [h, s2, l]; },
+        bordo(h, s2, l){ if(kek(h, s2)){ h = 345; s2 = Math.min(s2, .78); } else if(s2 > .05 && h >= 195 && h <= 245 && l > .9){ h = 350; s2 = s2 * .6; } return [h, s2, l]; },
+        grafit(h, s2, l){ if(kek(h, s2)){ s2 = s2 * .14; if(s2 > .04 && l > .3 && l < .7) l = l * .72; } else if(h >= 195 && h <= 245 && l > .9) s2 = s2 * .3; return [h, s2, l]; },
+    };
+    const SZOVEG = /^(color|fill|stroke|caret-color|-webkit-text-fill-color|text-decoration-color|column-rule-color)$/;
+    const SZINPROP = /^(color|background(-[a-z-]+)?|border(-(top|right|bottom|left))?(-color)?|outline(-color)?|box-shadow|text-shadow|fill|stroke|accent-color)$/;
+    const SZIN = /#[0-9a-f]{8}\b|#[0-9a-f]{6}\b|#[0-9a-f]{3,4}\b|rgba?\([^)]*\)|\b(white|black)\b/gi;
+    function szinAt(tok, f, tx){
+        let r, g, b, a = 1; const t = tok.toLowerCase();
+        if(t === 'white'){ r = g = b = 255; } else if(t === 'black'){ r = g = b = 0; }
+        else if(t[0] === '#'){ let x = t.slice(1); if(x.length <= 4) x = x.split('').map(c => c + c).join('');
+            r = parseInt(x.slice(0, 2), 16); g = parseInt(x.slice(2, 4), 16); b = parseInt(x.slice(4, 6), 16); if(x.length === 8) a = parseInt(x.slice(6, 8), 16) / 255; }
+        else { const n = t.match(/[\d.]+%?/g) || []; if(n.length < 3) return tok; r = +n[0]; g = +n[1]; b = +n[2]; if(n[3] != null) a = n[3].endsWith('%') ? parseFloat(n[3]) / 100 : +n[3]; }
+        const [h, s2, l] = f(...hsl(r, g, b), tx), [R2, G2, B2] = rgb(h, s2, l);
+        return a < 1 ? `rgba(${R2},${G2},${B2},${+a.toFixed(3)})` : `rgb(${R2},${G2},${B2})`;
+    }
+    // OVB-ban az ügyfélnek szóló felületek kimaradnak: ezek szabályait nem színezzük, és a többi szabály sem hat bennük
+    // (a Tervezet-készítő lapjai – .tvp – is: a PDF-be kerülő oldal sötét módban is a világos színeivel látszik)
+    const OVB_KIVETEL = /\.(ef|ak|ce|nyd|tvp)(?![\w-])|\.(ef|ak|ce|nyd|pzi|tal)-/;
+    const OVB_OR = ':not(:is(.ef, .ak, .pzi-vetito, .ef-pir2-vetit, .tvp) *)';
+    const orrel = x => { const m = x.match(/(::?(before|after|placeholder|marker|selection|-webkit-[\w-]+))+$/); return m ? x.slice(0, m.index) + OVB_OR + m[0] : x + OVB_OR; };
+    const elotag = (sel, sc, ovb) => sel.split(/,(?![^(]*\))/).map(x => { x = x.trim();
+        if(/^:root\b/.test(x)) return x.replace(':root', sc);
+        if(/^html\b/.test(x)) return /\sbody\b/.test(x) ? x.replace(/\sbody\b/, ' ' + sc) : x.replace(/^(html\S*)/, '$1 ' + sc);
+        if(/^body\b/.test(x)) return x.replace(/^body/, sc);
+        return sc + ' ' + (ovb ? orrel(x) : x); }).join(', ');
+    // cssText → [[név, érték, !important]] (a shorthandek var()-os értéke is megmarad)
+    function dekl(css){
+        const ki = []; let mely = 0, q = '', kezd = 0;
+        for(let i = 0; i <= css.length; i++){ const c = css[i];
+            if(q){ if(c === q && css[i - 1] !== '\\') q = ''; continue; }
+            if(c === '"' || c === "'") q = c; else if(c === '(') mely++; else if(c === ')') mely--;
+            else if((c === ';' && !mely) || i === css.length){ const x = css.slice(kezd, i).trim(); kezd = i + 1; const k = x.indexOf(':'); if(k < 1) continue;
+                let v = x.slice(k + 1).trim(); const fontos = /!\s*important$/i.test(v); if(fontos) v = v.replace(/!\s*important$/i, '').trim();
+                ki.push([x.slice(0, k).trim(), v, fontos]); } }
+        return ki;
+    }
+    function szabalyok(lista, f, ki, sc = 'body.sf-privat', ovb = false){
+        for(const r of lista){
+            if(r.type === 1){   // stílusszabály
+                if(ovb && r.selectorText && OVB_KIVETEL.test(r.selectorText)) continue;
+                // a Stoa új elemei (st-…) eleve az Óceán színeit használják: nem színezzük át őket
+                if(!ovb && r.selectorText && /\.st-|#pzStLap|#stPanel/.test(r.selectorText)) continue;
+                const d = []; let van = false;
+                for(const [nev, v0, fontos] of dekl(r.style.cssText)){
+                    if(nev.startsWith('--oc-') || nev.startsWith('--r-')) continue;
+                    const tx = SZOVEG.test(nev) || (nev.startsWith('--') && /(^--(tx|text|muted|mu|ap-tx|ap-mu|rm-tx|rm-mu|pzk-tx|pzk-mu)$|-tx$|-mu$)/.test(nev));
+                    // Sötét témában: a --navy főleg szövegszín, ezért világos lesz – a felületként használt helyei a --navy-fel-t kapják;
+                    // a sablonokba írt pasztell --b háttér pedig a sötét alapba keveredik.
+                    let v = v0; const ej = (f === ATAL.ejszaka || f === ATAL_OVB.ejszaka) && !tx && !nev.startsWith('--');
+                    if(ej && /var\(--(navy|b)\)/.test(v)) v = v.replace(/var\(--navy\)/g, 'var(--navy-fel)').replace(/var\(--b\)/g, 'color-mix(in srgb, var(--b) 16%, #121a2e)');
+                    // a színhez tartozó tulajdonságok szín nélkül is átkerülnek (pl. background:var(--c)): így a másolatban
+                    // a szabályok egymás közti elsőbbsége (.gomb.on a .gomb fölött) ugyanaz marad, mint az eredetiben
+                    else if(!SZIN.test(v)){ SZIN.lastIndex = 0; if(SZINPROP.test(nev)){ van = true; d.push(`${nev}:${v}${fontos ? ' !important' : ''}`); } continue; }
+                    SZIN.lastIndex = 0; van = true;
+                    d.push(`${nev}:${(/-image$|^background$|^mask$/.test(nev) ? v.replace(/\binitial\b/g, 'none') : v).replace(SZIN, m => szinAt(m, f, tx))}${fontos ? ' !important' : ''}`); }
+                if(van && r.selectorText) ki.push(`${elotag(r.selectorText, sc, ovb)}{${d.join(';')}}`);
+            } else if(r.cssRules && (r.type === 4 || r.type === 12 || (r.conditionText != null && r.constructor && /Container|Supports|Media/.test(r.constructor.name)))){
+                const bel = []; szabalyok(r.cssRules, f, bel, sc, ovb);
+                if(bel.length) ki.push(`${r.type === 4 ? '@media ' + r.media.mediaText : r.type === 12 ? '@supports ' + r.conditionText : '@container ' + r.conditionText}{${bel.join('')}}`);
+            }
+        }
+    }
+    const EXTRA = {
+        ejszaka: `body.sf-privat{color-scheme:dark;color:#e8ecf7;--navy:#e8ecf7;--navy-fel:#1f2a4a}
+            body.sf-privat :is(input,select,textarea):not([type=checkbox]):not([type=radio]):not([type=range]){background-color:#1a2136;color:#e8ecf7;border-color:#2a3350}
+            body.sf-privat ::placeholder{color:#7d86a0}`,
+        zsalya: '', ocean: '', naplemente: '',
+        erdo: `body.sf-privat, body.sf-privat :is(button,input,select,textarea){font-family:'Outfit',system-ui,-apple-system,'Segoe UI',sans-serif}
+            body.sf-privat{background-color:#faf7ef;--stoa-erdo:#1f5c4a}`,
+        oceanui: `body.sf-privat, body.sf-privat :is(button,input,select,textarea){font-family:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif}
+            body.sf-privat{background-color:#eaf0f1;color:#14222a}
+            body.sf-privat :is(h1,h2,h3,.pv-cim,.sf-hos b,.ma-hos > b,.brand-text > span){font-family:'Bricolage Grotesque','DM Sans',sans-serif;letter-spacing:-.01em}
+            body.sf-privat svg.sf-ik, body.sf-privat .nav a svg{stroke-width:2.25}`,
+        grafitm: `body.sf-privat, body.sf-privat :is(button,input,select,textarea){font-family:'Outfit',system-ui,-apple-system,'Segoe UI',sans-serif}
+            body.sf-privat{background-color:#e9e9e6;color:#151515}` };
+    const EXTRA_OVB = {
+        ejszaka: `body:not(.sf-privat){color-scheme:dark;color:#e5e9f2;--navy:#e5e9f2;--navy-fel:#1c2742}
+            body:not(.sf-privat) :is(input,select,textarea):not([type=checkbox]):not([type=radio]):not([type=range])${OVB_OR}{background-color:#18213a;color:#e5e9f2;border-color:#2a3553}
+            body:not(.sf-privat) ::placeholder{color:#7d88a6}
+            body:not(.sf-privat) .tvp{color-scheme:light}` };
+    let tag = null, tagOvb = null;
+    const gyujt = (f, ki, sc, ovb) => { for(const sh of [...document.styleSheets]){ if(sh.ownerNode === tag || sh.ownerNode === tagOvb) continue; let rs; try { rs = sh.cssRules; } catch(e){ continue; } if(rs) szabalyok(rs, f, ki, sc, ovb); } };
+    // Meleg természet stílus: a háttér, a kártyák és a fülsávok a meleg alapból indulnak, de a téma színe felé hajlanak
+    // (sötét témánál sötét alap) – így a kiválasztott szín ebben a stílusban is látszik
+    const keverHex = (a, b, t) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); const x = p(a), y = p(b);
+        return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+    window.sfStSzinek = function(){
+        const r = document.documentElement.style;
+        // A homok alap megszűnt: a háttér mindig semleges, a téma színével enyhén árnyalva.
+        const homok = false;
+        const beall = (resz, kulcs, lista) => { const szin = (lista[kulcs] || [])[1] || '#7c3aed';
+            if(homok && kulcs !== 'ejszaka'){ ['bg', 'k', 'f'].forEach(x => r.removeProperty(`--st-${x}-${resz}`)); return; }
+            const [bg, k, f] = kulcs === 'ejszaka' ? ['#0e1424', '#161e33', '#1f2942'] : kulcs === 'erdo' ? ['#faf7ef', '#ffffff', '#f0ece0'] : kulcs === 'grafitm' ? ['#e9e9e6', '#fbfbfa', '#f1f1ee'] : kulcs === 'oceanui' ? ['#eaf0f1', '#d8e3e6', '#d8e3e6']
+                : [keverHex('#eef0f3', szin, .08), keverHex('#fcfcfd', szin, .03), keverHex('#e3e6eb', szin, .12)];
+            r.setProperty('--st-bg-' + resz, bg); r.setProperty('--st-k-' + resz, k); r.setProperty('--st-f-' + resz, f); };
+        beall('priv', window.sfTema(), window.SF_TEMAK); beall('ovb', window.sfOvbTema(), window.SF_OVB_TEMAK);
+        document.documentElement.classList.toggle('sf-sotet', window.sfOvbTema() === 'ejszaka');   // az OVB Portál-stílus csak világos módban
+    };
+    // Teljesítmény: az átszínezett másolat elkészítése az összes CSS-szabályon megy végig (telefonon több száz ms).
+    // Ezért induláskor csak az épp látható rész (SZEM vagy Sikerfüzet) témája készül el, a másik ráérő időben –
+    // vagy azonnal, ha közben átváltasz.
+    let kesz = { priv: false, ovb: false }, varo = 0;
+    const epit = resz => {
+        if(kesz[resz]) return; kesz[resz] = true;
+        if(resz === 'priv'){ const t = window.sfTema();
+            if(t === 'lila') tag.textContent = '';
+            else { const ki = []; gyujt(ATAL[t], ki, 'body.sf-privat', false); tag.textContent = ki.join('\n') + (EXTRA[t] || ''); } }
+        else { const to = window.sfOvbTema();
+            if(to === 'kek') tagOvb.textContent = '';
+            else { const ki = []; gyujt(ATAL_OVB[to], ki, 'body:not(.sf-privat)', true); tagOvb.textContent = ki.join('\n') + (EXTRA_OVB[to] || ''); } }
+    };
+    const aktResz = () => { if(document.body) return document.body.classList.contains('sf-privat') ? 'priv' : 'ovb';
+        try { return JSON.parse(localStorage.getItem('sf_ter') || 'null') === 'priv' ? 'priv' : 'ovb'; } catch(e){ return 'ovb'; } };
+    let figyel = null;
+    const figyelo = () => { if(figyel || !document.body) return;
+        figyel = new MutationObserver(() => { const r = aktResz(); if(!kesz[r]) epit(r); });
+        figyel.observe(document.body, { attributes: true, attributeFilter: ['class'] }); };
+    window.sfTemaKeszit = function(){
+        window.sfStSzinek();
+        if(!tag){ tag = document.createElement('style'); tag.id = 'sfTemaCss'; document.head.appendChild(tag); }
+        if(!tagOvb){ tagOvb = document.createElement('style'); tagOvb.id = 'sfOvbTemaCss'; document.head.appendChild(tagOvb); }
+        kesz = { priv: false, ovb: false };
+        const r = aktResz(); epit(r);
+        if(document.body) figyelo(); else document.addEventListener('DOMContentLoaded', figyelo, { once: true });
+        const masik = r === 'priv' ? 'ovb' : 'priv', sajat = ++varo;
+        // a másik rész témája apró szeletekben, üresjáratban készül (nem akasztja meg a görgetést és a koppintást)
+        const t = masik === 'priv' ? window.sfTema() : window.sfOvbTema();
+        if(masik === 'priv' ? t === 'lila' : t === 'kek'){ epit(masik); return; }
+        const f = masik === 'priv' ? ATAL[t] : ATAL_OVB[t], sc = masik === 'priv' ? 'body.sf-privat' : 'body:not(.sf-privat)', ovb = masik === 'ovb';
+        const lapok = [...document.styleSheets].filter(sh => sh.ownerNode !== tag && sh.ownerNode !== tagOvb).map(sh => { try { return sh.cssRules; } catch(e){ return null; } }).filter(Boolean);
+        const ki = []; let li = 0, ri = 0;
+        const ido = window.requestIdleCallback ? (fn => requestIdleCallback(fn, { timeout: 2000 })) : (fn => setTimeout(() => fn({ timeRemaining: () => 8 }), 30));
+        const lepes = hat => {
+            if(sajat !== varo || kesz[masik]) return;
+            const vege = performance.now() + Math.min(12, Math.max(4, hat.timeRemaining()));
+            while(li < lapok.length && performance.now() < vege){
+                const rs = lapok[li], j = Math.min(rs.length, ri + 40);
+                szabalyok(Array.prototype.slice.call(rs, ri, j), f, ki, sc, ovb); ri = j;
+                if(ri >= rs.length){ li++; ri = 0; }
+            }
+            if(li < lapok.length){ ido(lepes); return; }
+            kesz[masik] = true; (masik === 'priv' ? tag : tagOvb).textContent = ki.join('\n') + ((masik === 'priv' ? EXTRA : EXTRA_OVB)[t] || '');
+        };
+        setTimeout(() => ido(lepes), 1200);
+    };
+    window.sfOvbTemaBeallit = function(t){
+        try { localStorage.setItem('sf_ovb_tema', JSON.stringify(t)); } catch(e){}
+        window.sfTemaKeszit();
+        if(!document.body.classList.contains('sf-privat')){ const c = window.sfOvbTemaTeteje();
+            document.documentElement.style.backgroundColor = c; document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', c)); }
+    };
+    // közös témaválasztó: mindkét rész színvilága egy helyen (az épp aktív rész van felül)
+    // ===== BEÁLLÍTÁSOK OLDAL: témák (mindkét rész), privát beállítások, adminnak az admin felület =====
+    window.sfVanAdmin = () => { const a = document.getElementById('adminInfoBtn'); return !!a && !a.hidden; };
+    // Egy oldal: bal oldalt a témakörök, jobb oldalt a kiválasztott beállítás – felugró ablak nélkül.
+    // Telefonon lista; egy pontra koppintva nyílik a beállítás, felül „‹” vissza.
+    const BL_IK = {
+        ma: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+        megj: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/>',
+        kapcs: '<path d="M8 7h11l-3-3M16 17H5l3 3"/>',
+        zar: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+        ikonok: '<rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="12" cy="12" r="3"/>',
+        logok: '<circle cx="12" cy="12" r="9"/><path d="M9 9h4.5a2 2 0 0 1 0 4H9V8v8"/>',
+        fh: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5 6-5s6 1.7 6 5"/><path d="M16 4.5a3 3 0 0 1 0 6M21 20c0-2.6-1.6-4.3-4-4.8"/>',
+        bed: '<path d="M4 20h4l10-10-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+        rang: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+        info: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>',
+        fontos: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+        naptar: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 13h3M8 17h6"/>',
+        ikon: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/>',
+        import: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+        linkek: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>'
+    };
+    // [cím, pontok, melyik részhez tartozik ('ovb' / 'priv' / üres = közös), csak adminnak]
+    const BL_SZEK = [
+        ['Közös', [['megj', 'Megjelenés és ikonok', '#6366f1'], ['kapcs', 'Kapcsolatok', '#0ea5e9']]],
+        ['Sikerfüzet', [['fh', 'Felhasználók és hozzáférés', '#2563eb'], ['bed', 'Bedolgozási program', '#f59e0b'], ['rang', 'Rangok', '#ef4444'],
+            ['info', 'INFO és szeminárium', '#14b8a6'], ['fontos', 'Fontos infók', '#64748b'], ['naptar', 'Naptár', '#0f2a52'], ['linkek', 'Linkek', '#0ea5e9'], ['import', 'Import (Notion)', '#0f2a52']], 'ovb', 1]
+    ];
+    let blSzek = null;
+    const blMobil = () => window.matchMedia('(max-width:760px)').matches;
+    window.sfVanAdmin = () => { const a = document.getElementById('adminInfoBtn'); return !!a && !a.hidden; };
+    window.sfBeallNyit = k => { blSzek = k === 'ikonok' ? 'megj' : (k || null); };   // a régi „App-ikonok” pont a Megjelenés alatt van
+    const blTemaSor = (lista, akt, attr, ovb) => `<div class="zb-temak bl-temak${ovb ? ' ovb' : ''}">${Object.entries(lista).map(([k, [n, a, h]]) =>
+        `<button type="button" ${attr}="${k}" class="${akt === k ? 'on' : ''}" aria-pressed="${akt === k}"><i style="background:${h}"><b style="background:${a}"></b></i><span>${n}</span></button>`).join('')}</div>`;
+    const blJel = k => {
+        if(k === 'kapcs' && window.sfEjBelep && window.sfEjBelep.olvas()) return (window.sfNaptarKapcs && window.sfNaptarKapcs.van() ? 'Naptár ✓ · ' : '') + 'EJ ✓';
+        if(k === 'megj') return ({ ki: 'Világos', be: 'Sötét', rendszer: 'Automatikus' })[window.sfSotetMod()];
+        if(k === 'kapcs') return window.sfNaptarKapcs && window.sfNaptarKapcs.van() ? 'Naptár ✓' : '';
+        return '';
+    };
+    async function blPanel(k, host){
+        if(k === 'megj'){
+            // egyetlen beállítás: világos / sötét / automatikus (a színek fixek, a stílus egy)
+            host.innerHTML = `<section class="card bl-k"><h3>Megjelenés</h3><p class="bl-megj">Az „Automatikus” a telefon világos/sötét beállítását követi.</p>
+                <div class="zb-temak bl-temak bl-mod">${[['ki', 'Világos', '#eef1f5', '#ffffff'], ['be', 'Sötét', '#0f1724', '#22324a'], ['rendszer', 'Automatikus', 'linear-gradient(90deg,#eef1f5 50%,#0f1724 50%)', 'linear-gradient(90deg,#ffffff 50%,#22324a 50%)']].map(([k, n, bg, kt]) => {
+                    const on = window.sfSotetMod() === k;
+                    return `<button type="button" data-blsotet="${k}" class="${on ? 'on' : ''}" aria-pressed="${on}"><i style="background:${bg}"><b style="background:${kt}"></b><b style="background:${kt}"></b></i><span>${n}</span></button>`; }).join('')}</div></section>`;
+            // az app-ikonok is itt (korábban külön menüpont volt)
+            host.insertAdjacentHTML('beforeend', `<section class="card bl-k"><h3>App-ikon – Stoa</h3><p class="bl-megj">A privát rész ikonja – a saját eszközeiden.</p><div class="bl-beagy bl-szemikon"></div></section>${window.sfVanAdmin() ? '<div class="bl-sfikon"></div>' : ''}`);
+            if(window.sfSzemBeallit) await window.sfSzemBeallit(host.querySelector('.bl-szemikon'), 'ikon');
+            if(window.sfVanAdmin() && typeof window.sfAdmSzekcio === 'function') await window.sfAdmSzekcio('ikon', host.querySelector('.bl-sfikon'));
+        } else if(k === 'kapcs'){
+            const nk = window.sfNaptarKapcs, van = nk && nk.van();
+            host.innerHTML = `<section class="card bl-k"><h3>Google Naptár és Feladatok</h3><p class="bl-megj">A naptár, a Google Tasks és a naptárlista egy összekötéssel. Egyszer kell összekötni – utána minden eszközön magától csatlakozik.</p>
+                <div class="zb-sor"><span class="t"><b>${van ? 'Összekötve' : 'Nincs összekötve'}</b><span>${van ? 'A naptár és a feladatok elérhetők.' : 'Kösd össze, hogy a naptár és a feladatok megjelenjenek.'}</span></span>
+                    ${van ? '<button type="button" class="btn" data-blnle>Leválasztás</button>' : '<button type="button" class="btn primary" data-blnko>Összekötés</button>'}</div>
+                <p class="zb-uzi" role="status"></p></section>`;
+            const ej = window.sfEjBelep ? window.sfEjBelep.olvas() : null;
+            host.insertAdjacentHTML('beforeend', `<section class="card bl-k bl-ej"><h3>Erfolgsjournal belépés</h3>
+                <p class="bl-megj">Ha megadod, a Chrome-bővítmény a kitöltéskor magától belép az Erfolgsjournalba. Csak ezen az eszközön tárolódik (a Sikerfüzet szerverére nem kerül fel).</p>
+                <div class="bl-ej-m"><label>E-mail<input type="email" id="blEjEmail" autocomplete="off" value="${esc(ej ? ej.email : '')}" placeholder="pl. nev@ovb.hu"></label>
+                <label>Jelszó<input type="password" id="blEjJelszo" autocomplete="new-password" value="${esc(ej ? ej.jelszo : '')}" placeholder="••••••••"></label></div>
+                <div class="bl-ej-g"><button type="button" class="btn primary" data-blejment>Mentés</button>${ej ? '<button type="button" class="btn" data-blejtorol>Törlés</button>' : ''}<span class="bl-ej-uzi" role="status">${ej ? 'Megadva ✓' : ''}</span></div></section>`);
+            // Erfolgsjournal típus-párosítás
+            const EJT = ['Elemzés', 'Tanácsadás', 'Szerviz', 'FI', 'TOB', 'PG', 'Info', 'Interjú', 'Kávés találkozó', 'Telefonparti', 'MAG-nap', 'Tréning', 'Egyéb'];
+            const tab = window.sfEjTipusTabla ? window.sfEjTipusTabla() : {}, sft = window.sfEjOvbTipusok ? window.sfEjOvbTipusok() : Object.keys(tab);
+            host.insertAdjacentHTML('beforeend', `<section class="card bl-k bl-ejt"><h3>Erfolgsjournal – időpont-típusok párosítása</h3>
+                <p class="bl-megj">Melyik Sikerfüzet-típus melyik Erfolgsjournal-típusként kerüljön át az „Új időpont” ablakba. Ami „— ne kerüljön át —”, azt a bővítmény kihagyja.</p>
+                <div class="bl-ejt-l">${sft.map(n => `<label class="bl-ejt-s"><span>${esc(n)}</span><select data-blejt="${esc(n)}"><option value="">— ne kerüljön át —</option>${EJT.map(j => `<option${tab[n] === j ? ' selected' : ''}>${esc(j)}</option>`).join('')}</select></label>`).join('')}</div>
+                <div class="bl-ej-g"><button type="button" class="btn" data-blejtalap>Alapértelmezés</button><span class="bl-ej-uzi" id="blEjtUzi" role="status"></span></div></section>`);
+        } else if(k === 'logok'){
+            host.innerHTML = '<section class="card bl-k"><div class="bl-beagy">' + window.sfVaz(2) + '</div></section>';
+            if(typeof pzIkonModal === 'function') await pzIkonModal(host.querySelector('.bl-beagy'));
+        } else {
+            host.innerHTML = '<div class="card bl-k">' + window.sfVaz(2) + '</div>';
+            if(typeof window.sfAdmSzekcio === 'function') await window.sfAdmSzekcio(k, host);
+        }
+    }
+    document.addEventListener('change', e => { const s = e.target.closest && e.target.closest('[data-blejt]'); if(!s) return;
+        const alap = window.EJ_TIPUS_ALAP || {}, f = {}; document.querySelectorAll('[data-blejt]').forEach(x => { if(x.value !== (alap[x.dataset.blejt] || '')) f[x.dataset.blejt] = x.value; });
+        try { localStorage.setItem('sf_ej_tipus', JSON.stringify(f)); } catch(_){}
+        if(typeof prvBetolt === 'function') prvBetolt('beall').then(b => { b.ejTipus = f; prvMent('beall'); }).catch(() => {});
+        const u = document.getElementById('blEjtUzi'); if(u) u.textContent = 'Mentve ✓ – a következő átvitelnél már így megy.';
+        if(typeof ejBovnekAd === 'function'){ try { ejEsem = null; ejBovnekAd(); } catch(_){} } });
+    document.addEventListener('click', e => { if(!e.target.closest('[data-blejtalap]')) return;
+        try { localStorage.removeItem('sf_ej_tipus'); } catch(_){} if(typeof prvBetolt === 'function') prvBetolt('beall').then(b => { delete b.ejTipus; prvMent('beall'); }).catch(() => {});
+        const alap = window.EJ_TIPUS_ALAP || {}; document.querySelectorAll('[data-blejt]').forEach(x => { x.value = alap[x.dataset.blejt] || ''; });
+        const u = document.getElementById('blEjtUzi'); if(u) u.textContent = 'Visszaállítva.'; });
+    window.sfShowBeallitasok = function(){
+        const host = document.getElementById('beallBody'); if(!host) return;
+        const mbt = document.getElementById('mbTitle'); if(mbt) mbt.textContent = 'Beállítások';
+        const ab = document.getElementById('adminBody'); if(ab){ ab.hidden = true; ab.innerHTML = ''; }
+        const adm = window.sfVanAdmin();
+        // mindkét rész beállításai látszanak, bármelyik részből nyitod (a Sikerfüzet-pontok csak adminnak)
+        // az épp aktív rész csoportja kerül felülre (privátban a SZEM, a Sikerfüzetben a Sikerfüzet)
+        const priv = document.body.classList.contains('sf-privat'), sajat = priv ? 'priv' : 'ovb';
+        // a csapat-admin (nem fő admin) a Sikerfüzet-csoportból a Felhasználók, Linkek és Fontos infók pontot látja
+        const csapAdm = !adm && !!window.sfIsTeamAdmin;
+        const csop = BL_SZEK.map(c => c[3] && !adm && csapAdm ? [c[0], c[1].filter(x => ['fh', 'linkek', 'fontos'].includes(x[0])), c[2], c[3]] : c).filter(c => !c[3] || adm || csapAdm).slice().sort((a, b) => (b[2] === sajat) - (a[2] === sajat)), mind = csop.flatMap(c => c[1].map(x => x[0]));
+        if(blSzek === 'ikonok') blSzek = 'megj';
+        if(blSzek && !mind.includes(blSzek)) blSzek = null;
+        const mob = blMobil(), akt = blSzek || (mob ? null : 'megj');
+        const ik = (k, c) => `<i style="background:${c}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${BL_IK[k] || ''}</svg></i>`;
+        const nav = csop.map(([cim, l]) => `<h5>${esc(cim)}</h5><div class="bl-lst">${l.map(([k, n, c]) => { const j = blJel(k);
+            return `<button type="button" data-blszek="${k}" class="${akt === k ? 'on' : ''}">${ik(k, c)}<span>${esc(n)}</span>${j ? `<small>${j}</small>` : ''}<em>›</em></button>`; }).join('')}</div>`).join('');
+        const cim = akt ? (csop.flatMap(c => c[1]).find(x => x[0] === akt) || [])[1] : '';
+        host.innerHTML = `<div class="bl${akt ? ' reszlet' : ''}" data-mob="${mob}">
+            <div class="bl-fej">${mob && akt ? '<button type="button" class="bl-vissza" data-blvissza aria-label="Vissza">‹</button>' : ''}<h2>${mob && akt ? esc(cim) : 'Beállítások'}</h2></div>
+            <nav class="bl-nav card">${nav}</nav>
+            <div class="bl-pan">${akt && !mob ? `<h3 class="bl-pan-cim">${esc(cim)}</h3>` : ''}<div id="blPanTest"></div></div></div>`;
+        if(akt) blPanel(akt, document.getElementById('blPanTest'));
+    };
+    document.addEventListener('click', async e => {
+        if(!e.target.closest || !e.target.closest('#beallBody')) return;
+        // „A Ma oldal elrendezése”: a Ma oldalra visz, szerkesztő módban (ott húzhatók, rejthetők a kártyák)
+        const sz = e.target.closest('[data-blszek]'); if(sz){ blSzek = sz.dataset.blszek; window.sfShowBeallitasok(); window.scrollTo(0, 0); return; }
+        if(e.target.closest('[data-blvissza]')){ blSzek = null; window.sfShowBeallitasok(); return; }
+        const dz = e.target.closest('[data-bldoboz]');
+        if(dz){
+            const szog = dz.dataset.bldoboz === 'szog';
+            document.documentElement.classList.toggle('sf-szog', szog);
+            try { localStorage.setItem('sf_szogletes', szog ? 'true' : 'false'); } catch(_){}
+            window.dispatchEvent(new Event('resize'));
+            window.sfShowBeallitasok(); return;
+        }
+        const so = e.target.closest('[data-blsotet]');
+        if(so){ try { localStorage.setItem('sf_sotet', so.dataset.blsotet); } catch(_){} window.sfSotetEllenoriz(true); window.sfShowBeallitasok(); return; }
+        const hm = e.target.closest('[data-blhomok]');
+        if(hm){ try { localStorage.setItem('sf_st_homok', hm.dataset.blhomok); } catch(_){} window.sfTemaKeszit(); window.sfShowBeallitasok(); return; }
+        const stv = e.target.closest('[data-blstilus]');
+        if(stv){
+            const st = stv.dataset.blstilus, h = document.documentElement;
+            try { localStorage.setItem('sf_stilus', st); } catch(_){}
+            h.classList.remove('sf-st-termeszet', 'sf-st-tiszta'); if(st !== 'uveg') h.classList.add('sf-st-' + st);
+            window.sfTemaKeszit();
+            window.sfShowBeallitasok(); return;
+        }
+        const o = e.target.closest('[data-tmovb]'); if(o){ window.sfOvbTemaBeallit(o.dataset.tmovb); window.sfShowBeallitasok(); return; }
+        const t = e.target.closest('[data-tmszem]'); if(t){ window.sfTemaBeallit(t.dataset.tmszem); window.sfShowBeallitasok(); return; }
+        const uzi = m => { const u = document.querySelector('#beallBody .zb-uzi'); if(u) u.textContent = m; };
+        if(e.target.closest('[data-blejment]')){
+            const em = (document.getElementById('blEjEmail').value || '').trim(), js = document.getElementById('blEjJelszo').value || '', u = document.querySelector('#beallBody .bl-ej-uzi');
+            if(!em || !js){ if(u) u.textContent = 'Add meg az e-mailt és a jelszót.'; return; }
+            window.sfEjBelep.ment(em, js); window.sfShowBeallitasok(); return; }
+        if(e.target.closest('[data-blejtorol]')){ window.sfEjBelep.ment('', ''); window.sfShowBeallitasok(); return; }
+        if(e.target.closest('[data-blnko]')){ try { await window.sfNaptarKapcs.osszekot(); window.sfShowBeallitasok(); } catch(err){ uzi('Az összekötés nem sikerült: ' + (err.message || err)); } return; }
+        if(e.target.closest('[data-blnle]')){
+            if(!confirm('Leválasztod a Google Naptárat? A tárolt kapcsolat a szerverről és a Google-fiókodból is törlődik; újra az Összekötés gombbal kötheted össze.')) return;
+            try { await window.sfNaptarKapcs.levalaszt(); window.sfShowBeallitasok(); } catch(err){ uzi('A leválasztás nem sikerült: ' + (err.message || err)); }
+        }
+    });
+    window.addEventListener('resize', () => { const pg = document.getElementById('page-admin'); if(pg && !pg.hidden && document.querySelector('#beallBody .bl')){ const m = blMobil(), most = document.querySelector('#beallBody .bl').dataset.mob; if(String(m) !== most) window.sfShowBeallitasok(); } });
+
+    window.sfTemaBeallit = function(t){
+        try { localStorage.setItem('sf_szem_tema', JSON.stringify(t)); } catch(e){}
+        window.sfTemaKeszit();
+        if(document.body.classList.contains('sf-privat')){ const c = window.sfTemaTeteje();
+            document.documentElement.style.backgroundColor = c; document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', c)); }
+    };
+    window.sfTemaKeszit();
+    // automatikus sötét mód: rendszerváltáskor, az appba visszatérve és percenként ellenőrizzük, kell-e váltani
+    let sotetVolt = window.sfSotetMost();
+    window.sfSotetEllenoriz = function(kenyszer){
+        const most = window.sfSotetMost(); if(!kenyszer && most === sotetVolt) return; const valtott = most !== sotetVolt; sotetVolt = most;
+        window.sfTemaKeszit();
+        if(valtott && typeof window.sfCalUjraRajz === 'function') window.sfCalUjraRajz();
+        const c = document.body && document.body.classList.contains('sf-privat') ? window.sfTemaTeteje() : window.sfOvbTemaTeteje();
+        document.documentElement.style.backgroundColor = c; document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', c));
+    };
+    // a lap végén lévő stílusblokkok (pl. Tervezet-készítő) az első témaépítés után olvasódnak be –
+    // a teljes betöltés után még egyszer felépítjük, hogy a sötét mód / téma rájuk is érvényes legyen
+    if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { try { window.sfTemaKeszit(); } catch(e){} }, { once: true });
+    try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => window.sfSotetEllenoriz()); } catch(e){}
+    document.addEventListener('visibilitychange', () => { if(!document.hidden) window.sfSotetEllenoriz(); });
+    setInterval(() => window.sfSotetEllenoriz(), 60000);
+})();
+
+// ===== MOBIL MENÜ (hamburger + kicsúszó sidebar) =====
+(function(){
+    const btn = document.getElementById('mobileMenuBtn');
+    const sb = document.getElementById('sidebar');
+    const bd = document.getElementById('sidebarBackdrop');
+    if(!btn || !sb || !bd) return;
+    const setOpen = open => {
+        sb.classList.toggle('open', open);
+        bd.classList.toggle('show', open);
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        document.body.style.overflow = open ? 'hidden' : '';
+    };
+    btn.addEventListener('click', () => setOpen(!sb.classList.contains('open')));
+    bd.addEventListener('click', () => setOpen(false));
+    document.querySelectorAll('[data-page]').forEach(a => a.addEventListener('click', () => setOpen(false)));
+    document.addEventListener('keydown', e => { if(e.key === 'Escape') setOpen(false); });
+    window.addEventListener('resize', () => { if(window.innerWidth > 1000) setOpen(false); });
+})();
+
+// ===== Megnyílási animációk (modal, alsó lap, napló-rögzítő) =====
+// Csak a tényleges megjelenéskor kap „sf-be” osztályt az elem (rövid ideig), így a modalok
+// belső újrarajzolása (innerHTML) nem játssza le újra az animációt.
+(function(){
+    const OV = '.modal-overlay, .org-modal-ov, .tt-modal, .ct-modal, .gk-ov, .nlw-ov';
+    const LAP = ['.fx-ujlap'];
+    // a háttér rövid ideig „sf-be”; a doboz (gyerek) tartósan „sf-be-gy” – így a jelölés levétele nem indítja újra az animációt,
+    // az újrarajzolt (kicserélt) doboz pedig már nem kapja meg, tehát nem „nyílik ki még egyszer”
+    const be = el => { el.classList.add('sf-be'); [...el.children].forEach(c => { if(!/^(SCRIPT|STYLE)$/.test(c.tagName)) c.classList.add('sf-be-gy'); });
+        clearTimeout(el._sfBe); el._sfBe = setTimeout(() => el.classList.remove('sf-be'), 520); };
+    const volt = new Map(LAP.map(x => [x, false]));
+    new MutationObserver(ms => {
+        for(const m of ms){
+            if(m.type === 'childList') m.addedNodes.forEach(n => { if(n.nodeType === 1 && n.matches(OV) && !n.hidden) be(n); });
+            else if(m.target.matches && m.target.matches(OV) && !m.target.hidden && m.oldValue !== null) be(m.target);
+        }
+        LAP.forEach(sel => { const el = document.querySelector(sel); if(el && !volt.get(sel)) be(el); volt.set(sel, !!el); });
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'], attributeOldValue: true });
+})();
+
+// ===== Telefonon az ablakok alsó lapként: koppintás a lap fölé vagy lehúzás = bezárás =====
+(function(){
+    const OVS = '.modal-overlay, .org-modal-ov, .tt-modal, .ct-modal';
+    const mobil = () => matchMedia('(max-width:760px)').matches;
+    const nyitva = ov => ov && ov.isConnected && !ov.hidden;
+    // A saját bezáró gombját nyomjuk meg (így az ablak a saját rendrakását is elvégzi); ha nincs ilyen, Esc, végül eltávolítás.
+    const zar = ov => {
+        const x = ov.querySelector('.modal-x, [data-x], .modal-head [aria-label="Bezárás"], [data-nlkx], [data-tmmegse], [data-cmm], [data-nlx], [data-gkzar]');
+        if(x) x.click();
+        if(nyitva(ov)) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        if(nyitva(ov)) ov.remove();
+    };
+    window.sfModalZar = zar;
+    // koppintás a sötét háttérre (a lap fölötti részre)
+    let lent = null;
+    document.addEventListener('pointerdown', e => { lent = mobil() && e.target.matches && e.target.matches(OVS) ? e.target : null; }, true);
+    document.addEventListener('click', e => {
+        const ov = lent; lent = null;
+        if(!ov || e.target !== ov || !nyitva(ov)) return;
+        setTimeout(() => { if(nyitva(ov)) zar(ov); }, 0);   // ha az ablak magától bezárult a kattintásra, nem csinálunk semmit
+    });
+    // lehúzás: a fogantyúnál / fejlécnél bárhol, a tartalomnál csak ha az már a tetején van
+    let h = null;
+    const gorgetheto = (el, lap) => { for(let x = el; x && x !== lap.parentNode; x = x.parentElement){ if(x.scrollTop > 0) return true; if(x === lap) break; } return false; };
+    document.addEventListener('touchstart', e => {
+        h = null; if(!mobil() || e.touches.length !== 1) return;
+        const ov = e.target.closest && e.target.closest(OVS + ', .nlw-ov, .gk-ov'); if(!ov) return;
+        // a teljes képernyős napló-rögzítő és kereső csak a felső sávjánál fogva húzható le
+        if(ov.matches('.nlw-ov, .gk-ov') && !e.target.closest('.nlw-fej, .nlw-test.l1 > h3, .gk-in, .gk-legut')) return;
+        const lap = ov.firstElementChild; if(!lap || !lap.contains(e.target)) return;
+        if(e.target.closest('input[type=range], textarea:focus, select, [contenteditable=true], .pzi-ed-vaszon, canvas')) return;
+        if(gorgetheto(e.target, lap)) return;
+        h = { ov, lap, y0: e.touches[0].clientY, x0: e.touches[0].clientX, t0: Date.now(), dy: 0, aktiv: false };
+    }, { passive: true });
+    document.addEventListener('touchmove', e => {
+        if(!h) return;
+        const dy = e.touches[0].clientY - h.y0, dx = e.touches[0].clientX - h.x0;
+        if(!h.aktiv){
+            if(Math.abs(dy) < 8 && Math.abs(dx) < 8) return;
+            if(dy <= 0 || Math.abs(dx) > Math.abs(dy)){ h = null; return; }   // felfelé vagy oldalra: rendes görgetés
+            h.aktiv = true; h.lap.classList.add('sf-lap-huz'); h.lap.classList.remove('sf-lap-vissza');
+        }
+        e.preventDefault();
+        h.dy = Math.max(0, dy);
+        h.lap.style.transform = `translateY(${h.dy}px)`;
+        h.ov.style.backgroundColor = `rgba(10,37,71,${Math.max(0, .45 * (1 - h.dy / (h.lap.offsetHeight || 1)))})`;
+    }, { passive: false });
+    const vege = () => {
+        if(!h) return; const x = h; h = null; if(!x.aktiv) return;
+        const seb = x.dy / Math.max(1, Date.now() - x.t0);
+        x.lap.classList.remove('sf-lap-huz'); x.lap.classList.add('sf-lap-vissza');
+        if(x.dy > Math.min(140, x.lap.offsetHeight * .3) || (seb > .55 && x.dy > 40)){
+            x.lap.style.transform = 'translateY(100%)'; x.ov.style.transition = 'background-color .22s'; x.ov.style.backgroundColor = 'rgba(10,37,71,0)';
+            setTimeout(() => { if(nyitva(x.ov)){ zar(x.ov); if(nyitva(x.ov)){ x.lap.style.transform = ''; x.ov.style.backgroundColor = ''; } } }, 200);
+        } else {
+            x.lap.style.transform = ''; x.ov.style.backgroundColor = '';
+            setTimeout(() => x.lap.classList.remove('sf-lap-vissza'), 240);
+        }
+    };
+    document.addEventListener('touchend', vege); document.addEventListener('touchcancel', vege);
+})();
+
+// ===== Csúsztatós sorműveletek (telefon): a sort balra húzva gombok jelennek meg =====
+// Feladatok: Kész / Törlés; 10 perces és 2 órás füzet: Hívás / Törlés. Félúton túl húzva nyitva marad, máshova koppintva bezárul.
+(function(){
+    const W = 76;
+    const ugyfelTorol = i => { const r = registry[i]; if(!r) return;
+        if(!confirm(`Biztosan törlöd${r.name ? ' „' + r.name + '”' : ' ezt a sort'}? Ez nem vonható vissza.`)) return;
+        if(r.id && typeof window.sfDeleteClient === 'function') window.sfDeleteClient(r.id);
+        registry.splice(i, 1); regExpandedIdx = null; ketorasExpandedIdx = null; store.save('sf_registry', registry);
+        renderRegistry(); if(typeof renderKetorasList === 'function') renderKetorasList(); refreshMoneyCareer(); };
+    const ugyfelGombok = i => { const r = registry[i] || {}, tel = String(r.phone || '').replace(/[^\d+]/g, '');
+        return [...(tel ? [{ t: 'Hívás', c: '#16a34a', fn: () => { location.href = 'tel:' + tel; } }] : []), { t: 'Törlés', c: '#e11d48', fn: () => ugyfelTorol(i) }]; };
+    const TIPUS = [
+        { sel: '#page-feladatok .fd-row[data-fdrow]', gombok: row => { const id = row.dataset.fdrow, m = window.sfFdMuvelet; if(!m) return [];
+            return [{ t: m.kesz_e(id) ? 'Vissza' : 'Kész', c: '#16a34a', fn: () => m.kesz(id) }, { t: 'Törlés', c: '#e11d48', fn: () => m.torol(id) }]; } },
+        { sel: '#regViews .rc[data-open]:not(.open)', gombok: row => ugyfelGombok(+row.dataset.open) },
+        { sel: '#ketorasViews .rc[data-ketopen]:not(.open)', gombok: row => ugyfelGombok(+row.dataset.ketopen) },
+    ];
+    let h = null, nyitott = null;
+    const allit = (row, dx, anim) => {
+        row.classList.toggle('sf-cs-huz', !anim);
+        row.style.setProperty('--sx', dx + 'px');
+        const a = row.querySelector(':scope > .sf-cs-akt'); if(a) a.style.width = Math.max(0, -dx) + 'px';
+    };
+    const zar = row => { if(!row) return; allit(row, 0, true); if(nyitott === row) nyitott = null;
+        setTimeout(() => { if(row !== nyitott && !(h && h.row === row)){ row.querySelector(':scope > .sf-cs-akt')?.remove(); row.classList.remove('sf-cs-sor', 'sf-cs-huz'); row.style.removeProperty('--sx'); } }, 280); };
+    document.addEventListener('touchstart', e => {
+        h = null; if(e.touches.length !== 1 || !matchMedia('(max-width:760px)').matches) return;
+        if(e.target.closest('.sf-cs-akt')) return;
+        if(nyitott && !nyitott.contains(e.target)) zar(nyitott);
+        if(e.target.closest('input, select, textarea')) return;
+        for(const t of TIPUS){ const row = e.target.closest(t.sel); if(row){ h = { row, t, x0: e.touches[0].clientX, y0: e.touches[0].clientY, alap: row === nyitott ? -W * (row._sfDb || 0) : 0, dx: 0, aktiv: false }; return; } }
+    }, { passive: true });
+    document.addEventListener('touchmove', e => {
+        if(!h) return;
+        const dx = e.touches[0].clientX - h.x0, dy = e.touches[0].clientY - h.y0;
+        if(!h.aktiv){
+            if(Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+            if(Math.abs(dy) > Math.abs(dx) || (dx > 0 && !h.alap)){ h = null; return; }
+            const row = h.row;
+            if(!row.querySelector(':scope > .sf-cs-akt')){
+                const g = h.t.gombok(row); if(!g.length){ h = null; return; }
+                row._sfDb = g.length; row._sfGomb = g;
+                const a = document.createElement('div'); a.className = 'sf-cs-akt';
+                a.innerHTML = g.map((x, k) => `<button type="button" data-sfcs="${k}" style="background:${x.c}">${esc(x.t)}</button>`).join('');
+                row.appendChild(a); row.classList.add('sf-cs-sor');
+            }
+            h.aktiv = true;
+        }
+        e.preventDefault();
+        const max = W * h.row._sfDb; let x = h.alap + dx;
+        if(x < -max) x = -max - (-max - x) * .25; if(x > 0) x = 0;
+        h.dx = x; allit(h.row, x, false);
+    }, { passive: false });
+    const vege = () => {
+        if(!h) return; const x = h; h = null; if(!x.aktiv) return;
+        const max = W * x.row._sfDb;
+        if(x.dx < -max / 2){ allit(x.row, -max, true); nyitott = x.row; } else zar(x.row);
+        // a húzás végén ne nyíljon meg a sor (a böngésző kattintásnak venné)
+        const elnyel = ev => { ev.stopPropagation(); ev.preventDefault(); };
+        x.row.addEventListener('click', elnyel, { capture: true, once: true }); setTimeout(() => x.row.removeEventListener('click', elnyel, { capture: true }), 350);
+    };
+    document.addEventListener('touchend', vege); document.addEventListener('touchcancel', vege);
+    document.addEventListener('click', e => {
+        const b = e.target.closest('.sf-cs-akt [data-sfcs]');
+        if(b){ e.stopPropagation(); e.preventDefault(); const row = b.closest('.sf-cs-sor'), g = row && row._sfGomb && row._sfGomb[+b.dataset.sfcs]; nyitott = null; zar(row); if(g) setTimeout(g.fn, 120); return; }
+        if(nyitott && !nyitott.contains(e.target)) zar(nyitott);
+    }, true);
+})();
+
+// ===== Beragadt görgetés-zár elleni védelem =====
+// A teljes képernyős nézetek (elemzőfüzet, ajánláskérő, prezentáció) és a mobil menü
+// lezárják az oldal görgetését. Ha valamelyik úgy tűnik el, hogy a zár rajta marad,
+// telefonon egyik oldal sem görgethető – ezért a zárat mindig a ténylegesen nyitott
+// elemekhez igazítjuk (elem eltűnésekor, lapváltáskor és az appba visszatérve).
+(function(){
+    const igazit = () => {
+        const b = document.body; if(!b) return;
+        const ef = !!document.querySelector('body > .ef, body > .ak');
+        if(b.classList.contains('ef-nyitva') !== ef) b.classList.toggle('ef-nyitva', ef);
+        const pz = !!document.querySelector('body > .pzi-vetito');
+        if(b.classList.contains('pzi-vetit') !== pz) b.classList.toggle('pzi-vetit', pz);
+        const sb = document.getElementById('sidebar');
+        if(b.style.overflow === 'hidden' && !(sb && sb.classList.contains('open'))) b.style.overflow = '';
+        if(b.classList.contains('sf-mob-oldal') && !document.querySelector('#page-home:not([hidden])')) b.classList.remove('sf-mob-oldal');
+    };
+    new MutationObserver(igazit).observe(document.body, { childList: true });
+    document.addEventListener('click', e => { if(e.target.closest('.nav a[data-page]')) setTimeout(igazit, 0); });
+    document.addEventListener('visibilitychange', () => { if(!document.hidden) igazit(); });
+    window.sfGorgetesIgazit = igazit;
+})();
+
+// ===== BAL OLDALI MENÜ ÖSSZECSUKÁSA (csak ikonok) =====
+(function(){
+    const sb = document.getElementById('sidebar');
+    const btn = document.getElementById('sidebarCollapseBtn');
+    if(!sb || !btn) return;
+    if(store.load('sf_sidebar_collapsed', false)) sb.classList.add('collapsed');
+    btn.addEventListener('click', () => {
+        const collapsed = sb.classList.toggle('collapsed');
+        store.save('sf_sidebar_collapsed', collapsed);
+    });
+})();
