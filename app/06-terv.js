@@ -486,7 +486,7 @@ function haviHoVan(d){
 // Történelmi teljesítményképlet: az előző (legfeljebb 12) hónap tényleges
 // számainak átlaga, csak azokból a hónapokból, ahol van rögzített érték.
 let haviTortMetr = 6;
-// Alakulás · utolsó 12 hónap – a Tudásbázis és Control → Control fülön (a mostani hónapig)
+// Alakulás · utolsó 12 hónap – a Beállítások → Statisztika → Control fülön (a mostani hónapig)
 function haviAlakHtml(anc){
     const y = anc.getFullYear(), m = anc.getMonth();
     const nev = i => HAVI_METRICS[i] === 'Egység' ? 'ES' : HAVI_METRICS[i];

@@ -71,17 +71,28 @@ function ttTabla(l, cs){
                 return `<td><button type="button" class="tt-cella ${van ? '' : 'ures'}" style="${van ? `background:${ttSzin(+v)}` : ''}" data-ttcella="${esc(p.id)}|${id}">${van ? Math.round(v * 100) + '%' : '–'}</button></td>`; }).join('')}
             <td class="tt-ossz ${k ? 'kesz' : ''}">${Math.round(a * 100)}%${k ? ' ✓' : ''}</td></tr>`; }).join('')}</tbody></table></div>`;
 }
-let ttFo = store.load('sf_tt_fo', 'tudas');   // 'tudas' | 'control' | 'bed' | 'elemzes'
-const ttFoValto = () => `<div class="tt-fo" role="tablist"><button type="button" role="tab" data-ttfo="tudas" class="${ttFo === 'tudas' ? 'on' : ''}" aria-selected="${ttFo === 'tudas'}">Tudásbázis</button><button type="button" role="tab" data-ttfo="control" class="${ttFo === 'control' ? 'on' : ''}" aria-selected="${ttFo === 'control'}">Control</button><button type="button" role="tab" data-ttfo="bed" class="${ttFo === 'bed' ? 'on' : ''}" aria-selected="${ttFo === 'bed'}">Bedolgozás</button><button type="button" role="tab" data-ttfo="elemzes" class="${ttFo === 'elemzes' ? 'on' : ''}" aria-selected="${ttFo === 'elemzes'}">Elemzések</button></div>`;
+// A Tudásbázis oldal a tudásról szól (ki hol tart): Tudásbázis + Bedolgozás. A statisztika (Control, Elemzések)
+// a Beállítások → Statisztika pontban van, a vezetőknek és a fejlesztőnek.
+let ttFo = store.load('sf_tt_fo', 'tudas'); if(ttFo !== 'bed') ttFo = 'tudas';   // 'tudas' | 'bed'
+const ttFoValto = () => `<div class="tt-fo" role="tablist">${[['tudas', 'Tudásbázis'], ['bed', 'Bedolgozás']].map(([k, n]) => `<button type="button" role="tab" data-ttfo="${k}" class="${ttFo === k ? 'on' : ''}" aria-selected="${ttFo === k}">${n}</button>`).join('')}</div>`;
+// Beállítások → Statisztika: Control | Elemzések
+let statFul = store.load('sf_stat_ful', 'control'); if(statFul !== 'elemzes') statFul = 'control';
+let statHost = null;
+const statValto = () => `<div class="tt-fo" role="tablist">${[['control', 'Control'], ['elemzes', 'Elemzések']].map(([k, n]) => `<button type="button" role="tab" data-statful="${k}" class="${statFul === k ? 'on' : ''}" aria-selected="${statFul === k}">${n}</button>`).join('')}</div>`;
+window.sfStatRajz = host => { statHost = host; host.classList.add('stat-gyoker'); host.dataset.stat = statFul; return statFul === 'elemzes' ? renderElemzesek(host) : renderControl(host); };
+const statUjra = () => { if(statHost && statHost.isConnected) window.sfStatRajz(statHost); };
+document.addEventListener('click', e => {
+    if(!e.target.closest || !e.target.closest('.stat-gyoker')) return;
+    const f = e.target.closest('[data-statful]'); if(f){ statFul = f.dataset.statful; store.save('sf_stat_ful', statFul); statUjra(); return; }
+    const ch = e.target.closest('[data-ctrlhet]'); if(ch){ ctrlHet = Math.min(0, ctrlHet + +ch.dataset.ctrlhet); statUjra(); return; }
+});
 async function renderTudastar(){
     const host = document.getElementById('tudastarBody'); if(!host) return;
-    if(ttFo === 'control') return renderControl(host);
     if(ttFo === 'bed'){
         const fej = ttFoValto() + '<div class="tt-fej"><div><h2>Bedolgozás</h2><p>Az új munkatársak útja: Starter PG → PG 1–4 → Lezárás – ki hol tart, és kinél nyitott a házi feladat</p></div></div>';
         if(typeof window.sfBedAttekintes !== 'function'){ host.innerHTML = fej + sfVaz(); return; }
         return window.sfBedAttekintes(host, fej);
     }
-    if(ttFo === 'elemzes') return renderElemzesek(host);
     if(!PRV.tudastar) host.innerHTML = sfVaz();
     const d = await prvBetolt('tudastar');
     if(!prvLap('tudastar')) return;
@@ -182,7 +193,7 @@ function ctrlLapHtml(emb, la){
 async function renderControl(host){
     const napok = ctrlNapok(), ma = ctrlNapK(new Date());
     const cim = `${napok[0].getFullYear()}. ${napok[0].toLocaleDateString('hu-HU', { month: 'short', day: 'numeric' })} – ${napok[6].toLocaleDateString('hu-HU', { month: 'short', day: 'numeric' })}`;
-    const fej = ttFoValto() + `<div class="tt-fej"><div><h2>Control</h2><p>Ki melyik nap hány percet foglalkozott a 10 perces és a 2 órás füzettel, és mennyit volt az oldalon</p></div>
+    const fej = statValto() + `<div class="tt-fej"><div><h2>Control</h2><p>Ki melyik nap hány percet foglalkozott a 10 perces és a 2 órás füzettel, és mennyit volt az oldalon</p></div>
         <div class="ctrl-het"><button type="button" class="tt-gomb" data-ctrlhet="-1" aria-label="Előző hét">‹</button><span>${ctrlHet === 0 ? 'Ez a hét' : ctrlHet === -1 ? 'Előző hét' : esc(cim)}</span><button type="button" class="tt-gomb" data-ctrlhet="1" aria-label="Következő hét"${ctrlHet >= 0 ? ' disabled' : ''}>›</button></div></div>`;
     if(typeof window.sfAktivitasOlvas !== 'function'){ host.innerHTML = fej + sfVaz(); return; }
     const emb = ctrlEmberek(true);
@@ -190,7 +201,7 @@ async function renderControl(host){
     haviAlakBetolt();
     const [adat, pz, la] = await Promise.all([Promise.all(emb.map(e => ctrlAdat(e.uid, napok).catch(() => null))),
         Promise.all(emb.map(e => ctrlPreziAdat(e.uid, napok).catch(() => null))), Promise.all(emb.map(e => ctrlLapAdat(e.uid, napok).catch(() => ({}))))]);
-    if(ttFo !== 'control' || !host.isConnected) return;
+    if(!host.isConnected || host.dataset.stat !== 'control') return;
     const sor = (nev, k, l, cel) => `<tr><th>${nev}</th>${l.map((x, i) => { const p = ctrlPerc(x[k]), nk = ctrlNapK(napok[i]);
         return `<td class="${nk === ma ? 'ma' : ''}${cel && p >= cel ? ' ok' : ''}${p ? '' : ' nulla'}">${p ? p + '′' : '–'}</td>`; }).join('')}<td class="ossz">${ctrlPerc(l.reduce((a, x) => a + x[k], 0)) || '–'}${l.some(x => x[k] >= 30) ? '′' : ''}</td></tr>`;
     host.innerHTML = fej + ctrlAlakKartya() + ctrlLapHtml(emb, la) + ctrlPreziOsszesito(emb, pz) + `<p class="ctrl-megj">Percben. Csak a Sikerfüzetben aktívan töltött idő számít (látható fül, az elmúlt 5 percben volt mozgás); a privát rész nem. A 10 perces füzetnél zöld, ha megvan a napi 10 perc.</p>
@@ -292,7 +303,6 @@ document.addEventListener('change', e => {
 document.addEventListener('click', e => {
     if(!e.target.closest || !e.target.closest('#page-tudastar')) return;
     const fo = e.target.closest('[data-ttfo]'); if(fo){ ttFo = fo.dataset.ttfo; store.save('sf_tt_fo', ttFo); renderTudastar(); return; }
-    const ch = e.target.closest('[data-ctrlhet]'); if(ch){ ctrlHet = Math.min(0, ctrlHet + +ch.dataset.ctrlhet); renderTudastar(); return; }
     const nz = e.target.closest('[data-ttnezet]'); if(nz){ ttNezet = nz.dataset.ttnezet; store.save('sf_tt_nezet', ttNezet); renderTudastar(); return; }
     const kr = e.target.closest('[data-ttkarrier]'); if(kr){ ttKarrier = kr.dataset.ttkarrier; renderTudastar(); return; }
     // a tudástár közös: szerkeszteni csak az admin tud, a többiek ugyanazt látják

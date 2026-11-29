@@ -218,7 +218,7 @@ function fmtHourMin(totalSec){
     const h = Math.floor(totalMin/60), m = totalMin%60;
     return `${h}:${String(m).padStart(2,'0')}`;
 }
-// ===== Napi aktivitás-mérés (Tudásbázis és Control → Control) =====
+// ===== Napi aktivitás-mérés (Beállítások → Statisztika → Control) =====
 // Másodpercenként számol, ha a fül látható, a Sikerfüzet (OVB) oldal van elöl – a privát SZEM
 // rész nem számít bele –, és az elmúlt 5 percben volt koppintás / gépelés / görgetés.
 // p10 = a 10 perces füzeten, p2 = a 2 órás füzeten, ossz = az oldalon összesen. Percenként

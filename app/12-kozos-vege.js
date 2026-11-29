@@ -77,7 +77,7 @@ function renderElemzesek(host){
     const nev = uid => { const e = emb.find(x => x.uid === uid); return e ? e.name.replace(/ \(te\)$/, '') : ''; };
     const tobb = emb.length > 1;
     const ossz = k => ember.reduce((a, x) => a + x[k], 0);
-    host.innerHTML = ttFoValto() + `<div class="tt-fej"><div><h2>Elemzések</h2><p>Ki hány elemzést kezdett és fejezett be, és hol tudunk még segíteni az ügyfeleknek (a vagyoni piramis alapján)</p></div>
+    host.innerHTML = statValto() + `<div class="tt-fej"><div><h2>Elemzések</h2><p>Ki hány elemzést kezdett és fejezett be, és hol tudunk még segíteni az ügyfeleknek (a vagyoni piramis alapján)</p></div>
         <div class="ctrl-het"><button type="button" class="tt-gomb" data-elho="-1" aria-label="Előző hónap">‹</button><span>${ho.getFullYear()}. ${ho.toLocaleDateString('hu-HU', { month: 'long' })}</span><button type="button" class="tt-gomb" data-elho="1" aria-label="Következő hónap"${elHo >= 0 ? ' disabled' : ''}>›</button></div></div>
         <div class="el-kpi">
             <div class="card"><b>${ossz('indult')}</b><span>elkezdett elemzés</span></div>
@@ -103,11 +103,11 @@ function renderElemzesek(host){
         ${nemFelmert ? `<p class="ctrl-megj">${nemFelmert} folyamatban lévő elemzésnél még nincs kitöltve a „Banki, biztosítói kapcsolatok” rész – ezek a felmérés után kerülnek a listára.</p>` : ''}`;
 }
 document.addEventListener('click', e => {
-    if(!e.target.closest('#page-tudastar')) return;
-    const h = e.target.closest('[data-elho]'); if(h){ elHo = Math.min(0, elHo + +h.dataset.elho); renderTudastar(); return; }
-    const t = e.target.closest('[data-eltema]'); if(t){ elTema = elTema === t.dataset.eltema ? '' : t.dataset.eltema; renderTudastar(); return; }
-    const c = e.target.closest('[data-elcsak]'); if(c){ elCsak = c.dataset.elcsak; renderTudastar(); return; }
-    const m = e.target.closest('[data-elember]'); if(m){ const u = m.dataset.elember; elEmber = elEmber === u ? '' : u; renderTudastar(); return; }
+    if(!e.target.closest('.stat-gyoker')) return;
+    const h = e.target.closest('[data-elho]'); if(h){ elHo = Math.min(0, elHo + +h.dataset.elho); statUjra(); return; }
+    const t = e.target.closest('[data-eltema]'); if(t){ elTema = elTema === t.dataset.eltema ? '' : t.dataset.eltema; statUjra(); return; }
+    const c = e.target.closest('[data-elcsak]'); if(c){ elCsak = c.dataset.elcsak; statUjra(); return; }
+    const m = e.target.closest('[data-elember]'); if(m){ const u = m.dataset.elember; elEmber = elEmber === u ? '' : u; statUjra(); return; }
     const n = e.target.closest('[data-elnyit]'); if(n){ e.preventDefault(); regSorNyit(+n.dataset.elnyit); }
 });
 
