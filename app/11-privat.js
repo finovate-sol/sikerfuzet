@@ -2070,7 +2070,8 @@ const GDR_TIP = {
 const GDR_ALK = ['Hétköznapi', 'Munka', 'Elegáns', 'Sport', 'Otthon'];
 const GDR_ALL = [['uj', 'Új', '#16a34a'], ['jo', 'Jó', '#2563eb'], ['kopott', 'Kopott', '#a16207'], ['javit', 'Javításra vár', '#c2410c'], ['selejt', 'Kiselejtezendő', '#be123c']];
 const GDR_REG_NAP = 180;   // ennyi nap után számít „rég nem hordott”-nak
-let gdrKat = 'cipo', gdrEvsz = 'mind', gdrHely = '', gdrTip = '', gdrKeres = '', gdrRegi = false, gdrKitolt = false, gdrFel = null;   // gdrFel: { kesz, ossz, hiba }
+let gdrKat = 'cipo', gdrEvsz = 'mind', gdrHely = '', gdrTip = '', gdrKeres = '', gdrRegi = false, gdrKitolt = false, gdrFel = null, gdrJelol = false;
+const gdrJel = new Set();   // tömeges szerkesztéshez kijelölt darabok   // gdrFel: { kesz, ossz, hiba }
 const gdrMostEvsz = () => { const h = new Date().getMonth(); return h >= 2 && h <= 4 ? 'tavasz' : h >= 5 && h <= 7 ? 'nyar' : h >= 8 && h <= 10 ? 'osz' : 'tel'; };
 const gdrNapja = d => d ? Math.floor((Date.now() - new Date(d + 'T12:00:00').getTime()) / 86400000) : null;
 const gdrHordvaSzo = d => { const n = gdrNapja(d); if(n == null) return ''; return n <= 0 ? 'ma hordtad' : n === 1 ? 'tegnap hordtad' : n < 30 ? `${n} napja hordtad` : n < 365 ? `${Math.round(n / 30)} hónapja hordtad` : 'több mint egy éve hordtad'; };
@@ -2154,7 +2155,7 @@ async function renderGardrob(){
     const ujDb = sajat.filter(x => x.uj).length; if(!ujDb) gdrKitolt = false;
     const chip = (attr, k, n, on, c) => `<button type="button" class="${on ? 'on' : ''}" ${attr}="${esc(k)}"${c ? ` style="--c:${c}"` : ''}>${n}</button>`;
     const kartya = x => { const all = GDR_ALL.find(a => a[0] === x.all);
-        return `<button type="button" class="gdr-k" data-gdrszerk="${esc(x.id)}">
+        return `<button type="button" class="gdr-k${gdrJelol ? ' jelol' : ''}${gdrJel.has(x.id) ? ' jel' : ''}" ${gdrJelol ? 'data-gdrjel' : 'data-gdrszerk'}="${esc(x.id)}">${gdrJelol ? '<i class="gdr-pipa" aria-hidden="true">✓</i>' : ''}
             <span class="gdr-foto">${x.kep ? `<img data-gdrkep="${esc(x.kep)}" alt="">` : ''}<i>${GDR_IKON}</i>
                 ${x.uj ? '<em class="gdr-all" style="--c:#7c3aed">Kitöltendő</em>' : all && ['javit', 'selejt'].includes(all[0]) ? `<em class="gdr-all" style="--c:${all[2]}">${esc(all[1])}</em>` : ''}</span>
             <span class="gdr-t"><b>${esc(x.n || 'Névtelen')}</b>
@@ -2165,6 +2166,7 @@ async function renderGardrob(){
         <div class="sf-hos"><span class="c">Gardrób</span><b>${sajat.length}</b><span class="s">${sajat.length ? `${kat[2]}${helyek.length ? ` · ${helyek.length} helyen` : ''}${szezonDb ? ` · ${szezonDb} most szezonális` : ''}` : (kat[0] === 'cipo' ? 'a cipőid fotóval, hogy mindig tudd, mi hol van' : 'a ruháid fotóval, hogy mindig tudd, mi hol van')}</span></div>
         <div class="gdr-fej">
             <div class="pv-chipek gdr-ful">${GDR_KAT.map(([k, n]) => chip('data-gdrkat', k, `${n} <span>${d.lista.filter(x => (x.kat || 'cipo') === k).length}</span>`, k === kat[0])).join('')}</div>
+            ${sajat.length > 1 ? `<button type="button" class="gdr-tomeg gdr-jelgomb${gdrJelol ? ' on' : ''}" data-gdrjelol>${gdrJelol ? 'Kijelölés vége' : '☑ Tömeges szerkesztés'}</button>` : ''}
             <label class="gdr-tomeg${gdrFel ? ' fut' : ''}" title="Több fotó kiválasztása egyszerre – az adatokat utána egyenként töltheted ki">📷 Több fotó egyszerre<input type="file" accept="image/*" multiple data-gdrtomeg hidden${gdrFel ? ' disabled' : ''}></label>
             <button type="button" class="pv-kapsz gdr-uj" data-gdruj>＋ ${kat[3]}</button>
         </div>
@@ -2178,6 +2180,8 @@ async function renderGardrob(){
             ${tipusok.length > 1 ? `<div class="pv-chipek gdr-helyek"><span class="gdr-c">Típus</span>${chip('data-gdrtip', '', 'Mind', !gdrTip)}${tipusok.map(t => chip('data-gdrtip', t, `${esc(t)} <span>${sajat.filter(x => x.tip === t).length}</span>`, gdrTip === t)).join('')}</div>` : ''}
             ${helyek.length > 1 ? `<div class="pv-chipek gdr-helyek"><span class="gdr-c">Hely</span>${chip('data-gdrhely', '', 'Mind', !gdrHely)}${helyek.map(h => chip('data-gdrhely', h, '📍 ' + esc(h), gdrHely === h)).join('')}</div>` : ''}
         </section>` : ''}
+        ${gdrJelol ? `<div class="gdr-jelsav"><b>${gdrJel.size} kijelölve</b><button type="button" class="gdr-kepki" data-gdrjelmind>${latszik.length && latszik.every(x => gdrJel.has(x.id)) ? 'Kijelölés törlése' : `Mind (${latszik.length})`}</button>
+            <span class="gdr-jelsav-g"><button type="button" class="gdr-kepki gdr-piros" data-gdrjeltorol${gdrJel.size ? '' : ' disabled'}>Törlés</button><button type="button" class="pv-kapsz" data-gdrjelszerk${gdrJel.size ? '' : ' disabled'}>Szerkesztés (${gdrJel.size})</button></span></div>` : ''}
         ${latszik.length ? `<div class="gdr-racs">${latszik.map(kartya).join('')}</div>`
             : sajat.length ? '<section class="card pv-kartya pv-ures-k"><p>Nincs a szűrésnek megfelelő darab.</p></section>'
             : `<section class="card pv-kartya pv-ures-k gdr-ures"><h4 class="pv-cim">${kat[0] === 'cipo' ? 'Fotózd le a cipőidet' : 'Fotózd le a ruháidat'}</h4>
@@ -2287,8 +2291,67 @@ document.addEventListener('click', e => {
     if(t('[data-gdrregi]')){ gdrRegi = !gdrRegi; renderGardrob(); return; }
     const tp = t('[data-gdrtip]'); if(tp){ gdrTip = tp.dataset.gdrtip; renderGardrob(); return; }
     if(t('[data-gdrkitolt]')){ gdrKitolt = !gdrKitolt; renderGardrob(); return; }
+    if(t('[data-gdrjelol]')){ gdrJelol = !gdrJelol; gdrJel.clear(); renderGardrob(); return; }
+    const jl = t('[data-gdrjel]'); if(jl){ const id = jl.dataset.gdrjel; gdrJel.has(id) ? gdrJel.delete(id) : gdrJel.add(id); renderGardrob(); return; }
+    if(t('[data-gdrjelmind]')){ const ids = [...document.querySelectorAll('#gdrBody [data-gdrjel]')].map(b => b.dataset.gdrjel);
+        if(ids.every(id => gdrJel.has(id))) ids.forEach(id => gdrJel.delete(id)); else ids.forEach(id => gdrJel.add(id)); renderGardrob(); return; }
+    if(t('[data-gdrjelszerk]') && gdrJel.size){ gdrTomegSzerk(); return; }
+    if(t('[data-gdrjeltorol]') && gdrJel.size){ prvBetolt('gardrob').then(d => { if(!confirm(`Törlöd a kijelölt ${gdrJel.size} darabot? Ez nem vonható vissza.`)) return;
+        d.lista.filter(x => gdrJel.has(x.id)).forEach(x => { if(x.kep) gdrKepTorol(x.kep); }); d.lista = d.lista.filter(x => !gdrJel.has(x.id));
+        gdrJel.clear(); gdrJelol = false; prvMent('gardrob'); renderGardrob(); }); return; }
     if(t('[data-gdrkovetkezo]')){ prvBetolt('gardrob').then(d => { const x = gdrElsoUj(d.lista || [], gdrKat); if(x) gdrSzerk(x.id); }); return; }
 });
+// Tömeges szerkesztés: csak amit itt megadsz, az változik a kijelölt darabokon – az üresen hagyott mezők érintetlenek
+async function gdrTomegSzerk(){
+    const d = await prvBetolt('gardrob'), l = (d.lista || []).filter(x => gdrJel.has(x.id)); if(!l.length) return;
+    const kat = l.every(x => (x.kat || 'cipo') === 'ruha') ? 'ruha' : 'cipo';
+    const v = { evsz: null, tip: '', alk: '', all: '', kesz: l.some(x => x.uj) };
+    const helyek = [...new Set(d.lista.map(y => (y.hely || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'hu'));
+    const ov = document.createElement('div'); ov.className = 'modal-overlay';
+    const rajz = () => {
+        const be = (attr, k, n, on, c) => `<button type="button" data-${attr}="${esc(k)}"${c ? ` style="--c:${c}"` : ''} class="${on ? 'on' : ''}">${n}</button>`;
+        ov.innerHTML = `<div class="modal pv-modal gdr-modal"><div class="modal-head"><h3>${l.length} darab szerkesztése</h3><button class="modal-x" data-tx aria-label="Bezárás">&times;</button></div>
+            <div class="modal-body">
+                <p class="gdr-tipp" style="margin:0 0 12px">Csak az változik, amit itt megadsz – az üresen hagyott mezők és a nem kiválasztott gombok a darabokon maradnak, ahogy vannak.</p>
+                <label class="pv-mezo"><span>Hol található?</span><input type="text" data-tf="hely" maxlength="80" list="gdrTHelyek" placeholder="nem változik"></label>
+                <datalist id="gdrTHelyek">${helyek.map(h => `<option value="${esc(h)}">`).join('')}</datalist>
+                ${helyek.length ? `<div class="pv-chipek gdr-m-helyek">${helyek.slice(0, 8).map(h => `<button type="button" data-thely="${esc(h)}">📍 ${esc(h)}</button>`).join('')}</div>` : ''}
+                <div class="pv-mezo"><span>Évszak ${v.evsz ? '<i>(ez lesz az új évszak-beállítás)</i>' : '<i>(nem változik)</i>'}</span><div class="pv-chipek">${GDR_EVSZ.map(([k, n, ik, c]) => be('tev', k, `${ik} ${n}`, v.evsz && v.evsz.includes(k), c)).join('')}${be('tev', 'egesz', 'Egész évben', v.evsz && v.evsz.length === 4)}${v.evsz ? be('tev', 'vissza', '↺ nem változik') : ''}</div></div>
+                <div class="pv-mezo"><span>Típus</span><div class="pv-chipek">${(GDR_TIP[kat] || []).map(t => be('ttip', t, esc(t), v.tip === t)).join('')}</div></div>
+                <div class="pv-mezo"><span>Alkalom</span><div class="pv-chipek">${GDR_ALK.map(t => be('talk', t, esc(t), v.alk === t)).join('')}</div></div>
+                <div class="gdr-m-sor"><label class="pv-mezo"><span>Szín</span><input type="text" data-tf="szin" maxlength="40" placeholder="nem változik"></label>
+                    <label class="pv-mezo"><span>Márka</span><input type="text" data-tf="marka" maxlength="40" placeholder="nem változik"></label>
+                    <label class="pv-mezo"><span>Méret</span><input type="text" data-tf="meret" maxlength="12" placeholder="—"></label></div>
+                <div class="pv-mezo"><span>Állapot</span><div class="pv-chipek">${GDR_ALL.map(([k, n, c]) => be('tall', k, esc(n), v.all === k, c)).join('')}</div></div>
+                ${l.some(x => x.uj) ? `<label class="sb-kapcs gdr-t-kesz"><input type="checkbox" data-tkesz${v.kesz ? ' checked' : ''}> Kitöltöttnek jelölöm (lekerül a „Kitöltendő” címke)</label>` : ''}
+            </div>
+            <div class="modal-foot"><button class="pv-ment" data-tment>Alkalmazás ${l.length} darabra</button></div></div>`;
+    };
+    const mezok = () => { const o = {}; ov.querySelectorAll('[data-tf]').forEach(i => { o[i.dataset.tf] = i.value.trim(); }); return o; };
+    let tart = {};
+    const ujra = () => { tart = Object.assign(tart, mezok()); rajz(); ov.querySelectorAll('[data-tf]').forEach(i => { i.value = tart[i.dataset.tf] || ''; }); };
+    rajz(); document.body.appendChild(ov);
+    ov.addEventListener('change', e => { if(e.target.matches('[data-tkesz]')) v.kesz = e.target.checked; });
+    ov.addEventListener('click', e => {
+        if(e.target === ov || e.target.closest('[data-tx]')) return ov.remove();
+        const t = s => e.target.closest(s);
+        const h = t('[data-thely]'); if(h){ ov.querySelector('[data-tf="hely"]').value = h.dataset.thely; return; }
+        const ev = t('[data-tev]'); if(ev){ const k = ev.dataset.tev;
+            if(k === 'vissza') v.evsz = null; else if(k === 'egesz') v.evsz = v.evsz && v.evsz.length === 4 ? [] : GDR_EVSZ.map(z => z[0]);
+            else { v.evsz = v.evsz || []; v.evsz = v.evsz.includes(k) ? v.evsz.filter(z => z !== k) : [...v.evsz, k]; }
+            ujra(); return; }
+        for(const [a, m] of [['ttip', 'tip'], ['talk', 'alk'], ['tall', 'all']]){ const b = t(`[data-${a}]`); if(b){ const val = b.dataset[a]; v[m] = v[m] === val ? '' : val; ujra(); return; } }
+        if(!t('[data-tment]')) return;
+        const m = mezok();
+        l.forEach(x => {
+            ['hely', 'szin', 'marka', 'meret'].forEach(k => { if(m[k]) x[k] = m[k]; });
+            ['tip', 'alk', 'all'].forEach(k => { if(v[k]) x[k] = v[k]; });
+            if(v.evsz){ const e2 = GDR_EVSZ.map(z => z[0]).filter(k => v.evsz.includes(k)); if(e2.length) x.evsz = e2; else delete x.evsz; }
+            if(v.kesz) delete x.uj;
+        });
+        prvMent('gardrob'); ov.remove(); gdrJel.clear(); gdrJelol = false; renderGardrob();
+    });
+}
 // a legrégebben feltöltött kitöltendő darab (feltöltési sorrendben: Cipő 1, 2, 3 …)
 const gdrElsoUj = (lista, kat, kiveve) => lista.filter(y => y.uj && y.id !== kiveve && (y.kat || 'cipo') === kat).sort((a, b) => String(a.d || '').localeCompare(String(b.d || '')))[0];
 // Tömeges feltöltés: minden kiválasztott fotóból egy „Kitöltendő” kártya (Cipő 1, Cipő 2 …); az adatokat utána egyenként
