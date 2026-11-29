@@ -6,9 +6,10 @@
 // E-mail és Telefon (saját, menthető sablonok {helyettesítő} mezőkkel). A Skool-mezők és a
 // kitöltött helyettesítők ebben a böngészőben maradnak (sf_sb_*); a mentett sablonok a
 // privat/{uid}_sablonok dokumentumban vannak, csak a gazdájuk látja.
-const SB_FO = [['skool', 'Skool', 'poszt és komment'], ['email', 'E-mail', 'mentett levelek'], ['telefon', 'Telefon', 'hívás-segédletek']];
+// sorrend: Telefon (alapértelmezett) → E-mail / Üzenet → Skool
+const SB_FO = [['telefon', 'Telefon', 'hívás-segédletek'], ['email', 'E-mail / Üzenet', 'mentett levelek'], ['skool', 'Skool', 'poszt és komment']];
 const SB_SKOOL = [['siker', 'Saját poszt', 'Siker 🏆'], ['komment', 'Komment', 'mások posztjára']];
-let sbFo = store.load('sf_sb_fo', 'skool'), sbSkool = store.load('sf_sb_skool', 'siker');
+let sbFo = store.load('sf_sb_fo2', 'telefon'), sbSkool = store.load('sf_sb_skool', 'siker');
 // [cím, mit ismerhetett meg az ügyfél (tárgyesetben, névelővel), zárómondat]
 const SB_TERMEK = [
     ['Nyugdíjbiztosítás', 'a nyugdíj célú megtakarítás lehetőségeit', ''],
@@ -261,7 +262,7 @@ async function renderSablonok(){
     if(sbKitolt['saját név'] == null && window.sfCurrentUser && window.sfCurrentUser.displayName) sbKitolt['saját név'] = window.sfCurrentUser.displayName;
     const ae = document.activeElement, fokusz = ae && ae.dataset ? (ae.dataset.sbmezo ? ['sbmezo', ae.dataset.sbmezo] : ae.dataset.sbkom ? ['sbkom', ae.dataset.sbkom] : null) : null;
     const poz = fokusz ? ae.selectionStart : 0;
-    if(!SB_FO.some(x => x[0] === sbFo)) sbFo = 'skool';
+    if(!SB_FO.some(x => x[0] === sbFo)) sbFo = 'telefon';
     let tartalom;
     if(sbFo === 'skool'){
         tartalom = `<div class="sb-alful" role="tablist">${SB_SKOOL.map(([k, n, al]) => `<button type="button" role="tab" class="${sbSkool === k ? 'on' : ''}" data-sbskool="${k}" aria-selected="${sbSkool === k}">${esc(n)}<em>${esc(al)}</em></button>`).join('')}</div>
@@ -272,7 +273,7 @@ async function renderSablonok(){
         if(!prvLap('sablonok')) return;
         tartalom = `<div data-sbmentett>${sbMentettHtml(d, sbFo)}</div>`;
     }
-    host.innerHTML = `<div class="sb-fej"><div><h2>Sablonok</h2><p>Kimásolható szövegek – Skool-posztok, e-mailek, hívás-segédletek.</p></div>
+    host.innerHTML = `<div class="sb-fej"><div><h2>Sablonok</h2><p>Kimásolható szövegek – hívás-segédletek, e-mailek és üzenetek, Skool-posztok.</p></div>
         <div class="sb-ful" role="tablist">${SB_FO.map(([k, n, al]) => `<button type="button" role="tab" class="${sbFo === k ? 'on' : ''}" data-sbfo="${k}" aria-selected="${sbFo === k}">${esc(n)}<em>${esc(al)}</em></button>`).join('')}</div></div>
         ${tartalom}`;
     if(fokusz){ const el = host.querySelector(`[data-${fokusz[0]}="${fokusz[1]}"]`); if(el){ el.focus(); try { el.setSelectionRange(poz, poz); } catch(e){} } }
@@ -1760,7 +1761,7 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('click', async e => {
     if(!e.target.closest('#page-sablonok')) return;
-    const fo = e.target.closest('[data-sbfo]'); if(fo){ sbFo = fo.dataset.sbfo; store.save('sf_sb_fo', sbFo); renderSablonok(); return; }
+    const fo = e.target.closest('[data-sbfo]'); if(fo){ sbFo = fo.dataset.sbfo; store.save('sf_sb_fo2', sbFo); renderSablonok(); return; }
     const sk = e.target.closest('[data-sbskool]'); if(sk){ sbSkool = sk.dataset.sbskool; store.save('sf_sb_skool', sbSkool); renderSablonok(); return; }
     const t = e.target.closest('[data-sbtermek]');
     if(t){ sbAdat.termek = t.dataset.sbtermek; sbAdat.leiras = null; sbAdat.zaro = null; sbMent(); renderSablonok(); return; }
