@@ -2611,7 +2611,7 @@ const prvHiba = new Set();
 let prvUid = null;
 const prvKulcs = k => `sf_priv_${ezUid()}_${k}`;
 function prvCache(){ if(prvUid !== ezUid()){ for(const k in PRV) delete PRV[k]; prvHiba.clear(); prvKesik.clear(); prvToltes = {}; prvUid = ezUid(); } }
-const PRV_ALAP = { beall: () => ({}), sablonok: () => ({ lista: [] }), prezik: () => ({ lista: [] }), idd: () => ({ tud: {} }), gst: () => ({ kesz: {} }), tudastar: () => ({ sz: [] }), csapatterv: () => ({ honapok: {}, tagok: [], rejtett: [], rekordok: [] }), onismeret: () => ({ kerek: [], hawk: [] }), mentesek: () => ({ lista: [] }), szabalyok: () => ({ temak: [], lista: [] }), kiszemelt: () => ({ lista: [] }), teendok: () => ({ lista: [] }), szokasok: () => ({ lista: [], napok: {} }), emberek: () => ({ lista: [] }), konyvek: () => ({ lista: [], cel: {} }), naplo: () => ({ napok: {} }) };
+const PRV_ALAP = { beall: () => ({}), gardrob: () => ({ lista: [] }), sablonok: () => ({ lista: [] }), prezik: () => ({ lista: [] }), idd: () => ({ tud: {} }), gst: () => ({ kesz: {} }), tudastar: () => ({ sz: [] }), csapatterv: () => ({ honapok: {}, tagok: [], rejtett: [], rekordok: [] }), onismeret: () => ({ kerek: [], hawk: [] }), mentesek: () => ({ lista: [] }), szabalyok: () => ({ temak: [], lista: [] }), kiszemelt: () => ({ lista: [] }), teendok: () => ({ lista: [] }), szokasok: () => ({ lista: [], napok: {} }), emberek: () => ({ lista: [] }), konyvek: () => ({ lista: [], cel: {} }), naplo: () => ({ napok: {} }) };
 const prvUj = (k, adat) => Object.assign((PRV_ALAP[k] || (/^nl\d{4}$/.test(k) ? () => ({ bej: [] }) : () => ({})))(), adat && typeof adat === 'object' ? adat : {});
 // Lassú szervernél a helyi másolattal dolgozunk (lásd SF_VAR_MS); ezek a kulcsok addig csak
 // helyben mentődnek. Ugyanazt a kulcsot egyszerre csak egyszer kérjük le.
@@ -2746,6 +2746,7 @@ document.addEventListener('visibilitychange', () => {
     if(prvLap('egeszseg')) renderEgeszseg();
     if(prvLap('mentesek')) renderMentesek();
     if(prvLap('kiszemelt')) renderKiszemelt();
+    if(prvLap('gardrob')) renderGardrob();
     if(prvLap('emberek')) renderEmberek();
     if(prvLap('konyvek')) renderKonyvek();
     if(szLap()) renderSzabalyok();

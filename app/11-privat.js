@@ -2056,6 +2056,206 @@ document.addEventListener('click', async e => {
     }
 });
 
+// ===================== GARDRÓB (Stoa) =====================
+// Cipők (és később ruhák) rendszerezése: fotó, hol található, évszak, típus, alkalom, állapot, utoljára hordva.
+// privat/{uid}_gardrob: { lista: [{ id, kat ('cipo'|'ruha'), n, kep (kép-azonosító), hely, evsz: ['tavasz','nyar','osz','tel'],
+//   tip, alk, szin, marka, meret, all, megj, hordva ('YYYY-MM-DD'), d (felvéve, ISO) }] }
+// A képek külön privát dokumentumban: privat/{uid}_gk_{képazonosító} = { mime, data (base64), created } – csak a gazdájuk olvashatja.
+const GDR_KAT = [['cipo', 'Cipők', 'pár cipő', 'Új cipő'], ['ruha', 'Ruhák', 'ruhadarab', 'Új ruha']];
+const GDR_EVSZ = [['tavasz', 'Tavasz', '🌸', '#16a34a'], ['nyar', 'Nyár', '☀️', '#ea9a0c'], ['osz', 'Ősz', '🍂', '#c2410c'], ['tel', 'Tél', '❄️', '#2563eb']];
+const GDR_TIP = {
+    cipo: ['Sportcipő', 'Utcai cipő', 'Alkalmi cipő', 'Bakancs', 'Csizma', 'Szandál', 'Papucs', 'Túracipő', 'Otthoni', 'Egyéb'],
+    ruha: ['Póló / felső', 'Ing / blúz', 'Pulóver', 'Nadrág', 'Szoknya / ruha', 'Kabát / dzseki', 'Öltöny / zakó', 'Sportruha', 'Egyéb'],
+};
+const GDR_ALK = ['Hétköznapi', 'Munka', 'Elegáns', 'Sport', 'Otthon'];
+const GDR_ALL = [['uj', 'Új', '#16a34a'], ['jo', 'Jó', '#2563eb'], ['kopott', 'Kopott', '#a16207'], ['javit', 'Javításra vár', '#c2410c'], ['selejt', 'Kiselejtezendő', '#be123c']];
+const GDR_REG_NAP = 180;   // ennyi nap után számít „rég nem hordott”-nak
+let gdrKat = 'cipo', gdrEvsz = 'mind', gdrHely = '', gdrKeres = '', gdrRegi = false;
+const gdrMostEvsz = () => { const h = new Date().getMonth(); return h >= 2 && h <= 4 ? 'tavasz' : h >= 5 && h <= 7 ? 'nyar' : h >= 8 && h <= 10 ? 'osz' : 'tel'; };
+const gdrNapja = d => d ? Math.floor((Date.now() - new Date(d + 'T12:00:00').getTime()) / 86400000) : null;
+const gdrHordvaSzo = d => { const n = gdrNapja(d); if(n == null) return ''; return n <= 0 ? 'ma hordtad' : n === 1 ? 'tegnap hordtad' : n < 30 ? `${n} napja hordtad` : n < 365 ? `${Math.round(n / 30)} hónapja hordtad` : 'több mint egy éve hordtad'; };
+// ---- képek: tömörítés (max 1000 px, JPEG) és betöltés gyorsítótárral
+function gdrKepTomorit(file){
+    return new Promise((ok, hiba) => {
+        const url = URL.createObjectURL(file), img = new Image();
+        img.onload = () => {
+            URL.revokeObjectURL(url);
+            for(const [px, q] of [[1000, .82], [800, .76], [600, .7]]){
+                const ar = Math.min(1, px / Math.max(img.naturalWidth, img.naturalHeight));
+                const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * ar); c.height = Math.round(img.naturalHeight * ar);
+                const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+                const d = c.toDataURL('image/jpeg', q);
+                if(d.length < 700000 || px === 600) return ok({ mime: 'image/jpeg', data: d.split(',')[1], url: d });
+            }
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); hiba(new Error('Ezt a képet nem sikerült megnyitni.')); };
+        img.src = url;
+    });
+}
+const gdrKepCache = new Map();
+function gdrKep(kid){
+    if(!kid) return Promise.resolve(null);
+    if(gdrKepCache.has(kid)) return gdrKepCache.get(kid);
+    const uid = ezUid();
+    const p = (uid && typeof window.sfGetPrivatStrict === 'function' ? window.sfGetPrivatStrict(uid, 'gk_' + kid) : Promise.resolve(null))
+        .then(d => d && d.data ? `data:${d.mime || 'image/jpeg'};base64,${d.data}` : null).catch(() => { gdrKepCache.delete(kid); return null; });
+    gdrKepCache.set(kid, p); return p;
+}
+function gdrKepekBetolt(gyoker){
+    gyoker.querySelectorAll('img[data-gdrkep]').forEach(i => { gdrKep(i.dataset.gdrkep).then(u => { if(u){ i.src = u; i.closest('.gdr-foto')?.classList.add('van'); } }); });
+}
+async function gdrKepMent(kep){
+    const uid = ezUid(); if(!uid || typeof window.sfSavePrivat !== 'function') throw new Error('A kép mentéséhez be kell jelentkezni.');
+    const kid = 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    await window.sfSavePrivat(uid, 'gk_' + kid, { mime: kep.mime, data: kep.data, created: new Date().toISOString() });
+    gdrKepCache.set(kid, Promise.resolve(kep.url));
+    return kid;
+}
+function gdrKepTorol(kid){
+    const uid = ezUid(); gdrKepCache.delete(kid);
+    if(uid && kid && typeof window.sfDeletePrivat === 'function') window.sfDeletePrivat(uid, 'gk_' + kid).catch(() => {});
+}
+// ---- oldal
+const GDR_IKON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 16.5c0-1.2.8-2 2-2.3l4.2-1 3-5.2 2.3 1.2-.8 2.3 3.6 2.4c1.9.4 3.7 1.3 3.7 3.1v1.5H3z"/><path d="M3 18.5h18"/></svg>';
+async function renderGardrob(){
+    const host = document.getElementById('gdrBody'); if(!host) return;
+    if(ezMasNezet()){ host.innerHTML = `<div class="card pv-ures">A gardrób privát – ránézés módban nem látszik.</div>`; return; }
+    if(!host.innerHTML) host.innerHTML = sfVaz();
+    const d = await prvBetolt('gardrob'); if(!Array.isArray(d.lista)) d.lista = [];
+    if(!prvLap('gardrob')) return;
+    const kat = GDR_KAT.find(k => k[0] === gdrKat) || GDR_KAT[0];
+    const sajat = d.lista.filter(x => (x.kat || 'cipo') === kat[0]);
+    const helyek = [...new Set(sajat.map(x => (x.hely || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'hu'));
+    if(gdrHely && !helyek.includes(gdrHely)) gdrHely = '';
+    const most = gdrMostEvsz(), q = nlNorm(gdrKeres || '');
+    const latszik = sajat.filter(x => (gdrEvsz === 'mind' || (x.evsz || []).includes(gdrEvsz)) && (!gdrHely || (x.hely || '').trim() === gdrHely)
+        && (!gdrRegi || (gdrNapja(x.hordva) ?? 9999) >= GDR_REG_NAP)
+        && (!q || nlNorm([x.n, x.hely, x.tip, x.szin, x.marka, x.megj].join(' ')).includes(q)))
+        .sort((a, b) => String(a.hely || '~').localeCompare(String(b.hely || '~'), 'hu') || String(a.n || '').localeCompare(String(b.n || ''), 'hu'));
+    const szezonDb = sajat.filter(x => (x.evsz || []).includes(most)).length;
+    const regiDb = sajat.filter(x => (gdrNapja(x.hordva) ?? 9999) >= GDR_REG_NAP).length;
+    const chip = (attr, k, n, on, c) => `<button type="button" class="${on ? 'on' : ''}" ${attr}="${esc(k)}"${c ? ` style="--c:${c}"` : ''}>${n}</button>`;
+    const kartya = x => { const all = GDR_ALL.find(a => a[0] === x.all);
+        return `<button type="button" class="gdr-k" data-gdrszerk="${esc(x.id)}">
+            <span class="gdr-foto">${x.kep ? `<img data-gdrkep="${esc(x.kep)}" alt="">` : ''}<i>${GDR_IKON}</i>
+                ${all && ['javit', 'selejt'].includes(all[0]) ? `<em class="gdr-all" style="--c:${all[2]}">${esc(all[1])}</em>` : ''}</span>
+            <span class="gdr-t"><b>${esc(x.n || 'Névtelen')}</b>
+                <span class="gdr-hely">📍 ${x.hely ? esc(x.hely) : '<i>nincs megadva, hol van</i>'}</span>
+                <span class="gdr-evsz">${GDR_EVSZ.map(([k, n, ik]) => `<span class="${(x.evsz || []).includes(k) ? 'on' : ''}" title="${n}">${ik}</span>`).join('')}</span>
+                <small>${esc([x.tip, x.szin, x.meret ? x.meret + (kat[0] === 'cipo' ? '-es' : '') : ''].filter(Boolean).join(' · '))}${x.hordva ? `<span class="gdr-hordva">${esc(gdrHordvaSzo(x.hordva))}</span>` : ''}</small></span></button>`; };
+    host.innerHTML = `
+        <div class="sf-hos"><span class="c">Gardrób</span><b>${sajat.length}</b><span class="s">${sajat.length ? `${kat[2]}${helyek.length ? ` · ${helyek.length} helyen` : ''}${szezonDb ? ` · ${szezonDb} most szezonális` : ''}` : (kat[0] === 'cipo' ? 'a cipőid fotóval, hogy mindig tudd, mi hol van' : 'a ruháid fotóval, hogy mindig tudd, mi hol van')}</span></div>
+        <div class="gdr-fej">
+            <div class="pv-chipek gdr-ful">${GDR_KAT.map(([k, n]) => chip('data-gdrkat', k, `${n} <span>${d.lista.filter(x => (x.kat || 'cipo') === k).length}</span>`, k === kat[0])).join('')}</div>
+            <button type="button" class="pv-kapsz gdr-uj" data-gdruj>＋ ${kat[3]}</button>
+        </div>
+        ${sajat.length ? `<section class="card pv-kartya gdr-szuro">
+            <input type="search" class="gdr-keres" data-gdrkeres value="${esc(gdrKeres)}" placeholder="Keresés: név, hely, szín, márka…" aria-label="Keresés">
+            <div class="pv-chipek">${chip('data-gdrevsz', 'mind', 'Mind', gdrEvsz === 'mind')}${GDR_EVSZ.map(([k, n, ik, c]) => chip('data-gdrevsz', k, `${ik} ${n}${k === most ? ' <i>most</i>' : ''}`, gdrEvsz === k, c)).join('')}
+                ${regiDb ? chip('data-gdrregi', '1', `Rég nem hordott <span>${regiDb}</span>`, gdrRegi) : ''}</div>
+            ${helyek.length > 1 ? `<div class="pv-chipek gdr-helyek"><span class="gdr-c">Hely</span>${chip('data-gdrhely', '', 'Mind', !gdrHely)}${helyek.map(h => chip('data-gdrhely', h, '📍 ' + esc(h), gdrHely === h)).join('')}</div>` : ''}
+        </section>` : ''}
+        ${latszik.length ? `<div class="gdr-racs">${latszik.map(kartya).join('')}</div>`
+            : sajat.length ? '<section class="card pv-kartya pv-ures-k"><p>Nincs a szűrésnek megfelelő darab.</p></section>'
+            : `<section class="card pv-kartya pv-ures-k gdr-ures"><h4 class="pv-cim">${kat[0] === 'cipo' ? 'Fotózd le a cipőidet' : 'Fotózd le a ruháidat'}</h4>
+                <p>Egy kép, és hogy hol van (pl. „Előszoba szekrény, felső polc” vagy „Padlás, kék doboz”), meg hogy melyik évszakban hordod. Így szezonváltáskor egy pillantással látod, mit hol keress.</p>
+                <button type="button" class="pv-kapsz" data-gdruj>＋ ${kat[3]}</button></section>`}`;
+    gdrKepekBetolt(host);
+}
+// ---- szerkesztő ablak (új és meglévő)
+async function gdrSzerk(id){
+    const d = await prvBetolt('gardrob'); if(!Array.isArray(d.lista)) d.lista = [];
+    const regi = id ? d.lista.find(y => y.id === id) : null; if(id && !regi) return;
+    const x = regi ? JSON.parse(JSON.stringify(regi)) : { kat: gdrKat, evsz: [gdrMostEvsz()] };
+    x.evsz = x.evsz || [];
+    let ujKep = null, kepTorles = false, ment = false;
+    const helyek = [...new Set(d.lista.map(y => (y.hely || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'hu'));
+    const ov = document.createElement('div'); ov.className = 'modal-overlay';
+    const rajz = () => {
+        const tipek = GDR_TIP[x.kat] || GDR_TIP.cipo;
+        ov.innerHTML = `<div class="modal pv-modal gdr-modal"><div class="modal-head"><h3>${regi ? esc(x.n || 'Darab') : (x.kat === 'ruha' ? 'Új ruha' : 'Új cipő')}</h3><button class="modal-x" data-gdrx aria-label="Bezárás">&times;</button></div>
+            <div class="modal-body">
+                <div class="gdr-m-foto"><span class="gdr-foto nagy${ujKep || (x.kep && !kepTorles) ? ' van' : ''}">${ujKep ? `<img src="${ujKep.url}" alt="">` : x.kep && !kepTorles ? `<img data-gdrkep="${esc(x.kep)}" alt="">` : ''}<i>${GDR_IKON}</i></span>
+                    <div class="gdr-m-fg"><label class="pv-kapsz gdr-fel">${ujKep || (x.kep && !kepTorles) ? 'Másik fotó' : 'Fotó készítése / feltöltése'}<input type="file" accept="image/*" data-gdrfajl hidden></label>
+                    ${ujKep || (x.kep && !kepTorles) ? '<button type="button" class="gdr-kepki" data-gdrkepki>Fotó törlése</button>' : ''}<small>Telefonon rögtön a kamera is választható.</small></div></div>
+                <label class="pv-mezo"><span>Megnevezés</span><input type="text" data-f="n" value="${esc(x.n || '')}" maxlength="80" placeholder="${x.kat === 'ruha' ? 'pl. Kék farmerdzseki' : 'pl. Fekete bőr bakancs'}"></label>
+                <label class="pv-mezo"><span>Hol található?</span><input type="text" data-f="hely" value="${esc(x.hely || '')}" maxlength="80" list="gdrHelyek" placeholder="pl. Előszoba szekrény, felső polc"></label>
+                <datalist id="gdrHelyek">${helyek.map(h => `<option value="${esc(h)}">`).join('')}</datalist>
+                ${helyek.length ? `<div class="pv-chipek gdr-m-helyek">${helyek.slice(0, 8).map(h => `<button type="button" data-gdrhelyv="${esc(h)}">📍 ${esc(h)}</button>`).join('')}</div>` : ''}
+                <div class="pv-mezo"><span>Évszak <i>(többet is választhatsz)</i></span><div class="pv-chipek">${GDR_EVSZ.map(([k, n, ik, c]) => `<button type="button" data-gdrme="${k}" style="--c:${c}" class="${x.evsz.includes(k) ? 'on' : ''}">${ik} ${n}</button>`).join('')}
+                    <button type="button" data-gdrme="egesz" class="${x.evsz.length === 4 ? 'on' : ''}">Egész évben</button></div></div>
+                <div class="pv-mezo"><span>Típus</span><div class="pv-chipek">${tipek.map(t => `<button type="button" data-gdrmt="${esc(t)}" class="${x.tip === t ? 'on' : ''}">${esc(t)}</button>`).join('')}</div></div>
+                <div class="pv-mezo"><span>Alkalom</span><div class="pv-chipek">${GDR_ALK.map(t => `<button type="button" data-gdrma="${esc(t)}" class="${x.alk === t ? 'on' : ''}">${esc(t)}</button>`).join('')}</div></div>
+                <div class="gdr-m-sor"><label class="pv-mezo"><span>Szín</span><input type="text" data-f="szin" value="${esc(x.szin || '')}" maxlength="40" placeholder="pl. fekete"></label>
+                    <label class="pv-mezo"><span>Márka</span><input type="text" data-f="marka" value="${esc(x.marka || '')}" maxlength="40" placeholder="pl. Nike"></label>
+                    <label class="pv-mezo"><span>Méret</span><input type="text" data-f="meret" value="${esc(x.meret || '')}" maxlength="12" placeholder="${x.kat === 'ruha' ? 'pl. M' : 'pl. 43'}"></label></div>
+                <div class="pv-mezo"><span>Állapot</span><div class="pv-chipek">${GDR_ALL.map(([k, n, c]) => `<button type="button" data-gdrmall="${k}" style="--c:${c}" class="${x.all === k ? 'on' : ''}">${esc(n)}</button>`).join('')}</div></div>
+                <label class="pv-mezo"><span>Megjegyzés</span><input type="text" data-f="megj" value="${esc(x.megj || '')}" maxlength="160" placeholder="pl. talpa cserélendő, ehhez a zakóhoz megy"></label>
+                <div class="gdr-m-hordva"><span>${x.hordva ? esc(gdrHordvaSzo(x.hordva)) + ' (' + esc(x.hordva.replace(/-/g, '.')) + ')' : 'Még nem jelölted, mikor hordtad.'}</span><button type="button" class="gdr-kepki" data-gdrhordtam>👟 Ma hordtam</button></div>
+                ${regi ? '' : `<div class="pv-chipek gdr-m-kat">${GDR_KAT.map(([k, n]) => `<button type="button" data-gdrmk="${k}" class="${x.kat === k ? 'on' : ''}">${k === 'ruha' ? 'Ruha' : 'Cipő'}</button>`).join('')}</div>`}
+                <div class="pz-hiba" data-gdrh></div>
+            </div>
+            <div class="modal-foot">${regi ? '<button class="btn pv-torol" data-gdrtorol>Törlés</button>' : ''}<button class="pv-ment" data-gdrment>${ment ? 'Mentés…' : 'Mentés'}</button></div></div>`;
+        gdrKepekBetolt(ov);
+    };
+    const mezok = () => ov.querySelectorAll('[data-f]').forEach(i => { x[i.dataset.f] = i.value; });
+    rajz(); document.body.appendChild(ov);
+    ov.addEventListener('change', async e => {
+        if(!e.target.matches('[data-gdrfajl]')) return; const f = e.target.files && e.target.files[0]; if(!f) return;
+        mezok(); const h = ov.querySelector('[data-gdrh]'); if(h) h.textContent = 'Fotó feldolgozása…';
+        try { ujKep = await gdrKepTomorit(f); kepTorles = false; rajz(); } catch(err){ const h2 = ov.querySelector('[data-gdrh]'); if(h2) h2.textContent = err.message || String(err); }
+    });
+    ov.addEventListener('click', async e => {
+        if(e.target === ov || e.target.closest('[data-gdrx]')) return ov.remove();
+        const t = s => e.target.closest(s);
+        if(t('[data-gdrkepki]')){ mezok(); ujKep = null; kepTorles = true; rajz(); return; }
+        if(t('[data-gdrhelyv]')){ const i = ov.querySelector('[data-f="hely"]'); i.value = t('[data-gdrhelyv]').dataset.gdrhelyv; return; }
+        const ev = t('[data-gdrme]'); if(ev){ mezok(); const k = ev.dataset.gdrme;
+            if(k === 'egesz') x.evsz = x.evsz.length === 4 ? [] : GDR_EVSZ.map(z => z[0]); else x.evsz = x.evsz.includes(k) ? x.evsz.filter(z => z !== k) : [...x.evsz, k];
+            rajz(); return; }
+        const tp = t('[data-gdrmt]'); if(tp){ mezok(); x.tip = x.tip === tp.dataset.gdrmt ? '' : tp.dataset.gdrmt; rajz(); return; }
+        const al = t('[data-gdrma]'); if(al){ mezok(); x.alk = x.alk === al.dataset.gdrma ? '' : al.dataset.gdrma; rajz(); return; }
+        const ap = t('[data-gdrmall]'); if(ap){ mezok(); x.all = x.all === ap.dataset.gdrmall ? '' : ap.dataset.gdrmall; rajz(); return; }
+        const kk = t('[data-gdrmk]'); if(kk){ mezok(); x.kat = kk.dataset.gdrmk; x.tip = ''; rajz(); return; }
+        if(t('[data-gdrhordtam]')){ mezok(); x.hordva = ezMa(); rajz(); return; }
+        if(t('[data-gdrtorol]')){ if(!confirm(`Törlöd: ${regi.n || 'ezt a darabot'}?`)) return;
+            if(regi.kep) gdrKepTorol(regi.kep); d.lista = d.lista.filter(y => y !== regi); prvMent('gardrob'); ov.remove(); renderGardrob(); return; }
+        if(!t('[data-gdrment]') || ment) return;
+        mezok();
+        const h = ov.querySelector('[data-gdrh]'), n = String(x.n || '').trim();
+        if(!n){ h.textContent = 'Adj neki egy nevet (pl. „Fekete bőr bakancs”).'; return; }
+        ment = true; rajz();
+        try {
+            if(ujKep){ const kid = await gdrKepMent(ujKep); if(x.kep) gdrKepTorol(x.kep); x.kep = kid; }
+            else if(kepTorles && x.kep){ gdrKepTorol(x.kep); delete x.kep; }
+        } catch(err){ ment = false; rajz(); ov.querySelector('[data-gdrh]').textContent = 'A fotó mentése nem sikerült: ' + (err.message || err); return; }
+        const tiszta = { id: regi ? regi.id : prvUjId(), kat: x.kat || 'cipo', n, d: regi ? regi.d : new Date().toISOString() };
+        ['kep', 'hely', 'tip', 'alk', 'szin', 'marka', 'meret', 'all', 'megj', 'hordva'].forEach(k => { const v = typeof x[k] === 'string' ? x[k].trim() : x[k]; if(v) tiszta[k] = v; });
+        if(x.evsz.length) tiszta.evsz = GDR_EVSZ.map(z => z[0]).filter(k => x.evsz.includes(k));
+        if(regi) Object.keys(regi).forEach(k => delete regi[k]);
+        if(regi) Object.assign(regi, tiszta); else d.lista.unshift(tiszta);
+        gdrKat = tiszta.kat;
+        prvMent('gardrob'); ov.remove(); renderGardrob();
+    });
+    if(!regi) setTimeout(() => ov.querySelector('[data-f="n"]')?.focus(), 30);
+}
+window.sfShowGardrob = function(){ renderGardrob(); };
+document.addEventListener('click', e => {
+    if(!e.target.closest || !e.target.closest('#gdrBody')) return;
+    const t = s => e.target.closest(s);
+    if(t('[data-gdruj]')){ gdrSzerk(null); return; }
+    const sz = t('[data-gdrszerk]'); if(sz){ gdrSzerk(sz.dataset.gdrszerk); return; }
+    const k = t('[data-gdrkat]'); if(k){ gdrKat = k.dataset.gdrkat; gdrHely = ''; gdrKeres = ''; renderGardrob(); return; }
+    const ev = t('[data-gdrevsz]'); if(ev){ gdrEvsz = ev.dataset.gdrevsz; renderGardrob(); return; }
+    const h = t('[data-gdrhely]'); if(h){ gdrHely = h.dataset.gdrhely; renderGardrob(); return; }
+    if(t('[data-gdrregi]')){ gdrRegi = !gdrRegi; renderGardrob(); return; }
+});
+document.addEventListener('input', e => {
+    if(!e.target.matches || !e.target.matches('#gdrBody [data-gdrkeres]')) return;
+    gdrKeres = e.target.value; const poz = e.target.selectionStart;
+    clearTimeout(window.__gkKerT); window.__gkKerT = setTimeout(async () => { await renderGardrob(); const i = document.querySelector('#gdrBody [data-gdrkeres]'); if(i){ i.focus(); try { i.setSelectionRange(poz, poz); } catch(_){} } }, 200);
+});
+
 // ===================== MENTÉSEK =====================
 // privat/{uid}_mentesek: { lista: [{ id, u (link), c (cím), m (megjegyzés / leírás), k (keresés – ha nincs link),
 //   kep (előnézeti kép), osz (oldal neve), t: [címkék], d (ISO idő), fav, olv }] }
@@ -3746,7 +3946,7 @@ function szLapok(){
         .sort((a, b) => (a.dataset.ter === 'mind') - (b.dataset.ter === 'mind'))   // a közös lapok (pl. Jegyzetek) a végére
         .map(a => ({ lap: a.dataset.page, n: (a.querySelector('.nav-label') || a).textContent.trim(), svg: (a.querySelector('svg') || {}).outerHTML || '' }));
 }
-const SZ_ROVID = { teendok: 'Feladatok', penzugyek: 'Pénz', enaplo: 'Napló', szokasok: 'Szokások', kiszemelt: 'Kiszemelt', emberek: 'Események', onismeret: 'Önismeret', egeszseg: 'Egészség', konyvek: 'Olvasás', privma: 'Ma',
+const SZ_ROVID = { teendok: 'Feladatok', penzugyek: 'Pénz', enaplo: 'Napló', szokasok: 'Szokások', kiszemelt: 'Kiszemelt', gardrob: 'Gardrób', emberek: 'Események', onismeret: 'Önismeret', egeszseg: 'Egészség', konyvek: 'Olvasás', privma: 'Ma',
     home: 'Sikerfüzet', feladatok: 'Feladatok', havi: 'Havi terv', eves: 'Éves terv', pg: 'Bedolgozás', csendes: 'Csendes PG', ugyfelek: '10 perces', ketoras: '2 órás', csapatterv: 'Csapat', kovetkezo: 'Következő',
     struktura: 'Struktúra', jegyzetek: 'Jegyzetek', sablonok: 'Sablonok', prezik: 'Prezik', tervezet: 'Tervezet', idd: 'IDD', gst: 'GST', tudastar: 'Tudástár', kiertekelo: 'Kiértékelő', telefonparty: 'Telefonparty' };
 function szSavLista(){
@@ -4449,10 +4649,10 @@ document.addEventListener('keydown', e => {
 const EN_LEIRAS = { home: 'naptár, mai nap, heti terv', feladatok: 'teendők, határidők', havi: 'havi és heti számok', eves: 'az év célszámai', pg: 'új munkatársak bedolgozása', csendes: 'heti önreflexió, akcióterv',
     ugyfelek: 'ügyfelek, ajánlások', ketoras: 'karrier-jelöltek', csapatterv: 'a csapat havi terve', kovetkezo: 'utódjelöltek', struktura: 'a csapat felépítése', sablonok: 'üzenet- és e-mail-sablonok',
     prezik: 'bemutatók', tervezet: 'ajánlati tervezet PDF-ben', idd: 'vizsgafelkészítés', gst: 'vizsgafelkészítés', tudastar: 'tudásbázis, control', privma: 'a mai nap egy helyen', penzugyek: 'költések, keretek, számlák', celok: 'célok, vízió, haladás', szokasok: 'napi és heti szokások, sorozatok', onismeret: 'életkerék, szabályaim, értékek', edzes: 'edzésterv, Strava, csúcsok', egeszseg: 'testsúly, alvás, mérések',
-    enaplo: 'napi bejegyzések, hangulat', konyvek: 'amit olvasol, olvasási lista', mentesek: 'elmentett cikkek, linkek', kiszemelt: 'amit szeretnél megvenni', teendok: 'teendők – írd vagy mondd', emberek: 'születésnapok, programok', jegyzetek: 'jegyzetek, ötletek' };
+    enaplo: 'napi bejegyzések, hangulat', konyvek: 'amit olvasol, olvasási lista', mentesek: 'elmentett cikkek, linkek', kiszemelt: 'amit szeretnél megvenni', gardrob: 'cipők, ruhák – mi hol van', teendok: 'teendők – írd vagy mondd', emberek: 'születésnapok, programok', jegyzetek: 'jegyzetek, ötletek' };
 // Stoa Összes: csoportok (Napi · Test · Fejlődés · Gyűjtemények), kártyánként illusztráció és ★
-const ST_EN_CSOP = [['Napi', ['penzugyek', 'teendok', 'szokasok', 'enaplo', 'feladatok']], ['Test', ['edzes', 'egeszseg']], ['Fejlődés', ['celok', 'onismeret', 'konyvek']], ['Gyűjtemények', ['mentesek', 'kiszemelt', 'emberek', 'jegyzetek', 'linkek']]];
-const ST_EN_IK = { privma:'sun', penzugyek:'wallet', szokasok:'calendar-check', enaplo:'notebook-pen', feladatok:'square-check', teendok:'square-check', edzes:'dumbbell', egeszseg:'heart-pulse', celok:'target', onismeret:'brain', konyvek:'book-open', mentesek:'bookmark', kiszemelt:'shopping-bag', emberek:'calendar-heart', jegyzetek:'notebook-text', linkek:'globe' };
+const ST_EN_CSOP = [['Napi', ['penzugyek', 'teendok', 'szokasok', 'enaplo', 'feladatok']], ['Test', ['edzes', 'egeszseg']], ['Fejlődés', ['celok', 'onismeret', 'konyvek']], ['Gyűjtemények', ['mentesek', 'kiszemelt', 'gardrob', 'emberek', 'jegyzetek', 'linkek']]];
+const ST_EN_IK = { privma:'sun', penzugyek:'wallet', szokasok:'calendar-check', enaplo:'notebook-pen', feladatok:'square-check', teendok:'square-check', edzes:'dumbbell', egeszseg:'heart-pulse', celok:'target', onismeret:'brain', konyvek:'book-open', mentesek:'bookmark', kiszemelt:'shopping-bag', gardrob:'shirt', emberek:'calendar-heart', jegyzetek:'notebook-text', linkek:'globe' };
 function stEnCsoportok(sav){
     const lapok = szLapok().filter(x => x.lap !== 'en');
     const csop = ST_EN_CSOP.map(([n, l]) => [n, lapok.filter(x => l.includes(x.lap))]);

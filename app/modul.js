@@ -33,6 +33,7 @@
     window.sfGetOnismeret = getOnismeret;
     window.sfDeleteOnismeret = deleteOnismeret;
     window.sfSavePrivat = savePrivat;
+    window.sfDeletePrivat = (uid, k) => deletePrivat(uid, k);   // pl. a Gardrób képei (privat/{uid}_gk_…)
     window.sfStravaHivas = stravaHivas;
 
     function initials(name, email){

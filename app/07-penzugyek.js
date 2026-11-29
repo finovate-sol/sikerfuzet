@@ -585,7 +585,7 @@ function sfKesoFrissit(){
         if(document.querySelector('.modal-overlay') || (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable))){ sfKesoFrissit(); return; }
         const lap = id => { const p = document.getElementById('page-' + id); return p && !p.hidden; };
         const R = { penzugyek: () => pzFrissit(), privma: () => renderPrivMa(), szokasok: () => renderSzokasok(), egeszseg: () => renderEgeszseg(),
-            mentesek: () => renderMentesek(), kiszemelt: () => renderKiszemelt(), teendok: () => window.renderTeendok && window.renderTeendok(), emberek: () => renderEmberek(), konyvek: () => renderKonyvek(), enaplo: () => renderNaplo(), edzes: () => renderEdz(), onismeret: () => renderOnismeret() };
+            mentesek: () => renderMentesek(), kiszemelt: () => renderKiszemelt(), gardrob: () => renderGardrob(), teendok: () => window.renderTeendok && window.renderTeendok(), emberek: () => renderEmberek(), konyvek: () => renderKonyvek(), enaplo: () => renderNaplo(), edzes: () => renderEdz(), onismeret: () => renderOnismeret() };
         for(const id in R) if(lap(id)){ try { R[id](); } catch(e){ console.warn(e); } }
     }, 400);
 }
