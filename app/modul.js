@@ -5726,8 +5726,7 @@
         return `<div class="pg-rec fx-t fx-s2 fx-mt-sor${a.done ? " done" : ""}" data-akid="${escM(a.id)}">
             <label class="fd-check" title="A munkatárs pipálja ki"><input type="checkbox" data-akdone="${escM(a.id)}"${a.done ? " checked" : ""} disabled></label>
             <span class="fx-n3-ido${lej ? " lej" : ""}">${escM(dt)}</span>
-            <span class="fx-s2-t"><span class="pg-rec-name fd-title">${escM(a.text || "")}</span></span>
-            <span class="fx-n3-ik">${p ? `<b class="p${p}" title="${escM(a.prio)} prioritás">⚑</b>` : ""}</span>
+            <span class="fx-s2-t"><span class="pg-rec-name fd-title">${p ? `<s class="tk-pr p${p}" title="${escM(a.prio)} prioritás">${"!".repeat(p)}</s>` : ""}${escM(a.text || "")}</span></span>
             <span class="fx-mt-ki"><i>${escM(fxMono(nev))}</i>${escM(nev)}</span>
             <button class="pg-x fx-mt-x" data-akdel="${escM(a.id)}" title="Törlés">×</button></div>`;
     }
@@ -5805,8 +5804,7 @@
         return `<div class="fd-row tk-sor${kesz ? " done" : ""}${lej ? " lej" : ""}${fdOpenId === t.id ? " open" : ""}${varo ? " fd-pipalva" : ""}" data-fdrow="${escM(t.id)}" data-fdsrc="${escM(t.listId || "")}" draggable="true" style="--lc:${fdListColor(t.listId)}">
             <label class="fd-check tk-kor" title="${kesz ? "Visszanyitás" : "Kész"}"><input type="checkbox" data-fdtoggle="${escM(t.id)}"${kesz || varo ? " checked" : ""} aria-label="Kész"><i>${tkIk("pipa", 3)}</i></label>
             <span class="tk-dat${lej ? " lej" : mai ? " ma" : ""}">${due ? `<span>${escM(tkDatumSzo({ ymd: due.ymd }))}</span>${taskTimeLabel(due) ? `<small>${escM(taskTimeLabel(due))}</small>` : ""}` : ""}</span>
-            <span class="tk-cim"><b class="fd-title">${escM(t.title || "(névtelen feladat)")}</b>${al ? `<small>${al}</small>` : ""}</span>
-            <span class="tk-jel">${prio ? `<span class="tk-zaszlo" style="--pc:${TK_PRIO_SZIN[prio]}" title="${escM(prio)} prioritás">${tkIk("zaszlo", 2)}</span>` : ""}</span>
+            <span class="tk-cim"><b class="fd-title">${prio ? `<s class="tk-pr p${{ "Magas": 3, "Közepes": 2, "Alacsony": 1 }[prio]}" title="${escM(prio)} prioritás">${escM(FD_PRIO_MARK[prio] || "!")}</s>` : ""}${escM(t.title || "(névtelen feladat)")}</b>${al ? `<small>${al}</small>` : ""}</span>
             <span class="tk-lc">${!fdListSel && l ? `<i style="background:${fdListColor(l.id)}"></i>${escM(l.title)}` : ""}</span>
         </div>`;
     }

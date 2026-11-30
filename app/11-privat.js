@@ -3550,8 +3550,7 @@ function tdTkHtml(d, listak, MIC){
         return `<div class="tk-sor${kz ? ' done' : ''}${lej ? ' lej' : ''}${tdNyitId === x.id ? ' open' : ''}" data-tdid="${esc(x.id)}" data-tdreszl="${esc(x.id)}" style="--lc:${tdSzin(x.l)}">
             <button type="button" class="tk-kor" data-tdpipa="${esc(x.id)}" aria-label="${kz ? 'Visszaállítás' : 'Kész'}"><i${kz ? ' class="on"' : ''}>${tdIk('pipa', 3)}</i></button>
             <span class="tk-dat${lej ? ' lej' : mai ? ' ma' : ''}">${x.d ? `<span>${esc(tdNapSzo(x.d))}</span>${x.ido ? `<small>${esc(x.ido)}</small>` : ''}` : ''}</span>
-            <span class="tk-cim"><b>${esc(x.n)}</b>${al ? `<small>${al}</small>` : ''}</span>
-            <span class="tk-jel">${x.p ? `<span class="tk-zaszlo" style="--pc:${TD_PR[x.p][1]}" title="${TD_PR[x.p][0]} prioritás">${tdIk('zaszlo', 2)}</span>` : ''}</span>
+            <span class="tk-cim"><b>${x.p ? `<s class="tk-pr p${x.p}" title="${TD_PR[x.p][0]} prioritás">${'!'.repeat(x.p)}</s>` : ''}${esc(x.n)}</b>${al ? `<small>${al}</small>` : ''}</span>
             <span class="tk-lc">${!tdSzuro && x.l ? `<i style="background:${tdSzin(x.l)}"></i>${esc(x.l)}` : ''}</span></div>`; };
     const csopHtml = csop.filter(x => x[2].length).map(([k, n, l]) => { const cs = tdCsuk.has(k);
         const ik = k === 'lej' ? '<i class="tk-cs-pont"></i>' : k === 'kesz' ? `<i class="tk-cs-pipa">${tdIk('pipa', 3)}</i>` : `<i class="tk-cs-nyil">${tdIk('nyil', 2.4)}</i>`;
