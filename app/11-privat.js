@@ -3545,12 +3545,11 @@ function tdTkHtml(d, listak, MIC){
     else if(tdRend === 'nev') csop = [['abc', 'Feladatok', nyl.slice().sort((a, b) => String(a.n).localeCompare(String(b.n), 'hu'))]];
     else csop = [['lej', 'Lejárt', nyl.filter(x => x.d && x.d < ma).sort(datumSor)], ['ma', 'Ma', nyl.filter(x => x.d === ma).sort(datumSor)], ['kes', 'Később', nyl.filter(x => x.d && x.d > ma).sort(datumSor).concat(nyl.filter(x => !x.d))]];
     csop.push(['kesz', 'Kész', kl]);
-    const datSzo = x => x.d ? tdNapSzo(x.d) + (x.ido ? ' ' + x.ido : '') : '';
     const sor = x => { const kz = tdKeszE(x, ma), lej = !kz && x.d && x.d < ma, mai = !kz && x.d === ma;
         const al = [x.megj ? esc(x.megj) : '', x.ism ? '↻ ' + esc(tdIsmSzo(x.ism)) : '', tdUjak.has(x.id) ? 'új' : ''].filter(Boolean).join(' · ');
         return `<div class="tk-sor${kz ? ' done' : ''}${lej ? ' lej' : ''}${tdNyitId === x.id ? ' open' : ''}" data-tdid="${esc(x.id)}" data-tdreszl="${esc(x.id)}" style="--lc:${tdSzin(x.l)}">
             <button type="button" class="tk-kor" data-tdpipa="${esc(x.id)}" aria-label="${kz ? 'Visszaállítás' : 'Kész'}"><i${kz ? ' class="on"' : ''}>${tdIk('pipa', 3)}</i></button>
-            <span class="tk-dat${lej ? ' lej' : mai ? ' ma' : ''}">${x.d ? esc(datSzo(x)) : ''}</span>
+            <span class="tk-dat${lej ? ' lej' : mai ? ' ma' : ''}">${x.d ? `<span>${esc(tdNapSzo(x.d))}</span>${x.ido ? `<small>${esc(x.ido)}</small>` : ''}` : ''}</span>
             <span class="tk-cim"><b>${esc(x.n)}</b>${al ? `<small>${al}</small>` : ''}</span>
             <span class="tk-jel">${x.p ? `<span class="tk-zaszlo" style="--pc:${TD_PR[x.p][1]}" title="${TD_PR[x.p][0]} prioritás">${tdIk('zaszlo', 2)}</span>` : ''}</span>
             <span class="tk-lc">${!tdSzuro && x.l ? `<i style="background:${tdSzin(x.l)}"></i>${esc(x.l)}` : ''}</span></div>`; };

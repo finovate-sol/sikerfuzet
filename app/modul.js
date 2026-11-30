@@ -5804,7 +5804,7 @@
         const al = [jegyzet ? escM(jegyzet) : "", rp ? "↻ " + escM(FD_REPEAT_LABEL(rp)) : "", ...taskTags(t).map(x => "#" + escM(x))].filter(Boolean).join(" · ");
         return `<div class="fd-row tk-sor${kesz ? " done" : ""}${lej ? " lej" : ""}${fdOpenId === t.id ? " open" : ""}${varo ? " fd-pipalva" : ""}" data-fdrow="${escM(t.id)}" data-fdsrc="${escM(t.listId || "")}" draggable="true" style="--lc:${fdListColor(t.listId)}">
             <label class="fd-check tk-kor" title="${kesz ? "Visszanyitás" : "Kész"}"><input type="checkbox" data-fdtoggle="${escM(t.id)}"${kesz || varo ? " checked" : ""} aria-label="Kész"><i>${tkIk("pipa", 3)}</i></label>
-            <span class="tk-dat${lej ? " lej" : mai ? " ma" : ""}">${due ? escM(tkDatumSzo(due)) : ""}</span>
+            <span class="tk-dat${lej ? " lej" : mai ? " ma" : ""}">${due ? `<span>${escM(tkDatumSzo({ ymd: due.ymd }))}</span>${taskTimeLabel(due) ? `<small>${escM(taskTimeLabel(due))}</small>` : ""}` : ""}</span>
             <span class="tk-cim"><b class="fd-title">${escM(t.title || "(névtelen feladat)")}</b>${al ? `<small>${al}</small>` : ""}</span>
             <span class="tk-jel">${prio ? `<span class="tk-zaszlo" style="--pc:${TK_PRIO_SZIN[prio]}" title="${escM(prio)} prioritás">${tkIk("zaszlo", 2)}</span>` : ""}</span>
             <span class="tk-lc">${!fdListSel && l ? `<i style="background:${fdListColor(l.id)}"></i>${escM(l.title)}` : ""}</span>
