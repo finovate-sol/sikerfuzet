@@ -1256,12 +1256,92 @@ const FLV_DIAK = [
             `<div ${spcFr(1)} style="${spcPoz(96 + (i % 4) * 278, 190 + Math.floor(i / 4) * 200, 262, 180)}--d:${(i * .05).toFixed(2)}s"><div class="spc-card" style="height:180px;padding:26px;display:flex;flex-direction:column;justify-content:center"><div style="font-size:${sz.length > 8 ? 28 : 40}px;font-weight:700;color:${i === 2 ? '#e2007a' : '#0e3a6b'};line-height:1">${sz}</div><div class="spc-muted" style="font-size:16px;margin-top:10px">${t}</div></div></div>`).join('')}`,
         'Összehasonlításként az OVB Ausztria: kisebb piac, mégis 17 percenként köt egy új szerződést.'),
 ];
+// ===== „100 millió forintos beszélgetés – nyugdíj” (a PPT-ből, a Bedolgozás 2026 dizájnjával újraépítve) =====
+const SZM_P = { f: '#d4891c', k: '#a86a2a', d: '#8a5512', v: '#f2b54a', a: 'rgba(212,137,28,' };
+const SZM_DB = 6;
+const szmFej = (n, eb, cim) => `<div class="ab spc-strip"></div><div class="ab spc-num">${String(n).padStart(2, '0')}</div>
+    <div class="ab spc-eb" data-a="fel"><b></b>${eb}</div><div class="ab spc-tt" data-a="fel" style="--d:.08s">${cim}</div>
+    <div class="ab spc-lg">${spcLogo('#0e3a6b', 46)}</div><div class="ab spc-pgn">100 millió · ${n} / ${SZM_DB}</div>`;
+const szmDia = (h, j) => ({ t: 'html', j: j || '', h: `<div class="spc" style="--spc-sav:linear-gradient(180deg,#0e3a6b 0,${SZM_P.k} 55%,${SZM_P.f} 100%);--spc-szin:${SZM_P.f}">${h}</div>` });
+const SZM_ARANY = `linear-gradient(135deg,${SZM_P.d},${SZM_P.v})`, SZM_KEK = 'linear-gradient(135deg,#0e3a6b,#1b6aa8)', SZM_ZOLD = 'linear-gradient(135deg,#0f9b8e,#36c2a8)', SZM_PINK = 'linear-gradient(135deg,#c2185b,#e2007a)';
+const szmDoboz = (l, t, w, h, hatter, szam, al, k, meret) => `<div ${spcFr(k, 'zoom')} style="${spcPoz(l, t, w, h)}"><div style="height:${h}px;border-radius:26px;background:${hatter};color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 20px;box-shadow:0 16px 34px rgba(14,58,107,.2)">
+    <div style="font-size:${meret || 52}px;font-weight:700;line-height:1.05;letter-spacing:-.01em">${szam}</div>${al ? `<div style="font-size:18px;margin-top:10px;opacity:.95;line-height:1.3">${al}</div>` : ''}</div></div>`;
+// a három kezdési időpont: [kezdő életkor, havi befizetés, évek, szín]
+const SZM_UTAK = [[30, 25000, 35, '#0e3a6b'], [35, 40000, 30, '#0f9b8e'], [40, 75000, 25, '#e2007a']];
+const szmFt = n => Math.round(n).toLocaleString('hu-HU').replace(/\s/g, ' ');
+// görbe: havi befizetés kamatos kamattal; a hozamot úgy választjuk, hogy 65 éves korra 100 M legyen (szemléltetés)
+function szmGorbe(kor, havi, ev, W, H, x0, y0){
+    const cel = 1e8, m = ev * 12;
+    let lo = 0, hi = .02; for(let k = 0; k < 60; k++){ const i = (lo + hi) / 2, fv = havi * (Math.pow(1 + i, m) - 1) / i; if(fv > cel) hi = i; else lo = i; }
+    const i = (lo + hi) / 2, X = a => x0 + (a - 30) / 35 * W, Y = v => y0 + H - v / cel * H;
+    const pt = []; for(let t = 0; t <= m; t += 6){ const v = havi * (Math.pow(1 + i, t) - 1) / i; pt.push(`${X(kor + t / 12).toFixed(1)},${Y(v).toFixed(1)}`); }
+    return { d: 'M' + pt.join(' L'), evesHozam: (Math.pow(1 + i, 12) - 1) * 100, x: X, y: Y };
+}
+const SZM_DIAK = [
+    // 1. Címdia
+    szmDia(`<div class="ab" style="${spcPoz(0, 0, 420, 720)}background:linear-gradient(160deg,#0e3a6b 0,${SZM_P.k} 60%,${SZM_P.f} 100%)"></div>
+        <div class="ab" data-a="zoom" style="${spcPoz(250, 110, 500, 500)}border-radius:50%;padding:14px;background:#f7f5f1"><div class="spc-ph" style="width:100%;height:100%;border-radius:50%;background-image:url(prezi/nyugdij/par.jpg)"></div></div>
+        <div class="ab" style="${spcPoz(56, 60)}font-size:14px;font-weight:600;letter-spacing:.14em;color:rgba(255,255,255,.75)">NYUGDÍJ</div>
+        <div class="ab" style="left:56px;bottom:50px">${spcLogo('#fff', 60)}</div>
+        <div class="ab" data-a="fel" style="${spcPoz(810, 150)}font-size:14px;font-weight:600;letter-spacing:.14em;color:${SZM_P.f}">A 100 MILLIÓ FORINTOS</div>
+        <div class="ab" data-a="fel" style="${spcPoz(806, 176, 430)}--d:.1s;font-size:62px;font-weight:700;color:#0e3a6b;line-height:1.02;letter-spacing:-.02em">beszélgetés</div>
+        <div class="ab spc-muted" data-a="fel" style="${spcPoz(810, 262, 400)}--d:.2s;font-size:19px;line-height:1.45">Mennyi kell ahhoz, hogy nyugdíjasként havi félmillióból élj?</div>
+        ${[['csillag', 'A cél'], ['befektet', 'Mit ad ki havonta?'], ['naptar', 'Mikor kezded?']].map(([k, t], i) =>
+            `<div ${spcFr(i + 1)} style="${spcPoz(810, 380 + i * 60)}"><div class="spc-sor" style="font-size:21px;font-weight:600"><span class="spc-ic" style="width:46px;height:46px;border-radius:15px;background:${[SZM_KEK, SZM_ARANY, SZM_ZOLD][i]}">${spcIc(k, 22)}</span>${t}</div></div>`).join('')}`,
+        'Egy egyszerű beszélgetés arról, mekkora vagyon kell egy nyugodt nyugdíjhoz – és mikor érdemes elkezdeni.'),
+    // 2. A cél: 100 millió
+    szmDia(szmFej(2, 'A cél', 'Egy szám, ami mindent megváltoztat') + `
+        ${szmDoboz(96, 190, 1104, 330, SZM_ARANY, '100 000 000 Ft', 'megtakarított vagyon a nyugdíj kezdetére', 1, 108)}
+        <div ${spcFr(2)} style="${spcPoz(96, 550, 1104)}"><div class="spc-muted" style="font-size:20px;text-align:center">Elérhetetlennek hangzik? Nézzük meg, mit jelent – és mennyi kell hozzá havonta.</div></div>`,
+        'Kezdjük a céllal: 100 millió forint. Elsőre soknak tűnik – nézzük meg, mit ad, és hogyan lehet összegyűjteni.'),
+    // 3. Mit ad ki? 6% → 500 ezer / hó
+    szmDia(szmFej(3, 'Passzív jövedelem', 'Mit ad ki ez havonta?') + `
+        ${szmDoboz(96, 200, 320, 300, SZM_KEK, '100 M Ft', 'megtakarított vagyon', 1, 58)}
+        <div ${spcFr(2, 'zoom')} style="${spcPoz(430, 300, 70, 100)}"><div style="font-size:60px;font-weight:700;color:${SZM_P.f};text-align:center;line-height:100px">×</div></div>
+        ${szmDoboz(510, 200, 240, 300, SZM_ARANY, '6%', 'éves hozam', 2, 72)}
+        <div ${spcFr(3, 'zoom')} style="${spcPoz(764, 300, 70, 100)}"><div style="font-size:60px;font-weight:700;color:${SZM_P.f};text-align:center;line-height:100px">=</div></div>
+        <div ${spcFr(3)} style="${spcPoz(850, 200, 350, 300)}"><div class="spc-card" style="height:300px;display:flex;flex-direction:column;justify-content:center;gap:18px;padding:0 30px">
+            <div><div class="spc-muted" style="font-size:15px">évente</div><div style="font-size:44px;font-weight:700;color:#0e3a6b;line-height:1.05">6 M Ft</div></div>
+            <div style="height:2px;background:#eef0f3"></div>
+            <div><div class="spc-muted" style="font-size:15px">havonta</div><div style="font-size:52px;font-weight:700;color:#0f9b8e;line-height:1.05">500 e Ft</div></div></div></div>
+        <div ${spcFr(4)} style="${spcPoz(96, 540, 1104)}"><div class="spc-muted" style="font-size:19px;text-align:center">…úgy, hogy a 100 millió közben megmarad.</div></div>`,
+        '100 millió 6%-os hozama évi 6 millió, vagyis havi 500 ezer forint – és a tőke közben megmarad.'),
+    // 4. Mikor kezded? – a görbék
+    szmDia(szmFej(4, 'Mikor kezded?', 'Három út ugyanoda: 100 millió 65 évesen') + (() => {
+        const W = 760, H = 380, x0 = 70, y0 = 20, g = SZM_UTAK.map(([k, h, e]) => szmGorbe(k, h, e, W, H, x0, y0));
+        const tengely = `<path d="M${x0} ${y0 + H} H${x0 + W}" stroke="#c9d3df" stroke-width="2"/><path d="M${x0} ${y0} V${y0 + H}" stroke="#c9d3df" stroke-width="2"/>`
+            + [30, 35, 40, 45, 50, 55, 60, 65].map(a => `<text x="${g[0].x(a)}" y="${y0 + H + 26}" font-size="14" fill="#6b7788" text-anchor="middle">${a}</text>`).join('')
+            + [0, 25, 50, 75, 100].map(v => `<path d="M${x0} ${g[0].y(v * 1e6)} H${x0 + W}" stroke="#eef0f3"/><text x="${x0 - 10}" y="${g[0].y(v * 1e6) + 5}" font-size="13" fill="#9aa5b4" text-anchor="end">${v} M</text>`).join('')
+            + `<text x="${x0 + W}" y="${y0 + H + 48}" font-size="13" fill="#9aa5b4" text-anchor="end">életkor</text>`;
+        return `<div class="ab" data-a="fel" style="${spcPoz(96, 170, 880, 450)}"><div class="spc-card" style="height:450px;padding:10px 0 0"><svg width="880" height="440" viewBox="0 0 880 440">${tengely}</svg></div></div>`
+            + SZM_UTAK.map(([k, h, e, c], i) => `<div ${spcFr(i + 1, 'wbal')} style="${spcPoz(96, 180, 880, 430)}"><svg width="880" height="430" viewBox="0 0 880 430"><path d="${g[i].d}" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round"/><circle cx="${g[i].x(65)}" cy="${g[i].y(1e8)}" r="8" fill="${c}"/></svg></div>`).join('')
+            + SZM_UTAK.map(([k, h, e, c], i) => `<div ${spcFr(i + 1)} style="${spcPoz(1000, 190 + i * 140, 200, 124)}"><div class="spc-card" style="height:124px;padding:16px 20px;border-left:6px solid ${c}">
+                <div class="spc-muted" style="font-size:14px;white-space:nowrap">${k} évesen · ${e} évig</div><div style="font-size:30px;font-weight:700;color:${c};margin-top:6px;line-height:1.05">${szmFt(h)} Ft</div><div class="spc-muted" style="font-size:13px">havonta</div></div></div>`).join('');
+    })(), 'Ha 30 évesen kezded, havi 25 ezer elég. 35 évesen már 40 ezer kell, 40 évesen 75 ezer – ugyanahhoz a célhoz.'),
+    // 5. Összehasonlítás
+    szmDia(szmFej(5, 'Mikor kezded?', 'Ki mennyit fizet be ugyanazért?') + SZM_UTAK.map(([k, h, e, c], i) => {
+        const be = h * 12 * e, kamat = 1e8 - be, p = be / 1e8 * 100;
+        return `<div ${spcFr(i + 1)} style="${spcPoz(96 + i * 372, 176, 356, 440)}"><div class="spc-card" style="height:440px;padding:26px 28px;display:flex;flex-direction:column">
+            <div class="spc-sor" style="gap:12px"><span class="spc-ic" style="background:${c}">${spcIc('naptar', 24)}</span><div><div style="font-size:22px;font-weight:700;color:#0e3a6b">${k} évesen</div><div class="spc-muted" style="font-size:14px">${e} évig · ${szmFt(h)} Ft/hó</div></div></div>
+            <div class="spc-muted" style="font-size:14px;margin-top:28px">Saját befizetés</div><div style="font-size:32px;font-weight:700;color:#0e3a6b">${(be / 1e6).toLocaleString('hu-HU', { maximumFractionDigits: 1 })} M Ft</div>
+            <div class="spc-muted" style="font-size:14px;margin-top:16px">A kamatos kamat adja</div><div style="font-size:32px;font-weight:700;color:#0f9b8e">${(kamat / 1e6).toLocaleString('hu-HU', { maximumFractionDigits: 1 })} M Ft</div>
+            <div style="margin-top:auto;height:16px;border-radius:8px;background:#e3f5e9;overflow:hidden;display:flex"><i style="width:${p.toFixed(1)}%;background:${c}"></i></div>
+            <div class="spc-muted" style="font-size:12.5px;margin-top:8px">a 100 millió ${Math.round(p)}%-a saját pénz</div></div></div>`; }).join(''),
+        'Aki 30 évesen kezd, 10,5 millió saját pénzből jut el a 100 millióig – aki 40 évesen, annak 22,5 millió kell hozzá. A különbséget az idő hozza.'),
+    // 6. Összegzés
+    szmDia(szmFej(6, 'Összegzés', 'Az idő a legnagyobb befektető') + `
+        ${szmDoboz(96, 190, 520, 400, SZM_ZOLD, 'Minél korábban', 'kezded, annál kevesebb kell havonta – és annál többet dolgozik helyetted a kamatos kamat.', 1, 54)}
+        ${[['25 000 Ft / hó', '30 évesen kezdve', '#0e3a6b'], ['40 000 Ft / hó', '35 évesen kezdve', '#0f9b8e'], ['75 000 Ft / hó', '40 évesen kezdve', '#e2007a']].map(([a, b, c], i) =>
+            `<div ${spcFr(i + 2)} style="${spcPoz(660, 190 + i * 140, 540, 120)}"><div class="spc-card" style="height:120px;padding:0 28px;display:flex;align-items:center;gap:20px;border-left:6px solid ${c}"><b style="font-size:34px;color:${c}">${a}</b><span class="spc-muted" style="font-size:17px">${b}</span></div></div>`).join('')}`,
+        'Ugyanaz a cél – a kérdés csak az, mikor kezdjük. A legjobb időpont: most.'),
+];
 // fejezetenként külön prezentáció is (a teljes anyag mellett)
 const BED_FEJEZET = [['felveteli', 'Felvételi', 2, 14], ['starter', 'Starter PG', 15, 21], ['relikvia', 'Relikvia', 22, 25], ['pg1', 'PG 1', 26, 27], ['pg2', 'PG 2 – Karrierbeszélgetés', 28, 36], ['pg3', 'PG 3', 37, 42], ['pg4', 'PG 4', 43, 46]];
 // megszűnt beépített sablonok: egy korábbi módosításuk se jelenjen meg saját sablonként
 const PZI_MEGSZUNT = ['tpl-bedolgozas'];
 const PZI_SABLONOK = [
     ...BED_FEJEZET.map(([id, n, a, b], i) => ({ id: 'tpl-bed-' + id, sablon: 1, n: `Bedolgozás 2026 · ${i + 1}. ${n}`, tema: 'vilagos', diak: BED_DIAK.slice(a - 1, b) })),
+    { id: 'tpl-100-millio', sablon: 1, n: '100 millió forintos beszélgetés – nyugdíj', tema: 'vilagos', diak: SZM_DIAK },
     { id: 'tpl-felveteli-2026', sablon: 1, n: 'Felvételi 2026 – vállalati működés bemutató', tema: 'vilagos', diak: FLV_DIAK },
     { id: 'tpl-gyermekjovo', sablon: 1, n: 'Gyermekjövő – gyermek-megtakarítás', tema: 'vilagos', diak: GYJ_DIAK },
     { id: 'tpl-cegbemutato', sablon: 1, n: 'Cégbemutató 2024 – OVB (elemzés előtt és után)', tema: 'vilagos', diak: CEG_DIAK },
