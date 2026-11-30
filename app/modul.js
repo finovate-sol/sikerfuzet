@@ -5779,7 +5779,8 @@
     function tkAlap(t){
         if(fdListSel) return t.listId === fdListSel;
         const d = taskDue(t), ma = fdToday(), kesz = taskIsDone(t);
-        if(fdFilter === "ma") return !!d && (kesz ? d.ymd === ma : d.ymd <= ma);
+        // Ma: a mára esedékes / lejárt nyitottak, és amit ma pipáltál ki
+        if(fdFilter === "ma") return kesz ? (t.completed ? fdYmdL(new Date(t.completed)) === fdYmdL(fdMaL()) : false) : !!d && d.ymd <= ma;
         if(fdFilter === "kozelgo") return !!d && d.ymd > ma;
         if(fdFilter === "lejart") return !kesz && !!d && d.ymd < ma;
         if(fdFilter === "kesz") return kesz;
@@ -5844,7 +5845,9 @@
         const alap = gtTasks.filter(t => tkAlap(t) && fdInSide(t));
         const nyitott = alap.filter(t => !taskIsDone(t)), keszek = alap.filter(t => taskIsDone(t)).sort((a, b) => String(b.completed || "").localeCompare(String(a.completed || "")));
         const keszFriss = keszek.filter(tkFriss);
-        const tab = fdFilter === "kesz" && !fdListSel ? "kesz" : tkTab;
+        // a kész feladatok csak a Ma (ma kipipáltak) és a Kész nézetben látszanak; máshol csak a nyitottak
+        const keszFul = !fdListSel && fdFilter === "ma";
+        const tab = fdFilter === "kesz" && !fdListSel ? "kesz" : keszFul ? tkTab : "aktiv";
         const fulDb = { mind: nyitott.length + keszFriss.length, aktiv: nyitott.length, kesz: keszek.length };
         const nyl = tab === "kesz" ? [] : nyitott, kl = tab === "aktiv" ? [] : tab === "kesz" ? keszek.slice(0, 200) : keszFriss;
         // csoportok a rendezés szerint
@@ -5908,9 +5911,9 @@
             <section class="tk-kozep">
                 <div class="tk-kfej">
                     <span class="tk-kfej-ik"${fejSzin ? ` style="--tkf:${fejSzin}"` : ""}>${tkIk(mt ? "csoport" : "pipa", 2.8)}</span>
-                    <b>${escM(fejCim)}</b><em>${mt ? `${mtNyitott} nyitott` : `${fulDb.mind} feladat${lejDb && tab !== "kesz" ? ` · <i>${lejDb} lejárt</i>` : ""}`}</em>
+                    <b>${escM(fejCim)}</b><em>${mt ? `${mtNyitott} nyitott` : `${fulDb[tab]} feladat${lejDb && tab !== "kesz" ? ` · <i>${lejDb} lejárt</i>` : ""}`}</em>
                 ${mt ? `</div><div class="tk-lista tk-mt">${fxMtLapHtml()}</div>` : `
-                    <div class="tk-fulek" role="tablist">${[["mind", "Mind"], ["aktiv", "Aktív"], ["kesz", "Kész"]].map(([k, n]) => `<button type="button" role="tab" class="${tab === k ? "on" : ""}" data-tktab="${k}" aria-selected="${tab === k}">${n}<em>${fulDb[k]}</em></button>`).join("")}</div>
+                    ${keszFul ? "" : `<span class="tk-fulek-he"></span>`}<div class="tk-fulek${keszFul ? "" : " tk-rejt"}" role="tablist">${[["mind", "Mind"], ["aktiv", "Aktív"], ["kesz", "Kész"]].map(([k, n]) => `<button type="button" role="tab" class="${tab === k ? "on" : ""}" data-tktab="${k}" aria-selected="${tab === k}">${n}<em>${fulDb[k]}</em></button>`).join("")}</div>
                     <label class="tk-rend">${tkIk("rend", 2)}<span>${{ datum: "Dátum szerint", prio: "Prioritás szerint", nev: "Név szerint" }[tkSort] || "Dátum szerint"}</span><select id="tkSort" aria-label="Rendezés">${[["datum", "Dátum szerint"], ["prio", "Prioritás szerint"], ["nev", "Név szerint"]].map(([k, n]) => `<option value="${k}"${tkSort === k ? " selected" : ""}>${n}</option>`).join("")}</select>${tkIk("nyil", 2.4)}</label>
                 </div>
                 <div class="tk-lista fx-lista">
