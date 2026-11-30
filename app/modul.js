@@ -92,6 +92,9 @@
             if (typeof window.sfSzemCfgBetolt === "function") window.sfSzemCfgBetolt();
             window.sfRankRates = (cfg && cfg.ranks) || DEFAULT_RANKS;
             updateInfoCard((cfg && cfg.infoDates) || []);
+            // a Felvételi prezentáció „Mi a következő lépés?” diája ezekből veszi a következő INFO és Starter időpontot
+            window.sfInfoIdo = (cfg && cfg.infoIdo) || { tol: '19:00', ig: '21:00' };
+            window.sfStarterDatumok = (cfg && Array.isArray(cfg.starterDatumok)) ? cfg.starterDatumok : [];
             updateImportantInfos((cfg && cfg.importantInfos) || []);
             if (typeof window.sfSetInfo === "function") window.sfSetInfo((cfg && cfg.infoParticipants) || []);
             // CAL_STYLES lentebb (Admin → Naptár) definiálja az érvényes kulcsokat –
@@ -10711,7 +10714,20 @@ Vállalkozás nyitásának átbeszélése`, '']
         const cfg = window._admCfg || {};
         const dates = (cfg.infoDates || []).slice();
         const rowsHtml = () => dates.map((d,i)=>`<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;"><input type="date" data-aidx="${i}" value="${escM(String(d).slice(0,10))}" style="flex:1;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-family:inherit;"><button data-adel="${i}" class="row-del" title="Törlés"><svg class="del-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/><path d="M6 7l1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13"/><path d="M10 11v6M14 11v6"/></svg></button></div>`).join('') || `<div style="color:var(--muted);font-size:12px;margin-bottom:8px;">Nincs időpont.</div>`;
-        cont.innerHTML = `<div class="card"><div class="card-body"><div class="adm-section-title">INFO időpontok</div><div id="adDateList">${rowsHtml()}</div><button class="add-row" id="adDateAdd">+ Új időpont</button><div style="margin-top:16px;text-align:right;"><button class="btn primary" id="adDateSave" style="background:var(--blue);color:#fff;border-color:var(--blue);">Mentés</button></div></div></div>`;
+        // INFO időtartama és a Starter szemináriumok (dátum + kezdés–vége) – a Felvételi prezentáció ezekből dolgozik
+        const ido = Object.assign({ tol: '19:00', ig: '21:00' }, cfg.infoIdo || {});
+        const starter = (Array.isArray(cfg.starterDatumok) ? cfg.starterDatumok : []).map(x => Object.assign({ d: '', tol: '14:00', ig: '15:30' }, x));
+        const inpSt = 'padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-family:inherit;';
+        const starterHtml = () => starter.map((x, i) => `<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap"><input type="date" data-sd="${i}" value="${escM(x.d)}" style="flex:1 1 150px;${inpSt}"><input type="time" data-stol="${i}" value="${escM(x.tol)}" style="width:110px;${inpSt}"><span>–</span><input type="time" data-sig="${i}" value="${escM(x.ig)}" style="width:110px;${inpSt}"><button data-sdel="${i}" class="row-del" title="Törlés">✕</button></div>`).join('') || `<div style="color:var(--muted);font-size:12px;margin-bottom:8px;">Nincs Starter időpont.</div>`;
+        cont.innerHTML = `<div class="card"><div class="card-body"><div class="adm-section-title">INFO (cégbemutató) időpontok</div><div id="adDateList">${rowsHtml()}</div><button class="add-row" id="adDateAdd">+ Új időpont</button>
+            <div style="display:flex;gap:8px;align-items:center;margin:12px 0 0;flex-wrap:wrap"><span style="font-size:13px;color:var(--muted)">Időtartam:</span><input type="time" id="adInfoTol" value="${escM(ido.tol)}" style="width:110px;${inpSt}"><span>–</span><input type="time" id="adInfoIg" value="${escM(ido.ig)}" style="width:110px;${inpSt}"></div>
+            <div class="adm-section-title" style="margin-top:22px">Starter szeminárium időpontok</div><div id="adStarterList">${starterHtml()}</div><button class="add-row" id="adStarterAdd">+ Új Starter időpont</button>
+            <p style="font-size:12px;color:var(--muted);margin:10px 0 0">A Felvételi prezentáció „Mi a következő lépés?” diája mindig a következő esedékes INFO és Starter időpontot mutatja.</p>
+            <div style="margin-top:16px;text-align:right;"><button class="btn primary" id="adDateSave" style="background:var(--blue);color:#fff;border-color:var(--blue);">Mentés</button></div></div></div>`;
+        const sl = document.getElementById('adStarterList');
+        sl.addEventListener('input', e => { const t = e.target; if(t.dataset.sd !== undefined) starter[+t.dataset.sd].d = t.value; if(t.dataset.stol !== undefined) starter[+t.dataset.stol].tol = t.value; if(t.dataset.sig !== undefined) starter[+t.dataset.sig].ig = t.value; });
+        sl.addEventListener('click', e => { const d = e.target.closest('[data-sdel]'); if(d){ starter.splice(+d.dataset.sdel, 1); sl.innerHTML = starterHtml(); } });
+        document.getElementById('adStarterAdd').addEventListener('click', () => { starter.push({ d: '', tol: '14:00', ig: '15:30' }); sl.innerHTML = starterHtml(); });
         const list=document.getElementById("adDateList");
         list.addEventListener('input', e=>{ if(e.target.dataset.aidx!==undefined) dates[+e.target.dataset.aidx]=e.target.value; });
         list.addEventListener('click', e=>{ const d=e.target.closest('[data-adel]'); if(d){ dates.splice(+d.dataset.adel,1); list.innerHTML=rowsHtml(); wireAdDateDel(); } });
@@ -10720,7 +10736,9 @@ Vállalkozás nyitásának átbeszélése`, '']
         document.getElementById("adDateSave").addEventListener('click', async e=>{
             const clean=dates.map(x=>String(x||"").slice(0,10)).filter(Boolean).sort();
             e.currentTarget.disabled=true;
-            try { await saveAppConfig({infoDates:clean}); window._admCfg=Object.assign({},window._admCfg,{infoDates:clean}); if(typeof updateInfoCard==='function') updateInfoCard(clean); alert('Mentve!'); }
+            const infoIdo = { tol: document.getElementById('adInfoTol').value || '19:00', ig: document.getElementById('adInfoIg').value || '21:00' };
+            const starterDatumok = starter.filter(x => x.d).map(x => ({ d: x.d.slice(0, 10), tol: x.tol || '', ig: x.ig || '' })).sort((a, b) => a.d.localeCompare(b.d));
+            try { await saveAppConfig({infoDates:clean, infoIdo, starterDatumok}); window._admCfg=Object.assign({},window._admCfg,{infoDates:clean, infoIdo, starterDatumok}); window.sfInfoIdo = infoIdo; window.sfStarterDatumok = starterDatumok; if(typeof updateInfoCard==='function') updateInfoCard(clean); alert('Mentve!'); }
             catch(err){ alert('Hiba: '+(err.message||err)); e.currentTarget.disabled=false; }
         });
     }

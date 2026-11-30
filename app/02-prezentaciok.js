@@ -1079,6 +1079,19 @@ const flvSor = (c, a, b, v, utolso) => `<div style="display:grid;grid-template-c
     <span style="color:#1d2a3a">${c}</span><span style="text-align:right;color:#6b7788">${a}</span><b style="text-align:right;color:#0e3a6b">${b}</b><b style="text-align:right;color:${/^-/.test(v) ? '#c2185b' : '#0f9b8e'}">${v}</b></div>`;
 const flvFejSor = cim => `<div style="display:grid;grid-template-columns:1fr 120px 120px 110px;gap:10px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#9aa5b4;padding-bottom:6px;border-bottom:2px solid #eef0f3">
     <span>${cim}</span><span style="text-align:right">2019</span><span style="text-align:right">2020</span><span style="text-align:right">Változás</span></div>`;
+// a következő esedékes INFO / Starter időpont a beállításokból (window.sfInfoDatumok, sfInfoIdo, sfStarterDatumok)
+function flvKovIdo(mi){
+    const ma = new Date(); ma.setHours(0, 0, 0, 0);
+    const fmt = d => { const x = new Date(d + 'T12:00:00'); return `${x.getFullYear()}. ${String(x.getMonth() + 1).padStart(2, '0')}. ${String(x.getDate()).padStart(2, '0')}.`; };
+    const jovo = d => new Date(String(d).slice(0, 10) + 'T23:59:00') >= ma;
+    if(mi === 'info'){ const ido = window.sfInfoIdo || { tol: '19:00', ig: '21:00' };
+        const d = (window.sfInfoDatumok || []).map(x => String(x).slice(0, 10)).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x) && jovo(x)).sort()[0];
+        return d ? `${fmt(d)} · ${ido.tol}–${ido.ig}` : 'időpont hamarosan'; }
+    const st = (window.sfStarterDatumok || []).filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(x.d) && jovo(x.d)).sort((a, b) => a.d.localeCompare(b.d))[0];
+    return st ? `${fmt(st.d)}${st.tol ? ` · ${st.tol}${st.ig ? '–' + st.ig : ''}` : ''}` : 'időpont hamarosan';
+}
+// a dia tartalma minden vetítéskor frissen készül (getter), így a beállított időpontok azonnal látszanak
+const flvKovLepes = gyart => { const o = { t: 'html' }; Object.defineProperty(o, 'h', { enumerable: true, get: () => gyart().h }); Object.defineProperty(o, 'j', { enumerable: true, get: () => gyart().j }); return o; };
 const FLV_DIAK = [
     // 1. Címdia
     flvDia(`<div class="ab" style="${spcPoz(0, 0, 420, 720)}background:linear-gradient(160deg,#0e3a6b 0,${FLV_P.k} 60%,${FLV_P.f} 100%)"></div>
@@ -1186,16 +1199,16 @@ const FLV_DIAK = [
         ${['Kommunikáció', 'Retorika', 'Soft skills', 'Prezentációs technika', 'Pénzügyi oktatás', 'Vezetés (leadership)', 'Csapatépítés', 'Értékesítés és marketing'].map((t, i) =>
             `<div ${spcFr(2)} style="${spcPoz(540 + (i % 2) * 336, 190 + Math.floor(i / 2) * 104, 320, 88)}--d:${(i * .05).toFixed(2)}s"><div class="spc-card" style="height:88px;padding:0 22px;display:flex;align-items:center;gap:14px"><span class="spc-ic" style="width:40px;height:40px;border-radius:13px;background:${i % 2 ? FLV_ZOLD : FLV_CIAN}">${spcIc('pipa', 18)}</span><b style="font-size:18px;color:#0e3a6b">${t}</b></div></div>`).join('')}`,
         'A képzés nemcsak szakmai: kommunikáció, prezentáció, vezetés – olyan készségek, amelyek az élet minden területén hasznosak.'),
-    // 14. Mi a következő lépés?
-    flvDia(`<div class="ab spc-ph" style="${spcPoz(0, 0, 1280, 720)}background-image:url(${FLV_K}csapat.jpg)"></div>
+    // 14. Mi a következő lépés? – az időpontok a Beállítások → INFO és szeminárium pontból jönnek
+    flvKovLepes(() => flvDia(`<div class="ab spc-ph" style="${spcPoz(0, 0, 1280, 720)}background-image:url(${FLV_K}csapat.jpg)"></div>
         <div class="ab" style="${spcPoz(0, 0, 620, 720)}background:linear-gradient(90deg,rgba(14,58,107,.94) 0,rgba(14,58,107,.86) 70%,rgba(14,58,107,0) 100%)"></div>
         <div class="ab" data-a="fel" style="${spcPoz(80, 90)}font-size:14px;font-weight:600;letter-spacing:.14em;color:${FLV_P.v}">FELVÉTELI 2026</div>
         <div class="ab" data-a="fel" style="${spcPoz(76, 118)}--d:.1s;font-size:54px;font-weight:700;color:#fff;line-height:1.05;letter-spacing:-.02em">Mi a következő<br>lépés?</div>
-        ${[['naptar', 'Cégbemutató', '2026. 07. 30. · 19:00–21:00'], ['csoport', 'Starter szeminárium', '2026. 08. 01. · 14:00–15:30'], ['stopper', '6 hetes próbaidő', 'kipróbálod, milyen nálunk dolgozni']].map(([ik, c, s], i) =>
+        ${[['naptar', 'Cégbemutató', flvKovIdo('info')], ['csoport', 'Starter szeminárium', flvKovIdo('starter')], ['stopper', '6 hetes próbaidő', 'kipróbálod, milyen nálunk dolgozni']].map(([ik, c, s], i) =>
             `<div ${spcFr(i + 1)} style="${spcPoz(80, 300 + i * 110, 480, 92)}"><div style="height:92px;border-radius:22px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);display:flex;align-items:center;gap:18px;padding:0 22px;color:#fff">
                 <span class="spc-ic" style="width:50px;height:50px;border-radius:16px;background:${[FLV_CIAN, FLV_ZOLD, FLV_PINK][i]}">${spcIc(ik, 24)}</span><div><div style="font-size:21px;font-weight:700">${c}</div><div style="font-size:15px;opacity:.85;margin-top:2px">${s}</div></div></div></div>`).join('')}
         <div class="ab" style="left:80px;bottom:36px">${spcLogo('#fff', 46)}</div><div class="ab" style="right:60px;bottom:40px;font-size:13px;font-weight:600;color:rgba(255,255,255,.8)">Felvételi · 14 / ${FLV_DB}</div>`,
-        'A következő lépés a cégbemutató, utána a Starter szeminárium – és hat hét próbaidő.'),
+        'A következő lépés a cégbemutató, utána a Starter szeminárium – és hat hét próbaidő.')),
     // 15. Összeférhetetlenség
     flvDia(flvFej(15, 'Az OVB ötlete', 'Összeférhetetlenség') + `
         ${flvKartya(96, 190, 300, 390, 1, `<span class="spc-ic" style="background:${FLV_PINK}">${spcIc('kulcs')}</span><div style="font-size:23px;font-weight:700;color:#0e3a6b;margin-top:22px">Lakáshitel</div>
