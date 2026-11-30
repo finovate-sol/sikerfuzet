@@ -1061,12 +1061,195 @@ const GYJ_DIAK = [
                 <div style="font-size:20px;font-weight:700;color:#0e3a6b;margin-top:12px">${n}${i === 2 ? ' ✓' : ''}</div></div></div>`; }).join(''),
         'Ugyanannyi befizetésből: Fundamenta 5,2 millió, Babakötvény 7,4 millió, Generali Kabala 9,4 millió forint – és a Kabala szabadon felhasználható.'),
 ];
+// ===== „Felvételi 2026 – Vállalati működés bemutató” (a Keynote-anyagból, a Bedolgozás 2026 dizájnjával újraépítve) =====
+const FLV_K = 'prezi/felveteli/';
+const FLV_P = { f: '#0a9fd8', k: '#1677b8', d: '#0b5f9a', v: '#5cc8ef', vv: '#d6f1fb', a: 'rgba(10,159,216,' };
+const FLV_DB = 19;
+const flvFej = (n, eb, cim) => `<div class="ab spc-strip"></div><div class="ab spc-num">${String(n).padStart(2, '0')}</div>
+    <div class="ab spc-eb" data-a="fel"><b></b>${eb}</div><div class="ab spc-tt" data-a="fel" style="--d:.08s">${cim}</div>
+    <div class="ab spc-lg">${spcLogo('#0e3a6b', 46)}</div><div class="ab spc-pgn">Felvételi · ${n} / ${FLV_DB}</div>`;
+const flvDia = (h, j) => ({ t: 'html', j: j || '', h: `<div class="spc" style="--spc-sav:linear-gradient(180deg,#0e3a6b 0,${FLV_P.k} 55%,${FLV_P.f} 100%);--spc-szin:${FLV_P.f}">${h}</div>` });
+const FLV_KEK = 'linear-gradient(135deg,#0e3a6b,#1b6aa8)', FLV_CIAN = `linear-gradient(135deg,${FLV_P.d},${FLV_P.f})`, FLV_ZOLD = 'linear-gradient(135deg,#0f9b8e,#36c2a8)', FLV_PINK = 'linear-gradient(135deg,#c2185b,#e2007a)';
+const flvDoboz = (l, t, w, h, hatter, szam, al, k, meret) => `<div ${spcFr(k, 'zoom')} style="${spcPoz(l, t, w, h)}"><div style="height:${h}px;border-radius:26px;background:${hatter};color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 20px;box-shadow:0 16px 34px rgba(14,58,107,.2)">
+    <div style="font-size:${meret || 52}px;font-weight:700;line-height:1.05;letter-spacing:-.01em">${szam}</div>${al ? `<div style="font-size:18px;margin-top:10px;opacity:.95;line-height:1.3">${al}</div>` : ''}</div></div>`;
+const flvKartya = (l, t, w, h, k, belso) => `<div ${spcFr(k)} style="${spcPoz(l, t, w, h)}"><div class="spc-card" style="height:${h}px;padding:24px 26px">${belso}</div></div>`;
+const flvKor = (l, t, d, kep, k) => `<div ${spcFr(k, 'zoom')} style="${spcPoz(l, t, d, d)}"><div style="width:${d}px;height:${d}px;border-radius:50%;padding:10px;background:${FLV_CIAN}"><div class="spc-ph" style="width:100%;height:100%;border-radius:50%;background-image:url(${kep})"></div></div></div>`;
+// 2019 → 2020 kulcsszám-sor (érték, változás)
+const flvSor = (c, a, b, v, utolso) => `<div style="display:grid;grid-template-columns:1fr 120px 120px 110px;gap:10px;align-items:center;height:44px;border-bottom:${utolso ? 0 : '1px solid #eef0f3'};font-size:15.5px">
+    <span style="color:#1d2a3a">${c}</span><span style="text-align:right;color:#6b7788">${a}</span><b style="text-align:right;color:#0e3a6b">${b}</b><b style="text-align:right;color:${/^-/.test(v) ? '#c2185b' : '#0f9b8e'}">${v}</b></div>`;
+const flvFejSor = cim => `<div style="display:grid;grid-template-columns:1fr 120px 120px 110px;gap:10px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#9aa5b4;padding-bottom:6px;border-bottom:2px solid #eef0f3">
+    <span>${cim}</span><span style="text-align:right">2019</span><span style="text-align:right">2020</span><span style="text-align:right">Változás</span></div>`;
+const FLV_DIAK = [
+    // 1. Címdia
+    flvDia(`<div class="ab" style="${spcPoz(0, 0, 420, 720)}background:linear-gradient(160deg,#0e3a6b 0,${FLV_P.k} 60%,${FLV_P.f} 100%)"></div>
+        <div class="ab" data-a="zoom" style="${spcPoz(250, 110, 500, 500)}border-radius:50%;padding:14px;background:#f7f5f1"><div class="spc-ph" style="width:100%;height:100%;border-radius:50%;background-image:url(${FLV_K}cim.jpg);background-position:60% center"></div></div>
+        <div class="ab" style="${spcPoz(56, 60)}font-size:14px;font-weight:600;letter-spacing:.14em;color:rgba(255,255,255,.75)">FELVÉTELI 2026</div>
+        <div class="ab" style="left:56px;bottom:50px">${spcLogo('#fff', 60)}</div>
+        <div class="ab" data-a="fel" style="${spcPoz(810, 150)}font-size:14px;font-weight:600;letter-spacing:.14em;color:${FLV_P.f}">VÁLLALATI MŰKÖDÉS</div>
+        <div class="ab" data-a="fel" style="${spcPoz(806, 176, 420)}--d:.1s;font-size:60px;font-weight:700;color:#0e3a6b;line-height:1.02;letter-spacing:-.02em">Az OVB bemutatása</div>
+        ${[['ugyfel', 'Az OVB ötlete'], ['reteg', 'OVB Európa'], ['lepcso', 'Képzés és karrier']].map(([k, t], i) =>
+            `<div ${spcFr(i + 1)} style="${spcPoz(810, 380 + i * 60)}"><div class="spc-sor" style="font-size:21px;font-weight:600"><span class="spc-ic" style="width:46px;height:46px;border-radius:15px;background:${[FLV_KEK, FLV_CIAN, FLV_ZOLD][i]}">${spcIc(k, 22)}</span>${t}</div></div>`).join('')}`,
+        'Vállalati működés bemutató: mi az OVB ötlete, mekkora a cég, és milyen képzés és karrier vár rá.'),
+    // 2. Az OVB ötlete – A példa
+    flvDia(flvFej(2, 'Az OVB ötlete', 'A példa: autót vennél') + `
+        ${flvKartya(96, 190, 330, 380, 1, `<span class="spc-ic" style="background:${FLV_KEK}">${spcIc('ugyfel')}</span>
+            <div style="font-size:26px;font-weight:700;color:#0e3a6b;margin-top:24px">Új autót szeretnél</div><div class="spc-muted" style="font-size:16px;line-height:1.5;margin-top:10px">Elmész a márkakereskedésekbe, és mindenhol meghallgatod az ajánlatot.</div>
+            <div style="margin-top:34px;font-size:46px">🚗❔</div>`)}
+        ${[['BMW', 'a BMW-t ajánlja'], ['Mercedes', 'a Mercedest ajánlja'], ['Volkswagen', 'a Volkswagent ajánlja']].map(([m, t], i) =>
+            flvKartya(470, 190 + i * 130, 420, 114, i + 2, `<div class="spc-sor" style="gap:16px"><span class="spc-ic" style="width:46px;height:46px;border-radius:15px;background:${FLV_PINK}">${spcIc('tanacs', 22)}</span>
+                <div><div style="font-size:20px;font-weight:700;color:#0e3a6b">${m} kereskedő</div><div class="spc-muted" style="font-size:15px">mindig ${t}</div></div></div>`)).join('')}
+        ${flvDoboz(930, 190, 270, 380, FLV_PINK, '?', 'Mindenki a saját márkáját adja el – a döntés egyedül a tiéd.', 5, 110)}`,
+        'Ha autót veszel, minden kereskedő a saját márkáját ajánlja – senki nem hasonlít össze helyetted.'),
+    // 3. Az OVB ötlete – B példa
+    flvDia(flvFej(3, 'Az OVB ötlete', 'B példa: van, aki összehasonlít') + `
+        ${flvKartya(96, 190, 330, 380, 1, `<span class="spc-ic" style="background:${FLV_KEK}">${spcIc('ugyfel')}</span>
+            <div style="font-size:26px;font-weight:700;color:#0e3a6b;margin-top:24px">Új autót szeretnél</div><div class="spc-muted" style="font-size:16px;line-height:1.5;margin-top:10px">Egy független autóklubhoz fordulsz, amelyik nem egyetlen márkát képvisel.</div>`)}
+        ${flvDoboz(466, 230, 300, 300, FLV_CIAN, 'Független<br>tanácsadó', 'összehasonlítja a márkákat, és elmondja, melyik a legjobb neked', 2, 40)}
+        ${['BMW', 'Mercedes', 'Volkswagen'].map((m, i) => flvKartya(810, 190 + i * 130, 390, 114, i + 3, `<div class="spc-sor" style="gap:16px"><span class="spc-ic" style="width:46px;height:46px;border-radius:15px;background:${FLV_ZOLD}">${spcIc('pipa', 22)}</span>
+            <div style="font-size:20px;font-weight:700;color:#0e3a6b">${m}</div><span class="spc-muted" style="margin-left:auto;font-size:14px">összevetve</span></div>`)).join('')}`,
+        'Ha van valaki, aki az összes márkát ismeri és összehasonlítja, sokkal jobb döntést hozol. Ez az OVB ötlete.'),
+    // 4. Személyre szabott tanácsok – a pénzügyi piacon
+    flvDia(flvFej(4, 'Az OVB ötlete', 'Személyre szabott tanácsokat adunk') + `
+        <div ${spcFr(1)} style="${spcPoz(96, 176, 420, 440)}"><div class="spc-card" style="height:440px;padding:16px 24px">
+            ${[['Bank', 'kiert'], ['Biztosítás', 'pipa'], ['Lakástakarék', 'kulcs'], ['Ingatlan', 'kulcs'], ['Befektetés', 'befektet'], ['Nyugdíj', 'nyugdij'], ['Állam', 'reteg']].map(([t, ik], i) =>
+                `<div class="spc-sor" style="height:58px;border-bottom:${i < 6 ? '1px solid #eef0f3' : 0};gap:14px"><span class="spc-ic" style="width:38px;height:38px;border-radius:12px;background:${FLV_PINK}">${spcIc(ik, 18)}</span><b style="font-size:18px;color:#0e3a6b">${t}</b><span class="spc-muted" style="margin-left:auto;font-size:13.5px">a sajátját ajánlja</span></div>`).join('')}</div></div>
+        ${flvDoboz(560, 260, 300, 270, FLV_KEK, 'OVB', 'átlátja az egészet,<br>és összehasonlít', 2, 64)}
+        ${flvKartya(900, 230, 300, 330, 3, `<span class="spc-ic" style="background:${FLV_ZOLD}">${spcIc('ugyfel')}</span>
+            <div style="font-size:24px;font-weight:700;color:#0e3a6b;margin-top:22px">Az ügyfél</div><div class="spc-muted" style="font-size:16px;line-height:1.5;margin-top:10px">egy helyen kap tanácsot az összes pénzügyéhez – a saját helyzetére szabva.</div>`)}`,
+        'A pénzügyekben ugyanez a helyzet: bank, biztosító, lakástakarék – mindenki a sajátját adja. Az OVB átlátja az egészet.'),
+    // 5. Társaság – Ügyfél – Tanácsadó
+    flvDia(flvFej(5, 'Az OVB ötlete', 'Kinek az oldalán állunk?') + `
+        <div ${spcFr(1, 'zoom')} style="${spcPoz(150, 190, 420, 420)}"><div style="width:420px;height:420px;border-radius:50%;border:6px solid #e2007a;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(226,0,122,.05)">
+            <span class="spc-ic" style="width:70px;height:70px;border-radius:22px;background:${FLV_PINK}">${spcIc('reteg', 32)}</span><div style="font-size:28px;font-weight:700;color:#0e3a6b;margin-top:16px">Társaság</div><div class="spc-muted" style="font-size:15px;margin-top:4px">bank, biztosító</div></div></div>
+        <div ${spcFr(2, 'zoom')} style="${spcPoz(560, 190, 420, 420)}"><div style="width:420px;height:420px;border-radius:50%;border:6px solid #0f9b8e;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;background:rgba(15,155,142,.06)">
+            <div style="text-align:center"><span class="spc-ic" style="width:64px;height:64px;border-radius:20px;background:${FLV_ZOLD};margin:0 auto">${spcIc('csoport', 30)}</span><div style="font-size:26px;font-weight:700;color:#0e3a6b;margin-top:10px">Ügyfél</div></div>
+            <div style="text-align:center"><span class="spc-ic" style="width:64px;height:64px;border-radius:20px;background:${FLV_KEK};margin:0 auto">${spcIc('ugyfel', 30)}</span><div style="font-size:26px;font-weight:700;color:#0e3a6b;margin-top:10px">Tanácsadó</div></div></div></div>
+        ${flvKartya(1000, 300, 200, 200, 3, `<div style="font-size:20px;font-weight:700;color:#0f9b8e;line-height:1.3">A tanácsadó az ügyfél oldalán áll.</div>`)}`,
+        'A tanácsadó nem a társaságot képviseli, hanem az ügyfelet – vele egy oldalon áll.'),
+    // 6. Termékpartnerek
+    flvDia(flvFej(6, 'OVB Európa', 'Több mint 100 termékpartner Európában') + `
+        <div ${spcFr(1, 'zoom')} style="${spcPoz(96, 170, 1104, 470)}"><div class="spc-card" style="height:470px;padding:20px"><div class="spc-ph" style="width:100%;height:100%;background-image:url(${FLV_K}partnerek.jpg);background-size:contain;background-repeat:no-repeat"></div></div></div>`,
+        'Bankok, biztosítók, lakástakarékok, befektetési alapkezelők – több mint 100 partner közül választunk.'),
+    // 7. 50 év
+    flvDia(flvFej(7, 'OVB Európa', 'Erős múlt – erős jövő') + `
+        <div ${spcFr(1, 'zoom')} style="${spcPoz(96, 190, 520, 400)}"><div class="spc-card" style="height:400px;padding:30px;display:grid;place-items:center"><div class="spc-ph" style="width:100%;height:100%;background-image:url(${FLV_K}50ev.jpg);background-size:contain;background-repeat:no-repeat"></div></div></div>
+        ${flvDoboz(660, 190, 540, 190, FLV_KEK, '1970', 'az OVB alapítása', 2, 70)}
+        ${flvDoboz(660, 400, 540, 190, FLV_CIAN, '56+ év', 'tapasztalat a pénzügyi tanácsadásban', 3, 64)}`,
+        'Az OVB 1970-ben indult – 2020-ban ünnepelte az 50. születésnapját.'),
+    // 8. OVB Európa számokban
+    flvDia(flvFej(8, 'OVB Európa', 'Az OVB Európa számokban') + `
+        ${[['56+', 'év tapasztalat'], ['17', 'ország Európában'], ['5 millió', 'ügyfél'], ['~6 000', 'pénzügyi tanácsadó'], ['520 000', 'új szerződés évente'], ['1 / perc', 'új szerződés'], ['100+', 'termékpartner']].map(([sz, t], i) =>
+            `<div ${spcFr(i < 4 ? 1 : 2)} style="${spcPoz(96 + (i % 2) * 262, 176 + Math.floor(i / 2) * 112, 246, 98)}--d:${(i * .05).toFixed(2)}s"><div class="spc-card" style="height:98px;padding:16px 20px"><div style="font-size:30px;font-weight:700;color:${i === 2 ? '#e2007a' : '#0e3a6b'};line-height:1">${sz}</div><div class="spc-muted" style="font-size:14.5px;margin-top:6px">${t}</div></div></div>`).join('')}
+        <div ${spcFr(3, 'zoom')} style="${spcPoz(640, 176, 560, 440)}"><div class="spc-card" style="height:440px;padding:14px;overflow:hidden"><div class="spc-ph" style="width:100%;height:100%;border-radius:14px;background-image:url(${FLV_K}terkep.jpg)"></div></div></div>`,
+        'Az OVB 17 európai országban, 5 millió ügyféllel és közel 6000 tanácsadóval dolgozik – percenként köt egy új szerződést.'),
+    // 9. Részvényesek
+    flvDia(flvFej(9, 'OVB Európa', 'Stabil tulajdonosi háttér') + (() => {
+        const R = [['Basler Beteiligungsholding', 32.57, '#f2c230'], ['SIGNAL IDUNA (életbiztosító)', 31.67, '#0e3a6b'], ['SIGNAL IDUNA (egészségbiztosító)', 21.27, '#7cc46f'], ['Generali CEE Holding', 11.48, FLV_P.f], ['Közkézhányad', 3.0, '#1f6f7a']];
+        const r = 120, k = 2 * Math.PI * r; let off = 0;
+        const iv = R.map(([, p, c]) => { const s = `<circle cx="160" cy="160" r="${r}" fill="none" stroke="${c}" stroke-width="56" stroke-dasharray="${(k * p / 100).toFixed(1)} ${k.toFixed(1)}" stroke-dashoffset="${(-off).toFixed(1)}" transform="rotate(-90 160 160)"/>`; off += k * p / 100; return s; }).join('');
+        return `<div ${spcFr(1, 'zoom')} style="${spcPoz(96, 180, 320, 320)}"><svg width="320" height="320" viewBox="0 0 320 320">${iv}</svg></div>
+            ${flvKartya(440, 176, 360, 440, 2, R.map(([n, p, c], i) => `<div class="spc-sor" style="height:78px;border-bottom:${i < 4 ? '1px solid #eef0f3' : 0};gap:12px"><i style="width:14px;height:44px;border-radius:5px;background:${c};flex:none"></i><div><div style="font-size:15.5px;color:#1d2a3a;font-weight:600">${n}</div><div style="font-size:22px;font-weight:700;color:#0e3a6b">${String(p).replace('.', ',')}%</div></div></div>`).join(''))}
+            ${flvDoboz(830, 176, 370, 210, FLV_KEK, '259 M €', 'piaci kapitalizáció<br>(2020. 12. 30.)', 3, 50)}
+            ${flvKartya(830, 406, 370, 210, 4, `<div class="spc-muted" style="font-size:14px">OVB Holding AG részvény</div><div style="font-size:24px;font-weight:700;color:#0e3a6b;margin-top:6px">14 251 314 db</div>
+                <div class="spc-muted" style="font-size:14px;margin-top:14px">Árfolyam (2020. 12. 30.)</div><div style="font-size:24px;font-weight:700;color:#0e3a6b;margin-top:6px">18,20 €</div>`)}`; })(),
+        'Az OVB tőzsdén jegyzett cég, mögötte nagy európai biztosítók – köztük a Generali – állnak.'),
+    // 10. Konszern kulcsszámai
+    flvDia(flvFej(10, 'OVB Európa', 'Az OVB-konszern kulcsszámai') + `
+        ${flvKartya(96, 170, 760, 440, 1, flvFejSor('Működés') + flvSor('Ügyfelek', '3,76 M', '3,96 M', '+5,5%') + flvSor('Pénzügyi tanácsadók', '5 069', '5 248', '+3,5%') + flvSor('Jutalékbevétel', '257,8 M €', '270,6 M €', '+4,9%', 1)
+            + '<div style="height:22px"></div>' + flvFejSor('Pénzügyek') + flvSor('Üzemi eredmény (EBIT)', '14,1 M €', '14,9 M €', '+5,7%') + flvSor('EBIT-marzs', '5,5%', '5,5%', '±0,0') + flvSor('Konszern-eredmény', '11,0 M €', '10,5 M €', '-4,8%', 1))}
+        ${flvDoboz(890, 170, 310, 210, FLV_ZOLD, '+5,5%', 'több ügyfél egy év alatt', 2, 60)}
+        ${flvDoboz(890, 400, 310, 210, FLV_KEK, '3,96 M', 'ügyfél 2020 végén', 3, 56)}`,
+        'Évről évre több ügyfél és több tanácsadó – a cég stabilan nő.'),
+    // 11. Régiók
+    flvDia(flvFej(11, 'OVB Európa', 'Régiók – 2019 → 2020') + [
+        ['Közép- és Kelet-Európa', FLV_CIAN, [['Ügyfelek', '2,52 M', '2,70 M', '+7,0%'], ['Tanácsadók', '2 919', '3 071', '+5,2%'], ['Jutalékbevétel', '122,9 M €', '130,4 M €', '+6,0%'], ['EBIT', '11,1 M €', '14,2 M €', '+28,0%']]],
+        ['Németország', FLV_KEK, [['Ügyfelek', '612 982', '609 432', '-0,6%'], ['Tanácsadók', '1 295', '1 242', '-4,1%'], ['Jutalékbevétel', '61,6 M €', '61,3 M €', '-0,4%'], ['EBIT', '7,9 M €', '8,1 M €', '+2,6%']]],
+        ['Dél- és Nyugat-Európa', FLV_ZOLD, [['Ügyfelek', '619 374', '652 934', '+5,4%'], ['Tanácsadók', '855', '935', '+9,4%'], ['Jutalékbevétel', '73,3 M €', '78,9 M €', '+7,6%'], ['EBIT', '4,8 M €', '4,2 M €', '-13,5%']]]].map(([n, h, l], i) =>
+        `<div ${spcFr(i + 1)} style="${spcPoz(96 + i * 372, 170, 356, 440)}"><div class="spc-card" style="height:440px;overflow:hidden">
+            <div style="background:${h};color:#fff;padding:18px 22px;font-size:20px;font-weight:700">${n}${i === 0 ? ' <span style="font-size:13px;opacity:.85;font-weight:600">· Magyarország is</span>' : ''}</div>
+            <div style="padding:8px 22px">${l.map(([c, a, b, v], j) => `<div style="padding:12px 0;border-bottom:${j < 3 ? '1px solid #eef0f3' : 0}"><div class="spc-muted" style="font-size:13.5px">${c}</div>
+                <div style="display:flex;align-items:baseline;gap:8px;margin-top:3px"><span style="font-size:14px;color:#9aa5b4">${a} →</span><b style="font-size:21px;color:#0e3a6b">${b}</b><b style="margin-left:auto;font-size:14.5px;color:${/^-/.test(v) ? '#c2185b' : '#0f9b8e'}">${v}</b></div></div>`).join('')}</div></div></div>`).join(''),
+        'A legerősebb növekedés Közép- és Kelet-Európában van – ide tartozik Magyarország is.'),
+    // 12. Képzés és karrier
+    flvDia(flvFej(12, 'Képzés és karrier', 'Heti 15–20 órával indul') + `
+        ${flvKartya(96, 170, 330, 440, 1, `<div class="spc-muted" style="font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.08em">Kezdő jövedelem</div>
+            ${[['1. hónap', '200.000 Ft'], ['3. hónaptól', '300.000 Ft'], ['6. hónaptól', '500.000 Ft']].map(([h, o], i) => `<div style="margin-top:${i ? 18 : 16}px"><div class="spc-muted" style="font-size:15px">${h}</div><div style="font-size:32px;font-weight:700;color:${['#5b7fae', FLV_P.k, '#0f9b8e'][i]}">${o}</div></div>`).join('')}
+            <div style="margin-top:22px;font-size:15px;color:#1d2a3a;line-height:1.5"><b>Elemzés</b> (ügyfelek)<br><b>Kiértékelés</b> (PC + team)</div>`)}
+        ${flvKartya(450, 170, 360, 440, 2, `<div class="spc-muted" style="font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.08em">A képzés lépései</div>
+            ${['4 hetes alapszeminárium (Basic 1)', '4 hetes felépítő szeminárium (Basic 2)', 'Szakoktatás (Modul 1–9)', 'Tanácsadás (hatósági vizsga)'].map((t, i) => `<div class="spc-sor" style="margin-top:20px;gap:14px"><span class="spc-ic" style="width:40px;height:40px;border-radius:13px;background:${FLV_CIAN}"><b style="font-size:17px">${i + 1}</b></span><span style="font-size:17px;font-weight:600;color:#0e3a6b">${t}</span></div>`).join('')}`)}
+        <div ${spcFr(3, 'fel')} style="${spcPoz(840, 170, 360, 440)}"><div style="height:440px;display:flex;flex-direction:column;gap:12px">
+            ${[['OVB Karriere Campus', FLV_KEK], ['Financial Advisor (fiókvezető)', FLV_CIAN], ['5–10 munkatárs', FLV_ZOLD], ['1,2–2 M Ft / hó bevétel', FLV_PINK]].map(([t, h]) => `<div style="flex:1;border-radius:20px;background:${h};color:#fff;display:grid;place-items:center;text-align:center;font-size:20px;font-weight:700;padding:0 16px">${t}</div>`).join('<div style="text-align:center;color:#9aa5b4;font-size:18px;line-height:.4">↓</div>')}</div></div>`,
+        'Heti 15–20 órában kezdhető. A jövedelem hónapról hónapra nő, a képzés lépésről lépésre visz a hatósági vizsgáig és a vezetői szintig.'),
+    // 13. Karriere Campus
+    flvDia(flvFej(13, 'Képzés és karrier', 'OVB Karriere Campus') + `
+        ${flvDoboz(96, 190, 400, 400, FLV_KEK, 'Karriere<br>Campus', 'az OVB saját képzési központja', 1, 54)}
+        ${['Kommunikáció', 'Retorika', 'Soft skills', 'Prezentációs technika', 'Pénzügyi oktatás', 'Vezetés (leadership)', 'Csapatépítés', 'Értékesítés és marketing'].map((t, i) =>
+            `<div ${spcFr(2)} style="${spcPoz(540 + (i % 2) * 336, 190 + Math.floor(i / 2) * 104, 320, 88)}--d:${(i * .05).toFixed(2)}s"><div class="spc-card" style="height:88px;padding:0 22px;display:flex;align-items:center;gap:14px"><span class="spc-ic" style="width:40px;height:40px;border-radius:13px;background:${i % 2 ? FLV_ZOLD : FLV_CIAN}">${spcIc('pipa', 18)}</span><b style="font-size:18px;color:#0e3a6b">${t}</b></div></div>`).join('')}`,
+        'A képzés nemcsak szakmai: kommunikáció, prezentáció, vezetés – olyan készségek, amelyek az élet minden területén hasznosak.'),
+    // 14. Mi a következő lépés?
+    flvDia(`<div class="ab spc-ph" style="${spcPoz(0, 0, 1280, 720)}background-image:url(${FLV_K}csapat.jpg)"></div>
+        <div class="ab" style="${spcPoz(0, 0, 620, 720)}background:linear-gradient(90deg,rgba(14,58,107,.94) 0,rgba(14,58,107,.86) 70%,rgba(14,58,107,0) 100%)"></div>
+        <div class="ab" data-a="fel" style="${spcPoz(80, 90)}font-size:14px;font-weight:600;letter-spacing:.14em;color:${FLV_P.v}">FELVÉTELI 2026</div>
+        <div class="ab" data-a="fel" style="${spcPoz(76, 118)}--d:.1s;font-size:54px;font-weight:700;color:#fff;line-height:1.05;letter-spacing:-.02em">Mi a következő<br>lépés?</div>
+        ${[['naptar', 'Cégbemutató', '2026. 07. 30. · 19:00–21:00'], ['csoport', 'Starter szeminárium', '2026. 08. 01. · 14:00–15:30'], ['stopper', '6 hetes próbaidő', 'kipróbálod, milyen nálunk dolgozni']].map(([ik, c, s], i) =>
+            `<div ${spcFr(i + 1)} style="${spcPoz(80, 300 + i * 110, 480, 92)}"><div style="height:92px;border-radius:22px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);display:flex;align-items:center;gap:18px;padding:0 22px;color:#fff">
+                <span class="spc-ic" style="width:50px;height:50px;border-radius:16px;background:${[FLV_CIAN, FLV_ZOLD, FLV_PINK][i]}">${spcIc(ik, 24)}</span><div><div style="font-size:21px;font-weight:700">${c}</div><div style="font-size:15px;opacity:.85;margin-top:2px">${s}</div></div></div></div>`).join('')}
+        <div class="ab" style="left:80px;bottom:36px">${spcLogo('#fff', 46)}</div><div class="ab" style="right:60px;bottom:40px;font-size:13px;font-weight:600;color:rgba(255,255,255,.8)">Felvételi · 14 / ${FLV_DB}</div>`,
+        'A következő lépés a cégbemutató, utána a Starter szeminárium – és hat hét próbaidő.'),
+    // 15. Összeférhetetlenség
+    flvDia(flvFej(15, 'Az OVB ötlete', 'Összeférhetetlenség') + `
+        ${flvKartya(96, 190, 300, 390, 1, `<span class="spc-ic" style="background:${FLV_PINK}">${spcIc('kulcs')}</span><div style="font-size:23px;font-weight:700;color:#0e3a6b;margin-top:22px">Lakáshitel</div>
+            <div class="spc-muted" style="font-size:15.5px;line-height:1.5;margin-top:10px">A bank érdeke: <b style="color:#c2185b">minél magasabb kamatot</b> fizess a hiteledre.</div>`)}
+        <div ${spcFr(2, 'zoom')} style="${spcPoz(430, 190, 420, 390)}"><div class="spc-card" style="height:390px;padding:22px;display:flex;flex-direction:column;align-items:center;gap:14px">
+            <div style="width:100%;height:130px;border-radius:18px;background:${FLV_PINK};color:#fff;display:grid;place-items:center;font-size:34px;font-weight:700;letter-spacing:.04em">BANK</div>
+            <div style="font-size:26px;color:#c2185b;font-weight:700">⇅ érdekellentét</div>
+            <div class="spc-ph" style="width:100%;flex:1;border-radius:18px;background-image:url(${FLV_K}csalad.jpg)"></div></div></div>
+        ${flvKartya(884, 190, 316, 390, 3, `<span class="spc-ic" style="background:${FLV_ZOLD}">${spcIc('befektet')}</span><div style="font-size:23px;font-weight:700;color:#0e3a6b;margin-top:22px">Megtakarítás</div>
+            <div class="spc-muted" style="font-size:15.5px;line-height:1.5;margin-top:10px">A bank érdeke: <b style="color:#c2185b">minél kevesebb kamatot</b> adjon a megtakarításodra.</div>
+            <div style="margin-top:22px;font-size:16px;font-weight:700;color:#0f9b8e;line-height:1.4">Mi a család oldalán állunk.</div>`)}`,
+        'A bank mindkét oldalon a saját érdekét nézi – a családé ezzel ellentétes. Mi az ügyfél oldalán állunk.'),
+    // 16. Koncepcióterv – Best Price
+    flvDia(flvFej(16, 'Az OVB ötlete', 'Koncepcióterv – ügyféligény, legjobb ár') + `
+        ${flvKartya(96, 170, 760, 450, 1, `<div style="display:grid;grid-template-columns:1fr 130px 130px 150px;gap:10px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#9aa5b4;padding-bottom:8px;border-bottom:2px solid #eef0f3">
+                <span>Termék (havi díj)</span><span style="text-align:right">Eddig</span><span style="text-align:right">OVB-vel</span><span style="text-align:right">Tanácsadó bevétele</span></div>
+            ${[['Életbiztosítás', '22.000', '14.000', '57.000'], ['Balesetbiztosítás', '6.000', '2.700', '8.700'], ['Lakáshitel', '85.000', '46.000', '162.500'], ['Gépjármű-biztosítás', '7.000', '5.500', '2.300'], ['Lakásbiztosítás', '6.000', '6.000 ✓', '–']].map(([t, a, b, c], i) =>
+                `<div style="display:grid;grid-template-columns:1fr 130px 130px 150px;gap:10px;align-items:center;height:56px;border-bottom:1px solid #eef0f3;font-size:17px">
+                    <b style="color:#0e3a6b">${t}</b><span style="text-align:right;color:#9aa5b4;text-decoration:${i < 4 ? 'line-through' : 'none'}">${a} Ft</span><b style="text-align:right;color:#0f9b8e">${b}${/✓/.test(b) ? '' : ' Ft'}</b><b style="text-align:right;color:#0e3a6b">${c}${c === '–' ? '' : ' Ft'}</b></div>`).join('')}
+            <div style="display:grid;grid-template-columns:1fr 130px 130px 150px;gap:10px;align-items:center;height:60px;font-size:18px;font-weight:700">
+                <span style="color:#0e3a6b">Összesen</span><span style="text-align:right;color:#9aa5b4">126.000 Ft</span><span style="text-align:right;color:#0f9b8e">74.200 Ft</span><span style="text-align:right;color:#0e3a6b">230.500 Ft</span></div>`)}
+        ${flvDoboz(890, 170, 310, 215, FLV_ZOLD, '51.800 Ft', 'havonta marad a családnál', 2, 48)}
+        ${flvDoboz(890, 405, 310, 215, FLV_KEK, '230.500 Ft', 'a tanácsadó bevétele<br>egyetlen ügyféltől', 3, 46)}`,
+        'Egy átlagos család: ugyanazt a védelmet olcsóbban kapja meg – a különbség náluk marad, a tanácsadó pedig tisztességesen keres rajta.'),
+    // 17. Financial Advisor
+    flvDia(flvFej(17, 'Képzés és karrier', 'Financial Advisor (fiókvezető)') + `
+        ${flvKartya(96, 176, 640, 150, 1, `<div class="spc-sor" style="gap:20px;height:100%"><span class="spc-ic" style="width:70px;height:70px;border-radius:22px;background:${FLV_KEK}">${spcIc('ugyfel', 34)}</span>
+            <div><div style="font-size:22px;font-weight:700;color:#0e3a6b">Te és a saját ügyfeled</div><div class="spc-muted" style="font-size:15px;margin-top:4px">egy család koncepcióterve</div></div><b style="margin-left:auto;font-size:34px;color:#0e3a6b">230.500 Ft</b></div>`)}
+        ${flvKartya(176, 350, 560, 150, 2, `<div class="spc-sor" style="gap:20px;height:100%"><span class="spc-ic" style="width:60px;height:60px;border-radius:20px;background:${FLV_ZOLD}">${spcIc('csoport', 28)}</span>
+            <div><div style="font-size:20px;font-weight:700;color:#0e3a6b">A munkatársad ügyfele</div><div class="spc-muted" style="font-size:15px;margin-top:4px">neki is 230.500 Ft</div></div><b style="margin-left:auto;font-size:30px;color:#0f9b8e">230.500 Ft</b></div>`)}
+        ${flvDoboz(780, 176, 420, 324, FLV_CIAN, '+ 60.000 Ft', 'vezetői bevétel neked<br>minden munkatársad ügyfele után', 3, 56)}
+        <div ${spcFr(4)} style="${spcPoz(176, 524, 1024, 90)}"><div class="spc-card" style="height:90px;padding:0 26px;display:flex;align-items:center;gap:14px">
+            ${[1, 2, 3, 4, 5].map(() => `<span class="spc-ic" style="width:44px;height:44px;border-radius:50%;background:${FLV_ZOLD}">${spcIc('ugyfel', 20)}</span>`).join('')}
+            <span style="font-size:18px;font-weight:600;color:#0e3a6b;margin-left:10px">5–10 munkatárssal a fiókvezetői szint 1,2–2 millió Ft havi bevételt jelent.</span></div></div>`,
+        'Saját ügyféllel 230.500 forint. Ha munkatársaid vannak, az ő ügyfeleik után is kapsz – így épül fel a fiókvezetői jövedelem.'),
+    // 18. OVB Magyarország
+    flvDia(`<div class="ab spc-ph" style="${spcPoz(0, 0, 1280, 720)}background-image:url(${FLV_K}laptop.jpg)"></div>
+        <div class="ab" style="${spcPoz(640, 0, 640, 720)}background:linear-gradient(270deg,rgba(14,58,107,.95) 0,rgba(14,58,107,.85) 70%,rgba(14,58,107,0) 100%)"></div>
+        <div class="ab" data-a="fel" style="${spcPoz(800, 270)}font-size:14px;font-weight:600;letter-spacing:.14em;color:${FLV_P.v}">3. FEJEZET</div>
+        <div class="ab" data-a="fel" style="${spcPoz(796, 298)}--d:.1s;font-size:64px;font-weight:700;color:#fff;line-height:1.02;letter-spacing:-.02em">OVB<br>Magyarország</div>
+        <div class="ab" style="right:60px;bottom:40px">${spcLogo('#fff', 52)}</div>`, 'Átvezetés: most nézzük meg, hogyan működik az OVB Magyarországon.'),
+    // 19. OVB Ausztria
+    flvDia(flvFej(19, 'Szomszédunk', 'OVB Ausztria') + `
+        ${[['29+', 'év tapasztalat'], ['45', 'iroda országszerte'], ['240 000', 'ügyfél'], ['450+', 'engedélyes tanácsadó'], ['31 000', 'új szerződés évente'], ['17 percenként', '1 új szerződés'], ['60+', 'termékpartner']].map(([sz, t], i) =>
+            `<div ${spcFr(1)} style="${spcPoz(96 + (i % 4) * 278, 190 + Math.floor(i / 4) * 200, 262, 180)}--d:${(i * .05).toFixed(2)}s"><div class="spc-card" style="height:180px;padding:26px;display:flex;flex-direction:column;justify-content:center"><div style="font-size:${sz.length > 8 ? 28 : 40}px;font-weight:700;color:${i === 2 ? '#e2007a' : '#0e3a6b'};line-height:1">${sz}</div><div class="spc-muted" style="font-size:16px;margin-top:10px">${t}</div></div></div>`).join('')}`,
+        'Összehasonlításként az OVB Ausztria: kisebb piac, mégis 17 percenként köt egy új szerződést.'),
+];
 // fejezetenként külön prezentáció is (a teljes anyag mellett)
 const BED_FEJEZET = [['felveteli', 'Felvételi', 2, 14], ['starter', 'Starter PG', 15, 21], ['relikvia', 'Relikvia', 22, 25], ['pg1', 'PG 1', 26, 27], ['pg2', 'PG 2 – Karrierbeszélgetés', 28, 36], ['pg3', 'PG 3', 37, 42], ['pg4', 'PG 4', 43, 46]];
 // megszűnt beépített sablonok: egy korábbi módosításuk se jelenjen meg saját sablonként
 const PZI_MEGSZUNT = ['tpl-bedolgozas'];
 const PZI_SABLONOK = [
     ...BED_FEJEZET.map(([id, n, a, b], i) => ({ id: 'tpl-bed-' + id, sablon: 1, n: `Bedolgozás 2026 · ${i + 1}. ${n}`, tema: 'vilagos', diak: BED_DIAK.slice(a - 1, b) })),
+    { id: 'tpl-felveteli-2026', sablon: 1, n: 'Felvételi 2026 – vállalati működés bemutató', tema: 'vilagos', diak: FLV_DIAK },
     { id: 'tpl-gyermekjovo', sablon: 1, n: 'Gyermekjövő – gyermek-megtakarítás', tema: 'vilagos', diak: GYJ_DIAK },
     { id: 'tpl-cegbemutato', sablon: 1, n: 'Cégbemutató 2024 – OVB (elemzés előtt és után)', tema: 'vilagos', diak: CEG_DIAK },
     { id: 'tpl-gondtalan-nyugdij', sablon: 1, n: 'Gondtalan nyugdíjas élet – nyugdíj-előtakarékosság', tema: 'kek', diak: NYD_DIAK },
