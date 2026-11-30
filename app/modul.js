@@ -5879,7 +5879,22 @@
         return `
         ${taskMetaError ? `<div class="card jg-err"><div class="card-body"><b>A prioritás és az ismétlődés nem érhető el.</b> A feladatok címe és határideje a Google Tasksból rendben megjön, de a prioritást, az időpontot és az ismétlődést az app a saját táblájában tárolja – azt most nem sikerült beolvasni: ${escM(taskMetaError)}</div></div>` : ""}
         <div class="fx tk${ot ? " tk-nyitott" : ""}">
+            <div class="tk-fej">
+                <div class="tk-fej-t"><h2>Feladatok</h2><p>${gtTasks.filter(t => !taskIsDone(t)).length} hátra${db("lejart") ? ` · <b>${db("lejart")} lejárt</b>` : ""} · a Google Tasks listáid egy helyen</p></div>
+                ${mt ? "" : `<div class="tk-eszk">
+                    <label class="tk-ker">${tkIk("ker", 2)}<input type="search" id="fdSearch" placeholder="Keresés a feladatok között…" value="${escM(fdSearch)}" aria-label="Keresés a feladatok között"></label>
+                    <button type="button" class="tk-ikg${fdMobSzuro ? " on" : ""}${fdPrio || fdTag ? " jel" : ""}" data-fdmszuro aria-pressed="${fdMobSzuro}" title="Szűrés prioritás / címke szerint" aria-label="Szűrő">${tkIk("szuro", 2)}</button>
+                    <span class="tk-tobb-w"><button type="button" class="tk-ikg${tkTobb ? " on" : ""}" data-tktobb title="Továbbiak" aria-label="Továbbiak">${tkIk("tobb", 2.4)}</button>
+                        ${tkTobb ? `<span class="tk-menu" role="menu"><button type="button" data-tkfrissit role="menuitem">Frissítés a Google Tasksból</button><button type="button" data-tkujlista role="menuitem">Új lista…</button><a href="https://tasks.google.com/" target="_blank" rel="noopener" role="menuitem">Megnyitás a Google Tasksban ↗</a></span>` : ""}</span>
+                    <button type="button" class="tk-uj" data-fdfab>${tkIk("plusz", 2.6)}<span>Új feladat</span></button>
+                </div>`}
+            </div>
+            ${!mt && fdMobSzuro ? `<div class="tk-szuro"><label>Prioritás<select id="fdPrioSel"><option value=""${fdPrio ? "" : " selected"}>Mind</option>${FD_PRIOS.slice().reverse().map(o => `<option value="${escM(o)}"${o === fdPrio ? " selected" : ""}>${escM(o)}</option>`).join("")}</select></label>
+                ${(() => { const c = fdAllTags(); return c.length ? `<label>Címke<select id="fdTagSel"><option value=""${fdTag ? "" : " selected"}>Mind</option>${c.map(x => `<option${x === fdTag ? " selected" : ""}>${escM(x)}</option>`).join("")}</select></label>` : ""; })()}
+                ${fdPrio || fdTag ? `<button type="button" class="tk-szuro-x" data-tkszurox>Szűrés törlése</button>` : ""}</div>` : ""}
+            <div class="tk-racs">
             <nav class="tk-bal" aria-label="Feladat-nézetek">
+                <div class="tk-bal-c"><span>Nézetek</span></div>
                 ${TK_NEZET.map(([k, n]) => { const c = k === "kesz" ? 0 : db(k);
                     return `<button type="button" class="tk-bg${!mt && !fdListSel && fdFilter === k ? " on" : ""}${k === "lejart" ? " lej" : ""}" data-fdfilter="${k}" data-fxful="sajat"><span class="tk-bg-ik">${tkIk(k)}</span><span class="tk-bg-n">${n}</span>${c ? `<em>${c}</em>` : ""}</button>`; }).join("")}
                 <div class="tk-bal-c"><span>Listák</span><button type="button" class="tk-ujlista" data-tkujlista title="Új lista" aria-label="Új lista">${tkIk("plusz", 2.2)}</button></div>
@@ -5890,23 +5905,11 @@
                     ${mt ? fxAkMunkatarsak().slice().sort((x, y) => String(x.name || x.email).localeCompare(String(y.name || y.email), "hu")).map(e => { const n = pgAkciok.filter(a => a.leaderUid === pgOwnUid() && a.mtUid === e.uid && !a.done).length;
                         return `<button type="button" class="tk-bg tk-bg-mt${fxMtSz === e.uid ? " on" : ""}" data-fxful="mt" data-fxmtsz="${escM(e.uid)}"><span class="tk-bg-ik"><i class="tk-av">${escM(fxMono(e.name || e.email))}</i></span><span class="tk-bg-n">${escM(e.name || e.email || "")}</span>${n ? `<em>${n}</em>` : ""}</button>`; }).join("") : ""}` : ""}
             </nav>
-            <div class="tk-kozep">
-                <div class="tk-fej">
-                    <span class="tk-fej-ik"${fejSzin ? ` style="--tkf:${fejSzin}"` : ""}>${tkIk(mt ? "csoport" : "pipa", 2.6)}</span>
-                    <div class="tk-fej-t"><h2>${escM(fejCim)}</h2><p>${mt ? `${mtNyitott} nyitott kiadott feladat` : `${fulDb.mind} feladat${lejDb && tab !== "kesz" ? ` · <b>${lejDb} lejárt</b>` : ""}`}</p></div>
-                    ${mt ? "" : `<div class="tk-eszk">
-                        <label class="tk-ker">${tkIk("ker", 2)}<input type="search" id="fdSearch" placeholder="Keresés a feladatok között…" value="${escM(fdSearch)}" aria-label="Keresés a feladatok között"></label>
-                        <button type="button" class="tk-ikg${fdMobSzuro ? " on" : ""}${fdPrio || fdTag ? " jel" : ""}" data-fdmszuro aria-pressed="${fdMobSzuro}" title="Szűrés prioritás / címke szerint" aria-label="Szűrő">${tkIk("szuro", 2)}</button>
-                        <span class="tk-tobb-w"><button type="button" class="tk-ikg${tkTobb ? " on" : ""}" data-tktobb title="Továbbiak" aria-label="Továbbiak">${tkIk("tobb", 2.4)}</button>
-                            ${tkTobb ? `<span class="tk-menu" role="menu"><button type="button" data-tkfrissit role="menuitem">Frissítés a Google Tasksból</button><button type="button" data-tkujlista role="menuitem">Új lista…</button><a href="https://tasks.google.com/" target="_blank" rel="noopener" role="menuitem">Megnyitás a Google Tasksban ↗</a></span>` : ""}</span>
-                        <button type="button" class="tk-uj" data-fdfab>${tkIk("plusz", 2.6)}<span>Új feladat</span></button>
-                    </div>`}
-                </div>
-                ${!mt && fdMobSzuro ? `<div class="tk-szuro"><label>Prioritás<select id="fdPrioSel"><option value=""${fdPrio ? "" : " selected"}>Mind</option>${FD_PRIOS.slice().reverse().map(o => `<option value="${escM(o)}"${o === fdPrio ? " selected" : ""}>${escM(o)}</option>`).join("")}</select></label>
-                    ${(() => { const c = fdAllTags(); return c.length ? `<label>Címke<select id="fdTagSel"><option value=""${fdTag ? "" : " selected"}>Mind</option>${c.map(x => `<option${x === fdTag ? " selected" : ""}>${escM(x)}</option>`).join("")}</select></label>` : ""; })()}
-                    ${fdPrio || fdTag ? `<button type="button" class="tk-szuro-x" data-tkszurox>Szűrés törlése</button>` : ""}</div>` : ""}
-                ${mt ? `<div class="tk-lista tk-mt">${fxMtLapHtml()}</div>` : `
-                <div class="tk-sav">
+            <section class="tk-kozep">
+                <div class="tk-kfej">
+                    <span class="tk-kfej-ik"${fejSzin ? ` style="--tkf:${fejSzin}"` : ""}>${tkIk(mt ? "csoport" : "pipa", 2.8)}</span>
+                    <b>${escM(fejCim)}</b><em>${mt ? `${mtNyitott} nyitott` : `${fulDb.mind} feladat${lejDb && tab !== "kesz" ? ` · <i>${lejDb} lejárt</i>` : ""}`}</em>
+                ${mt ? `</div><div class="tk-lista tk-mt">${fxMtLapHtml()}</div>` : `
                     <div class="tk-fulek" role="tablist">${[["mind", "Mind"], ["aktiv", "Aktív"], ["kesz", "Kész"]].map(([k, n]) => `<button type="button" role="tab" class="${tab === k ? "on" : ""}" data-tktab="${k}" aria-selected="${tab === k}">${n}<em>${fulDb[k]}</em></button>`).join("")}</div>
                     <label class="tk-rend">${tkIk("rend", 2)}<span>${{ datum: "Dátum szerint", prio: "Prioritás szerint", nev: "Név szerint" }[tkSort] || "Dátum szerint"}</span><select id="tkSort" aria-label="Rendezés">${[["datum", "Dátum szerint"], ["prio", "Prioritás szerint"], ["nev", "Név szerint"]].map(([k, n]) => `<option value="${k}"${tkSort === k ? " selected" : ""}>${n}</option>`).join("")}</select>${tkIk("nyil", 2.4)}</label>
                 </div>
@@ -5914,8 +5917,13 @@
                     ${akN.length && tab !== "kesz" ? `<section class="card pg-card fx-ak tk-ak"><div class="card-head"><h2>Akcióterv és feladat</h2><span class="pg-count">${akN.length} nyitott · a vezetődtől / Bedolgozásból</span></div><div class="card-body"><div class="pg-ak-list">${akN.map(pgAkcioRowHtml).join("")}</div></div></section>` : ""}
                     ${csopHtml}
                 </div>`}
+            </section>
+            ${ot ? `<div class="tk-r-hatter" data-fdcancel></div><aside class="tk-r" role="dialog" aria-label="Részletek">${tkReszlHtml(ot)}</aside>`
+                : `<aside class="tk-r tk-r-ures" aria-label="Részletek"><div class="tk-r-ures-b">
+                    <span class="tk-r-ures-ik">${tkIk("aktiv", 1.7)}</span><b>Nincs kiválasztott feladat</b><span>Kattints egy feladatra – itt látod és szerkesztheted a dátumát, időpontját, prioritását és listáját.</span>
+                    <div class="tk-r-ossz">${[["ma", "Ma esedékes"], ["lejart", "Lejárt"], ["kozelgo", "Közelgő"]].map(([k, n]) => `<button type="button" data-fdfilter="${k}" data-fxful="sajat"${k === "lejart" && db(k) ? ' class="lej"' : ""}><span>${tkIk(k)}</span>${n}<em>${db(k)}</em></button>`).join("")}</div>
+                    ${mt ? "" : `<button type="button" class="tk-uj tk-uj-k" data-fdfab>${tkIk("plusz", 2.6)}<span>Új feladat</span></button>`}</div></aside>`}
             </div>
-            ${ot ? `<div class="tk-r-hatter" data-fdcancel></div><aside class="tk-r" role="dialog" aria-label="Részletek">${tkReszlHtml(ot)}</aside>` : ""}
         </div>`;
     }
     function fdShellHtml(){ return tkShellHtml(); }
