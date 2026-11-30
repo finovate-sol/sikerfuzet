@@ -3548,11 +3548,12 @@ function tdTkHtml(d, listak, MIC){
     const datSzo = x => x.d ? tdNapSzo(x.d) + (x.ido ? ' ' + x.ido : '') : '';
     const sor = x => { const kz = tdKeszE(x, ma), lej = !kz && x.d && x.d < ma, mai = !kz && x.d === ma;
         const al = [x.megj ? esc(x.megj) : '', x.ism ? '↻ ' + esc(tdIsmSzo(x.ism)) : '', tdUjak.has(x.id) ? 'új' : ''].filter(Boolean).join(' · ');
-        const jel = x.p ? `<span class="tk-jel tk-zaszlo" style="--pc:${lej ? '#e5484d' : TD_PR[x.p][1]}" title="${TD_PR[x.p][0]} prioritás">${tdIk('zaszlo', 2)}</span>` : `<span class="tk-jel"><i style="background:${tdSzin(x.l)}" title="${esc(x.l || '')}"></i></span>`;
         return `<div class="tk-sor${kz ? ' done' : ''}${lej ? ' lej' : ''}${tdNyitId === x.id ? ' open' : ''}" data-tdid="${esc(x.id)}" data-tdreszl="${esc(x.id)}" style="--lc:${tdSzin(x.l)}">
             <button type="button" class="tk-kor" data-tdpipa="${esc(x.id)}" aria-label="${kz ? 'Visszaállítás' : 'Kész'}"><i${kz ? ' class="on"' : ''}>${tdIk('pipa', 3)}</i></button>
+            <span class="tk-dat${lej ? ' lej' : mai ? ' ma' : ''}">${x.d ? esc(datSzo(x)) : ''}</span>
             <span class="tk-cim"><b>${esc(x.n)}</b>${al ? `<small>${al}</small>` : ''}</span>
-            <span class="tk-dat${lej ? ' lej' : mai ? ' ma' : ''}">${x.d ? tdIk('nap') + esc(datSzo(x)) : ''}</span>${jel}</div>`; };
+            <span class="tk-jel">${x.p ? `<span class="tk-zaszlo" style="--pc:${TD_PR[x.p][1]}" title="${TD_PR[x.p][0]} prioritás">${tdIk('zaszlo', 2)}</span>` : ''}</span>
+            <span class="tk-lc">${!tdSzuro && x.l ? `<i style="background:${tdSzin(x.l)}"></i>${esc(x.l)}` : ''}</span></div>`; };
     const csopHtml = csop.filter(x => x[2].length).map(([k, n, l]) => { const cs = tdCsuk.has(k);
         const ik = k === 'lej' ? '<i class="tk-cs-pont"></i>' : k === 'kesz' ? `<i class="tk-cs-pipa">${tdIk('pipa', 3)}</i>` : `<i class="tk-cs-nyil">${tdIk('nyil', 2.4)}</i>`;
         return `<section class="tk-cs tk-cs-${k}${cs ? ' csuk' : ''}"><button type="button" class="tk-cs-fej" data-tdcsuk="${k}" aria-expanded="${!cs}">${ik}<span>${n}</span><em>${l.length}</em></button>${cs ? '' : `<div class="tk-cs-l">${l.map(sor).join('')}</div>`}</section>`; }).join('')
@@ -3561,31 +3562,40 @@ function tdTkHtml(d, listak, MIC){
     const fejSzin = tdSzuro ? tdSzin(tdSzuro) : tdNezet === 'lejart' ? '#e5484d' : tdNezet === 'kesz' ? '#2e9e6b' : '';
     const lejDb = nyitott.filter(x => x.d && x.d < ma).length;
     const ot = tdNyitId && d.lista.find(x => x.id === tdNyitId);
+    const osszNy = d.lista.filter(x => !tdKeszE(x, ma)).length, osszLej = dbN('lejart');
     return `<div class="tk tk-stoa${ot ? ' tk-nyitott' : ''}">
+        <div class="tk-fej">
+            <div class="tk-fej-t"><h2>Feladatok</h2><p>${osszNy} hátra${osszLej ? ` · <b>${osszLej} lejárt</b>` : ''} · ${esc(tdFejSzov())}</p></div>
+            <div class="tk-eszk">
+                <label class="tk-ker">${tdIk('ker', 2)}<input type="search" data-tdker placeholder="Keresés a feladatok között…" value="${esc(tdKer)}" aria-label="Keresés a feladatok között"></label>
+                <button type="button" class="tk-ikg" data-tdmic title="Diktálás" aria-label="Diktálás">${MIC}</button>
+                <button type="button" class="tk-uj" data-tdujfeladat>${tdIk('plusz', 2.6)}<span>Új feladat</span></button>
+            </div>
+        </div>
+        <div class="tk-racs">
         <nav class="tk-bal" aria-label="Feladat-nézetek">
+            <div class="tk-bal-c"><span>Nézetek</span></div>
             ${TD_TK_NEZET.map(([k, n]) => { const c = dbN(k); return `<button type="button" class="tk-bg${!tdSzuro && tdNezet === k ? ' on' : ''}${k === 'lejart' ? ' lej' : ''}" data-tdnezet="${k}"><span class="tk-bg-ik">${tdIk(k)}</span><span class="tk-bg-n">${n}</span>${c ? `<em>${c}</em>` : ''}</button>`; }).join('')}
             <div class="tk-bal-c"><span>Listák</span><button type="button" class="tk-ujlista" data-tdujlista title="Új lista" aria-label="Új lista">${tdIk('plusz', 2.2)}</button></div>
             ${listak.map(l => { const n = d.lista.filter(x => x.l === l && !tdKeszE(x, ma)).length;
                 return `<button type="button" class="tk-bg${tdSzuro === l ? ' on' : ''}" data-tdszuro="${esc(l)}" title="${esc(l)}"><span class="tk-bg-ik"><i class="tk-lp" style="background:${tdSzin(l)}"></i></span><span class="tk-bg-n">${esc(l)}</span>${n ? `<em>${n}</em>` : ''}</button>`; }).join('')}
         </nav>
-        <div class="tk-kozep">
-            <div class="tk-fej">
-                <span class="tk-fej-ik"${fejSzin ? ` style="--tkf:${fejSzin}"` : ''}>${tdIk('pipa', 2.6)}</span>
-                <div class="tk-fej-t"><h2>${esc(cim)}${tdSzuro ? `<button type="button" class="tk-szin" data-tdszin="${esc(tdSzuro)}" aria-label="Lista színe" title="Lista színe" style="background:${tdSzin(tdSzuro)}"></button>` : ''}</h2><p>${fulDb.mind} feladat${lejDb && tab !== 'kesz' ? ` · <b>${lejDb} lejárt</b>` : ''}</p></div>
-                <div class="tk-eszk">
-                    <label class="tk-ker">${tdIk('ker', 2)}<input type="search" data-tdker placeholder="Keresés a feladatok között…" value="${esc(tdKer)}" aria-label="Keresés a feladatok között"></label>
-                    <button type="button" class="tk-ikg" data-tdmic title="Diktálás" aria-label="Diktálás">${MIC}</button>
-                    <button type="button" class="tk-uj" data-tdujfeladat>${tdIk('plusz', 2.6)}<span>Új feladat</span></button>
-                </div>
-            </div>
-            <div class="tk-sav">
+        <section class="tk-kozep">
+            <div class="tk-kfej">
+                <span class="tk-kfej-ik"${fejSzin ? ` style="--tkf:${fejSzin}"` : ''}>${tdIk('pipa', 2.8)}</span>
+                <b>${esc(cim)}</b>${tdSzuro ? `<button type="button" class="tk-szin" data-tdszin="${esc(tdSzuro)}" aria-label="Lista színe" title="Lista színe" style="background:${tdSzin(tdSzuro)}"></button>` : ''}<em>${fulDb.mind} feladat${lejDb && tab !== 'kesz' ? ` · <i>${lejDb} lejárt</i>` : ''}</em>
                 <div class="tk-fulek" role="tablist">${[['mind', 'Mind'], ['aktiv', 'Aktív'], ['kesz', 'Kész']].map(([k, n]) => `<button type="button" role="tab" class="${tab === k ? 'on' : ''}" data-tdtab="${k}" aria-selected="${tab === k}">${n}<em>${fulDb[k]}</em></button>`).join('')}</div>
                 <label class="tk-rend">${tdIk('rend', 2)}<span>${{ datum: 'Dátum szerint', prio: 'Prioritás szerint', nev: 'Név szerint' }[tdRend]}</span><select data-tdrend aria-label="Rendezés">${[['datum', 'Dátum szerint'], ['prio', 'Prioritás szerint'], ['nev', 'Név szerint']].map(([k, n]) => `<option value="${k}"${tdRend === k ? ' selected' : ''}>${n}</option>`).join('')}</select>${tdIk('nyil', 2.4)}</label>
             </div>
             <div class="tk-lista">${csopHtml}</div>
             <form class="td-be tk-be" data-tdbe><input type="text" data-tdinp placeholder="Új feladat – írd vagy mondd… (pl. „holnap 9-kor szerelő hívása”)" autocomplete="off" enterkeyhint="done" maxlength="300"><button type="button" class="mic" data-tdmic aria-label="Diktálás">${MIC}</button></form>
+        </section>
+        ${ot ? `<div class="tk-r-hatter" data-tdzar></div><aside class="tk-r" role="dialog" aria-label="Részletek">${tdTkReszl(ot, listak, ma)}</aside>`
+            : `<aside class="tk-r tk-r-ures" aria-label="Részletek"><div class="tk-r-ures-b">
+                <span class="tk-r-ures-ik">${tdIk('aktiv', 1.7)}</span><b>Nincs kiválasztott feladat</b><span>Kattints egy feladatra – itt látod és szerkesztheted a dátumát, időpontját, prioritását és listáját.</span>
+                <div class="tk-r-ossz">${[['ma', 'Ma esedékes'], ['lejart', 'Lejárt'], ['kozelgo', 'Közelgő']].map(([k, n]) => `<button type="button" data-tdnezet="${k}"${k === 'lejart' && dbN(k) ? ' class="lej"' : ''}><span>${tdIk(k)}</span>${n}<em>${dbN(k)}</em></button>`).join('')}</div>
+                <button type="button" class="tk-uj tk-uj-k" data-tdujfeladat>${tdIk('plusz', 2.6)}<span>Új feladat</span></button></div></aside>`}
         </div>
-        ${ot ? `<div class="tk-r-hatter" data-tdzar></div><aside class="tk-r" role="dialog" aria-label="Részletek">${tdTkReszl(ot, listak, ma)}</aside>` : ''}
     </div>`;
 }
 function tdTkReszl(x, listak, ma){
@@ -3621,6 +3631,7 @@ async function tdTkMezo(id, k, v){
     else if(k === 'eml') x.eml = !x.eml;
     prvMent('teendok'); renderTeendok(); window.tdBadge && window.tdBadge();
 }
+document.addEventListener('change', e => { const r = e.target.closest && e.target.closest('#tdBody [data-tdrend]'); if(r){ tdRend = r.value; tdTkMent(); renderTeendok(); return; } });
 document.addEventListener('change', e => { const el = e.target.closest && e.target.closest('#tdBody [data-tdf]'); if(!el) return;
     const box = el.closest('[data-tdreszlet]'); if(box) tdTkMezo(box.dataset.tdreszlet, el.dataset.tdf, el.value); });
 document.addEventListener('input', e => { const el = e.target.closest && e.target.closest('#tdBody [data-tdker]'); if(!el) return;
