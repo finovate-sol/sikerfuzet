@@ -5402,6 +5402,7 @@
         if(filter === "ma") return !!due && due.ymd <= today;
         if(filter === "het") return !!due && due.ymd <= fdWeekEnd();
         if(filter === "lejart") return !!due && due.ymd < today;
+        if(filter === "kozelgo") return !!due && due.ymd > today;
         return true;                       // "aktiv"
     }
     function fdInSide(t){
@@ -5746,7 +5747,179 @@
             ${kesz.length ? `<details class="fx-mt-kesz"><summary>Kész (${kesz.length})</summary><div class="fx-sorok">${kesz.map(fxMtSorHtml).join("")}</div></details>` : ""}
             <p class="pg-note-txt">A munkatárs a saját Feladatok oldalán, az „Akcióterv és feladat” részben látja, és ő pipálja ki – a pipát itt is látod.</p></section>`;
     }
-    function fdShellHtml(){
+    // ===== Feladatok – új elrendezés (tk): balra nézetek + listák, középen fejléc, Mind / Aktív / Kész fülek,
+    // csoportok (Lejárt · Ma · Később · Kész), jobbra a kijelölt feladat részletei =====
+    let tkTab = store.load("sf_tk_tab", "mind"), tkSort = store.load("sf_tk_sort", "datum"), tkTobb = false;
+    let tkCsuk = new Set(store.load("sf_tk_csuk", []) || []);
+    const TK_SVG = {
+        ma: '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4"/><path d="M9.5 14.5h5"/>',
+        kozelgo: '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4"/><path d="M10 13l2.5 2.5L10 18"/>',
+        aktiv: '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4"/><path d="m9 15 2 2 4-4"/>',
+        lejart: '<path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2v.3"/>',
+        kesz: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+        ker: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>',
+        szuro: '<path d="M4 5h16l-6 7.5V19l-4-2v-4.5z"/>',
+        tobb: '<circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/>',
+        plusz: '<path d="M12 5v14M5 12h14"/>',
+        rend: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
+        nyil: '<path d="m6 9 6 6 6-6"/>',
+        nap: '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4M8.5 14h.01M12 14h.01M15.5 14h.01"/>',
+        ora: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+        ism: '<path d="M4 11V9a3 3 0 0 1 3-3h12l-3-3M20 13v2a3 3 0 0 1-3 3H5l3 3"/>',
+        zaszlo: '<path d="M5 21V4.5h12l-2 4 2 4H5"/>',
+        lista: '<path d="M9 7h11M9 12h11M9 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01"/>',
+        cimke: '<path d="M3.5 12.2V5a1.5 1.5 0 0 1 1.5-1.5h7.2L21 12.3 12.3 21z"/><circle cx="8" cy="8" r="1.3"/>',
+        kuka: '<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/>',
+        x: '<path d="M6 6l12 12M18 6 6 18"/>',
+        pipa: '<path d="m6 12.5 4 4 8-9"/>',
+        csoport: '<path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20"/><circle cx="10" cy="8" r="3.5"/><path d="M20 20v-1.5a3.5 3.5 0 0 0-2.5-3.4M15.5 4.6a3.5 3.5 0 0 1 0 6.8"/>' };
+    const tkIk = (k, sw) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw || 1.9}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TK_SVG[k]}</svg>`;
+    const TK_NEZET = [["ma", "Ma"], ["kozelgo", "Közelgő"], ["aktiv", "Mind"], ["lejart", "Lejárt"], ["kesz", "Kész"]];
+    const TK_PRIO_SZIN = { "Magas": "#e5484d", "Közepes": "#f5a524", "Alacsony": "#3b82f6" };
+    // a nézet / lista alaphalmaza (a kész feladatokkal együtt – a fülek szűrnek tovább)
+    function tkAlap(t){
+        if(fdListSel) return t.listId === fdListSel;
+        const d = taskDue(t), ma = fdToday(), kesz = taskIsDone(t);
+        if(fdFilter === "ma") return !!d && (kesz ? d.ymd === ma : d.ymd <= ma);
+        if(fdFilter === "kozelgo") return !!d && d.ymd > ma;
+        if(fdFilter === "lejart") return !kesz && !!d && d.ymd < ma;
+        if(fdFilter === "kesz") return kesz;
+        return true;
+    }
+    // a Mind fülön a kész feladatokból csak az elmúlt hét napé látszik
+    const tkFriss = t => { const c = String(t.completed || "").slice(0, 10); return !c || c >= fdYmdL(fdPlusz(-7)); };
+    function tkDatumSzo(due){
+        if(!due) return "";
+        const ma = fdToday(), tm = taskTimeLabel(due);
+        const r = due.ymd === ma ? "Ma" : due.ymd === fdYmdL(fdPlusz(1)) ? "Holnap" : due.ymd === fdYmdL(fdPlusz(-1)) ? "Tegnap"
+            : new Date(due.ymd + "T12:00:00").toLocaleDateString("hu-HU", due.ymd.slice(0, 4) === ma.slice(0, 4) ? { month: "short", day: "numeric" } : { year: "numeric", month: "short", day: "numeric" });
+        return r + (tm ? " " + tm : "");
+    }
+    function tkRowHtml(t){
+        const kesz = taskIsDone(t), due = taskDue(t), prio = taskPrio(t), varo = !!fdPipaIdo[t.id];
+        const ma = fdToday(), lej = due && due.ymd < ma && !kesz, mai = due && due.ymd === ma && !kesz;
+        const l = gtLists.find(x => x.id === t.listId), rp = taskRepeat(t);
+        const jegyzet = (() => { if(isPgTask(t)){ try { return String((pgMeta(t) || {}).note || "").split("\n").map(x => x.trim()).find(Boolean) || ""; } catch(_){ return ""; } }
+            const n = String(t.notes || "").split("\n").map(x => x.trim()).find(Boolean) || ""; return /^\{".*\}$/.test(n) ? "" : n; })();
+        const al = [jegyzet ? escM(jegyzet) : "", rp ? "↻ " + escM(FD_REPEAT_LABEL(rp)) : "", ...taskTags(t).map(x => "#" + escM(x))].filter(Boolean).join(" · ");
+        const jel = prio ? `<span class="tk-jel tk-zaszlo" style="--pc:${lej ? "#e5484d" : TK_PRIO_SZIN[prio]}" title="${escM(prio)} prioritás">${tkIk("zaszlo", 2)}</span>`
+            : `<span class="tk-jel"><i style="background:${fdListColor(t.listId)}" title="${escM(l ? l.title : "")}"></i></span>`;
+        return `<div class="fd-row tk-sor${kesz ? " done" : ""}${lej ? " lej" : ""}${fdOpenId === t.id ? " open" : ""}${varo ? " fd-pipalva" : ""}" data-fdrow="${escM(t.id)}" data-fdsrc="${escM(t.listId || "")}" draggable="true" style="--lc:${fdListColor(t.listId)}">
+            <label class="fd-check tk-kor" title="${kesz ? "Visszanyitás" : "Kész"}"><input type="checkbox" data-fdtoggle="${escM(t.id)}"${kesz || varo ? " checked" : ""} aria-label="Kész"><i>${tkIk("pipa", 3)}</i></label>
+            <span class="tk-cim"><b class="fd-title">${escM(t.title || "(névtelen feladat)")}</b>${al ? `<small>${al}</small>` : ""}</span>
+            ${due ? `<span class="tk-dat${lej ? " lej" : mai ? " ma" : ""}">${tkIk("nap")}${escM(tkDatumSzo(due))}</span>` : `<span class="tk-dat"></span>`}
+            ${jel}
+        </div>`;
+    }
+    function tkReszlHtml(t){
+        const date = t.due ? String(t.due).substring(0, 10) : "", hm = taskTimeHM(t), prio = taskPrio(t), repKey = taskRepeat(t);
+        const egyedi = repKey && !FD_REPEATS.some(([k]) => k === repKey);
+        const l = gtLists.find(x => x.id === t.listId), kesz = taskIsDone(t);
+        const datumSzo = date ? tkDatumSzo({ ymd: date, timed: false }) : "Nincs";
+        const ert = (sel, felirat, elo) => `<span class="fx-r-ert tk-ert">${elo || ""}<span data-fxert>${escM(felirat)}</span>${tkIk("nyil", 2.2)}${sel}</span>`;
+        const sor = (ik, cim, jobb, cls) => `<div class="tk-r-sor${cls ? " " + cls : ""}"><span class="tk-r-ik">${ik}</span><b>${cim}</b><span class="tk-r-j">${jobb}</span></div>`;
+        return `<div class="fx-r tk-r-b" data-fddetail="${escM(t.id)}" style="--lc:${fdListColor(t.listId)}">
+            <div class="tk-r-fej"><button type="button" class="tk-x" data-fdcancel aria-label="Bezárás" title="Bezárás (Esc)">${tkIk("x", 2)}</button></div>
+            <div class="tk-r-cimsor"><button type="button" class="tk-r-kor${kesz ? " on" : ""}" data-fxkesz="${escM(t.id)}" title="${kesz ? "Visszanyitás" : "Kész"}" aria-label="${kesz ? "Visszanyitás" : "Kész"}">${tkIk("pipa", 3)}</button>
+                <textarea class="fx-r-cim" data-fdf="title" rows="1" maxlength="500" aria-label="Feladat">${escM(t.title || "")}</textarea></div>
+            <textarea class="fx-r-jegyz" data-fdf="note" rows="2" placeholder="Jegyzetek és leírás…">${escM(taskNote(t))}</textarea>
+            <div class="tk-r-tul">
+                ${sor(tkIk("nap"), "Dátum", `<label class="tk-pill fx-r-datum${date ? " on" : ""}">${escM(datumSzo)}<input type="date" data-fdf="date" value="${escM(date)}" aria-label="Dátum"></label>${date ? `<button type="button" class="tk-torl" data-tktorol="date" title="Dátum törlése">${tkIk("x", 2.2)}</button>` : ""}`)}
+                ${sor(tkIk("ora"), "Időpont", `<label class="tk-pill fx-r-datum${hm ? " on" : " ures"}">${escM(hm || "Nincs")}<input type="time" data-fdf="hm" value="${escM(hm)}" aria-label="Időpont"></label>${hm ? `<button type="button" class="tk-torl" data-tktorol="hm" title="Időpont törlése">${tkIk("x", 2.2)}</button>` : ""}`)}
+                ${sor(tkIk("ism"), "Ismétlés", ert(`<select data-fdf="rep">${FD_REPEATS.map(([k, lab]) => `<option value="${escM(k)}"${k === repKey ? " selected" : ""}>${escM(k ? lab : "Soha")}</option>`).join("")}${egyedi ? `<option value="${escM(repKey)}" selected>${escM(FD_REPEAT_LABEL(repKey))}</option>` : ""}</select>`, repKey ? FD_REPEAT_LABEL(repKey) : "Soha"))}
+                ${sor(`<span style="color:${TK_PRIO_SZIN[prio] || "var(--tk-mute)"}">${tkIk("zaszlo")}</span>`, "Prioritás", ert(`<select data-fdf="prio"><option value=""${prio ? "" : " selected"}>Nincs</option>${FD_PRIOS.slice().reverse().map(o => `<option value="${escM(o)}"${o === prio ? " selected" : ""}>${escM(o)}</option>`).join("")}</select>`, prio || "Nincs", prio ? `<i class="tk-pont" style="background:${TK_PRIO_SZIN[prio]}"></i>` : ""))}
+                ${sor(tkIk("lista"), "Lista", ert(`<select data-fxlista>${gtLists.slice().sort((a, b) => fdRank(a.id) - fdRank(b.id)).map(x => `<option value="${escM(x.id)}"${x.id === t.listId ? " selected" : ""}>${escM(x.title)}</option>`).join("")}</select>`, l ? l.title : "", `<i class="tk-pont" style="background:${fdListColor(t.listId)}"></i>`))}
+                ${sor(tkIk("cimke"), "Címkék", `<input type="text" class="tk-cimke-be${taskTags(t).length ? " van" : ""}" data-fdf="tags" value="${escM(taskTags(t).join(", "))}" placeholder="+ Címke" maxlength="200" aria-label="Címkék (vesszővel elválasztva)">`)}
+            </div>
+            <div class="tk-r-alj"><span class="fx-r-allapot" data-fxallapot></span><button type="button" class="tk-ikg tk-kuka" data-fddel="${escM(t.id)}" title="Törlés" aria-label="Törlés">${tkIk("kuka")}</button></div>
+        </div>`;
+    }
+    function tkShellHtml(){
+        if(!gtLists.length && pgTasks.length && pgListId) gtLists = [{ id: pgListId, title: PG_LIST_TITLE }];
+        if(fdListSel && !gtLists.some(l => l.id === fdListSel)) fdListSel = "";
+        if(fdFilter === "het") fdFilter = "aktiv";
+        const sorrend = gtLists.slice().sort((a, b) => fdRank(a.id) - fdRank(b.id));
+        if(!fdAddListId || !gtLists.some(l => l.id === fdAddListId))
+            fdAddListId = ((sorrend.find(l => l.id !== pgListId) || sorrend[0]) || {}).id || pgListId || "";
+        const ma = fdToday(), mt = fxFul === "mt" && fxVanMt();
+        const db = k => gtTasks.filter(t => fdInFilter(t, k)).length;
+        // a fülek: Mind (nyitott + friss kész), Aktív, Kész
+        const alap = gtTasks.filter(t => tkAlap(t) && fdInSide(t));
+        const nyitott = alap.filter(t => !taskIsDone(t)), keszek = alap.filter(t => taskIsDone(t)).sort((a, b) => String(b.completed || "").localeCompare(String(a.completed || "")));
+        const keszFriss = keszek.filter(tkFriss);
+        const tab = fdFilter === "kesz" && !fdListSel ? "kesz" : tkTab;
+        const fulDb = { mind: nyitott.length + keszFriss.length, aktiv: nyitott.length, kesz: keszek.length };
+        const nyl = tab === "kesz" ? [] : nyitott, kl = tab === "aktiv" ? [] : tab === "kesz" ? keszek.slice(0, 200) : keszFriss;
+        // csoportok a rendezés szerint
+        let csop = [];
+        if(tkSort === "prio"){
+            const p = t => taskPrio(t) || "";
+            csop = [["p3", "Magas prioritás", nyl.filter(t => p(t) === "Magas")], ["p2", "Közepes prioritás", nyl.filter(t => p(t) === "Közepes")],
+                ["p1", "Alacsony prioritás", nyl.filter(t => p(t) === "Alacsony")], ["p0", "Prioritás nélkül", nyl.filter(t => !p(t))]].map(([k, n, l]) => [k, n, l.sort(taskSortKey)]);
+        } else if(tkSort === "nev"){
+            csop = [["abc", "Feladatok", nyl.slice().sort((a, b) => String(a.title || "").localeCompare(String(b.title || ""), "hu"))]];
+        } else {
+            const d = t => taskDue(t);
+            csop = [["lej", "Lejárt", nyl.filter(t => d(t) && d(t).ymd < ma)], ["ma", "Ma", nyl.filter(t => d(t) && d(t).ymd === ma)],
+                ["kes", "Később", nyl.filter(t => d(t) && d(t).ymd > ma).sort(taskSortKey).concat(nyl.filter(t => !d(t)))]].map(([k, n, l]) => [k, n, k === "kes" ? l : l.sort(taskSortKey)]);
+        }
+        csop.push(["kesz", "Kész", kl]);
+        const csopHtml = csop.filter(x => x[2].length).map(([k, n, l]) => { const csuk = tkCsuk.has(k);
+            const ik = k === "lej" ? '<i class="tk-cs-pont"></i>' : k === "kesz" ? `<i class="tk-cs-pipa">${tkIk("pipa", 3)}</i>` : `<i class="tk-cs-nyil">${tkIk("nyil", 2.4)}</i>`;
+            return `<section class="tk-cs tk-cs-${k}${csuk ? " csuk" : ""}"><button type="button" class="tk-cs-fej" data-tkcsuk="${k}" aria-expanded="${!csuk}">${ik}<span>${escM(n)}</span><em>${l.length}</em></button>
+                ${csuk ? "" : `<div class="tk-cs-l">${l.map(tkRowHtml).join("")}</div>`}</section>`; }).join("")
+            || `<div class="tk-ures">${tkIk(tab === "kesz" ? "kesz" : "aktiv", 1.6)}<b>${fdSearch || fdPrio || fdTag ? "Nincs a szűrésnek megfelelő feladat." : tab === "kesz" ? "Még nincs kész feladat." : "Nincs hátralévő feladat. 🎉"}</b><span>${tab === "kesz" ? "" : "Új feladatot a jobb felső „Új feladat” gombbal vehetsz fel."}</span></div>`;
+        const selList = fdListSel && gtLists.find(l => l.id === fdListSel);
+        const fejCim = mt ? "Akcióterv MT-knek" : selList ? selList.title : (TK_NEZET.find(f => f[0] === fdFilter) || [, "Mind"])[1];
+        const fejSzin = selList ? fdListColor(selList.id) : mt ? "#7c3aed" : fdFilter === "lejart" ? "#e5484d" : fdFilter === "kesz" ? "#16a34a" : "";
+        const lejDb = nyitott.filter(t => { const d = taskDue(t); return d && d.ymd < ma; }).length;
+        const ot = !mt && fdOpenId && gtTasks.find(x => x.id === fdOpenId);
+        const akN = typeof pgMyAkciok === "function" ? pgMyAkciok().filter(a => !a.done) : [];
+        const mtNyitott = fxVanMt() ? pgAkciok.filter(a => a.leaderUid === pgOwnUid() && a.mtUid !== pgOwnUid() && !a.done).length : 0;
+        return `
+        ${taskMetaError ? `<div class="card jg-err"><div class="card-body"><b>A prioritás és az ismétlődés nem érhető el.</b> A feladatok címe és határideje a Google Tasksból rendben megjön, de a prioritást, az időpontot és az ismétlődést az app a saját táblájában tárolja – azt most nem sikerült beolvasni: ${escM(taskMetaError)}</div></div>` : ""}
+        <div class="fx tk${ot ? " tk-nyitott" : ""}">
+            <nav class="tk-bal" aria-label="Feladat-nézetek">
+                ${TK_NEZET.map(([k, n]) => { const c = k === "kesz" ? 0 : db(k);
+                    return `<button type="button" class="tk-bg${!mt && !fdListSel && fdFilter === k ? " on" : ""}${k === "lejart" ? " lej" : ""}" data-fdfilter="${k}" data-fxful="sajat"><span class="tk-bg-ik">${tkIk(k)}</span><span class="tk-bg-n">${n}</span>${c ? `<em>${c}</em>` : ""}</button>`; }).join("")}
+                <div class="tk-bal-c"><span>Listák</span><button type="button" class="tk-ujlista" data-tkujlista title="Új lista" aria-label="Új lista">${tkIk("plusz", 2.2)}</button></div>
+                ${sorrend.map(l => { const n = gtTasks.filter(t => t.listId === l.id && !taskIsDone(t)).length;
+                    return `<button type="button" class="tk-bg${!mt && fdListSel === l.id ? " on" : ""}" data-fdlist="${escM(l.id)}" data-fxful="sajat" data-fdgroup="${escM(l.id)}" title="${escM(l.title)}"><span class="tk-bg-ik"><i class="tk-lp" style="background:${fdListColor(l.id)}"></i></span><span class="tk-bg-n">${escM(l.title)}</span>${n ? `<em>${n}</em>` : ""}</button>`; }).join("")}
+                ${fxVanMt() ? `<div class="tk-bal-c"><span>Csapat</span></div>
+                    <button type="button" class="tk-bg${mt && !fxMtSz ? " on" : ""}" data-fxful="mt" data-fxmtsz=""><span class="tk-bg-ik">${tkIk("csoport")}</span><span class="tk-bg-n">Akcióterv MT-knek</span>${mtNyitott ? `<em>${mtNyitott}</em>` : ""}</button>
+                    ${mt ? fxAkMunkatarsak().slice().sort((x, y) => String(x.name || x.email).localeCompare(String(y.name || y.email), "hu")).map(e => { const n = pgAkciok.filter(a => a.leaderUid === pgOwnUid() && a.mtUid === e.uid && !a.done).length;
+                        return `<button type="button" class="tk-bg tk-bg-mt${fxMtSz === e.uid ? " on" : ""}" data-fxful="mt" data-fxmtsz="${escM(e.uid)}"><span class="tk-bg-ik"><i class="tk-av">${escM(fxMono(e.name || e.email))}</i></span><span class="tk-bg-n">${escM(e.name || e.email || "")}</span>${n ? `<em>${n}</em>` : ""}</button>`; }).join("") : ""}` : ""}
+            </nav>
+            <div class="tk-kozep">
+                <div class="tk-fej">
+                    <span class="tk-fej-ik"${fejSzin ? ` style="--tkf:${fejSzin}"` : ""}>${tkIk(mt ? "csoport" : "pipa", 2.6)}</span>
+                    <div class="tk-fej-t"><h2>${escM(fejCim)}</h2><p>${mt ? `${mtNyitott} nyitott kiadott feladat` : `${fulDb.mind} feladat${lejDb && tab !== "kesz" ? ` · <b>${lejDb} lejárt</b>` : ""}`}</p></div>
+                    ${mt ? "" : `<div class="tk-eszk">
+                        <label class="tk-ker">${tkIk("ker", 2)}<input type="search" id="fdSearch" placeholder="Keresés a feladatok között…" value="${escM(fdSearch)}" aria-label="Keresés a feladatok között"></label>
+                        <button type="button" class="tk-ikg${fdMobSzuro ? " on" : ""}${fdPrio || fdTag ? " jel" : ""}" data-fdmszuro aria-pressed="${fdMobSzuro}" title="Szűrés prioritás / címke szerint" aria-label="Szűrő">${tkIk("szuro", 2)}</button>
+                        <span class="tk-tobb-w"><button type="button" class="tk-ikg${tkTobb ? " on" : ""}" data-tktobb title="Továbbiak" aria-label="Továbbiak">${tkIk("tobb", 2.4)}</button>
+                            ${tkTobb ? `<span class="tk-menu" role="menu"><button type="button" data-tkfrissit role="menuitem">Frissítés a Google Tasksból</button><button type="button" data-tkujlista role="menuitem">Új lista…</button><a href="https://tasks.google.com/" target="_blank" rel="noopener" role="menuitem">Megnyitás a Google Tasksban ↗</a></span>` : ""}</span>
+                        <button type="button" class="tk-uj" data-fdfab>${tkIk("plusz", 2.6)}<span>Új feladat</span></button>
+                    </div>`}
+                </div>
+                ${!mt && fdMobSzuro ? `<div class="tk-szuro"><label>Prioritás<select id="fdPrioSel"><option value=""${fdPrio ? "" : " selected"}>Mind</option>${FD_PRIOS.slice().reverse().map(o => `<option value="${escM(o)}"${o === fdPrio ? " selected" : ""}>${escM(o)}</option>`).join("")}</select></label>
+                    ${(() => { const c = fdAllTags(); return c.length ? `<label>Címke<select id="fdTagSel"><option value=""${fdTag ? "" : " selected"}>Mind</option>${c.map(x => `<option${x === fdTag ? " selected" : ""}>${escM(x)}</option>`).join("")}</select></label>` : ""; })()}
+                    ${fdPrio || fdTag ? `<button type="button" class="tk-szuro-x" data-tkszurox>Szűrés törlése</button>` : ""}</div>` : ""}
+                ${mt ? `<div class="tk-lista tk-mt">${fxMtLapHtml()}</div>` : `
+                <div class="tk-sav">
+                    <div class="tk-fulek" role="tablist">${[["mind", "Mind"], ["aktiv", "Aktív"], ["kesz", "Kész"]].map(([k, n]) => `<button type="button" role="tab" class="${tab === k ? "on" : ""}" data-tktab="${k}" aria-selected="${tab === k}">${n}<em>${fulDb[k]}</em></button>`).join("")}</div>
+                    <label class="tk-rend">${tkIk("rend", 2)}<span>${{ datum: "Dátum szerint", prio: "Prioritás szerint", nev: "Név szerint" }[tkSort] || "Dátum szerint"}</span><select id="tkSort" aria-label="Rendezés">${[["datum", "Dátum szerint"], ["prio", "Prioritás szerint"], ["nev", "Név szerint"]].map(([k, n]) => `<option value="${k}"${tkSort === k ? " selected" : ""}>${n}</option>`).join("")}</select>${tkIk("nyil", 2.4)}</label>
+                </div>
+                <div class="tk-lista fx-lista">
+                    ${akN.length && tab !== "kesz" ? `<section class="card pg-card fx-ak tk-ak"><div class="card-head"><h2>Akcióterv és feladat</h2><span class="pg-count">${akN.length} nyitott · a vezetődtől / Bedolgozásból</span></div><div class="card-body"><div class="pg-ak-list">${akN.map(pgAkcioRowHtml).join("")}</div></div></section>` : ""}
+                    ${csopHtml}
+                </div>`}
+            </div>
+            ${ot ? `<div class="tk-r-hatter" data-fdcancel></div><aside class="tk-r" role="dialog" aria-label="Részletek">${tkReszlHtml(ot)}</aside>` : ""}
+        </div>`;
+    }
+    function fdShellHtml(){ return tkShellHtml(); }
+    function fdShellHtmlRegi(){
         if(!gtLists.length && pgTasks.length && pgListId) gtLists = [{ id: pgListId, title: PG_LIST_TITLE }];
         if(fdListSel && !gtLists.some(l => l.id === fdListSel)) fdListSel = "";
         const sorrend = gtLists.slice().sort((a, b) => fdRank(a.id) - fdRank(b.id));
@@ -5944,6 +6117,24 @@
 
     function wireFeladatok(){
         const body = document.getElementById("feladatokBody"); if(!body) return;
+
+        // --- új elrendezés (tk): fülek, rendezés, csoport összecsukása, új lista, ··· menü ---
+        body.querySelectorAll("[data-tktab]").forEach(b => b.addEventListener("click", () => {
+            tkTab = b.dataset.tktab; store.save("sf_tk_tab", tkTab);
+            if(!fdListSel && fdFilter === "kesz" && tkTab !== "kesz") fdFilter = "aktiv";
+            renderFeladatok(); }));
+        body.querySelector("#tkSort")?.addEventListener("change", e => { tkSort = e.target.value; store.save("sf_tk_sort", tkSort); renderFeladatok(); });
+        body.querySelectorAll("[data-tkcsuk]").forEach(b => b.addEventListener("click", () => { const k = b.dataset.tkcsuk;
+            if(tkCsuk.has(k)) tkCsuk.delete(k); else tkCsuk.add(k); store.save("sf_tk_csuk", [...tkCsuk]); renderFeladatok(); }));
+        body.querySelector("[data-tktobb]")?.addEventListener("click", e => { e.stopPropagation(); tkTobb = !tkTobb; renderFeladatok(); });
+        if(tkTobb) setTimeout(() => document.addEventListener("click", e => { if(tkTobb && !e.target.closest(".tk-menu")){ tkTobb = false; renderFeladatok(); } }, { once: true }), 0);
+        body.querySelector("[data-tkszurox]")?.addEventListener("click", () => { fdPrio = ""; fdTag = ""; renderFeladatok(); });
+        body.querySelector("[data-tkfrissit]")?.addEventListener("click", async () => { tkTobb = false; try { await loadAllTasks(true); await loadTaskMeta(); } catch(_){} renderFeladatok(); });
+        body.querySelectorAll("[data-tkujlista]").forEach(b => b.addEventListener("click", async () => {
+            tkTobb = false; const nev = (prompt("Az új lista neve:") || "").trim(); if(!nev){ renderFeladatok(); return; }
+            try { const l = await tasksFetch("/users/@me/lists", { method: "POST", body: JSON.stringify({ title: nev }) }, true);
+                await loadAllTasks(true); if(l && l.id){ fdListSel = l.id; fdAddListId = l.id; fxFul = "sajat"; } renderFeladatok(); }
+            catch(e){ alert("Nem sikerült létrehozni a listát: " + (e.message || e)); } }));
 
         body.querySelectorAll("[data-fdfilter]").forEach(b => b.addEventListener("click", () => {
             fdFilter = b.dataset.fdfilter; fdListSel = ""; fdOpenId = null; fdMobReszlet = true; fxListLap = false; renderFeladatok(); fdMobFel();
@@ -6163,6 +6354,12 @@
         const fxr = body.querySelector(".fx-r");
         if(fxr){
             const id = fxr.dataset.fddetail, allapot = fxr.querySelector("[data-fxallapot]");
+            // tk: időpont dátum nélkül → ma; dátum törlése az időpontot és az ismétlést is viszi
+            const tkD = fxr.querySelector('[data-fdf="date"]'), tkH = fxr.querySelector('[data-fdf="hm"]'), tkR = fxr.querySelector('[data-fdf="rep"]');
+            if(tkH && tkD) tkH.addEventListener("change", () => { if(tkH.value && !tkD.value) tkD.value = fdToday(); });
+            fxr.querySelectorAll("[data-tktorol]").forEach(b => b.addEventListener("click", () => {
+                if(b.dataset.tktorol === "date"){ tkD.value = ""; if(tkH) tkH.value = ""; if(tkR) tkR.value = ""; tkD.dispatchEvent(new Event("change")); }
+                else if(tkH){ tkH.value = ""; tkH.dispatchEvent(new Event("change")); } }));
             const cimTa = fxr.querySelector(".fx-r-cim"); const nyujt = () => { cimTa.style.height = "auto"; cimTa.style.height = cimTa.scrollHeight + "px"; }; nyujt(); cimTa.addEventListener("input", nyujt);
             cimTa.addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); cimTa.blur(); } });
             const ment = async () => {

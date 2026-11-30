@@ -3504,32 +3504,162 @@ async function tdImport(d){
     return true;
 }
 // --- lista ---
+// ===== Feladatok – új elrendezés (ugyanaz, mint a Sikerfüzetben): nézetek + listák · fejléc · Mind / Aktív / Kész · csoportok · részletek =====
+let tdUjListak = new Set(), tdNezet = 'aktiv', tdTab = 'mind', tdRend = 'datum', tdNyitId = '', tdKer = '', tdCsuk = new Set();
+try { const m = JSON.parse(localStorage.getItem('sf_tdtk') || '{}'); tdTab = m.tab || 'mind'; tdRend = m.rend || 'datum'; tdCsuk = new Set(m.csuk || []); } catch(_){}
+const tdTkMent = () => { try { localStorage.setItem('sf_tdtk', JSON.stringify({ tab: tdTab, rend: tdRend, csuk: [...tdCsuk] })); } catch(_){} };
+const TD_TK_SVG = {
+    ma: '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4"/><path d="M9.5 14.5h5"/>',
+    kozelgo: '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4"/><path d="M10 13l2.5 2.5L10 18"/>',
+    aktiv: '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4"/><path d="m9 15 2 2 4-4"/>',
+    lejart: '<path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2v.3"/>', kesz: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+    ker: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>', plusz: '<path d="M12 5v14M5 12h14"/>', rend: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
+    nyil: '<path d="m6 9 6 6 6-6"/>', nap: '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4M8.5 14h.01M12 14h.01M15.5 14h.01"/>',
+    ora: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', ism: '<path d="M4 11V9a3 3 0 0 1 3-3h12l-3-3M20 13v2a3 3 0 0 1-3 3H5l3 3"/>',
+    zaszlo: '<path d="M5 21V4.5h12l-2 4 2 4H5"/>', lista: '<path d="M9 7h11M9 12h11M9 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01"/>',
+    harang: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>', kuka: '<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/>',
+    x: '<path d="M6 6l12 12M18 6 6 18"/>', pipa: '<path d="m6 12.5 4 4 8-9"/>' };
+const tdIk = (k, sw) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw || 1.9}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TD_TK_SVG[k]}</svg>`;
+const TD_TK_NEZET = [['ma', 'Ma'], ['kozelgo', 'Közelgő'], ['aktiv', 'Mind'], ['lejart', 'Lejárt'], ['kesz', 'Kész']];
+const TD_PR = { 3: ['Magas', '#e5484d'], 2: ['Közepes', '#f5a524'], 1: ['Alacsony', '#3b82f6'] };
+const tdKeszE = (x, ma) => !!x.kesz || (x.kl || []).includes(ma);
+function tdTkHtml(d, listak, MIC){
+    const ma = tdMa(), q = tdKer.trim().toLowerCase();
+    const keres = x => !q || [x.n, x.megj, x.l].some(v => String(v || '').toLowerCase().includes(q));
+    const nezetben = (x, k) => { const kz = tdKeszE(x, ma);
+        if(k === 'ma') return !!x.d && (kz ? true : x.d <= ma) && (!kz || (x.kesz || '').slice(0, 10) === ma || (x.kl || []).includes(ma));
+        if(k === 'kozelgo') return !kz && !!x.d && x.d > ma;
+        if(k === 'lejart') return !kz && !!x.d && x.d < ma;
+        if(k === 'kesz') return kz;
+        return true; };
+    const dbN = k => k === 'kesz' ? 0 : d.lista.filter(x => !tdKeszE(x, ma) && nezetben(x, k)).length;
+    const alap = d.lista.filter(x => (tdSzuro ? x.l === tdSzuro : nezetben(x, tdNezet)) && keres(x));
+    const nyitott = alap.filter(x => !tdKeszE(x, ma)), keszek = alap.filter(x => tdKeszE(x, ma)).sort((a, b) => String(b.kesz || '').localeCompare(String(a.kesz || '')));
+    const het = ezPlusz(ma, -7), friss = keszek.filter(x => (x.kl || []).includes(ma) || !x.kesz || x.kesz.slice(0, 10) >= het);
+    const tab = !tdSzuro && tdNezet === 'kesz' ? 'kesz' : tdTab;
+    const fulDb = { mind: nyitott.length + friss.length, aktiv: nyitott.length, kesz: keszek.length };
+    const nyl = tab === 'kesz' ? [] : nyitott, kl = tab === 'aktiv' ? [] : tab === 'kesz' ? keszek.slice(0, 200) : friss;
+    const datumSor = (a, b) => (a.d || '9999').localeCompare(b.d || '9999') || (a.ido || '99').localeCompare(b.ido || '99');
+    let csop;
+    if(tdRend === 'prio') csop = [['p3', 'Magas prioritás', nyl.filter(x => x.p === 3)], ['p2', 'Közepes prioritás', nyl.filter(x => x.p === 2)], ['p1', 'Alacsony prioritás', nyl.filter(x => x.p === 1)], ['p0', 'Prioritás nélkül', nyl.filter(x => !x.p)]].map(([k, n, l]) => [k, n, l.sort(datumSor)]);
+    else if(tdRend === 'nev') csop = [['abc', 'Feladatok', nyl.slice().sort((a, b) => String(a.n).localeCompare(String(b.n), 'hu'))]];
+    else csop = [['lej', 'Lejárt', nyl.filter(x => x.d && x.d < ma).sort(datumSor)], ['ma', 'Ma', nyl.filter(x => x.d === ma).sort(datumSor)], ['kes', 'Később', nyl.filter(x => x.d && x.d > ma).sort(datumSor).concat(nyl.filter(x => !x.d))]];
+    csop.push(['kesz', 'Kész', kl]);
+    const datSzo = x => x.d ? tdNapSzo(x.d) + (x.ido ? ' ' + x.ido : '') : '';
+    const sor = x => { const kz = tdKeszE(x, ma), lej = !kz && x.d && x.d < ma, mai = !kz && x.d === ma;
+        const al = [x.megj ? esc(x.megj) : '', x.ism ? '↻ ' + esc(tdIsmSzo(x.ism)) : '', tdUjak.has(x.id) ? 'új' : ''].filter(Boolean).join(' · ');
+        const jel = x.p ? `<span class="tk-jel tk-zaszlo" style="--pc:${lej ? '#e5484d' : TD_PR[x.p][1]}" title="${TD_PR[x.p][0]} prioritás">${tdIk('zaszlo', 2)}</span>` : `<span class="tk-jel"><i style="background:${tdSzin(x.l)}" title="${esc(x.l || '')}"></i></span>`;
+        return `<div class="tk-sor${kz ? ' done' : ''}${lej ? ' lej' : ''}${tdNyitId === x.id ? ' open' : ''}" data-tdid="${esc(x.id)}" data-tdreszl="${esc(x.id)}" style="--lc:${tdSzin(x.l)}">
+            <button type="button" class="tk-kor" data-tdpipa="${esc(x.id)}" aria-label="${kz ? 'Visszaállítás' : 'Kész'}"><i${kz ? ' class="on"' : ''}>${tdIk('pipa', 3)}</i></button>
+            <span class="tk-cim"><b>${esc(x.n)}</b>${al ? `<small>${al}</small>` : ''}</span>
+            <span class="tk-dat${lej ? ' lej' : mai ? ' ma' : ''}">${x.d ? tdIk('nap') + esc(datSzo(x)) : ''}</span>${jel}</div>`; };
+    const csopHtml = csop.filter(x => x[2].length).map(([k, n, l]) => { const cs = tdCsuk.has(k);
+        const ik = k === 'lej' ? '<i class="tk-cs-pont"></i>' : k === 'kesz' ? `<i class="tk-cs-pipa">${tdIk('pipa', 3)}</i>` : `<i class="tk-cs-nyil">${tdIk('nyil', 2.4)}</i>`;
+        return `<section class="tk-cs tk-cs-${k}${cs ? ' csuk' : ''}"><button type="button" class="tk-cs-fej" data-tdcsuk="${k}" aria-expanded="${!cs}">${ik}<span>${n}</span><em>${l.length}</em></button>${cs ? '' : `<div class="tk-cs-l">${l.map(sor).join('')}</div>`}</section>`; }).join('')
+        || `<div class="tk-ures">${window.stoaIllu ? window.stoaIllu('check', { size: 84, seed: 3, tone: 'a' }) : tdIk('aktiv', 1.6)}<b>${q ? 'Nincs találat.' : tab === 'kesz' ? 'Még nincs kész feladat.' : d.lista.length ? 'Minden kész' : 'Még nincs feladat'}</b><span>${tab === 'kesz' ? '' : 'Írd be, vagy mondd el lent – egy mondatból több feladat is lehet.'}</span></div>`;
+    const cim = tdSzuro || (TD_TK_NEZET.find(x => x[0] === tdNezet) || [, 'Mind'])[1];
+    const fejSzin = tdSzuro ? tdSzin(tdSzuro) : tdNezet === 'lejart' ? '#e5484d' : tdNezet === 'kesz' ? '#2e9e6b' : '';
+    const lejDb = nyitott.filter(x => x.d && x.d < ma).length;
+    const ot = tdNyitId && d.lista.find(x => x.id === tdNyitId);
+    return `<div class="tk tk-stoa${ot ? ' tk-nyitott' : ''}">
+        <nav class="tk-bal" aria-label="Feladat-nézetek">
+            ${TD_TK_NEZET.map(([k, n]) => { const c = dbN(k); return `<button type="button" class="tk-bg${!tdSzuro && tdNezet === k ? ' on' : ''}${k === 'lejart' ? ' lej' : ''}" data-tdnezet="${k}"><span class="tk-bg-ik">${tdIk(k)}</span><span class="tk-bg-n">${n}</span>${c ? `<em>${c}</em>` : ''}</button>`; }).join('')}
+            <div class="tk-bal-c"><span>Listák</span><button type="button" class="tk-ujlista" data-tdujlista title="Új lista" aria-label="Új lista">${tdIk('plusz', 2.2)}</button></div>
+            ${listak.map(l => { const n = d.lista.filter(x => x.l === l && !tdKeszE(x, ma)).length;
+                return `<button type="button" class="tk-bg${tdSzuro === l ? ' on' : ''}" data-tdszuro="${esc(l)}" title="${esc(l)}"><span class="tk-bg-ik"><i class="tk-lp" style="background:${tdSzin(l)}"></i></span><span class="tk-bg-n">${esc(l)}</span>${n ? `<em>${n}</em>` : ''}</button>`; }).join('')}
+        </nav>
+        <div class="tk-kozep">
+            <div class="tk-fej">
+                <span class="tk-fej-ik"${fejSzin ? ` style="--tkf:${fejSzin}"` : ''}>${tdIk('pipa', 2.6)}</span>
+                <div class="tk-fej-t"><h2>${esc(cim)}${tdSzuro ? `<button type="button" class="tk-szin" data-tdszin="${esc(tdSzuro)}" aria-label="Lista színe" title="Lista színe" style="background:${tdSzin(tdSzuro)}"></button>` : ''}</h2><p>${fulDb.mind} feladat${lejDb && tab !== 'kesz' ? ` · <b>${lejDb} lejárt</b>` : ''}</p></div>
+                <div class="tk-eszk">
+                    <label class="tk-ker">${tdIk('ker', 2)}<input type="search" data-tdker placeholder="Keresés a feladatok között…" value="${esc(tdKer)}" aria-label="Keresés a feladatok között"></label>
+                    <button type="button" class="tk-ikg" data-tdmic title="Diktálás" aria-label="Diktálás">${MIC}</button>
+                    <button type="button" class="tk-uj" data-tdujfeladat>${tdIk('plusz', 2.6)}<span>Új feladat</span></button>
+                </div>
+            </div>
+            <div class="tk-sav">
+                <div class="tk-fulek" role="tablist">${[['mind', 'Mind'], ['aktiv', 'Aktív'], ['kesz', 'Kész']].map(([k, n]) => `<button type="button" role="tab" class="${tab === k ? 'on' : ''}" data-tdtab="${k}" aria-selected="${tab === k}">${n}<em>${fulDb[k]}</em></button>`).join('')}</div>
+                <label class="tk-rend">${tdIk('rend', 2)}<span>${{ datum: 'Dátum szerint', prio: 'Prioritás szerint', nev: 'Név szerint' }[tdRend]}</span><select data-tdrend aria-label="Rendezés">${[['datum', 'Dátum szerint'], ['prio', 'Prioritás szerint'], ['nev', 'Név szerint']].map(([k, n]) => `<option value="${k}"${tdRend === k ? ' selected' : ''}>${n}</option>`).join('')}</select>${tdIk('nyil', 2.4)}</label>
+            </div>
+            <div class="tk-lista">${csopHtml}</div>
+            <form class="td-be tk-be" data-tdbe><input type="text" data-tdinp placeholder="Új feladat – írd vagy mondd… (pl. „holnap 9-kor szerelő hívása”)" autocomplete="off" enterkeyhint="done" maxlength="300"><button type="button" class="mic" data-tdmic aria-label="Diktálás">${MIC}</button></form>
+        </div>
+        ${ot ? `<div class="tk-r-hatter" data-tdzar></div><aside class="tk-r" role="dialog" aria-label="Részletek">${tdTkReszl(ot, listak, ma)}</aside>` : ''}
+    </div>`;
+}
+function tdTkReszl(x, listak, ma){
+    const kz = tdKeszE(x, ma), ert = (sel, felirat, elo) => `<span class="tk-ert">${elo || ''}<span>${esc(felirat)}</span>${tdIk('nyil', 2.2)}${sel}</span>`;
+    const sor = (ik, cim, jobb) => `<div class="tk-r-sor"><span class="tk-r-ik">${ik}</span><b>${cim}</b><span class="tk-r-j">${jobb}</span></div>`;
+    const ism = x.ism ? x.ism.t : '';
+    return `<div class="tk-r-b" data-tdreszlet="${esc(x.id)}">
+        <div class="tk-r-fej"><button type="button" class="tk-x" data-tdzar aria-label="Bezárás" title="Bezárás (Esc)">${tdIk('x', 2)}</button></div>
+        <div class="tk-r-cimsor"><button type="button" class="tk-r-kor${kz ? ' on' : ''}" data-tdpipa="${esc(x.id)}" aria-label="${kz ? 'Visszaállítás' : 'Kész'}">${tdIk('pipa', 3)}</button>
+            <textarea class="tk-r-cim" data-tdf="n" rows="1" maxlength="300" aria-label="Feladat">${esc(x.n)}</textarea></div>
+        <textarea class="tk-r-jegyz" data-tdf="megj" rows="2" placeholder="Jegyzetek és leírás…">${esc(x.megj || '')}</textarea>
+        <div class="tk-r-tul">
+            ${sor(tdIk('nap'), 'Dátum', `<label class="tk-pill${x.d ? ' on' : ' ures'}">${esc(x.d ? tdNapSzo(x.d) : 'Nincs')}<input type="date" data-tdf="d" value="${esc(x.d || '')}" aria-label="Dátum"></label>${x.d ? `<button type="button" class="tk-torl" data-tdtorol="d" title="Dátum törlése">${tdIk('x', 2.2)}</button>` : ''}`)}
+            ${sor(tdIk('ora'), 'Időpont', `<label class="tk-pill${x.ido ? ' on' : ' ures'}">${esc(x.ido || 'Nincs')}<input type="time" data-tdf="ido" value="${esc(x.ido || '')}" aria-label="Időpont"></label>${x.ido ? `<button type="button" class="tk-torl" data-tdtorol="ido" title="Időpont törlése">${tdIk('x', 2.2)}</button>` : ''}`)}
+            ${sor(tdIk('ism'), 'Ismétlés', ert(`<select data-tdf="ism">${[['', 'Soha'], ['napi', 'Naponta'], ['heti', 'Hetente'], ['havi', 'Havonta']].map(([k, n]) => `<option value="${k}"${k === ism ? ' selected' : ''}>${n}</option>`).join('')}</select>`, { '': 'Soha', napi: 'Naponta', heti: 'Hetente', havi: 'Havonta' }[ism]))}
+            ${sor(`<span style="color:${x.p ? TD_PR[x.p][1] : 'var(--tk-mute)'}">${tdIk('zaszlo')}</span>`, 'Prioritás', ert(`<select data-tdf="p"><option value="0"${x.p ? '' : ' selected'}>Nincs</option>${[3, 2, 1].map(k => `<option value="${k}"${x.p === k ? ' selected' : ''}>${TD_PR[k][0]}</option>`).join('')}</select>`, x.p ? TD_PR[x.p][0] : 'Nincs', x.p ? `<i class="tk-pont" style="background:${TD_PR[x.p][1]}"></i>` : ''))}
+            ${sor(tdIk('lista'), 'Lista', ert(`<select data-tdf="l">${[...new Set([...listak, x.l].filter(Boolean))].map(l => `<option${l === x.l ? ' selected' : ''}>${esc(l)}</option>`).join('')}<option value="__uj">Új lista…</option></select>`, x.l || '', `<i class="tk-pont" style="background:${tdSzin(x.l)}"></i>`))}
+            ${sor(tdIk('harang'), 'Emlékeztető', `<button type="button" class="tk-kapcs${x.eml ? ' on' : ''}" data-tdeml role="switch" aria-checked="${!!x.eml}" aria-label="Emlékeztető"><i></i></button>`)}
+        </div>
+        <div class="tk-r-alj"><span class="fx-r-allapot">${x.letr ? 'Létrehozva: ' + esc(tdNapSzo(String(x.letr).slice(0, 10)) || '') : ''}</span><button type="button" class="tk-ikg tk-kuka" data-tdtorl="${esc(x.id)}" title="Törlés" aria-label="Törlés">${tdIk('kuka')}</button></div>
+    </div>`;
+}
+// a részletek mentése: minden változás azonnal
+async function tdTkMezo(id, k, v){
+    const d = await prvBetolt('teendok'), x = d.lista.find(y => y.id === id); if(!x) return;
+    if(k === 'n'){ v = String(v || '').trim(); if(!v) return renderTeendok(); x.n = v; }
+    else if(k === 'megj'){ v = String(v || '').trim(); if(v) x.megj = v; else delete x.megj; }
+    else if(k === 'd'){ x.d = v || ''; if(!v){ x.ido = ''; x.ism = null; } else if(x.ism && x.ism.t === 'havi') x.ism = { t: 'havi', n: +v.slice(8) }; }
+    else if(k === 'ido'){ x.ido = v || ''; if(v && !x.d) x.d = tdMa(); x.eml = !!v || !!x.eml; }
+    else if(k === 'ism'){ if(!v) x.ism = null; else { if(!x.d) x.d = tdMa(); x.ism = { t: v, ...(v === 'havi' ? { n: +x.d.slice(8) } : {}) }; } }
+    else if(k === 'p'){ v = +v || 0; if(v) x.p = v; else delete x.p; }
+    else if(k === 'l'){ if(v === '__uj'){ v = (prompt('Az új lista neve:') || '').trim(); if(!v) return renderTeendok(); } x.l = v; }
+    else if(k === 'eml') x.eml = !x.eml;
+    prvMent('teendok'); renderTeendok(); window.tdBadge && window.tdBadge();
+}
+document.addEventListener('change', e => { const el = e.target.closest && e.target.closest('#tdBody [data-tdf]'); if(!el) return;
+    const box = el.closest('[data-tdreszlet]'); if(box) tdTkMezo(box.dataset.tdreszlet, el.dataset.tdf, el.value); });
+document.addEventListener('input', e => { const el = e.target.closest && e.target.closest('#tdBody [data-tdker]'); if(!el) return;
+    tdKer = el.value; const poz = el.selectionStart; renderTeendok().then(() => { const i = document.querySelector('#tdBody [data-tdker]'); if(i){ i.focus(); try { i.setSelectionRange(poz, poz); } catch(_){} } }); });
+document.addEventListener('keydown', e => {
+    const ta = e.target.closest && e.target.closest('#tdBody .tk-r-cim'); if(ta && e.key === 'Enter'){ e.preventDefault(); ta.blur(); return; }
+    if(e.key === 'Escape' && tdNyitId && prvLap('teendok') && !document.querySelector('#stRog')){ tdNyitId = ''; renderTeendok(); } });
+document.addEventListener('click', async e => {
+    if(!e.target.closest('#tdBody')) return;
+    let b;
+    if((b = e.target.closest('[data-tdnezet]'))){ tdNezet = b.dataset.tdnezet; tdSzuro = ''; tdNyitId = ''; if(tdNezet !== 'kesz' && tdTab === 'kesz') tdTab = 'mind'; return renderTeendok(); }
+    if((b = e.target.closest('[data-tdtab]'))){ tdTab = b.dataset.tdtab; if(!tdSzuro && tdNezet === 'kesz' && tdTab !== 'kesz') tdNezet = 'aktiv'; tdTkMent(); return renderTeendok(); }
+    if((b = e.target.closest('[data-tdcsuk]'))){ const k = b.dataset.tdcsuk; if(tdCsuk.has(k)) tdCsuk.delete(k); else tdCsuk.add(k); tdTkMent(); return renderTeendok(); }
+    if(e.target.closest('[data-tdzar]')){ tdNyitId = ''; return renderTeendok(); }
+    if(e.target.closest('[data-tdujfeladat]')){ const i = document.querySelector('#tdBody [data-tdinp]'); if(i){ i.focus(); i.scrollIntoView({ block: 'nearest' }); } return; }
+    if(e.target.closest('[data-tdujlista]')){ const v = (prompt('Az új lista neve:') || '').trim(); if(!v) return; tdUjListak.add(v); tdSzuro = v; tdNyitId = '';
+        const i = await renderTeendok().then(() => document.querySelector('#tdBody [data-tdinp]')); if(i){ i.placeholder = `Új feladat a(z) „${v}” listába…`; i.dataset.tdlista = v; i.focus(); } return; }
+    if((b = e.target.closest('[data-tdtorol]'))){ const box = b.closest('[data-tdreszlet]'); if(box) tdTkMezo(box.dataset.tdreszlet, b.dataset.tdtorol, ''); return; }
+    if(e.target.closest('[data-tdeml]')){ const box = e.target.closest('[data-tdreszlet]'); if(box) tdTkMezo(box.dataset.tdreszlet, 'eml'); return; }
+    if((b = e.target.closest('[data-tdtorl]'))){ const d = await prvBetolt('teendok'), id = b.dataset.tdtorl, ix = d.lista.findIndex(y => y.id === id); if(ix < 0) return;
+        const [x] = d.lista.splice(ix, 1); tdNyitId = ''; prvMent('teendok'); renderTeendok(); window.tdBadge && window.tdBadge();
+        stRToast('Feladat törölve', x.n, () => { d.lista.splice(ix, 0, x); prvMent('teendok'); renderTeendok(); }); return; }
+    if(e.target.closest('[data-tdpipa], .tk-r, input, select, textarea, label')) return;
+    if((b = e.target.closest('[data-tdreszl]'))){ const id = b.dataset.tdreszl;
+        // telefonon a megszokott alsó szerkesztőlap nyílik, gépen a jobb oldali részletek
+        if(window.matchMedia && matchMedia('(max-width:860px)').matches){ const d = await prvBetolt('teendok'), x = d.lista.find(y => y.id === id); if(x) stRogNyit('fszerk', { x, tet: [{ ...x }] }); return; }
+        tdNyitId = tdNyitId === id ? '' : id; return renderTeendok(); }
+});
 async function renderTeendok(){
     const host = document.getElementById('tdBody'); if(!host) return;
     if(typeof ezMasNezet === 'function' && ezMasNezet()){ host.innerHTML = '<div class="card pv-ures">A feladatok privátak.</div>'; return; }
     const d = await prvBetolt('teendok'); if(!Array.isArray(d.lista)) d.lista = [];
     try { await tdImport(d); } catch(_){}
     if(!prvLap('teendok')) return;
-    const ma = tdMa(), listak = [...new Set([...d.lista.map(x => x.l).filter(Boolean)])];
+    const listak = [...new Set([...d.lista.map(x => x.l).filter(Boolean), ...tdUjListak])];
     if(tdSzuro && !listak.includes(tdSzuro)) tdSzuro = '';
-    const lat = d.lista.filter(x => !tdSzuro || x.l === tdSzuro);
-    const nyitott = lat.filter(x => !x.kesz).sort((a, b) => (a.d || '9999').localeCompare(b.d || '9999') || (a.ido || '99').localeCompare(b.ido || '99'));
-    const holnap = ezPlusz(ma, 1);
-    const lejart = nyitott.filter(x => x.d && x.d < ma), mai = nyitott.filter(x => x.d === ma), holnapi = nyitott.filter(x => x.d === holnap), kesobb = nyitott.filter(x => x.d && x.d > holnap), nincsD = nyitott.filter(x => !x.d);
-    const keszMa = lat.filter(x => (x.kesz || '').slice(0, 10) === ma || (x.kl || []).includes(ma));
     const MIC = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
-    // sor: bal oldalt a pipa, középen a cím és a megjegyzés, alatta egy sorban: nap · idő · ismétlés · lista
-    const sor = (x, cls) => { const al = [x.d && (cls === 'kes' || cls === 'lej') ? tdNapSzo(x.d) : '', x.ido, x.ism ? tdIsmSzo(x.ism) : ''].filter(Boolean).map(esc).concat(tdSzuro ? [] : [`<u>${esc(x.l)}</u>`], tdUjak.has(x.id) ? ['új'] : []).join(' · ');
-        return `<div class="td-sor ${cls}${tdUjak.has(x.id) ? ' uj' : ''}${x.kesz ? ' kesz' : ''}" data-tdid="${esc(x.id)}" style="--lc:${tdSzin(x.l)}"><button type="button" class="kor${x.ido && cls === 'ma' ? ' ido' : ''}" data-tdpipa="${esc(x.id)}" aria-label="${x.kesz ? 'Visszaállítás' : 'Kész'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>
-            <button type="button" class="t" data-tdszerk="${esc(x.id)}"><span class="tx"><b>${x.p ? `<s class="pr">${'!'.repeat(x.p)}</s> ` : ''}${esc(x.n)}</b>${x.megj ? `<span class="mj">${esc(x.megj)}</span>` : ''}${al ? `<em>${al}</em>` : ''}</span></button>${x.zas ? '<i class="zas" aria-label="Megjelölve"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4h11l-1.5 4L16 12H5"/></svg></i>' : ''}${x.hang ? `<i class="hi">${MIC}</i>` : ''}</div>`; };
-    const csop = (cim, l, cls) => l.length ? `<section class="td-cs ${cls}"><h4>${cim}</h4><div class="td-l">${l.map(x => sor(x, cls)).join('')}</div></section>` : '';
-    host.innerHTML = `<div class="td">
-        ${listak.length ? `<div class="td-chip">${['', ...listak].map(k => `<button type="button" class="${tdSzuro === k ? 'on' : ''}" data-tdszuro="${esc(k)}"${k ? ` style="--lc:${tdSzin(k)}"` : ''}>${k ? '<i></i>' : ''}${esc(k || 'Mind')}</button>`).join('')}</div>` : ''}
-        ${tdSzuro ? `<h2 class="td-lcim" style="color:${tdSzin(tdSzuro)}">${esc(tdSzuro)}<button type="button" data-tdszin="${esc(tdSzuro)}" aria-label="Lista színe" style="background:${tdSzin(tdSzuro)}"></button></h2>` : ''}
-        ${csop('Lejárt', lejart, 'lej')}${csop('Ma', mai, 'ma')}${csop('Holnap', holnapi, 'hol')}${csop('Később', kesobb, 'kes')}${csop('Határidő nélkül', nincsD, 'nin')}
-        ${!nyitott.length ? `<div class="td-ures">${window.stoaIllu ? window.stoaIllu('check', { size: 84, seed: 3, tone: 'a' }) : ''}<b>${d.lista.length ? 'Minden kész' : 'Még nincs feladat'}</b><span>Írd be, vagy mondd el lent – egy mondatból több feladat is lehet.</span></div>` : ''}
-        ${keszMa.length ? `<section class="td-kesz${tdKeszNyit ? ' nyit' : ''}"><button type="button" data-tdkesznyit><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>${keszMa.length} kész ma<i>▾</i></button>${tdKeszNyit ? `<div class="td-l">${keszMa.map(x => sor({ ...x, kesz: x.kesz || ma }, 'kk')).join('')}</div>` : ''}</section>` : ''}
-        <form class="td-be" data-tdbe><input type="text" data-tdinp placeholder="Írd vagy mondd…" autocomplete="off" enterkeyhint="done" maxlength="300"><button type="button" class="mic" data-tdmic aria-label="Diktálás">${MIC}</button></form></div>`;
+    if(tdNyitId && !d.lista.some(x => x.id === tdNyitId)) tdNyitId = '';
+    host.innerHTML = tdTkHtml(d, listak, MIC);
     if(typeof stFejFrissit === 'function') stFejFrissit();
     window.tdBadge && window.tdBadge();
 }
@@ -3574,15 +3704,16 @@ window.tdMentUjak = tdMentUjak;
 document.addEventListener('submit', e => { if(!e.target.matches('[data-tdbe]')) return; e.preventDefault();
     const i = e.target.querySelector('[data-tdinp]'), v = (i.value || '').trim(); if(!v) return;
     const l = tdBont(v); if(!l.length) return; i.value = '';
+    const cel = i.dataset.tdlista || (e.target.closest('.tk') ? tdSzuro : ''); if(cel) l.forEach(x => { x.l = cel; });
     if(l.length > 1) stRogNyit('fell', { tet: l, nyers: v }); else tdMentUjak(l); });
 document.addEventListener('click', async e => {
     if(!e.target.closest('#tdBody')) return;
     let b;
-    if((b = e.target.closest('[data-tdszuro]'))){ tdSzuro = b.dataset.tdszuro; return renderTeendok(); }
+    if((b = e.target.closest('[data-tdszuro]'))){ tdSzuro = b.dataset.tdszuro; tdNyitId = ''; return renderTeendok(); }
     if(e.target.closest('[data-tdkesznyit]')){ tdKeszNyit = !tdKeszNyit; return renderTeendok(); }
     if((b = e.target.closest('[data-tdszin]'))){ const d = await prvBetolt('teendok'), l = b.dataset.tdszin, i = TD_PALETTA.indexOf(tdSzin(l)); d.szin = { ...(d.szin || {}), [l]: TD_PALETTA[(i + 1) % TD_PALETTA.length] }; prvMent('teendok'); return renderTeendok(); }
     if((b = e.target.closest('[data-tdpipa]'))){ const d = await prvBetolt('teendok'), x = d.lista.find(y => y.id === b.dataset.tdpipa); if(!x) return; const ma = tdMa(), regi = JSON.stringify(x);
-        const sorEl = b.closest('.td-sor');
+        const sorEl = b.closest('.td-sor, .tk-sor');
         if(x.kesz || (x.kl || []).includes(ma)){ x.kesz = ''; x.kl = (x.kl || []).filter(y => y !== ma); prvMent('teendok'); return renderTeendok(); }
         sorEl && sorEl.classList.add('pipa'); if(navigator.vibrate) try { navigator.vibrate(8); } catch(_){}
         if(x.ism){ x.kl = [...(x.kl || []).slice(-30), ma]; x.d = tdKov(x); } else x.kesz = new Date().toISOString();
