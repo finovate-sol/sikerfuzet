@@ -5802,13 +5802,12 @@
         const jegyzet = (() => { if(isPgTask(t)){ try { return String((pgMeta(t) || {}).note || "").split("\n").map(x => x.trim()).find(Boolean) || ""; } catch(_){ return ""; } }
             const n = String(t.notes || "").split("\n").map(x => x.trim()).find(Boolean) || ""; return /^\{".*\}$/.test(n) ? "" : n; })();
         const al = [jegyzet ? escM(jegyzet) : "", rp ? "↻ " + escM(FD_REPEAT_LABEL(rp)) : "", ...taskTags(t).map(x => "#" + escM(x))].filter(Boolean).join(" · ");
-        const jel = prio ? `<span class="tk-jel tk-zaszlo" style="--pc:${lej ? "#e5484d" : TK_PRIO_SZIN[prio]}" title="${escM(prio)} prioritás">${tkIk("zaszlo", 2)}</span>`
-            : `<span class="tk-jel"><i style="background:${fdListColor(t.listId)}" title="${escM(l ? l.title : "")}"></i></span>`;
         return `<div class="fd-row tk-sor${kesz ? " done" : ""}${lej ? " lej" : ""}${fdOpenId === t.id ? " open" : ""}${varo ? " fd-pipalva" : ""}" data-fdrow="${escM(t.id)}" data-fdsrc="${escM(t.listId || "")}" draggable="true" style="--lc:${fdListColor(t.listId)}">
             <label class="fd-check tk-kor" title="${kesz ? "Visszanyitás" : "Kész"}"><input type="checkbox" data-fdtoggle="${escM(t.id)}"${kesz || varo ? " checked" : ""} aria-label="Kész"><i>${tkIk("pipa", 3)}</i></label>
+            <span class="tk-dat${lej ? " lej" : mai ? " ma" : ""}">${due ? escM(tkDatumSzo(due)) : ""}</span>
             <span class="tk-cim"><b class="fd-title">${escM(t.title || "(névtelen feladat)")}</b>${al ? `<small>${al}</small>` : ""}</span>
-            ${due ? `<span class="tk-dat${lej ? " lej" : mai ? " ma" : ""}">${tkIk("nap")}${escM(tkDatumSzo(due))}</span>` : `<span class="tk-dat"></span>`}
-            ${jel}
+            <span class="tk-jel">${prio ? `<span class="tk-zaszlo" style="--pc:${TK_PRIO_SZIN[prio]}" title="${escM(prio)} prioritás">${tkIk("zaszlo", 2)}</span>` : ""}</span>
+            <span class="tk-lc">${!fdListSel && l ? `<i style="background:${fdListColor(l.id)}"></i>${escM(l.title)}` : ""}</span>
         </div>`;
     }
     function tkReszlHtml(t){
