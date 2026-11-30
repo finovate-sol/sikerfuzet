@@ -5897,16 +5897,18 @@
                 ${fdPrio || fdTag ? `<button type="button" class="tk-szuro-x" data-tkszurox>Szűrés törlése</button>` : ""}</div>` : ""}
             <div class="tk-racs">
             <nav class="tk-bal" aria-label="Feladat-nézetek">
-                <div class="tk-bal-c"><span>Nézetek</span></div>
+                <section class="tk-doboz"><div class="tk-bal-c"><span>Nézetek</span></div><div class="tk-doboz-b">
                 ${TK_NEZET.map(([k, n]) => { const c = k === "kesz" ? 0 : db(k);
                     return `<button type="button" class="tk-bg${!mt && !fdListSel && fdFilter === k ? " on" : ""}${k === "lejart" ? " lej" : ""}" data-fdfilter="${k}" data-fxful="sajat"><span class="tk-bg-ik">${tkIk(k)}</span><span class="tk-bg-n">${n}</span>${c ? `<em>${c}</em>` : ""}</button>`; }).join("")}
-                <div class="tk-bal-c"><span>Listák</span><button type="button" class="tk-ujlista" data-tkujlista title="Új lista" aria-label="Új lista">${tkIk("plusz", 2.2)}</button></div>
+                </div></section>
+                <section class="tk-doboz"><div class="tk-bal-c"><span>Listák</span><button type="button" class="tk-ujlista" data-tkujlista title="Új lista" aria-label="Új lista">${tkIk("plusz", 2.2)}</button></div><div class="tk-doboz-b">
                 ${sorrend.map(l => { const n = gtTasks.filter(t => t.listId === l.id && !taskIsDone(t)).length;
                     return `<button type="button" class="tk-bg${!mt && fdListSel === l.id ? " on" : ""}" data-fdlist="${escM(l.id)}" data-fxful="sajat" data-fdgroup="${escM(l.id)}" title="${escM(l.title)}"><span class="tk-bg-ik"><i class="tk-lp" style="background:${fdListColor(l.id)}"></i></span><span class="tk-bg-n">${escM(l.title)}</span>${n ? `<em>${n}</em>` : ""}</button>`; }).join("")}
-                ${fxVanMt() ? `<div class="tk-bal-c"><span>Csapat</span></div>
+                </div></section>
+                ${fxVanMt() ? `<section class="tk-doboz"><div class="tk-bal-c"><span>Csapat</span></div><div class="tk-doboz-b">
                     <button type="button" class="tk-bg${mt && !fxMtSz ? " on" : ""}" data-fxful="mt" data-fxmtsz=""><span class="tk-bg-ik">${tkIk("csoport")}</span><span class="tk-bg-n">Akcióterv MT-knek</span>${mtNyitott ? `<em>${mtNyitott}</em>` : ""}</button>
                     ${fxAkMunkatarsak().slice().sort((x, y) => String(x.name || x.email).localeCompare(String(y.name || y.email), "hu")).map(e => { const n = pgAkciok.filter(a => a.leaderUid === pgOwnUid() && a.mtUid === e.uid && !a.done).length;
-                        return `<button type="button" class="tk-bg tk-bg-mt${fxMtSz === e.uid ? " on" : ""}" data-fxful="mt" data-fxmtsz="${escM(e.uid)}"><span class="tk-bg-ik"><i class="tk-av">${escM(fxMono(e.name || e.email))}</i></span><span class="tk-bg-n">${escM(e.name || e.email || "")}</span>${n ? `<em>${n}</em>` : ""}</button>`; }).join("")}` : ""}
+                        return `<button type="button" class="tk-bg tk-bg-mt${fxMtSz === e.uid ? " on" : ""}" data-fxful="mt" data-fxmtsz="${escM(e.uid)}"><span class="tk-bg-ik"><i class="tk-av">${escM(fxMono(e.name || e.email))}</i></span><span class="tk-bg-n">${escM(e.name || e.email || "")}</span>${n ? `<em>${n}</em>` : ""}</button>`; }).join("")}</div></section>` : ""}
             </nav>
             <section class="tk-kozep">
                 <div class="tk-kfej">

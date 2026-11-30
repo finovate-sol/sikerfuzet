@@ -3576,11 +3576,13 @@ function tdTkHtml(d, listak, MIC){
         </div>
         <div class="tk-racs">
         <nav class="tk-bal" aria-label="Feladat-nézetek">
-            <div class="tk-bal-c"><span>Nézetek</span></div>
+            <section class="tk-doboz"><div class="tk-bal-c"><span>Nézetek</span></div><div class="tk-doboz-b">
             ${TD_TK_NEZET.map(([k, n]) => { const c = dbN(k); return `<button type="button" class="tk-bg${!tdSzuro && tdNezet === k ? ' on' : ''}${k === 'lejart' ? ' lej' : ''}" data-tdnezet="${k}"><span class="tk-bg-ik">${tdIk(k)}</span><span class="tk-bg-n">${n}</span>${c ? `<em>${c}</em>` : ''}</button>`; }).join('')}
-            <div class="tk-bal-c"><span>Listák</span><button type="button" class="tk-ujlista" data-tdujlista title="Új lista" aria-label="Új lista">${tdIk('plusz', 2.2)}</button></div>
+            </div></section>
+            <section class="tk-doboz"><div class="tk-bal-c"><span>Listák</span><button type="button" class="tk-ujlista" data-tdujlista title="Új lista" aria-label="Új lista">${tdIk('plusz', 2.2)}</button></div><div class="tk-doboz-b">
             ${listak.map(l => { const n = d.lista.filter(x => x.l === l && !tdKeszE(x, ma)).length;
                 return `<button type="button" class="tk-bg${tdSzuro === l ? ' on' : ''}" data-tdszuro="${esc(l)}" title="${esc(l)}"><span class="tk-bg-ik"><i class="tk-lp" style="background:${tdSzin(l)}"></i></span><span class="tk-bg-n">${esc(l)}</span>${n ? `<em>${n}</em>` : ''}</button>`; }).join('')}
+            ${listak.length ? '' : '<div class="tk-doboz-ures">Még nincs lista</div>'}</div></section>
         </nav>
         <section class="tk-kozep">
             <div class="tk-kfej">
