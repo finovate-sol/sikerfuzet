@@ -3552,7 +3552,9 @@ function tdTkHtml(d, listak, MIC){
             <span class="tk-dat${lej ? ' lej' : mai ? ' ma' : ''}">${x.d ? `<span>${esc(tdNapSzo(x.d))}</span>${x.ido ? `<small>${esc(x.ido)}</small>` : ''}` : ''}</span>
             <span class="tk-cim"><b>${x.p ? `<s class="tk-pr p${x.p}" title="${TD_PR[x.p][0]} prioritás">${'!'.repeat(x.p)}</s>` : ''}${esc(x.n)}</b>${al ? `<small>${al}</small>` : ''}</span>
             <span class="tk-lc">${!tdSzuro && x.l ? `<i style="background:${tdSzin(x.l)}"></i>${esc(x.l)}` : ''}</span></div>`; };
-    const csopHtml = csop.filter(x => x[2].length).map(([k, n, l]) => { const cs = tdCsuk.has(k);
+    // a Ma nézetben, ha minden mai feladat kész: kedves üzenet a lista helyén
+    const maKesz = !tdSzuro && tdNezet === 'ma' && tab !== 'kesz' && !nyitott.length && !q;
+    const csopHtml = (maKesz ? `<div class="tk-maKesz"><span class="tk-maKesz-ik">${tdIk('kesz', 2.4)}</span><b>Mára mindent letudtál!</b><span>Szép munka volt – pihenj egy kicsit, megérdemled. 🌿</span></div>` : '') + csop.filter(x => x[2].length).map(([k, n, l]) => { const cs = tdCsuk.has(k);
         const ik = k === 'lej' ? '<i class="tk-cs-pont"></i>' : k === 'kesz' ? `<i class="tk-cs-pipa">${tdIk('pipa', 3)}</i>` : `<i class="tk-cs-nyil">${tdIk('nyil', 2.4)}</i>`;
         return `<section class="tk-cs tk-cs-${k}${cs ? ' csuk' : ''}"><button type="button" class="tk-cs-fej" data-tdcsuk="${k}" aria-expanded="${!cs}">${ik}<span>${n}</span><em>${l.length}</em></button>${cs ? '' : `<div class="tk-cs-l">${l.map(sor).join('')}</div>`}</section>`; }).join('')
         || `<div class="tk-ures">${window.stoaIllu ? window.stoaIllu('check', { size: 84, seed: 3, tone: 'a' }) : tdIk('aktiv', 1.6)}<b>${q ? 'Nincs találat.' : tab === 'kesz' ? 'Még nincs kész feladat.' : d.lista.length ? 'Minden kész' : 'Még nincs feladat'}</b><span>${tab === 'kesz' ? '' : 'Írd be, vagy mondd el lent – egy mondatból több feladat is lehet.'}</span></div>`;

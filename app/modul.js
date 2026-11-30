@@ -5861,7 +5861,10 @@
                 ["kes", "Később", nyl.filter(t => d(t) && d(t).ymd > ma).sort(taskSortKey).concat(nyl.filter(t => !d(t)))]].map(([k, n, l]) => [k, n, k === "kes" ? l : l.sort(taskSortKey)]);
         }
         csop.push(["kesz", "Kész", kl]);
-        const csopHtml = csop.filter(x => x[2].length).map(([k, n, l]) => { const csuk = tkCsuk.has(k);
+        // a Ma nézetben, ha minden mai feladat kész: kedves üzenet a lista helyén (a ma kipipáltak alatta maradnak)
+        const maKesz = !fdListSel && fdFilter === "ma" && tab !== "kesz" && !nyitott.length && !fdSearch && !fdPrio && !fdTag;
+        const maKeszHtml = maKesz ? `<div class="tk-maKesz"><span class="tk-maKesz-ik">${tkIk("kesz", 2.4)}</span><b>Mára mindent letudtál!</b><span>Szép munka volt – pihenj egy kicsit, megérdemled. 🌿</span></div>` : "";
+        const csopHtml = maKeszHtml + csop.filter(x => x[2].length).map(([k, n, l]) => { const csuk = tkCsuk.has(k);
             const ik = k === "lej" ? '<i class="tk-cs-pont"></i>' : k === "kesz" ? `<i class="tk-cs-pipa">${tkIk("pipa", 3)}</i>` : `<i class="tk-cs-nyil">${tkIk("nyil", 2.4)}</i>`;
             return `<section class="tk-cs tk-cs-${k}${csuk ? " csuk" : ""}"><button type="button" class="tk-cs-fej" data-tkcsuk="${k}" aria-expanded="${!csuk}">${ik}<span>${escM(n)}</span><em>${l.length}</em></button>
                 ${csuk ? "" : `<div class="tk-cs-l">${l.map(tkRowHtml).join("")}</div>`}</section>`; }).join("")
