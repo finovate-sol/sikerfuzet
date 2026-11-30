@@ -1335,12 +1335,298 @@ const SZM_DIAK = [
             `<div ${spcFr(i + 2)} style="${spcPoz(660, 190 + i * 140, 540, 120)}"><div class="spc-card" style="height:120px;padding:0 28px;display:flex;align-items:center;gap:20px;border-left:6px solid ${c}"><b style="font-size:34px;color:${c}">${a}</b><span class="spc-muted" style="font-size:17px">${b}</span></div></div>`).join('')}`,
         'Ugyanaz a cél – a kérdés csak az, mikor kezdjük. A legjobb időpont: most.'),
 ];
+// ===== „Success szeminárium 2026 – Ingatlanfinanszírozás” (Lőrinc Róbert, Visegrád; a PPT-ből, a Bedolgozás 2026 dizájnjával újraépítve) =====
+const SC_K = 'prezi/success/';
+const SC_P = { f: '#5b4fd1', k: '#3f4fb0', d: '#3b2fa0', v: '#8c84ef', a: 'rgba(91,79,209,' };
+let SC_DB = 0;   // a diák száma (a lista végén töltjük ki)
+const scFej = (eb, cim) => `<div class="ab spc-strip"></div><div class="ab spc-eb" data-a="fel"><b></b>${eb}</div><div class="ab spc-tt" data-a="fel" style="--d:.08s">${cim}</div>
+    <div class="ab spc-lg">${spcLogo('#0e3a6b', 46)}</div><div class="ab spc-pgn" data-scszam></div>`;
+const scDia = (h, j) => ({ t: 'html', j: j || '', h: `<div class="spc" style="--spc-sav:linear-gradient(180deg,#0e3a6b 0,${SC_P.k} 55%,${SC_P.f} 100%);--spc-szin:${SC_P.f}">${h}</div>` });
+const SC_LILA = `linear-gradient(135deg,${SC_P.d},${SC_P.v})`, SC_KEK = 'linear-gradient(135deg,#0e3a6b,#1b6aa8)', SC_ZOLD = 'linear-gradient(135deg,#0f9b8e,#36c2a8)', SC_PINK = 'linear-gradient(135deg,#c2185b,#e2007a)', SC_ARANY = 'linear-gradient(135deg,#b8740f,#f2b54a)';
+const SC_SZINEK = [SC_KEK, SC_LILA, SC_ZOLD, SC_PINK, SC_ARANY];
+const scDoboz = (l, t, w, h, hatter, szam, al, k, meret) => `<div ${spcFr(k, 'zoom')} style="${spcPoz(l, t, w, h)}"><div style="height:${h}px;border-radius:26px;background:${hatter};color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 22px;box-shadow:0 16px 34px rgba(14,58,107,.2)">
+    <div style="font-size:${meret || 48}px;font-weight:700;line-height:1.08;letter-spacing:-.01em">${szam}</div>${al ? `<div style="font-size:17px;margin-top:10px;opacity:.95;line-height:1.35">${al}</div>` : ''}</div></div>`;
+const scKartya = (l, t, w, h, k, belso, pad) => `<div ${spcFr(k)} style="${spcPoz(l, t, w, h)}"><div class="spc-card" style="height:${h}px;padding:${pad || '22px 24px'};overflow:hidden">${belso}</div></div>`;
+const scCim = (szoveg, szin) => `<div style="font-size:20px;font-weight:700;color:${szin || '#0e3a6b'};line-height:1.25">${szoveg}</div>`;
+const scPontok = (l, meret, szin) => { const m = (meret || 15) + 1.5; return `<div style="margin:14px 0 0;display:flex;flex-direction:column;gap:${m > 16 ? 11 : 8}px">${l.map(t => `<div style="display:flex;gap:11px;font-size:${m}px;line-height:1.42;color:#1d2a3a"><i style="flex:none;width:8px;height:8px;border-radius:50%;margin-top:${(m * .5).toFixed(1)}px;background:${szin || SC_P.f}"></i><div>${t}</div></div>`).join('')}</div>`; };
+// kép egy kártyában (contain)
+const scKep = (l, t, w, h, src, k, alairas) => `<div ${spcFr(k || 1, 'zoom')} style="${spcPoz(l, t, w, h)}"><div class="spc-card" style="height:${h}px;padding:14px;display:flex;flex-direction:column"><div class="spc-ph" style="flex:1;border-radius:12px;background-image:url(${SC_K}${src});background-size:contain;background-repeat:no-repeat;background-color:#fff"></div>${alairas ? `<div class="spc-muted" style="font-size:12px;margin-top:8px">${alairas}</div>` : ''}</div></div>`;
+// fejezet-elválasztó: nagy fotó + átmenetes takarás + cím
+const scFejezet = (kep, eb, cim, j) => scDia(`<div class="ab spc-ph" style="${spcPoz(0, 0, 1280, 720)}background-image:url(${SC_K}${kep})"></div>
+    <div class="ab" style="${spcPoz(0, 0, 760, 720)}background:linear-gradient(90deg,rgba(26,22,84,.94) 0,rgba(40,34,120,.86) 65%,rgba(40,34,120,0) 100%)"></div>
+    <div class="ab" data-a="fel" style="${spcPoz(90, 250)}font-size:14px;font-weight:600;letter-spacing:.14em;color:${SC_P.v}">${eb}</div>
+    <div class="ab" data-a="fel" style="${spcPoz(86, 280, 560)}--d:.1s;font-size:52px;font-weight:700;color:#fff;line-height:1.08;letter-spacing:-.02em">${cim}</div>
+    <div class="ab" style="left:90px;bottom:40px">${spcLogo('#fff', 48)}</div><div class="ab" data-scszam style="right:60px;bottom:40px;font-size:13px;font-weight:600;color:rgba(255,255,255,.8)"></div>`, j);
+// nagy idézet / üzenet dia
+const scUzenet = (eb, foszoveg, al, j, szin) => scDia(`<div class="ab spc-strip"></div><div class="ab spc-eb" data-a="fel" style="top:120px"><b></b>${eb}</div>
+    <div class="ab" data-a="fel" style="${spcPoz(96, 160, 1100)}--d:.1s;font-size:46px;font-weight:700;color:${szin || '#0e3a6b'};line-height:1.18;letter-spacing:-.015em">${foszoveg}</div>
+    ${al ? `<div ${spcFr(1)} style="${spcPoz(96, 400, 1000)}"><div class="spc-muted" style="font-size:24px;line-height:1.5">${al}</div></div>` : ''}
+    <div class="ab spc-lg">${spcLogo('#0e3a6b', 46)}</div><div class="ab spc-pgn" data-scszam></div>`, j);
+// időrendi folyamat: 8 lépés két sorban (felül 1,3,5,7 – alul 2,4,6,8 helyett: egyszerű 4×2 rács, számozva)
+const scIdovonal = (eb, cim, lepesek, j) => scDia(scFej(eb, cim) + lepesek.map(([c, sz], i) => {
+    const x = 96 + (i % 4) * 280, y = 168 + Math.floor(i / 4) * 236, szin = SC_SZINEK[i % 5], utolso = i === 7;
+    return `<div ${spcFr(i + 1)} style="${spcPoz(x, y, 264, 222)}"><div class="spc-card" style="height:222px;padding:18px 20px;overflow:hidden;${utolso ? `background:${SC_LILA};color:#fff` : ''}">
+        <div class="spc-sor" style="gap:10px"><span class="spc-ic" style="flex:none;width:36px;height:36px;border-radius:12px;background:${utolso ? 'rgba(255,255,255,.22)' : szin}"><b style="font-size:16px">${i + 1}</b></span><b style="font-size:16.5px;color:${utolso ? '#fff' : '#0e3a6b'};line-height:1.2">${c}</b></div>
+        <div style="font-size:13px;line-height:1.48;margin-top:10px;color:${utolso ? 'rgba(255,255,255,.92)' : '#5a6678'}">${sz}</div></div></div>`; }).join(''), j);
+// vonalas grafikon (SVG) – pontok sorozatából
+const scVonal = (W, H, ertekek, max, szin) => { const dx = W / (ertekek.length - 1);
+    return 'M' + ertekek.map((v, i) => `${(i * dx).toFixed(1)},${(H - v / max * H).toFixed(1)}`).join(' L'); };
+// okoshitel: tőketartozás (piros, csökkenő) és megtakarítás (zöld, növekvő) 20 év alatt
+function scOkos(valtozat){
+    const W = 700, H = 330, x0 = 60, y0 = 30, X = t => x0 + t / 20 * W, Y = v => y0 + H - v / 20 * H, i = .045 / 12, n = 240;
+    const tart = t => { const m = t * 12; return 20 * (Math.pow(1 + i, n) - Math.pow(1 + i, m)) / (Math.pow(1 + i, n) - 1); };
+    const megt = t => 20 * Math.pow(t / 20, 1.6) * .98;
+    let metsz = 0; for(let t = 0; t <= 20; t += .05) if(megt(t) >= tart(t)){ metsz = t; break; }
+    const ut = (f, a, b) => { const p = []; for(let t = a; t <= b + 1e-9; t += .25) p.push(`${X(t).toFixed(1)},${Y(Math.max(0, f(t))).toFixed(1)}`); return 'M' + p.join(' L'); };
+    let r = `<path d="M${x0} ${y0} V${y0 + H} H${x0 + W + 10}" fill="none" stroke="#9aa5b4" stroke-width="2"/>
+        <text x="${x0 - 10}" y="${y0 + 6}" font-size="14" fill="#6b7788" text-anchor="end">20 M Ft</text><text x="${X(20)}" y="${y0 + H + 24}" font-size="14" fill="#6b7788" text-anchor="middle">20 év</text>`;
+    if(valtozat === 'alap'){ r += `<path d="${ut(tart, 0, 20)}" fill="none" stroke="#e11d48" stroke-width="5" stroke-linecap="round"/><path d="${ut(megt, 0, 20)}" fill="none" stroke="#16a34a" stroke-width="5" stroke-linecap="round"/>`; }
+    else if(valtozat === 'a'){ r += `<path d="${ut(tart, 0, metsz)}" fill="none" stroke="#e11d48" stroke-width="5" stroke-linecap="round"/><path d="${ut(tart, metsz, 20)}" fill="none" stroke="#e11d48" stroke-width="3" stroke-dasharray="8 8" opacity=".45"/>
+        <path d="${ut(megt, 0, metsz)}" fill="none" stroke="#16a34a" stroke-width="5" stroke-linecap="round"/><path d="M${X(metsz)} ${Y(tart(metsz))} V${Y(0)}" stroke="#eab308" stroke-width="6"/>
+        <text x="${X(metsz) + 12}" y="${Y(0) - 14}" font-size="15" font-weight="700" fill="#b45309">előtörlesztés · ${metsz.toFixed(0)}. év</text>`; }
+    else { r += `<path d="${ut(tart, 0, metsz)}" fill="none" stroke="#e11d48" stroke-width="5" stroke-linecap="round"/><path d="${ut(megt, 0, metsz)}" fill="none" stroke="#16a34a" stroke-width="5" stroke-linecap="round"/>`;
+        const ma = tart(metsz) * .45, t2 = t => ma * (1 - (t - metsz) / (20 - metsz)) ** 1.1;
+        r += `<path d="M${X(metsz)} ${Y(tart(metsz))} V${Y(ma)}" stroke="#eab308" stroke-width="6"/><path d="${ut(t2, metsz, 20)}" fill="none" stroke="#e11d48" stroke-width="5" stroke-linecap="round"/>`;
+        const fur = []; for(let k = 0; k < 4; k++){ const a = metsz + k * 1.3; fur.push(`M${X(a)} ${Y(.5)} L${X(a + 1.3)} ${Y(4.2)} L${X(a + 1.3)} ${Y(.5)}`); }
+        r += `<path d="${fur.join(' ')}" fill="none" stroke="#16a34a" stroke-width="4" stroke-linejoin="round"/>`; }
+    r += `<g font-size="14" fill="#1d2a3a"><rect x="${x0 + 20}" y="${y0 + H + 40}" width="26" height="5" fill="#e11d48"/><text x="${x0 + 54}" y="${y0 + H + 47}">tőketartozás</text>
+        <rect x="${x0 + 200}" y="${y0 + H + 40}" width="26" height="5" fill="#16a34a"/><text x="${x0 + 234}" y="${y0 + H + 47}">megtakarítás</text>${valtozat !== 'alap' ? `<rect x="${x0 + 380}" y="${y0 + H + 40}" width="26" height="5" fill="#eab308"/><text x="${x0 + 414}" y="${y0 + H + 47}">előtörlesztés</text>` : ''}</g>`;
+    return `<svg width="800" height="430" viewBox="0 0 800 430">${r}</svg>`;
+}
+const SC_LEAD_LEPES = [['A legfontosabb lépés', 'Az ügyfél a legelején leül egy olyan tanácsadóval, aki ért az adásvételhez és a hitelezéshez, hogy átlássa a folyamatot.'],
+    ['Ingatlankeresés', 'Egy átlagos vevő 10–14 ingatlant néz meg, mire dönt. Van, aki az elsőbe beleszeret – a szekszárdi ügyfelem 40 körül járt, mire megtalálta.'],
+    ['Hitelfedezeti megtakarítás', 'Elmondod az okoshitel-koncepciót, és elindítod. Előzetesen – a vezetőd segítségével – ellenőrzöd a hitelképességét, segítesz a számlakivonatokban.'],
+    ['Lead és előzetes értékbecslés', 'Begyűjtesz minden adatot (vételár, JTM, elhelyezkedés, okmányok), és átadod a specialistának. Az előzetes értékbecslés kb. 90 napig érvényes, 55–75 ezer Ft, a díja jellemzően visszajár.'],
+    ['Dokumentumok és ügyvéd', 'Amiben kell, segítesz (pl. TB-igazolás). Ha nincs ügyvédje, adsz. Ha az ingatlanos vagy az eladó miatt elkeseredett, TE beszélsz vele, nem a specialista.'],
+    ['Irány a bank', 'Az ügyfél beadja a hitelt. Te nem vagy ott, de pár naponta felhívod (GST-feladat). Nem a specialistát kérdezed az állásáról – a fiókvezetőd dolga, hogy tudja.'],
+    ['Folyósítás', 'Az elégedett ügyfél konstatálja: élete egyik legértékesebb vagyoneleme rajtad keresztül lett az övé.'],
+    ['8. pont: szerviz!', 'Szerviztelefon és szerviztalálkozó – így lesz belőle hosszú távú ügyfél, és így jönnek az ajánlások.']];
+const SC_ADASVETEL = [['A legfontosabb lépés', 'Az ügyfél a legelején leül egy olyan tanácsadóval, aki ért az adásvételhez és a hitelezéshez.'],
+    ['Ingatlankeresés', 'Egy átlagos vevő 10–14 ingatlant néz meg, mire dönt.'],
+    ['Megállapodás a felek között', 'Ingatlanossal vagy anélkül – a lényeg, hogy az általad ajánlott ügyvéd ellenőrzi az eladót, a tulajdoni lapot és a hiteles energetikai tanúsítványt.'],
+    ['Lead és előzetes értékbecslés', 'Minden adatot begyűjtesz, és átadod a specialistának. Az előzetes értékbecslés kb. 90 napig érvényes, 55–60 ezer Ft (CSOK Plusz kivétel).'],
+    ['Foglaló és adásvételi', 'Foglaló vagy előleg átadása, a szerződés véglegesítése és megkötése, a földhivatali ügyintézés elindítása.'],
+    ['Irány a bank', 'Egyedi kamatkérés, szerződés, beküldés, folyósítás. Kell: munkáltatói igazolás, 3 havi számlakivonat, okmányok, adásvételi, energetikai, értékbecslés.'],
+    ['Tulajdonjog megszerzése', 'Birtokbavétel, földhivatali határozat, illeték. Átírják a közműveket – és beköltözhetnek.'],
+    ['8. pont: kiváltás!', 'Max. 6 hónap, de jellemzően kb. 1 hónap után jöhet a kiváltás – és a szerviz.']];
+const SC_DIAK = [
+    // ---------- Bevezetés ----------
+    scDia(`<div class="ab" style="${spcPoz(0, 0, 420, 720)}background:linear-gradient(160deg,#0e3a6b 0,${SC_P.k} 60%,${SC_P.f} 100%)"></div>
+        <div class="ab" data-a="zoom" style="${spcPoz(250, 110, 500, 500)}border-radius:50%;padding:14px;background:#f7f5f1"><div class="spc-ph" style="width:100%;height:100%;border-radius:50%;background-image:url(${SC_K}haz.jpg)"></div></div>
+        <div class="ab" style="${spcPoz(56, 60, 320)}font-size:14px;font-weight:600;letter-spacing:.14em;color:rgba(255,255,255,.75);line-height:1.6">SUCCESS SZEMINÁRIUM<br>2026 · VISEGRÁD</div>
+        <div class="ab" style="left:56px;bottom:50px">${spcLogo('#fff', 60)}</div>
+        <div class="ab" data-a="fel" style="${spcPoz(810, 140)}font-size:14px;font-weight:600;letter-spacing:.14em;color:${SC_P.f}">INGATLANFINANSZÍROZÁS</div>
+        <div class="ab" data-a="fel" style="${spcPoz(806, 168, 440)}--d:.1s;font-size:38px;font-weight:700;color:#0e3a6b;line-height:1.1;letter-spacing:-.02em">Hogyan legyen lakása az ügyfélnek?</div>
+        <div class="ab spc-muted" data-a="fel" style="${spcPoz(810, 312, 410)}--d:.2s;font-size:18px;line-height:1.45">Előadás a magyar ingatlanpiac működéséről – Lőrinc Róberttől</div>
+        ${[['ugyfel', 'A lead adó szerepe'], ['befektet', 'Az ingatlanpiac'], ['kulcs', 'Az okoshitel'], ['csillag', 'A leadadás a gyakorlatban']].map(([k, t], i) =>
+            `<div ${spcFr(i + 1)} style="${spcPoz(810, 410 + i * 56)}"><div class="spc-sor" style="font-size:19px;font-weight:600"><span class="spc-ic" style="width:42px;height:42px;border-radius:14px;background:${SC_SZINEK[i]}">${spcIc(k, 20)}</span>${t}</div></div>`).join('')}`,
+        'Ingatlanfinanszírozás – avagy hogyan legyen lakása az ügyfélnek. Lőrinc Róbert előadása, Success szeminárium 2026, Visegrád.'),
+    ...[['1.', 'Nyugdíjcélú megtakarítás', 'Mit érdemes legelőször elsajátítani?', null], ['2.', 'Ingatlanfinanszírozás', 'Mit érdemes másodjára elsajátítani?', 1]].map(([n, c, k, masod]) =>
+        scDia(scFej('A két legfontosabb téma', k) + `
+            ${scDoboz(96, 180, 400, 420, masod ? SC_LILA : SC_KEK, n, c, 1, 120)}
+            ${['Létfontosságú', 'Állami támogatás – garantált nyereség', 'Sok pénzt lehet vele keresni'].map((t, i) => scKartya(530, 180 + i * 118, 670, 102, i + 2, `<div class="spc-sor" style="gap:18px;height:100%"><span class="spc-ic" style="background:${SC_ZOLD}">${spcIc('pipa', 26)}</span><b style="font-size:24px;color:#0e3a6b">${t}</b></div>`, '0 26px')).join('')}
+            ${masod ? `<div ${spcFr(5)} style="${spcPoz(530, 540, 670)}"><div style="font-size:20px;font-weight:700;color:#c2185b">✕ nincs sztornó &nbsp;·&nbsp; ✕ nincs adminisztráció</div></div>` : ''}`,
+            masod ? 'Az ingatlanfinanszírozásnál ráadásul nincs sztornó, és az adminisztrációt a specialista viszi.' : 'Az első: a nyugdíjcélú megtakarítás – létfontosságú, állami támogatással, és jól lehet vele keresni.')),
+    scUzenet('Tudtad?', 'Magyarországon az emberek 92%-a a saját lakásában él.', 'Európában csak Romániában (94%) és Szlovákiában (93%) magasabb a lakástulajdonosok aránya. Itt mindenki lakást akar – és ehhez finanszírozás kell.', 'A lakástulajdon aránya nálunk az egyik legmagasabb Európában – ezért van akkora piac az ingatlanfinanszírozásban.'),
+    // ---------- A lead adó szerepe ----------
+    scFejezet('iroda.jpg', 'A LEAD ADÓ SZEREPE', 'Mi a feladata a lead adónak?', 'Mi a lead adó dolga ebben a folyamatban?'),
+    scDia(scFej('Potenciális ügyfelek', 'Kinél jöhet szóba ingatlanfinanszírozás?') + [
+        ['Albérletben / szülőknél él', ['KÉSŐBB tervezi a lakás- vagy házvásárlást, építkezést', 'MOST áll lakás- vagy házvásárlás, építkezés előtt'], 'ugyfel'],
+        ['Ingatlantulajdonos', ['Felújítás előtt áll', 'Befektetési céllal vásárolna', 'Meglévő hitele van', 'Továbbköltözést tervez'], 'kulcs'],
+        ['Babaváró hitelben érdekelt', ['Ingatlanhoz kapcsolódó cél (vásárlás, építkezés, hitelkiváltás)', 'Egyéb felhasználás'], 'gyerek']].map(([c, l, ik], i) =>
+        scKartya(96 + i * 372, 176, 356, 430, i + 1, `<span class="spc-ic" style="background:${SC_SZINEK[i]}">${spcIc(ik)}</span><div style="margin-top:18px">${scCim(c)}</div>${scPontok(l, 16)}`, '26px')).join(''),
+        'Szinte mindenki potenciális ügyfél: aki albérletben lakik, aki már tulajdonos, és aki babaváró hitelt venne fel.'),
+    scDia(scFej('Potenciális ügyfelek', 'És nem csak az ingatlan') + [
+        ['Fogyasztási hitele van', ['Személyi kölcsön', 'Hitelkártya', 'Folyószámlahitel', 'Gépjárműhitel', '<b>→ KIVÁLTÁS</b>'], 'reteg'],
+        ['Nagyobb kiadás előtt áll', ['Gépjárművásárlás', 'Személyi kölcsön nyújtotta lehetőség'], 'repulo'],
+        ['Bankszámla-potenciál', ['Minden ügyfélnél van bankszámla – ez az első lépés'], 'kiert'],
+        ['Ajánlás', ['Minden elégedett ügyfél után újabb nevek'], 'csoport']].map(([c, l, ik], i) =>
+        scKartya(96 + (i % 2) * 552, 176 + Math.floor(i / 2) * 222, 536, 206, i + 1, `<div class="spc-sor" style="gap:14px"><span class="spc-ic" style="background:${SC_SZINEK[i]}">${spcIc(ik)}</span>${scCim(c)}</div>${scPontok(l, 15.5)}`)).join(''),
+        'A fogyasztási hitelek kiváltása, a nagyobb vásárlások és a bankszámla mind belépő a hitelezéshez.'),
+    scDia(scFej('Értékajánlat a lead adóknak', 'Miért velünk?') + [
+        ['Gyorsaság', ['Felgyorsult ingatlanpiac – a foglaló miatt versenyelőny a rövidebb kiutalás', 'Az ügyfelek gyorsan jutnak információhoz (kalkulátorok, sajtó) – szakmai válasz kell'], 'stopper'],
+        ['Szakértelem', ['Bonyolult, folyamatosan változó családtámogatási rendszer', 'A termékek szakmai összehasonlítása', 'A szakkifejezések „lefordítása”'], 'korte'],
+        ['Objektivitás', ['A legnagyobb kereskedelmi bankok partnerei vagyunk – NINCS banki preferencia', 'De a bankok erősségeit és gyengeségeit ismerni kell', 'Igényfelmérés, globális pénzügyi elemzés – NEM csak hiteltanácsadás'], 'csillag']].map(([c, l, ik], i) =>
+        scKartya(96 + i * 372, 176, 356, 430, i + 1, `<span class="spc-ic" style="background:${SC_SZINEK[i]}">${spcIc(ik)}</span><div style="margin-top:18px">${scCim(c)}</div>${scPontok(l, 15)}`, '26px')).join(''),
+        'Gyorsaság, szakértelem és objektivitás – ezt adjuk a lead adóknak és rajtuk keresztül az ügyfeleknek.'),
+    scDia(scFej('Értékajánlat az ügyfeleknek', 'Mit kap tőlünk az ügyfél?') + [
+        ['Teljes körű kiszolgálás', ['Az adminisztrációt elvégezzük: dokumentumok összegyűjtése, kitöltése, bankba juttatása', 'Folyamatosan követjük az ügyletet – nem kell a fióki kapcsolattartóval egyeztetnie', 'Csak a szerződéskötéshez kell bemennie a bankfiókba'], 'pipa'],
+        ['Szervizszolgáltatás', ['Folyamatos tájékoztatás a hitelét érintő változásokról → moratórium', 'Kamatkörnyezet változásakor → hitelkiváltás, kamatstop, kamatperiódus-váltás'], 'szerviz'],
+        ['Kamatkedvezmények', ['Közvetítőn keresztül elérhető EGYEDI árazás, kamatkedvezmény', 'Kezdeti költségek elengedése, előtörlesztési kedvezmények'], 'befektet']].map(([c, l, ik], i) =>
+        scKartya(96 + i * 372, 176, 356, 430, i + 1, `<span class="spc-ic" style="background:${SC_SZINEK[i + 1]}">${spcIc(ik)}</span><div style="margin-top:18px">${scCim(c)}</div>${scPontok(l, 15)}`, '26px')).join(''),
+        'Az ügyfél teljes körű kiszolgálást, szervizt és egyedi kamatot kap – a bankba csak aláírni kell bemennie.'),
+    scFejezet('kezek.jpg', 'EGYÜTTMŰKÖDÉS', 'Hogyan legyünk hatékonyak együtt?', 'Hogyan dolgozzon együtt a lead adó és a hitelspecialista?'),
+    scDia(scFej('Win-win', 'A hitelközvetítés folyamata') + `
+        ${scDoboz(96, 176, 330, 430, SC_LILA, 'Közös érdek', 'a lead adó és a hitelspecialista ugyanazt akarja: elégedett ügyfelet', 1, 40)}
+        ${scKartya(456, 176, 360, 430, 2, `${scCim('A hitelspecialista feladata', SC_P.d)}${scPontok(['Bonyolult állami támogatási rendszer – komplex megoldások', 'Gyorsított hitelügyintézés', 'Hatékonyan működtetett fióki kapcsolatrendszer', 'A változó jogszabályok és banki feltételek ismerete', 'Kamatkedvezmények elérése', 'Teljes körű, rugalmas ügyintézés'], 14.5)}`, '26px')}
+        ${scKartya(846, 176, 354, 430, 3, `${scCim('Amit a lead adó nyer', '#0f9b8e')}${scPontok(['Ügyfélbizalom kiépítése és megtartása', 'Professzionális kiszolgálás – még több ajánlás', 'Időspórolás – még több új ügyféltalálkozó', 'Hitelezés banki vizsgák és ügyintézés nélkül', 'Fókusz a kapcsolódó termékekre'], 14.5, '#0f9b8e')}`, '26px')}`,
+        'Mindenki jól jár: a specialista intézi a hitelt, a lead adó időt nyer, és a kapcsolódó termékekre figyelhet.'),
+    scFejezet('kezfogas.jpg', 'FOLYAMAT', 'Értékajánlat ügyfeleink részére', 'Nézzük, hogyan oszlanak meg a feladatok.'),
+    scDia(scFej('Feladatok eloszlása', 'Banki termékek közvetítésének folyamata') + [
+        ['Lead adó végzi', ['Elemzés, minimális igényfelmérés, a hitelspecialista „felépítése”', 'Részletes adatbekérés (opcionális), leadelés'], SC_KEK],
+        ['Hitelspecialista végzi', ['Részletes adatbekérés, a konkrét hitelcél megismerése', 'Egyedi kamatkérés, előminősítés, előzetes értékbecslés, előzetes hitelbírálat', 'Hármas ajánlat, hitelképesség, finanszírozási alternatívák, egyeztetés a bankkal', 'Dokumentációs csomag, beadás, hitelbírálat, szerződéskötés, folyósítás', 'Bankszámla és lakásbiztosítás'], SC_LILA],
+        ['Közösen végzik', ['Kapcsolódó termékek megkötése: pénztár, LTP, személybiztosítás'], SC_ZOLD]].map(([c, l, h], i) =>
+        `<div ${spcFr(i + 1)} style="${spcPoz(96 + [0, 316, 772][i], 176, [300, 440, 332][i], 430)}"><div class="spc-card" style="height:430px;overflow:hidden"><div style="background:${h};color:#fff;padding:16px 22px;font-size:19px;font-weight:700">${c}</div><div style="padding:6px 22px 20px">${scPontok(l, 14.5)}</div></div></div>`).join(''),
+        'A lead adó felméri és átadja, a specialista végigviszi a hitelt, a kapcsolódó termékeket pedig közösen kötik meg.'),
+    scDia(scFej('Elemzőfüzet', 'Az elemzőfüzet képei – a beszélgetés kapui') + `
+        ${scKep(96, 166, 460, 450, 'elemzofuzet.jpg', 1)}
+        ${scKartya(590, 166, 610, 210, 2, `${scCim('Saját lakás vagy családi ház')}${scPontok(['Hogyan képzeli el álmai otthonát?', 'Tervez-e nagyobb, banki finanszírozást igénylő vásárlást (saját lakás, befektetési célú lakás)?', 'Mennyi időn belül szeretné megvalósítani?'], 14.5)}`)}
+        ${scKartya(590, 396, 610, 220, 3, `${scCim('Adókedvezmények, állami támogatások')}${scPontok(['Segítene, ha megvizsgálnánk, mely állami támogatásokra jogosult Ön és a családja?'], 15)}`)}`,
+        'Az elemzőfüzet képei – a saját otthon és az állami támogatások – nyitják meg a hitelbeszélgetést.'),
+    scDia(scFej('Elemzőfüzet', 'A kitöltendő kérdések') + `
+        ${scKartya(96, 166, 520, 450, 1, scPontok(['Mikorra tervezi a hitelcél megvalósítását?', 'Van-e olyan bank, amely szimpatikus, vagy amelyiknél nem venne fel hitelt?', 'Mekkora összegű hitelben gondolkodik?', 'Van-e önereje? Ha nincs, hogyan építené fel?', 'Milyen futamidőben gondolkodik, mekkora törlesztő fér bele a havi költségvetésbe?', 'Segítene, ha megnéznénk, milyen állami támogatásokra jogosult?'], 17), '26px 28px')}
+        ${scKep(650, 166, 550, 450, 'urlap.jpg', 2)}`,
+        'Ezeket a kérdéseket mindenképp töltsd ki – ezekből tud a specialista dolgozni.'),
+    // ---------- Az ingatlanpiac ----------
+    scFejezet('haz.jpg', 'AZ INGATLANPIAC', 'Hogyan működik az ingatlanpiac?', 'Hogyan működik az ingatlanpiac – és miért nem érdemes az árcsökkenésre várni?'),
+    scDia(scFej('Az ingatlanpiac ciklusai', 'Expanzió, recesszió, stabilizáció') + scKep(96, 160, 1104, 470, 'ciklus.jpg', 1),
+        'Expanzió = árnövekedés, recesszió = árcsökkenés, stabilizáció = normalizálódás. Az amplitúdó a legnagyobb eltérés a normál állapottól.'),
+    scDia(scFej('Az ingatlanpiac ciklusai', 'Ingatlanárak az USA-ban (inflációval korrigálva)') + scKep(96, 160, 1104, 470, 'usa.jpg', 1),
+        'Az USA-ban több mint 100 év adatai mutatják ugyanazt: hullámzás, de hosszú távon emelkedés.'),
+    scDia(scFej('Az ingatlanpiac ciklusai', 'MNB lakáspiaci árindex (1990–2022)') + scKep(96, 160, 1104, 470, 'mnb-arindex.jpg', 1, 'Forrás: MNB, Bankmonitor'),
+        'Magyarországon is ugyanez a mintázat – a válságok után mindig jött az újabb emelkedés.'),
+    scDia(scFej('Az ingatlanpiac ciklusai', 'A magyar ciklusok – mi okozta őket?') + scKep(96, 160, 1104, 470, 'ciklus2.jpg', 1),
+        '2008 – Lehman-csőd; 2010–14 – forintosítás és CSOK; 2020 – COVID első hulláma. Mindegyik után emelkedés jött.'),
+    scDia(scFej('Az ingatlanpiac ciklusai', 'MNB lakásárindex (2015–2025)') + scKep(96, 160, 1104, 470, 'lakasarindex.jpg', 1, 'Forrás: MNB Lakásárindex 2025 Q4'),
+        'Az elmúlt tíz évben Budapesten és vidéken is négy-ötszörösére nőttek az árak.'),
+    scUzenet('Összefoglalva', 'Minimális az esély arra, hogy az árak csökkenjenek.', 'És mivel ilyen árak mellett szinte senki nem tud készpénzből venni: <b style="color:#0e3a6b">hitelre mindenkinek szüksége van.</b>', 'Nem érdemes árcsökkenésre várni – és hitel nélkül szinte senki nem vásárol.'),
+    scDia(scFej('Gondolatkísérlet', 'Mi kellene ahhoz, hogy csökkenjenek az árak?') + [
+        ['Megszűnne az összes állami támogatás', 'reteg'], ['Helyi gazdasági válság', 'kiert'], ['Egyszerre nagyon sok lakás kerülne piacra – pl. munkanélküliségi hullám', 'csoport'], ['Egyszerre nagyon sok új lakás épülne', 'kulcs']].map(([t, ik], i) =>
+        scKartya(96 + (i % 2) * 552, 176 + Math.floor(i / 2) * 222, 536, 206, i + 1, `<span class="spc-ic" style="background:${SC_SZINEK[i]}">${spcIc(ik)}</span><div style="margin-top:18px;font-size:22px;font-weight:700;color:#0e3a6b;line-height:1.3">${t}</div>`, '28px')).join(''),
+        'Ezek közül egyik sem valószínű a közeljövőben – vagyis az árak inkább nőni fognak.'),
+    // ---------- Az okoshitel ----------
+    scFejezet('csapat.jpg', 'AZ OKOSHITEL', 'Az okoshitel-konstrukció', 'Az okoshitel: hogyan dolgozik együtt a hitel és a megtakarítás.'),
+    scDia(scFej('Okoshitel', 'Az alapok: 20 millió, 20 év') + `<div ${spcFr(1, 'wbal')} style="${spcPoz(96, 170, 800, 430)}">${scOkos('alap')}</div>
+        ${scKartya(960, 190, 240, 260, 2, `<div style="font-size:17px;line-height:1.5;color:#1d2a3a">A <b style="color:#e11d48">tőketartozás</b> évről évre csökken, a <b style="color:#16a34a">megtakarítás</b> évről évre nő.</div>`)}`,
+        'Két görbe: a hitel tartozása lefelé megy, a mellé indított megtakarítás felfelé.'),
+    scDia(scFej('Okoshitel', 'A példa: betörlesztés a metszéspontban') + `<div ${spcFr(1, 'wbal')} style="${spcPoz(96, 170, 800, 430)}">${scOkos('a')}</div>
+        ${scKartya(900, 170, 300, 300, 2, `<div style="font-size:15.5px;line-height:1.5;color:#1d2a3a">Ahol a két görbe metszi egymást, a megtakarítással <b>egy összegben kifizetjük a hitelt</b>. Nem marad megtakarítás – de a ki nem fizetett kamatokon <b style="color:#0f9b8e">komoly pénzt nyerünk</b>.</div>`, '24px')}
+        ${scDoboz(900, 490, 300, 120, SC_ZOLD, 'Minél előbb', 'a metszéspont, annál nagyobb az előny', 3, 26)}`,
+        'A megtakarítást a hitelbe törlesztjük: a hitel megszűnik, és a kamatokon nyerünk. Minél korábbra hozzuk a metszéspontot, annál jobb.'),
+    scDia(scFej('Okoshitel', 'A példa – a legnagyobb előnyei') + [
+        ['Nem dől be a hitel', 'Tartós munkanélküliség esetén sem kerül veszélybe az otthon.', 'pipa'], ['A bank sokkal kevesebbet nyer', 'A futamidő rövidülése miatt jóval kevesebb kamatot fizet az ügyfél.', 'befektet']].map(([c, s, ik], i) =>
+        scKartya(96 + i * 552, 200, 536, 380, i + 1, `<span class="spc-ic" style="width:64px;height:64px;border-radius:20px;background:${[SC_ZOLD, SC_LILA][i]}">${spcIc(ik, 30)}</span><div style="font-size:30px;font-weight:700;color:#0e3a6b;margin-top:26px;line-height:1.2">${c}</div><div class="spc-muted" style="font-size:19px;line-height:1.5;margin-top:12px">${s}</div>`, '34px')).join(''),
+        'Biztonság és megtakarítás egyszerre: nem dől be a hitel, és a bank kevesebbet keres rajtunk.'),
+    scDia(scFej('Okoshitel', 'B példa: megtakarítás és hitel kombinálva') + `<div ${spcFr(1, 'wbal')} style="${spcPoz(96, 170, 800, 430)}">${scOkos('b')}</div>
+        ${scKartya(900, 170, 300, 300, 2, `<div style="font-size:15.5px;line-height:1.5;color:#1d2a3a">Részben törlesztünk, és a megtakarítás <b>újraindul</b>. Összetettebb, de <b style="color:#0f9b8e">nagyobb hasznot hozó</b> megoldás.</div>`, '24px')}
+        ${scDoboz(900, 490, 300, 120, SC_LILA, 'Minél előbb', 'ez a pont, annál nagyobb a nyereség', 3, 26)}`,
+        'A B változatban részben törlesztünk, és újra elindul a megtakarítás – így még nagyobb a nyereség.'),
+    scDia(scFej('Okoshitel', 'Egy valós ügyfél-levél') + scKep(96, 160, 1104, 470, 'email.jpg', 1),
+        'Így néz ki a gyakorlatban – egy ügyfél levele a kiszámolt előnyről.'),
+    scDia(scFej('Okoshitel', 'Hogyan számolod ki az ügyfélnek a hitele előnyét?') + ['Kalkuláció a hitel.csuzdi.hu oldalon', 'Felírod a TELJES KAMAT összegét', 'Az ügyfél igényeinek megfelelő megtakarítási kalkuláció', 'Megnézed, hol metszi egymást a két kalkuláció', 'A hitelkalkulációba a kívánt időpontban beírod előtörlesztésként', 'Felgörgetsz, és megnézed az új TELJES KAMATOT', 'Kivonod a két teljes kamatot – és megmutatod az ügyfélnek 😉', 'Megkötöd a kívánt összegű megtakarítást'].map((t, i) =>
+        `<div ${spcFr(Math.floor(i / 2) + 1)} style="${spcPoz(96 + (i % 2) * 552, 166 + Math.floor(i / 2) * 112, 536, 96)}"><div class="spc-card" style="height:96px;padding:0 22px;display:flex;align-items:center;gap:16px"><span class="spc-ic" style="width:42px;height:42px;border-radius:14px;background:${SC_SZINEK[i % 5]}"><b style="font-size:18px">${i + 1}</b></span><span style="font-size:17px;font-weight:600;color:#0e3a6b;line-height:1.3">${t}</span></div></div>`).join(''),
+        'Nyolc lépés, és az ügyfél forintra látja, mennyit nyer az okoshitellel.'),
+    scDia(scFej('Okoshitel', 'Kiegészítheted ezekkel is') + [['Egészség- és önsegélyező pénztári adókedvezmény – jelzáloghitelre', 'reteg'], ['Évi 1 milliós támogatás a költségvetési dolgozóknak', 'befektet'], ['Államkincstári támogatás a 2. vagy 3. gyermekre', 'gyerek'], ['Eseti számlával kombinált megtakarítási koncepció', 'kulcs'], ['Személybiztosítás', 'pipa']].map(([t, ik], i) =>
+        scKartya(96 + (i % 3) * 372, 176 + Math.floor(i / 3) * 222, 356, 206, i + 1, `<span class="spc-ic" style="background:${SC_SZINEK[i]}">${spcIc(ik)}</span><div style="margin-top:18px;font-size:19px;font-weight:700;color:#0e3a6b;line-height:1.3">${t}</div>`, '26px')).join(''),
+        'Ezekkel az ajánlat még erősebb – és még több terméket köthetsz.'),
+    // ---------- A leadadás a gyakorlatban ----------
+    scFejezet('iroda.jpg', 'A GYAKORLATBAN', 'Miket kell tudnotok ma egy leadadáshoz?', 'Mi kell ma egy jó leadadáshoz?'),
+    scDia(scFej('Leadadás', 'Mit kell tudnod egy leadadáshoz?') + ['Tudd a legalapvetőbb információkat a termékről', 'Ha nem tudsz leadet adni, hogyan hidalod át? – Tudj leadet adni 😉', 'Kérd be az ügyfél személyes okmányait', 'Kérd el az elmúlt három hónap bankszámlakivonatát', 'Töltsd ki a termék adatbekérőjét (személyi kölcsön, OSP, BV, jelzálog)', 'Ha nem tudod, hogyan csináld – van, aki segít 😉', 'Ajánlj ügyvédet, energetikust, műszaki ellenőrt, ha kell – figyelmeztess a részletekre (villamosbiztonsági felülvizsgálat, energetika)'].map((t, i) =>
+        `<div ${spcFr(i < 4 ? 1 : 2)} style="${spcPoz(96 + (i % 2) * 552, 166 + Math.floor(i / 2) * 104, 536, 90)}--d:${(i * .05).toFixed(2)}s"><div class="spc-card" style="height:90px;padding:0 20px;display:flex;align-items:center;gap:14px"><span class="spc-ic" style="width:38px;height:38px;border-radius:12px;background:${SC_SZINEK[i % 5]}"><b style="font-size:16px">${i + 1}</b></span><span style="font-size:15px;font-weight:600;color:#0e3a6b;line-height:1.3">${t}</span></div></div>`).join('')
+        + `<div ${spcFr(3)} style="${spcPoz(648, 478, 552, 90)}"><div style="height:90px;border-radius:20px;background:${SC_LILA};color:#fff;display:flex;align-items:center;padding:0 24px;font-size:17px;font-weight:700">Esettanulmány: M. Zoltán (Szekszárd)</div></div>`,
+        'Hét dolog, amit egy leadadáshoz tudnod kell – a többit a specialista intézi.'),
+    scIdovonal('Leadadás', 'A leadadás menete – időrendben', SC_LEAD_LEPES, 'A leadadás nyolc lépése – a 8. a legfontosabb: a szerviz.'),
+    scUzenet('A 8. pont', 'Szerviztelefon és szerviztalálkozó!', 'A folyósítással nem ér véget a munka – a szerviz teszi az ügyfelet hosszú távú ügyféllé, és hozza az ajánlásokat.', 'A 8. pont: szerviz. Ettől lesz az ügyfélből tartós kapcsolat.', SC_P.d),
+    scFejezet('csapat.jpg', 'MIÉRT?', 'Miért kell, hogy ilyen aktívan vedd ki a részed a munkából?', 'Miért éri meg aktívan részt venni a folyamatban?'),
+    scDia(scFej('Ki keresi a több pénzt?', 'A specialista vagy te?') + `
+        ${scKartya(96, 166, 500, 450, 1, `${scCim('A specialista keres', '#6b7788')}<div class="spc-muted" style="font-size:16px;line-height:1.5;margin-top:10px">a hitel és a bankszámla közvetítésén (néha lakásbiztosításon).</div>`, '30px')}
+        ${scKartya(626, 166, 574, 450, 2, `${scCim('TE keresel', '#0f9b8e')}${scPontok(['a hitelfedezeti megtakarításon', 'a személybiztosításon', 'a lakás-, élet-, KGFB-kombón', 'a nyugdíjcélú megtakarításon', 'a szolgáltatásban rejlő ajánlásokon', 'ha az ügyfél vállalkozást indít, és…'], 17, '#0f9b8e')}`, '30px')}`,
+        'A specialista a hitelen keres – te minden máson: megtakarítás, biztosítás, nyugdíj, ajánlás.'),
+    scDia(scFej('Figyelj az ügyfélre!', 'Ha te keresel vele többet – figyelj rá!') + ['3+3=7 milliós felújítási támogatás?', '15 milliós felújítási támogatás?', 'Hogyan jutok el a társasház-biztosításhoz?', 'BNO-kódos adókedvezmények?', 'Glamour-napok és EP (beiskolázás) kombinálása?', 'Pénz a hitelkártya-használatból?', 'Kinek kérhető 36 hónapra a vagyonszerzési illeték?', 'Hogyan veszek kedvezőbben autót?', 'Milyen egyéb kedvezmények vannak?'].map((t, i) =>
+        `<div ${spcFr(Math.floor(i / 3) + 1)} style="${spcPoz(96 + (i % 3) * 372, 176 + Math.floor(i / 3) * 146, 356, 130)}"><div class="spc-card" style="height:130px;padding:0 24px;display:flex;align-items:center;gap:14px;border-left:6px solid ${['#0e3a6b', SC_P.f, '#0f9b8e', '#e2007a', '#d4891c'][i % 5]}"><span style="font-size:17px;font-weight:600;color:#0e3a6b;line-height:1.35">${t}</span></div></div>`).join(''),
+        'Ezek mind olyan kérdések, amikkel értéket adhatsz – és amiből neked is bevétel lesz.'),
+    scDia(scFej('Csoportosítsunk', 'Milyen lead adó vagy?') + [
+        ['Junior lead adó', ['Ki tud tölteni adatlapokat', 'Aktívan tartja a kapcsolatot az ügyfelekkel', 'Azt csinálja, amit a specialista mond'], SC_KEK],
+        ['Medior lead adó', ['Bonyolultabb folyamatokat is ért (adásvétel, hitelfolyamat)', 'Nem kell neki adatlap – tudja, mi kell az ügyféltől, és meg is szerzi', 'Közösen dolgozik és riportol a specialistával'], SC_LILA],
+        ['PRO lead adó', ['Úgy dolgozik a specialistával, ahogy akar', 'Profi a teljes folyamatban – a specialista szinte csak adminisztrál', 'Azért ad leadet, hogy időt nyerjen magának'], SC_ZOLD]].map(([c, l, h], i) =>
+        `<div ${spcFr(i + 1)} style="${spcPoz(96 + i * 372, 176, 356, 430)}"><div class="spc-card" style="height:430px;overflow:hidden"><div style="background:${h};color:#fff;padding:20px 24px;font-size:22px;font-weight:700">${c}</div><div style="padding:8px 24px 20px">${scPontok(l, 16)}</div></div></div>`).join(''),
+        'Junior, medior, pro – a cél, hogy mindenki eljusson a pro szintre.'),
+    scUzenet('Walk-in ügyfél', 'Kicsoda a walk-in ügyfél?', 'Aki magától sétál be az ingatlanoshoz vagy a bankba – és ott kap hitelt. Nézzük, ki mit ad neki!', 'Ki a walk-in ügyfél, és mit kap az ingatlanostól, a banktól – és tőlünk?'),
+    scDia(scFej('Összehasonlítás', 'Ki mit ad az ügyfélnek?') + `<div ${spcFr(1)} style="${spcPoz(96, 160, 1104, 470)}"><div class="spc-card" style="height:470px;padding:8px 0;overflow:hidden">
+        <div style="display:grid;grid-template-columns:200px 1fr 1fr 1fr;font-size:14px;font-weight:700;color:#fff">${['', 'OVB-s tanácsadó', 'Ingatlanos hitelügyintéző', 'Banki ügyintéző'].map((t, i) => `<div style="padding:10px 14px;${i ? `background:${['', SC_ZOLD, SC_ARANY, 'linear-gradient(135deg,#5b6675,#8b98a8)'][i]}` : ''}">${t}</div>`).join('')}</div>
+        ${[['Találkozás', 'Hónapokkal a lakásvásárlás előtt', 'A lakásvásárlás során', 'A lakásvásárlás során'], ['Tevékenység', 'Komplex pénzügyi igényfelmérés és tanácsadás', 'Hitelügyintézés', 'Hitelügyintézés'], ['Függetlenség', 'A legjelentősebb bankok termékeinek ismerete', 'A legjelentősebb bankok termékeinek ismerete', 'Csak a saját bank terméke'],
+           ['Árazás', 'Egyedi kamat', 'Egyedi kamat', 'Hirdetményi kamat, max. bankon belüli egyedi'], ['Kapcsolódó termékek', 'Kiemelt biztosítási és bankszámla-portfólió', 'Nincs fókusz rajta', '1 biztosító terméke + bankszámla'], ['Szerviz', 'Ügyfélportál, munkamódszer, meglévő ügyfelek kiszolgálása', 'Új ügyfélszerzés a fókusz, nincs munkamódszer', 'A hitelkiváltás nem érdeke']].map(([c, a, b, d], i) =>
+            `<div style="display:grid;grid-template-columns:200px 1fr 1fr 1fr;border-bottom:${i < 5 ? '1px solid #eef0f3' : 0};font-size:13.5px;line-height:1.35;min-height:68px;align-items:center"><b style="padding:0 14px;color:#0e3a6b">${c}</b><span style="padding:0 14px;color:#0f6b62;font-weight:600">${a}</span><span style="padding:0 14px;color:#4a5668">${b}</span><span style="padding:0 14px;color:#4a5668">${d}</span></div>`).join('')}</div></div>`,
+        'Mi hónapokkal korábban találkozunk az ügyféllel, mindent átlátunk, és utána is ott vagyunk – ez a különbség.'),
+    scDia(scFej('Előny és hátrány', 'Az előnyöd – és a hátrányod') + `
+        ${scKartya(96, 166, 540, 450, 1, `${scCim('Hamarabb találkozol az ügyféllel, mint amikor ingatlant vesz')}<div class="spc-muted" style="font-size:16.5px;line-height:1.55;margin-top:14px">Előny, mert nálad a labda. Hátrány, mert pont akkor, amikor vásárol, nem vagy ott.</div>`, '30px')}
+        ${[['„Nem adom el a lakást, ha nem rajtam keresztül intézed a hitelt!”'], ['„10% foglalót kell adni minden esetben!”']].map(([t], i) => scKartya(670, 166 + i * 232, 530, 218, i + 2, `<div class="spc-muted" style="font-size:14px">Az ingatlanos szerint:</div><div style="font-size:21px;font-weight:700;color:#0e3a6b;margin-top:8px;line-height:1.35">${t}</div><div style="margin-top:12px;font-size:20px;font-weight:800;color:#c2185b">KAMU!</div>`, '26px')).join('')}`,
+        'Készítsd fel az ügyfelet: amit az ingatlanos mond, az sokszor nem igaz.'),
+    scDia(scFej('Előny', 'Használd ki az előnyöd!') + `
+        ${scKartya(96, 176, 530, 200, 1, `${scCim('Készítsd fel az adásvételre')}<div class="spc-muted" style="font-size:16px;line-height:1.5;margin-top:10px">…és hozd el a bankszámláját, hogy lássa: a banki témában is járatos vagy.</div>`)}
+        ${scKartya(96, 396, 530, 200, 2, `${scCim('Mondd el, mi az előnye, ha te vagy a tanácsadója')}`)}
+        ${scDoboz(660, 176, 540, 420, SC_LILA, '„', 'Komplex szolgáltatást adunk, egyedi kamatokkal és további előnyökkel a többi terméknél. Az ingatlanos csak a hitelt akarja, minél gyorsabban – nem a legjobbat. Mert nem a TE érdekedet nézi.”', 3, 70)}`,
+        'Mondd el az ügyfélnek, miért jobb neki, ha te intézed – és miért nem az ingatlanosé a legjobb ajánlat.'),
+    scDia(scFej('Feladat', 'Használd a feladatmenedzsmentet!') + `${scKep(96, 166, 640, 450, 'feladat.jpg', 1)}
+        ${scDoboz(770, 166, 430, 450, SC_PINK, 'A te bajod!', 'Ha nem használod a feladatmenedzsmentet, nem fogsz plusz pénzhez jutni. A használatáról kérdezd a vezetődet!', 2, 46)}`,
+        'Feladatmenedzsment nélkül elvesznek a lehetőségek – kérdezd a vezetődet, hogyan használd.'),
+    scDia(scFej('Prémium partnerség', 'Mi az, hogy prémium partnerség?') + `
+        ${scDoboz(96, 176, 420, 420, SC_ARANY, 'Prémium', 'partnerség a bankokkal', 1, 56)}
+        ${scKartya(550, 176, 650, 420, 2, `<div style="font-size:20px;line-height:1.55;color:#1d2a3a">Magyarországon az OVB a banki partnereivel <b style="color:#0e3a6b">prémium partnerséget</b> alakított ki. Ez azt jelenti, hogy <b style="color:#0f9b8e">egyedi kamatokat</b> tudunk kiharcolni – ennél nincs feljebb.</div>
+            <div class="spc-muted" style="font-size:17px;line-height:1.55;margin-top:18px">Ha más szolgáltató is eléri ezt a szintet, akkor sem kaphat máshol jobb kamatkedvezményt az ügyfél.</div>`, '34px')}`,
+        'A prémium partnerség miatt nálunk a legjobb a kamat – ennél jobbat máshol sem kap az ügyfél.'),
+    scDia(scFej('FPKOSZ', 'Független Pénzügyi Közvetítők Országos Szövetsége') + `
+        ${scDoboz(96, 176, 420, 420, SC_KEK, '2022', 'megalakult az FPKOSZ', 1, 90)}
+        ${scKartya(550, 176, 650, 420, 2, `<div style="font-size:20px;line-height:1.55;color:#1d2a3a">Az OVB <b style="color:#0e3a6b">alapító tag</b> – az ötletet az Otthon Centrum, a DH és az OVB álmodta meg, ehhez csatlakoztak a többi közvetítők.</div>
+            <div style="margin-top:22px;font-size:18px;font-weight:700;color:#0f9b8e;line-height:1.5">Cél: megvédeni a tanácsadókat, és javaslatokkal segíteni az MNB-t, hogy az ügyfelek jobban járjanak.</div>`, '34px')}`,
+        'Az OVB alapító tagja a független közvetítők szövetségének.'),
+    scDia(scFej('A jövő', 'A jövő tanácsadója most születik!') + `
+        ${scKartya(96, 166, 500, 260, 1, `<div style="font-size:16px;line-height:1.55;color:#1d2a3a">Sorra zárnak be a vidéki bankfiókok, mert drága fenntartani őket. Az ott dolgozók jellemzően egy témához értenek – ha szabadságon vannak, nincs ügyintézés. <b style="color:#0e3a6b">A jövő a ti kezetekben van</b>: országosan, bárhonnan dolgozhattok.</div>`, '26px')}
+        ${[['Az ügyfélazonosítást és a felmérést te végzed', 'ugyfel'], ['A specialista végigviszi – bankba csak a végén kell menni', 'repulo'], ['Online, ingyen tanítunk meg egy sokat hozó szakmára', 'korte'], ['AVDH-val lassan minden intézhető – nem kell személyesen találkozni a szerződéskötéshez', 'telefon']].map(([t, ik], i) =>
+            scKartya(626 + (i % 2) * 290, 166 + Math.floor(i / 2) * 140, 274, 124, i + 2, `<div class="spc-sor" style="gap:12px;align-items:flex-start"><span class="spc-ic" style="width:40px;height:40px;border-radius:13px;background:${SC_SZINEK[i]}">${spcIc(ik, 20)}</span><span style="font-size:14px;font-weight:600;color:#0e3a6b;line-height:1.35">${t}</span></div>`, '18px')).join('')}
+        ${scDoboz(96, 450, 1104, 166, SC_ZOLD, 'Tiéd a 75% – a specialistáé a 25%', 'Ha a munkádért te kapod a fizetés 75%-át, legalább a munka 25%-át végezd el rendesen.', 6, 34)}`,
+        'A bankfiókok zárnak, a közvetítők szerepe nő. A bevétel 75%-a a tiéd – ennyi munkát tegyél is bele.'),
+    scUzenet('Mondd el!', 'Ha nem mondod el a jövendő ügyfeleidnek, a tréning semmit nem ér.', 'Nem kell a kocsmában ezzel kezdeni – de ha a családi ebédnél szóba kerül, hogy Bandika ingatlant vett: <b style="color:#0e3a6b">HAJRÁ – telefonálj rá!</b>', 'A tudás csak akkor ér valamit, ha elmondod – a családban, a barátoknak, mindenkinek.'),
+    scUzenet('Lőrinc Róbert', 'Az ügyfeleim tudják: ha ingatlan-adásvétel, akkor Lőrinc Róbertet kell hívni.', '<b style="color:#0e3a6b">A tieid kit hívnak fel?</b>', 'Építsd fel, hogy az ügyfeleid téged hívjanak, ha ingatlan és hitel a téma.', SC_P.d),
+    scDia(scFej('Lépésről lépésre', 'Először a bankszámla – majd jöhet a hitel is') + `
+        ${scDoboz(96, 176, 540, 420, SC_KEK, 'Fél év', 'alatt szépen felhúzod a bankszámla-témakört a saját ügyfeleidnél', 1, 80)}
+        ${[['Majd jöhet a hitel is!', SC_LILA], ['Közben is kiközvetíted a hitelt, ha beakad egy-egy', SC_ZOLD], ['Agilitás kell hozzá – és tudom, hogy ez a nehéz', SC_ARANY], ['Bankszámlát jövőre is lehet cserélni', SC_PINK]].map(([t, h], i) =>
+            `<div ${spcFr(i + 2)} style="${spcPoz(670, 176 + i * 108, 530, 96)}"><div style="height:96px;border-radius:20px;background:${h};color:#fff;display:flex;align-items:center;padding:0 26px;font-size:19px;font-weight:700;line-height:1.3">${t}</div></div>`).join('')}`,
+        'Ha azon gondolkodsz, hogy Robinak könnyű: fél év alatt felépíthető a bankszámla-témakör, utána jön a hitel.'),
+    scDia(scFej('Számok · Lőrinc Róbert', 'Egyéni ES a banki üzletágban') + (() => {
+        const A = [['2021', 990], ['2022', 1241], ['2023', 3526], ['2024', 6367], ['2025', 7862], ['2026 (cél)', 8000]], max = 8000, H = 340;
+        return `<div ${spcFr(1)} style="${spcPoz(96, 166, 1104, 450)}"><div class="spc-card" style="height:450px;padding:26px 40px 20px;display:flex;align-items:flex-end;gap:34px">${A.map(([e, v], i) =>
+            `<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%"><b style="font-size:24px;color:${i === 5 ? '#e11d48' : '#0e3a6b'}">${v.toLocaleString('hu-HU')}</b><div style="width:100%;height:${Math.round(v / max * H)}px;margin-top:8px;border-radius:14px 14px 4px 4px;background:${i === 5 ? SC_PINK : [SC_ZOLD, SC_ZOLD, 'linear-gradient(135deg,#1b6aa8,#5cc8ef)', SC_KEK, SC_LILA][i]}"></div><div class="spc-muted" style="font-size:15px;margin-top:10px;font-weight:600">${e}</div></div>`).join('')}</div></div>`; })(),
+        'Négy év alatt nyolcszorosára nőtt az egyéni ES a banki üzletágban.'),
+    scDia(scFej('Számok · milliárd Ft', 'A jelzáloghitel-piac havi volumene') + (() => {
+        const V = [70, 72, 83, 85, 97, 101, 137, 99, 109, 115, 113, 117, 113, 127, 133, 134, 137, 153, 143, 132, 218, 295, 288, 258, 253, 221, 281], W = 980, H = 330;
+        const d = scVonal(W, H, V, 350), grid = [0, 100, 200, 300].map(v => `<path d="M0 ${H - v / 350 * H} H${W}" stroke="#eef0f3"/><text x="-10" y="${H - v / 350 * H + 5}" font-size="13" fill="#9aa5b4" text-anchor="end">${v}</text>`).join('');
+        const ho = ['2024. jan.', '2024. júl.', '2025. jan.', '2025. júl.', '2026. jan.'].map((t, i) => `<text x="${[0, 6, 12, 18, 24][i] / 26 * W}" y="${H + 26}" font-size="13" fill="#6b7788" text-anchor="middle">${t}</text>`).join('');
+        return `<div ${spcFr(1, 'wbal')} style="${spcPoz(96, 166, 1104, 450)}"><div class="spc-card" style="height:450px;padding:24px 30px 0 70px"><svg width="1000" height="380" viewBox="-10 0 1000 380" style="overflow:visible">${grid}${ho}<path d="${d} L${W},${H} L0,${H} Z" fill="${SC_P.a}.12)"/><path d="${d}" fill="none" stroke="${SC_P.f}" stroke-width="4" stroke-linejoin="round"/></svg></div></div>
+            <div class="ab spc-muted" style="${spcPoz(96, 625)}font-size:12.5px">Forrás: statisztika.mnb.hu</div>`; })(),
+        'A jelzáloghitel-piac két év alatt a négyszeresére nőtt – havi 70 milliárdról közel 300 milliárd forintra.'),
+    scDia(scFej('Számok', 'Mit jelent ez egységekben?') + `
+        ${scKartya(96, 176, 520, 420, 1, `<div class="spc-muted" style="font-size:15px">2026. március</div><div style="font-size:56px;font-weight:700;color:#0e3a6b;line-height:1.1;margin-top:6px">281 milliárd Ft</div>
+            <div class="spc-muted" style="font-size:16px;line-height:1.5;margin-top:18px">Leegyszerűsítve: a jelzáloghiteleknél milliónként kb. <b style="color:#0e3a6b">6,6 ES</b>.</div>`, '34px')}
+        ${scDoboz(650, 176, 550, 200, SC_LILA, '1 854 600 ES', 'egyetlen hónap piaca egységekben', 2, 54)}
+        ${scDoboz(650, 396, 550, 200, SC_ZOLD, '1 251 855 000 Ft', 'forintban, R3-as szorzóval számolva', 3, 48)}`,
+        'Egyetlen hónap jelzáloghitel-piaca közel 1,9 millió ES – R3-as szorzóval 1,25 milliárd forint.'),
+    scDia(scFej('Számok', 'Átlagos jelzáloghitel 2025-ben, régiónként') + `${scKartya(96, 160, 640, 470, 1, `<div style="display:grid;grid-template-columns:1fr 150px 160px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#9aa5b4;padding-bottom:6px;border-bottom:2px solid #eef0f3"><span>Régió</span><span style="text-align:right">Átlagos hitel</span><span style="text-align:right">ES = jutalék</span></div>`
+            + [['Budapest', '30 480 806', '209 ES = 141 075 Ft'], ['Pest megye', '27 328 427', '187 ES = 126 225 Ft'], ['Dél-Dunántúl', '24 711 585', '170 ES = 114 750 Ft'], ['Közép-Dunántúl', '23 053 196', '157 ES = 105 975 Ft'], ['Dél-Alföld', '22 112 940', '150 ES = 101 250 Ft'], ['Nyugat-Dunántúl', '21 680 585', '148 ES = 99 900 Ft'], ['Észak-Alföld', '20 883 848', '141 ES = 95 175 Ft'], ['Észak-Magyarország', '19 405 162', '132 ES = 89 100 Ft']].map(([r, a, e], i) =>
+            `<div style="display:grid;grid-template-columns:1fr 150px 160px;align-items:center;height:46px;border-bottom:${i < 7 ? '1px solid #eef0f3' : 0};font-size:15px"><b style="color:#0e3a6b">${r}</b><span style="text-align:right;color:#4a5668">${a} Ft</span><b style="text-align:right;color:#0f9b8e;font-size:14px">${e}</b></div>`).join(''), '18px 24px')}
+        ${scKep(770, 160, 430, 330, 'terkep.jpg', 2)}
+        <div ${spcFr(3)} style="${spcPoz(770, 510, 430)}"><div class="spc-muted" style="font-size:12.5px;line-height:1.5">Az OVB saját mérése szerint. Jutalék: R3-as, 1. éves, azonnali szorzóval. A bankszámlák nincsenek benne.</div></div>`,
+        'Egy átlagos jelzáloghitel régiótól függően 90–140 ezer forint jutalékot jelent – a bankszámla nélkül.'),
+    scUzenet('Összefoglalva', '2008-ig az OVB a hitelezésből nagyon sok bevételt termelt. Most reneszánsza van!', 'És sokkal könnyebb, mint régen.', 'A hitelezés újra az egyik legnagyobb bevételi forrás – és ma sokkal könnyebb, mint régen.'),
+    scDia(scFej('Mit csinálok én?', 'Három dolog, amit minden nap csinálok') + [['Gyorsan tanácsot adok', 'Aki ingatlanvásárláson töri a fejét, annak gyorsan tanácsot adok, hogy lássa az összefüggéseket.', 'tanacs'], ['Mindig újabb embert vonok be', 'Ajánlások – minden beszélgetésből.', 'csoport'], ['Képzem magam', 'Szakmailag folyamatosan fejlődöm.', 'korte']].map(([c, s, ik], i) =>
+        scKartya(96 + i * 372, 190, 356, 400, i + 1, `<span class="spc-ic" style="width:64px;height:64px;border-radius:20px;background:${SC_SZINEK[i]}">${spcIc(ik, 30)}</span><div style="font-size:26px;font-weight:700;color:#0e3a6b;margin-top:26px;line-height:1.2">${c}</div><div class="spc-muted" style="font-size:17px;line-height:1.55;margin-top:12px">${s}</div>`, '32px')).join(''),
+        'Gyors tanács, folyamatos ajánláskérés és szakmai fejlődés – ez a recept.'),
+    scDia(`<div class="ab" style="${spcPoz(0, 0, 1280, 720)}background:linear-gradient(135deg,#0e3a6b 0,${SC_P.k} 55%,${SC_P.f} 100%)"></div>
+        <div class="ab" data-a="zoom" style="${spcPoz(0, 250, 1280)}text-align:center;font-size:80px;font-weight:700;color:#fff;letter-spacing:-.02em">Köszönöm a figyelmet!</div>
+        <div class="ab" data-a="fel" style="${spcPoz(0, 370, 1280)}--d:.2s;text-align:center;font-size:22px;color:rgba(255,255,255,.85)">Lőrinc Róbert · Success szeminárium 2026, Visegrád</div>
+        <div class="ab" style="left:50%;bottom:50px;margin-left:-30px">${spcLogo('#fff', 60)}</div>`, 'Köszönöm a figyelmet!'),
+    // ---------- Melléklet ----------
+    scIdovonal('Melléklet', 'Az ingatlan-adásvétel menete – velem', SC_ADASVETEL, 'Az adásvétel nyolc lépése – a végén a kiváltás, jellemzően kb. egy hónap után.'),
+];
+SC_DB = SC_DIAK.length;
+SC_DIAK.forEach((d, i) => { d.h = d.h.replace(/<div class="ab spc-pgn" data-scszam><\/div>/g, `<div class="ab spc-pgn">Success · ${i + 1} / ${SC_DB}</div>`).replace(/(<div class="ab" data-scszam style="[^"]*">)<\/div>/g, `$1Success · ${i + 1} / ${SC_DB}</div>`); });
 // fejezetenként külön prezentáció is (a teljes anyag mellett)
 const BED_FEJEZET = [['felveteli', 'Felvételi', 2, 14], ['starter', 'Starter PG', 15, 21], ['relikvia', 'Relikvia', 22, 25], ['pg1', 'PG 1', 26, 27], ['pg2', 'PG 2 – Karrierbeszélgetés', 28, 36], ['pg3', 'PG 3', 37, 42], ['pg4', 'PG 4', 43, 46]];
 // megszűnt beépített sablonok: egy korábbi módosításuk se jelenjen meg saját sablonként
 const PZI_MEGSZUNT = ['tpl-bedolgozas'];
 const PZI_SABLONOK = [
     ...BED_FEJEZET.map(([id, n, a, b], i) => ({ id: 'tpl-bed-' + id, sablon: 1, n: `Bedolgozás 2026 · ${i + 1}. ${n}`, tema: 'vilagos', diak: BED_DIAK.slice(a - 1, b) })),
+    { id: 'tpl-success-2026', sablon: 1, n: 'Success szeminárium 2026 – Ingatlanfinanszírozás (Lőrinc Róbert)', tema: 'vilagos', diak: SC_DIAK },
     { id: 'tpl-100-millio', sablon: 1, n: '100 millió forintos beszélgetés – nyugdíj', tema: 'vilagos', diak: SZM_DIAK },
     { id: 'tpl-felveteli-2026', sablon: 1, n: 'Felvételi 2026 – vállalati működés bemutató', tema: 'vilagos', diak: FLV_DIAK },
     { id: 'tpl-gyermekjovo', sablon: 1, n: 'Gyermekjövő – gyermek-megtakarítás', tema: 'vilagos', diak: GYJ_DIAK },
