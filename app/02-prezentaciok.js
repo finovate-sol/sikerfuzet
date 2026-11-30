@@ -852,12 +852,222 @@ const PG3_DIAK = [
 const BED_UJ = { 15: SPC_DIAK, 22: REL_DIAK, 28: PG2_DIAK, 37: PG3_DIAK };
 const BED_DIAK = Array.from({ length: 46 }, (_, x) => { for(const [k, l] of Object.entries(BED_UJ)) if(x + 1 >= +k && x + 1 < +k + l.length) return l[x + 1 - k];
     return { t: 'html', j: BED_JEGYZET[x + 1] || '', h: bedDiaHtml(x + 1) }; });
+// ===== „Gyermekjövő” – gyermek-megtakarítás (a Kőrös Gábor-féle Generali PPT-ből, a Bedolgozás 2026 dizájnjával újraépítve) =====
+const GYJ_K = 'prezi/gyermek/';
+const GYJ_P = { f: '#3a9d4c', k: '#2f8a7a', s: '#2d7f3c', d: '#236533', v: '#7cc46f', vv: '#d7efcf', a: 'rgba(58,157,76,' };
+const GYJ_DB = 18;
+const gyjFej = (n, eb, cim) => `<div class="ab spc-strip"></div><div class="ab spc-num">${String(n).padStart(2, '0')}</div>
+    <div class="ab spc-eb" data-a="fel"><b></b>${eb}</div><div class="ab spc-tt" data-a="fel" style="--d:.08s">${cim}</div>
+    <div class="ab spc-lg">${spcLogo('#0e3a6b', 46)}</div><div class="ab spc-pgn">Gyermekjövő · ${n} / ${GYJ_DB}</div>`;
+const gyjDia = (h, j) => ({ t: 'html', j: j || '', h: `<div class="spc" style="--spc-sav:linear-gradient(180deg,#0e3a6b 0,${GYJ_P.k} 55%,${GYJ_P.f} 100%);--spc-szin:${GYJ_P.f}">${h}</div>` });
+const gyjGr = (a, b, sz) => `linear-gradient(${sz || 135}deg,${a},${b})`;
+const GYJ_ZOLD = gyjGr(GYJ_P.d, GYJ_P.v), GYJ_KEK = gyjGr('#0e3a6b', '#1b6aa8'), GYJ_PINK = gyjGr('#c2185b', '#e2007a');
+// nagy, kiemelt szám egy színes dobozban
+const gyjDoboz = (l, t, w, h, hatter, szam, al, k, meret) => `<div ${spcFr(k, 'zoom')} style="${spcPoz(l, t, w, h)}"><div style="height:${h}px;border-radius:26px;background:${hatter};color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 20px;box-shadow:0 16px 34px rgba(14,58,107,.2)">
+    <div style="font-size:${meret || 52}px;font-weight:700;line-height:1.05;letter-spacing:-.01em">${szam}</div>${al ? `<div style="font-size:19px;margin-top:12px;opacity:.95;line-height:1.3">${al}</div>` : ''}</div></div>`;
+// számozott hátrány-/előny-kártyák két oszlopban
+const gyjPontok = (lista, szin, ikon) => lista.map(([c, s], i) => `<div ${spcFr(i + 1)} style="${spcPoz(96 + (i % 2) * 552, 168 + Math.floor(i / 2) * 156, 532, 140)}"><div class="spc-card" style="height:140px;padding:20px 24px;display:flex;gap:18px;align-items:flex-start">
+    <span class="spc-ic" style="width:46px;height:46px;border-radius:15px;background:${szin}">${ikon ? spcIc(ikon, 22) : `<b style="font-size:19px">${i + 1}</b>`}</span>
+    <div><div style="font-size:20px;font-weight:700;color:#0e3a6b;line-height:1.2">${c}</div><div class="spc-muted" style="font-size:14.5px;line-height:1.42;margin-top:6px">${s}</div></div></div></div>`).join('');
+// fánk: saját befizetés / hozam aránya
+const gyjFank = (saj, hoz) => { const r = 70, k = 2 * Math.PI * r, p = saj / (saj + hoz);
+    return `<svg width="200" height="200" viewBox="0 0 200 200"><circle cx="100" cy="100" r="${r}" fill="none" stroke="${GYJ_P.f}" stroke-width="34"/>
+        <circle cx="100" cy="100" r="${r}" fill="none" stroke="#0e3a6b" stroke-width="34" stroke-dasharray="${(k * p).toFixed(1)} ${k.toFixed(1)}" transform="rotate(-90 100 100)"/></svg>`; };
+const gyjBabaKalk = (havi, ossz, saj, hoz) => gyjDia(gyjFej(havi === '15.000' ? 6 : 7, 'Babakötvény', `Babakötvény – ${havi} Ft/hó, 0 éves kortól`) + `
+    <div ${spcFr(1)} style="${spcPoz(96, 176, 560, 400)}"><div class="spc-card" style="height:400px;padding:34px 36px;display:flex;flex-direction:column">
+        <div class="spc-muted" style="font-size:15px;text-transform:uppercase;letter-spacing:.08em;font-weight:600">Gyorselemzés</div>
+        <div style="font-size:22px;color:#0e3a6b;font-weight:600;margin-top:14px;line-height:1.4">5,5%-os tényleges hozammal* kalkulálva, 18 éves korig körülbelül ennyi lesz a teljes megtakarítás:</div>
+        <div style="margin-top:auto;font-size:64px;font-weight:700;color:${GYJ_P.f};line-height:1;letter-spacing:-.02em">${ossz} Ft</div>
+        <div class="spc-muted" style="font-size:12.5px;margin-top:14px">* Tényleges hozam = az összes költség levonása utáni nettó hozam.</div></div></div>
+    <div ${spcFr(2, 'zoom')} style="${spcPoz(690, 176, 510, 400)}"><div class="spc-card" style="height:400px;padding:30px 34px;display:flex;align-items:center;gap:30px">
+        ${gyjFank(saj, hoz)}<div style="display:flex;flex-direction:column;gap:26px">
+            <div><div class="spc-sor" style="gap:10px"><i style="width:14px;height:14px;border-radius:4px;background:#0e3a6b;display:inline-block"></i><span class="spc-muted" style="font-size:15px">Saját befizetés · ${String(Math.round(saj / (saj + hoz) * 1000) / 10).replace('.', ',')}%</span></div>
+                <div style="font-size:30px;font-weight:700;color:#0e3a6b;margin-top:4px">${saj.toLocaleString('hu-HU').replace(/\s/g, '.')} Ft</div></div>
+            <div><div class="spc-sor" style="gap:10px"><i style="width:14px;height:14px;border-radius:4px;background:${GYJ_P.f};display:inline-block"></i><span class="spc-muted" style="font-size:15px">Megtakarítás hozama · ${String(Math.round(hoz / (saj + hoz) * 1000) / 10).replace('.', ',')}%</span></div>
+                <div style="font-size:30px;font-weight:700;color:${GYJ_P.f};margin-top:4px">${hoz.toLocaleString('hu-HU').replace(/\s/g, '.')} Ft</div></div></div></div></div>`,
+    `${havi} Ft havonta, születéstől 18 éves korig. A teljes összeg ${ossz} Ft – ebből ennyi a saját befizetés és ennyi a hozam.`);
+const GYJ_DIAK = [
+    // 1. Címdia
+    gyjDia(`<div class="ab" style="${spcPoz(0, 0, 420, 720)}background:linear-gradient(160deg,#0e3a6b 0,${GYJ_P.k} 60%,${GYJ_P.f} 100%)"></div>
+        <div class="ab" data-a="zoom" style="${spcPoz(250, 110, 500, 500)}border-radius:50%;padding:14px;background:#f7f5f1"><div class="spc-ph" style="width:100%;height:100%;border-radius:50%;background-image:url(prezi/tervezet/cel-gyerek.jpg)"></div></div>
+        <div class="ab" style="${spcPoz(56, 60)}font-size:14px;font-weight:600;letter-spacing:.14em;color:rgba(255,255,255,.75)">GYERMEK-MEGTAKARÍTÁS</div>
+        <div class="ab" style="left:56px;bottom:50px">${spcLogo('#fff', 60)}</div>
+        <div class="ab" data-a="fel" style="${spcPoz(810, 150)}font-size:14px;font-weight:600;letter-spacing:.14em;color:${GYJ_P.f}">SZÜLŐI FELELŐSSÉG</div>
+        <div class="ab" data-a="fel" style="${spcPoz(806, 176)}--d:.1s;font-size:64px;font-weight:700;color:#0e3a6b;line-height:1;letter-spacing:-.02em;white-space:nowrap">Gyermekjövő</div>
+        <div class="ab spc-muted" data-a="fel" style="${spcPoz(810, 270, 400)}--d:.2s;font-size:19px;line-height:1.45">Hogyan teremtsük elő a gyermekünk indulásához szükséges tőkét?</div>
+        ${[['gyerek', 'A többletköltség'], ['reteg', 'A lehetőségek'], ['befektet', 'A legjobb út']].map(([k, t], i) =>
+            `<div ${spcFr(i + 1)} style="${spcPoz(810, 380 + i * 60)}"><div class="spc-sor" style="font-size:21px;font-weight:600"><span class="spc-ic" style="width:46px;height:46px;border-radius:15px;background:${[GYJ_KEK, GYJ_ZOLD, GYJ_PINK][i]}">${spcIc(k, 22)}</span>${t}</div></div>`).join('')}`,
+        'Gyermekeink jövőjének biztosítása – szülői felelősség. Végigmegyünk, mibe kerül a továbbtanulás, milyen lehetőségek vannak, és melyik hozza a legtöbbet.'),
+    // 2. Szülői felelősség – a 18 év utáni többletköltség
+    gyjDia(gyjFej(2, 'Többletköltség', 'Gyermekeink jövőjének biztosítása') + `
+        <div ${spcFr(1, 'wbal')} style="${spcPoz(96, 176, 1104, 300)}"><svg width="1104" height="300" viewBox="0 0 1104 300">
+            <path d="M20 280 H1090" stroke="#c9d3df" stroke-width="2"/><path d="M20 280 V20" stroke="#c9d3df" stroke-width="2"/>
+            <path d="M20 270 C 200 250, 300 150, 420 120 S 800 90, 1090 80" fill="none" stroke="${GYJ_P.f}" stroke-width="5" stroke-linecap="round"/>
+            <path d="M430 30 V280" stroke="${GYJ_P.f}" stroke-width="2" stroke-dasharray="6 6"/>
+            <text x="20" y="298" font-size="15" fill="#6b7788">0</text><text x="420" y="298" font-size="15" fill="#6b7788">18</text><text x="1040" y="298" font-size="15" fill="#6b7788">22/23 év</text>
+            <text x="440" y="48" font-size="15" fill="${GYJ_P.s}" font-weight="600">A gyermek 18. életévét követően a kiadások jelentősen nőnek,</text>
+            <text x="440" y="68" font-size="15" fill="${GYJ_P.s}" font-weight="600">miközben a támogatások megszűnnek.</text></svg></div>
+        ${[['Tandíj', '300–500 ezer Ft / félév'], ['Nyelvóra', '5–10 ezer Ft / óra'], ['Külföldi ösztöndíj', '600–800 ezer Ft / félév'], ['Albérlet', '100–200 ezer Ft / hó'],
+           ['Laptop', '150–400 ezer Ft'], ['Jogosítvány', '500–700 ezer Ft'], ['Egyéb', '70–150 ezer Ft / hó']].map(([c, o], i) =>
+            `<div ${spcFr(2)} style="${spcPoz(470 + (i % 4) * 182, 284 + Math.floor(i / 4) * 86, 170, 76)}--d:${(i * .06).toFixed(2)}s"><div class="spc-card" style="height:76px;padding:12px 14px"><div style="font-size:15px;font-weight:700;color:#0e3a6b">${c}</div><div class="spc-muted" style="font-size:13px;margin-top:2px">${o}</div></div></div>`).join('')}
+        ${gyjDoboz(96, 500, 560, 120, GYJ_PINK, '8 – 12 millió Ft', 'többletköltség 4 év alatt', 3, 46)}`,
+        'Ezekkel a költségekkel kell számolni, amikor a gyerek továbbtanul. Négy év alatt 8–12 millió forint is összejöhet.'),
+    // 3. Állami ösztöndíjas vs. önköltséges
+    gyjDia(gyjFej(3, 'Továbbtanulás', 'Állami ösztöndíjas vagy önköltséges?') + [
+        ['Ki finanszírozza a képzést?', 'A hallgató, vagy a magyar állam téríti meg a felsőoktatási intézménynek.'],
+        ['Hogyan jön létre az állami ösztöndíj?', 'Beiratkozáskor a hallgatónak vállalnia kell az ösztöndíj feltételeit – ekkor válik magyar állami ösztöndíjassá.'],
+        ['Milyen kötelezettséget vállal?', 'Oklevél a képzési idő másfélszeresén belül, utána annyi félévnyi hazai munkaviszony, ahány félévet az állam finanszírozott.'],
+        ['Mi történik, ha nem teljesíti?', 'A jogszabály szankciót ír elő; egyedi kérelemmel kérhető a szankció mérséklése.']].map(([c, s], i) =>
+        `<div ${spcFr(i + 1)} style="${spcPoz(96 + (i % 2) * 400, 176 + Math.floor(i / 2) * 210, 380, 194)}"><div class="spc-card" style="height:194px;padding:24px 26px">
+            <span class="spc-ic" style="width:40px;height:40px;border-radius:13px;background:${i % 2 ? GYJ_ZOLD : GYJ_KEK}"><b style="font-size:17px">${i + 1}</b></span>
+            <div style="font-size:19px;font-weight:700;color:#0e3a6b;margin-top:14px;line-height:1.25">${c}</div><div class="spc-muted" style="font-size:14.5px;line-height:1.45;margin-top:6px">${s}</div></div></div>`).join('')
+        + `<div ${spcFr(5, 'zoom')} style="${spcPoz(920, 220, 280, 280)}"><div style="height:280px;border-radius:50%;background:${GYJ_PINK};color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;box-shadow:0 16px 34px rgba(226,0,122,.28)">
+            <div style="font-size:56px;font-weight:700;line-height:1">16 668</div><div style="font-size:19px;margin-top:10px;line-height:1.3">fő önköltséges<br>hallgató</div></div></div>`,
+        'Nem minden gyerek jut be államilag finanszírozott helyre – és az ösztöndíjnak is vannak kötelezettségei.'),
+    // 4. Egyetemi tandíjak
+    gyjDia(gyjFej(4, 'Továbbtanulás', 'Magyarországi egyetemek tandíjai') + `
+        <div ${spcFr(1)} style="${spcPoz(96, 166, 760, 446)}"><div class="spc-card" style="height:446px;padding:10px 26px;overflow:hidden">
+            <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#9aa5b4;padding:12px 0 8px;border-bottom:1px solid #eef0f3"><span>Egyetem</span><span>Tandíj 2 félévre</span></div>
+            ${[['Budapesti Corvinus Egyetem (BCE)', '700 000 – 780 000 Ft'], ['Budapesti Gazdasági Egyetem (BGE)', '360 000 – 770 000 Ft'], ['Budapesti Műszaki és Gazdaságtudományi Egyetem (BME)', '650 000 – 1 000 000 Ft'],
+               ['Debreceni Egyetem (DE)', '240 000 – 2 700 000 Ft'], ['Eötvös Loránd Tudományegyetem (ELTE)', '260 000 – 800 000 Ft'], ['Pécsi Tudományegyetem (PTE)', '300 000 – 2 700 000 Ft'],
+               ['Semmelweis Egyetem (SE)', '550 000 – 2 700 000 Ft'], ['Szegedi Tudományegyetem (SZTE)', '300 000 – 2 700 000 Ft']].map(([e, o], i) =>
+                `<div style="display:flex;justify-content:space-between;gap:20px;align-items:center;height:49px;border-bottom:${i < 7 ? '1px solid #eef0f3' : '0'};font-size:15.5px"><span style="color:#1d2a3a">${e}</span><b style="color:#0e3a6b;white-space:nowrap">${o}</b></div>`).join('')}
+        </div></div>
+        ${gyjDoboz(890, 166, 310, 300, GYJ_ZOLD, '1,2 – 13,5', 'millió Ft lehet a tandíj<br>a teljes képzés alatt', 2, 54)}
+        <div class="ab spc-muted" style="${spcPoz(890, 488, 310)}font-size:13px">Forrás: Felvi.hu</div>`,
+        'A teljes képzés alatt a tandíj 1,2 millió forinttól akár 13,5 millió forintig is terjedhet.'),
+    // 5. Mi az a Babakötvény?
+    gyjDia(gyjFej(5, 'Babakötvény', 'Mi az a Babakötvény?') + `
+        <div ${spcFr(1, 'zoom')} style="${spcPoz(96, 190, 1104, 330)}"><div class="spc-card" style="height:330px;padding:46px 56px;display:flex;align-items:center;gap:44px">
+            <span class="spc-ic" style="width:110px;height:110px;border-radius:34px;background:${GYJ_KEK}">${spcIc('gyerek', 54)}</span>
+            <div style="font-size:30px;line-height:1.45;color:#1d2a3a">A <b style="color:#0e3a6b">Babakötvény</b> egy speciális állampapír 18 évnél fiatalabbak számára: gyermekcélú megtakarítás, amelynél a félretett pénz után az <b style="color:${GYJ_P.f}">állam kamatot és némi állami támogatást</b> fizet.</div></div></div>`,
+        'Röviden: állampapír a gyereknek, állami kamattal és egy kis támogatással.'),
+    // 6–7. Babakötvény kalkulációk
+    gyjBabaKalk('15.000', '5.540.327', 3240000, 2300327),
+    gyjBabaKalk('20.000', '7.387.103', 4320000, 3067103),
+    // 8. Babakötvény hátrányai
+    gyjDia(gyjFej(8, 'Babakötvény', 'A Babakötvény + Start-számla hátrányai') + gyjPontok([
+        ['Korlátozott hozzáférés', 'A megtakarítás csak a gyermek 18 éves kora után vehető fel, korábban nem férhető hozzá.'],
+        ['Csak a gyermek rendelkezhet felette', 'A megtakarítást kizárólag a nagykorú gyermek veheti fel, a szülő nem.'],
+        ['Állami konstrukció', 'Teljes mértékben az állami szabályozáshoz kötött, ezért a feltételek a jövőben változhatnak.'],
+        ['Alacsony állami támogatás', 'Évente legfeljebb 12 000 Ft (havonta átlagosan 1 000 Ft) – önmagában nem jelent jelentős vagyonnövekedést.'],
+        ['Nincs kötelező rendszeres befizetés', 'Nem ösztönöz folyamatos megtakarításra – alkalmi, kis befizetésekkel a vagyon is jóval kisebb lesz.']], GYJ_PINK),
+        'Öt dolog, amire érdemes figyelni a Babakötvénynél.'),
+    // 9. Fundamenta Gyerek Lakásszámla
+    gyjDia(gyjFej(9, 'Lakásszámla', 'Fundamenta Gyerek Lakásszámla') + `
+        <div ${spcFr(1)} style="${spcPoz(96, 170, 520, 440)}"><div class="spc-card" style="height:440px;padding:32px 34px">
+            <div style="font-size:21px;line-height:1.5;color:#1d2a3a">Lakás-előtakarékossági számla, amellyel a gyermek születése után akár azonnal elkezdhető a takarékoskodás, és <b style="color:#0e3a6b">199 hónapon (16 év 7 hónap)</b> át folytatható.</div>
+            <div style="font-size:14px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:${GYJ_P.f};margin-top:28px">Kiemelt lakáscélok</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;margin-top:12px;font-size:16px;color:#1d2a3a">${['lakásvásárlás', 'építkezés, felújítás', 'fűtéskorszerűsítés', 'nyílászárócsere', 'beépített berendezések', 'világítótestek'].map(t => `<div class="spc-sor" style="gap:8px"><span style="color:${GYJ_P.f}">${spcIc('pipa', 18)}</span>${t}</div>`).join('')}</div></div></div>
+        <div ${spcFr(2, 'zoom')} style="${spcPoz(650, 170, 550, 440)}"><div class="spc-card" style="height:440px;padding:30px 34px;display:flex;flex-direction:column">
+            <div style="font-size:19px;font-weight:700;color:#0e3a6b">Hogyan épül fel?</div>
+            <div style="flex:1;display:flex;gap:14px;margin-top:20px;align-items:stretch">
+                <div style="flex:1;display:flex;flex-direction:column;border-radius:16px;overflow:hidden;color:#fff;font-size:15px;font-weight:600;text-align:center">
+                    <div style="flex:.9;background:${GYJ_P.v};display:grid;place-items:center">bónusz</div><div style="flex:.6;background:#8b98a8;display:grid;place-items:center">betéti kamat</div><div style="flex:3;background:#1d2a3a;display:grid;place-items:center">saját<br>megtakarítás</div></div>
+                <div style="flex:1;border-radius:16px;background:${GYJ_PINK};color:#fff;display:grid;place-items:center;text-align:center;font-size:16px;font-weight:600;padding:10px">lakáskölcsön<br>(THM: 5,86%)</div></div>
+            <div style="margin-top:14px;text-align:center;font-weight:700;color:#0e3a6b;font-size:16px;border-top:3px solid #0e3a6b;padding-top:8px">szerződéses összeg</div></div></div>`,
+        'A Fundamenta gyerekszámla lakáscélra gyűjt: a saját megtakarításhoz kamat és bónusz jön, a többit lakáskölcsönként kapja meg.'),
+    // 10. Fundamenta – minimum díj
+    gyjDia(gyjFej(10, 'Lakásszámla', 'Fundamenta – 20.000 Ft havi díjjal') + `
+        ${gyjDoboz(96, 200, 520, 330, GYJ_PINK, '20.000 Ft', 'a megtakarítás minimum havi díja!', 1, 76)}
+        <div ${spcFr(2)} style="${spcPoz(660, 200, 540, 330)}"><div class="spc-card" style="height:330px;padding:38px 40px;display:flex;flex-direction:column;justify-content:center">
+            <div class="spc-muted" style="font-size:15px;text-transform:uppercase;letter-spacing:.08em;font-weight:600">Szerződéses összeg</div>
+            <div style="font-size:66px;font-weight:700;color:#0e3a6b;line-height:1.05;margin-top:10px">10 000 000 Ft</div>
+            <div class="spc-muted" style="font-size:16px;margin-top:14px;line-height:1.45">teljes megtakarítás + felvehető lakáskölcsön</div></div></div>`,
+        'Fontos: a Fundamenta gyerekszámla legalacsonyabb havi díja 20.000 forint.'),
+    // 11. Fundamenta – kalkuláció
+    gyjDia(gyjFej(11, 'Lakásszámla', 'Gyerekszámla kalkuláció – 20.000 Ft/hó') + `
+        <div ${spcFr(1)} style="${spcPoz(96, 166, 720, 450)}"><div class="spc-card" style="height:450px;padding:20px 32px">
+            ${[['Szerződéses összeg', '10 000 000 Ft', 1], ['Összes saját befizetés', '5 207 388 Ft', 1], ['Havi megtakarítás', '20 000 Ft'], ['Számlanyitási díj (a szerződéses összeg 1%-a)', '100 000 Ft'], ['Havi számlavezetési díj', '192 Ft'],
+               ['Betéti kamat a befizetés után', '33 887 Ft'], ['Megtakarítási bónusz', '1 193 885 Ft'], ['EBKM megtakarítási bónusszal', '2,64 %'], ['Lejáratkor igényelhető lakáshitel', '4 792 612 Ft', 1], ['Havi fix törlesztőrészlet · 176 hónap · THM 5,86%', '40 000 Ft']].map(([c, o, f], i) =>
+                `<div style="display:flex;justify-content:space-between;gap:20px;align-items:center;height:41px;border-bottom:${i < 9 ? '1px solid #eef0f3' : '0'};font-size:${f ? 17 : 15}px;${f ? 'font-weight:700;color:#0e3a6b' : 'color:#4a5668'}"><span>${c}</span><span style="white-space:nowrap">${o}</span></div>`).join('')}</div></div>
+        ${gyjDoboz(850, 166, 350, 216, GYJ_ZOLD, '5,2 M Ft', 'összes saját befizetés', 2, 50)}
+        ${gyjDoboz(850, 400, 350, 216, GYJ_PINK, 'csak lakásra', 'a pénz kötött célra használható fel', 3, 38)}`,
+        'Ennyit fizetünk be, ennyi a kamat és a bónusz – és a végén lakáscélra használható fel.'),
+    // 12. Fundamenta hátrányai
+    gyjDia(gyjFej(12, 'Lakásszámla', 'A Fundamenta gyerekszámla hátrányai') + gyjPontok([
+        ['Kötött felhasználás', 'Kizárólag lakáscélra (vásárlás, építés, felújítás, bővítés, korszerűsítés, hitel-önerő), dokumentumokkal igazolva.'],
+        ['Magas induló költség', 'A szerződéses összeg 1%-a számlanyitási díj – a szerződés méretétől függően jelentős egyszeri kiadás.'],
+        ['Korlátozott rugalmasság', 'A futamidő alatt nem lehet szabadon hozzáférni, váratlan helyzetben sem használható fel tetszőlegesen.'],
+        ['Rendszeres befizetési kötelezettség', 'A vállalt havi befizetést folyamatosan teljesíteni kell – jövedelemcsökkenéskor kevésbé rugalmas.'],
+        ['Nincs állami támogatás', 'A korábbi lakástakarékokkal ellentétben már nem jár hozzá állami támogatás.']], GYJ_PINK),
+        'A lakásszámla öt hátránya – főleg a kötött felhasználás és a rugalmatlanság.'),
+    // 13. Miből finanszírozzam?
+    gyjDia(gyjFej(13, 'Állami támogatás', 'Miből finanszírozzam a többletköltséget?') + `
+        <div ${spcFr(1, 'wbal')} style="${spcPoz(96, 176, 600, 420)}"><div class="spc-card" style="height:420px;padding:28px 30px;display:flex;gap:22px;align-items:flex-end">
+            <div style="flex:1;display:flex;flex-direction:column;gap:10px;align-items:stretch">
+                <div style="text-align:center;font-size:26px;font-weight:700;color:#0e3a6b">399 600 Ft<div class="spc-muted" style="font-size:14px;font-weight:500">/ év / gyermek*</div></div>
+                <div style="height:120px;border-radius:14px;background:${GYJ_PINK};color:#fff;display:grid;place-items:center;text-align:center;font-weight:700;font-size:16px">Családi<br>adókedvezmény<br>480 000 Ft**</div>
+                <div style="height:96px;border-radius:14px;background:${GYJ_KEK};color:#fff;display:grid;place-items:center;text-align:center;font-weight:700;font-size:16px">Családi pótlék<br>319 200 Ft**</div>
+                <div style="text-align:center;font-size:15px;font-weight:700;color:#6b7788;border-top:3px solid #c9d3df;padding-top:8px">0 – 18 év</div></div>
+            <div style="flex:1;display:flex;flex-direction:column;gap:10px;align-items:stretch">
+                <div style="text-align:center;font-size:26px;font-weight:700;color:${GYJ_P.f}">0 Ft<div class="spc-muted" style="font-size:14px;font-weight:500">/ év / gyermek</div></div>
+                <div style="height:226px;border-radius:14px;border:3px dashed #c9d3df;display:grid;place-items:center;font-size:90px;font-weight:700;color:#c9d3df">0</div>
+                <div style="text-align:center;font-size:15px;font-weight:700;color:#6b7788;border-top:3px solid #c9d3df;padding-top:8px">18 év után</div></div></div></div>
+        ${gyjDoboz(730, 176, 470, 300, GYJ_ZOLD, 'Nem jár', 'a családi pótlék és a családi adókedvezmény a felsőfokú tanulmányokat végző gyermek után', 2, 56)}
+        <div class="ab spc-muted" style="${spcPoz(730, 500, 470)}font-size:12.5px;line-height:1.5">* 2 gyermekes családoknál az 1 gyermekre jutó, évente igénybe vehető állami támogatás összértéke.<br>** 2 gyermekes családokra vonatkozik, éves összegben.</div>`,
+        'Pont akkor szűnik meg a családi pótlék és az adókedvezmény, amikor a legtöbb pénz kell. Ezt az összeget érdemes most félretenni.'),
+    // 14. Időben elkezdett megtakarítás
+    gyjDia(gyjFej(14, 'Kamatos kamat', 'Nem éri meg halogatni!') + `
+        <div ${spcFr(1, 'wbal')} style="${spcPoz(96, 166, 720, 300)}"><div class="spc-card" style="height:300px;padding:18px 20px"><svg width="680" height="264" viewBox="0 0 680 264">
+            ${[0, 1, 2, 3, 4, 5].map(i => `<path d="M60 ${230 - i * 42} H670" stroke="#eef0f3"/><text x="52" y="${234 - i * 42}" font-size="12" fill="#9aa5b4" text-anchor="end">${i * 5} M</text>`).join('')}
+            ${[0, 5, 10, 15, 20, 25, 30].map(e => `<text x="${60 + e * 20}" y="254" font-size="12" fill="#9aa5b4" text-anchor="middle">${e}</text>`).join('')}
+            <path d="M60 230 C 200 200, 360 150, 460 110 S 600 30, 660 32 L 660 170 L 60 230 Z" fill="${GYJ_P.a}.14)"/>
+            <path d="M60 230 C 200 200, 360 150, 460 110 S 600 30, 660 32" fill="none" stroke="${GYJ_P.f}" stroke-width="4" stroke-linecap="round"/>
+            <path d="M60 230 L 660 170" fill="none" stroke="#0e3a6b" stroke-width="4" stroke-linecap="round"/>
+            <text x="300" y="150" font-size="14" font-weight="700" fill="${GYJ_P.s}">Felhalmozott tőke</text><text x="420" y="214" font-size="14" font-weight="700" fill="#0e3a6b">Befizetett összeg</text></svg></div></div>
+        ${gyjDoboz(850, 166, 350, 140, GYJ_ZOLD, '23 521 297 Ft', 'felhalmozott tőke 30 év alatt', 2, 38)}
+        ${gyjDoboz(850, 326, 350, 140, GYJ_KEK, '+ 16 321 297 Ft', 'a kamatos kamat hatása', 3, 36)}
+        <div ${spcFr(4)} style="${spcPoz(96, 486, 1104, 130)}"><div class="spc-card" style="height:130px;padding:16px 24px">
+            <div style="display:grid;grid-template-columns:150px repeat(5, 1fr);gap:6px;font-size:15px;text-align:center;align-items:center">
+                <span class="spc-muted" style="text-align:left;font-size:13px">20 000 Ft/hó · 7%</span>${[10, 15, 20, 25, 30].map(e => `<b style="color:#0e3a6b">${e} év</b>`).join('')}
+                <span style="text-align:left;font-weight:700;color:${GYJ_P.f}">Felhalmozott</span>${['3 440 378', '6 257 276', '10 208 121', '15 749 386', '23 521 297'].map(v => `<b style="color:${GYJ_P.f}">${v} Ft</b>`).join('')}
+                <span style="text-align:left;font-weight:700;color:#0e3a6b">Befizetett</span>${['2 400 000', '3 600 000', '4 800 000', '6 000 000', '7 200 000'].map(v => `<span style="color:#0e3a6b">${v} Ft</span>`).join('')}</div>
+            <div class="spc-muted" style="font-size:11.5px;margin-top:8px">Az ábra szemléltető jellegű, 7%-os éves befektetési eredményt feltételez, és nem kapcsolódik termékhez.</div></div></div>`,
+        'Minél korábban kezdünk, annál kisebb havi összegből épül fel a szükséges tőke – a kamatos kamat a második évtizedben gyorsul fel igazán.'),
+    // 15. Generali Kabala számokban
+    gyjDia(gyjFej(15, 'Generali Kabala', 'Kabala számokban – 20.000 Ft/hó, 18 év') + `
+        <div ${spcFr(1)} style="${spcPoz(96, 166, 720, 450)}"><div class="spc-card" style="height:450px;padding:18px"><div class="spc-ph" style="width:100%;height:100%;border-radius:14px;background-image:url(${GYJ_K}kabala-tabla.jpg);background-size:contain;background-repeat:no-repeat;background-color:#fff"></div></div></div>
+        ${gyjDoboz(850, 166, 350, 216, GYJ_ZOLD, '9.430.981 Ft', 'a 18. év végén<br>(szerz. folyó + eseti)', 2, 42)}
+        <div ${spcFr(3)} style="${spcPoz(850, 400, 350, 216)}"><div class="spc-card" style="height:216px;padding:24px 26px;display:flex;flex-direction:column;justify-content:center;gap:12px">
+            <div><div class="spc-muted" style="font-size:13px">Szerződés folyó értéke</div><div style="font-size:24px;font-weight:700;color:#0e3a6b">8 411 961 Ft</div></div>
+            <div><div class="spc-muted" style="font-size:13px">Eseti értéke</div><div style="font-size:24px;font-weight:700;color:#0e3a6b">1 019 020 Ft</div></div></div></div>`,
+        'A Kabala számlaalakulása évről évre: a 18. év végére 9,43 millió forint.'),
+    // 16. Generali Kabala – bónuszok
+    gyjDia(gyjFej(16, 'Generali Kabala', 'Kabala – bónuszok') + [
+        ['Díjarányos bónusz', 'Évi 240 000 Ft díjtól: 1,5% · 300 000 Ft-tól 2,5% · 480 000 Ft-tól 3% · 650 000 Ft-tól 5% bónusz, rendszeres díjként jóváírva.', GYJ_ZOLD, 'csillag'],
+        ['Kabala hűségjóváírás', 'A 10. évben 8%, a 15. évben 36%, a 20. évben 56% – a rendszeres megtakarítás éves díjainak számtani átlaga alapján.', GYJ_KEK, 'lepcso'],
+        ['Hűségprémium', 'A 4. évtől a rendszeres díj 10%-a a Hűségszámlára kerül, és hozzáadásra kerül annak 35%-a.', 'linear-gradient(135deg,#5b6675,#8b98a8)', 'kulcs'],
+        ['Vagyonarányos bónusz', 'A 16. évtől: 16–19 éves tartamnál 0,2%; legalább 20 éves tartamnál a 15–19. évben 0,5%, a 20. évtől 0,7%.', GYJ_PINK, 'befektet']].map(([c, s, h, ik], i) =>
+        `<div ${spcFr(i + 1)} style="${spcPoz(96 + (i % 2) * 552, 170 + Math.floor(i / 2) * 222, 532, 204)}"><div class="spc-card" style="height:204px;padding:26px 28px">
+            <div class="spc-sor" style="gap:14px"><span class="spc-ic" style="width:50px;height:50px;border-radius:16px;background:${h}">${spcIc(ik, 24)}</span><div style="font-size:22px;font-weight:700;color:#0e3a6b">${c}</div></div>
+            <div class="spc-muted" style="font-size:15.5px;line-height:1.5;margin-top:14px">${s}</div></div></div>`).join(''),
+        'Négy bónusz növeli a megtakarítást – ezek miatt nő meg a vége a többi lehetőséghez képest.'),
+    // 17. Előnyök
+    gyjDia(gyjFej(17, 'Generali Kabala', 'Előnyök gyermek-megtakarításhoz') + gyjPontok([
+        ['Szabad felhasználás', 'Lejáratkor bármilyen célra: tanulmányok, lakás, vállalkozás, jogosítvány stb.'],
+        ['Magas hozampotenciál', 'Hosszú távon, befektetési eszközalapok segítségével.'],
+        ['Rendszeres és eseti befizetés', 'A megtakarítás rugalmasan növelhető.'],
+        ['Az élethelyzethez igazítható', 'A díj emelhető, csökkenthető, akár átmenetileg szüneteltethető.'],
+        ['Egyedülálló, komplex védelem', 'Haláleseti, rokkantsági és keresőképtelenségi díjátvállalás – így a cél váratlan helyzetben is nagyobb eséllyel valósul meg.']], GYJ_ZOLD, 'pipa'),
+        'A Kabala nemcsak többet hoz, hanem rugalmasabb is, és védelmet is ad a családnak.'),
+    // 18. Összegzés
+    gyjDia(gyjFej(18, 'Összegzés', '18 év, havi 20.000 Ft – mennyi lesz a végén?') + [
+        ['Fundamenta', 5207388, '5.207.388 Ft', '#8b98a8', 'csak lakáscélra'], ['Babakötvény', 7387103, '7.387.103 Ft', '#5b7fae', 'csak a gyermek veheti fel'], ['Generali Kabala UL', 9430981, '9.430.981 Ft', GYJ_ZOLD, 'szabad felhasználás + védelem']].map(([n, v, sz, h, al], i) => {
+            const mag = Math.round(v / 9430981 * 330);
+            return `<div ${spcFr(i + 1, 'fel')} style="${spcPoz(150 + i * 340, 180, 300, 440)}"><div style="height:440px;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;text-align:center">
+                <div style="font-size:${i === 2 ? 34 : 28}px;font-weight:700;color:${i === 2 ? GYJ_P.s : '#0e3a6b'}">${sz}</div>
+                <div style="height:${mag}px;margin-top:10px;border-radius:22px 22px 8px 8px;background:${h};${i === 2 ? `box-shadow:0 16px 34px ${GYJ_P.a}.35)` : ''};display:flex;align-items:flex-end;justify-content:center;padding-bottom:18px;color:#fff;font-size:15px;font-weight:600">${al}</div>
+                <div style="font-size:20px;font-weight:700;color:#0e3a6b;margin-top:12px">${n}${i === 2 ? ' ✓' : ''}</div></div></div>`; }).join(''),
+        'Ugyanannyi befizetésből: Fundamenta 5,2 millió, Babakötvény 7,4 millió, Generali Kabala 9,4 millió forint – és a Kabala szabadon felhasználható.'),
+];
 // fejezetenként külön prezentáció is (a teljes anyag mellett)
 const BED_FEJEZET = [['felveteli', 'Felvételi', 2, 14], ['starter', 'Starter PG', 15, 21], ['relikvia', 'Relikvia', 22, 25], ['pg1', 'PG 1', 26, 27], ['pg2', 'PG 2 – Karrierbeszélgetés', 28, 36], ['pg3', 'PG 3', 37, 42], ['pg4', 'PG 4', 43, 46]];
 // megszűnt beépített sablonok: egy korábbi módosításuk se jelenjen meg saját sablonként
 const PZI_MEGSZUNT = ['tpl-bedolgozas'];
 const PZI_SABLONOK = [
     ...BED_FEJEZET.map(([id, n, a, b], i) => ({ id: 'tpl-bed-' + id, sablon: 1, n: `Bedolgozás 2026 · ${i + 1}. ${n}`, tema: 'vilagos', diak: BED_DIAK.slice(a - 1, b) })),
+    { id: 'tpl-gyermekjovo', sablon: 1, n: 'Gyermekjövő – gyermek-megtakarítás', tema: 'vilagos', diak: GYJ_DIAK },
     { id: 'tpl-cegbemutato', sablon: 1, n: 'Cégbemutató 2024 – OVB (elemzés előtt és után)', tema: 'vilagos', diak: CEG_DIAK },
     { id: 'tpl-gondtalan-nyugdij', sablon: 1, n: 'Gondtalan nyugdíjas élet – nyugdíj-előtakarékosság', tema: 'kek', diak: NYD_DIAK },
     { id: 'tpl-elemzes', sablon: 1, n: 'Pénzügyi elemzés – ügyféltalálkozó', tema: 'kek', diak: [
