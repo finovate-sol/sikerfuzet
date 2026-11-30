@@ -5901,8 +5901,8 @@
                     return `<button type="button" class="tk-bg${!mt && fdListSel === l.id ? " on" : ""}" data-fdlist="${escM(l.id)}" data-fxful="sajat" data-fdgroup="${escM(l.id)}" title="${escM(l.title)}"><span class="tk-bg-ik"><i class="tk-lp" style="background:${fdListColor(l.id)}"></i></span><span class="tk-bg-n">${escM(l.title)}</span>${n ? `<em>${n}</em>` : ""}</button>`; }).join("")}
                 ${fxVanMt() ? `<div class="tk-bal-c"><span>Csapat</span></div>
                     <button type="button" class="tk-bg${mt && !fxMtSz ? " on" : ""}" data-fxful="mt" data-fxmtsz=""><span class="tk-bg-ik">${tkIk("csoport")}</span><span class="tk-bg-n">Akcióterv MT-knek</span>${mtNyitott ? `<em>${mtNyitott}</em>` : ""}</button>
-                    ${mt ? fxAkMunkatarsak().slice().sort((x, y) => String(x.name || x.email).localeCompare(String(y.name || y.email), "hu")).map(e => { const n = pgAkciok.filter(a => a.leaderUid === pgOwnUid() && a.mtUid === e.uid && !a.done).length;
-                        return `<button type="button" class="tk-bg tk-bg-mt${fxMtSz === e.uid ? " on" : ""}" data-fxful="mt" data-fxmtsz="${escM(e.uid)}"><span class="tk-bg-ik"><i class="tk-av">${escM(fxMono(e.name || e.email))}</i></span><span class="tk-bg-n">${escM(e.name || e.email || "")}</span>${n ? `<em>${n}</em>` : ""}</button>`; }).join("") : ""}` : ""}
+                    ${fxAkMunkatarsak().slice().sort((x, y) => String(x.name || x.email).localeCompare(String(y.name || y.email), "hu")).map(e => { const n = pgAkciok.filter(a => a.leaderUid === pgOwnUid() && a.mtUid === e.uid && !a.done).length;
+                        return `<button type="button" class="tk-bg tk-bg-mt${fxMtSz === e.uid ? " on" : ""}" data-fxful="mt" data-fxmtsz="${escM(e.uid)}"><span class="tk-bg-ik"><i class="tk-av">${escM(fxMono(e.name || e.email))}</i></span><span class="tk-bg-n">${escM(e.name || e.email || "")}</span>${n ? `<em>${n}</em>` : ""}</button>`; }).join("")}` : ""}
             </nav>
             <section class="tk-kozep">
                 <div class="tk-kfej">
