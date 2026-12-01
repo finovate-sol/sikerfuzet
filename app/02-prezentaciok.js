@@ -1620,12 +1620,331 @@ const SC_DIAK = [
 ];
 SC_DB = SC_DIAK.length;
 SC_DIAK.forEach((d, i) => { d.h = d.h.replace(/<div class="ab spc-pgn" data-scszam><\/div>/g, `<div class="ab spc-pgn">Success · ${i + 1} / ${SC_DB}</div>`).replace(/(<div class="ab" data-scszam style="[^"]*">)<\/div>/g, `$1Success · ${i + 1} / ${SC_DB}</div>`); });
+// ===== „Kifizetési terv – Financial Education 2026” (Szécsi Márk; a PDF-ből, a Bedolgozás 2026 dizájnjával újraépítve) =====
+const KF_K = 'prezi/kifizeto/';
+const KF_P = { f: '#0f8f86', d: '#0b5f63', v: '#5cc8bd' };
+const KF_TEAL = `linear-gradient(135deg,${KF_P.d},#14a39a)`, KF_ZOLD = 'linear-gradient(135deg,#15803d,#4ade80)', KF_PIROS = 'linear-gradient(135deg,#b91c1c,#f87171)';
+const kfDia = (h, j) => ({ t: 'html', j: j || '', h: `<div class="spc" style="--spc-sav:linear-gradient(180deg,#0e3a6b 0,${KF_P.d} 55%,${KF_P.f} 100%);--spc-szin:${KF_P.f}">${h}</div>` });
+const kfFej = scFej;
+const kfKep = (l, t, w, h, src, k, alairas, kitolt) => `<div ${spcFr(k || 1, 'zoom')} style="${spcPoz(l, t, w, h)}"><div class="spc-card" style="height:${h}px;padding:${kitolt ? 0 : 14}px;display:flex;flex-direction:column;overflow:hidden"><div class="spc-ph" style="flex:1;border-radius:${kitolt ? 0 : 12}px;background-image:url(${KF_K}${src});background-size:${kitolt ? 'cover' : 'contain'};background-repeat:no-repeat;background-position:center;background-color:#fff"></div>${alairas ? `<div class="spc-muted" style="font-size:12px;margin-top:8px">${alairas}</div>` : ''}</div></div>`;
+const kfNagyKep = (eb, cim, src, j, alairas) => kfDia(kfFej(eb, cim) + kfKep(96, 160, 1104, 470, src, 1, alairas), j);
+// fejezet-elválasztó: balra a cím a sötét sávon, jobbra a fotó
+const kfFejezet = (kep, eb, cim, al, j) => kfDia(`<div class="ab" style="${spcPoz(0, 0, 1280, 720)}background:linear-gradient(160deg,#0e3a6b 0,${KF_P.d} 60%,${KF_P.f} 100%)"></div>
+    <div class="ab spc-ph" data-a="zoom" style="${spcPoz(640, 0, 640, 720)}background-image:url(${KF_K}${kep});background-position:center"></div>
+    <div class="ab" style="${spcPoz(600, 0, 120, 720)}background:linear-gradient(90deg,${KF_P.f},rgba(15,143,134,0))"></div>
+    <div class="ab" data-a="fel" style="${spcPoz(90, 250)}font-size:14px;font-weight:600;letter-spacing:.14em;color:${KF_P.v}">${eb}</div>
+    <div class="ab" data-a="fel" style="${spcPoz(86, 280, 500)}--d:.1s;font-size:50px;font-weight:700;color:#fff;line-height:1.08;letter-spacing:-.02em">${cim}</div>
+    ${al ? `<div class="ab" data-a="fel" style="${spcPoz(90, 420, 460)}--d:.2s;font-size:19px;color:rgba(255,255,255,.85);line-height:1.45">${al}</div>` : ''}
+    <div class="ab" style="left:90px;bottom:40px">${spcLogo('#fff', 48)}</div><div class="ab" data-scszam style="left:560px;bottom:40px;font-size:13px;font-weight:600;color:rgba(255,255,255,.8)"></div>`, j);
+const kfUzenet = (eb, fo, al, j, szin) => kfDia(`<div class="ab spc-strip"></div><div class="ab spc-eb" data-a="fel" style="top:120px"><b></b>${eb}</div>
+    <div class="ab" data-a="fel" style="${spcPoz(96, 160, 1100)}--d:.1s;font-size:46px;font-weight:700;color:${szin || '#0e3a6b'};line-height:1.18;letter-spacing:-.015em">${fo}</div>
+    ${al ? `<div ${spcFr(1)} style="${spcPoz(96, 440, 1050)}"><div class="spc-muted" style="font-size:22px;line-height:1.5">${al}</div></div>` : ''}
+    <div class="ab spc-lg">${spcLogo('#0e3a6b', 46)}</div><div class="ab spc-pgn" data-scszam></div>`, j);
+const kfIdezet = (eb, cim, idezet, szerzo, kep, j) => kfDia(kfFej(eb, cim) + `${kep ? kfKep(96, 166, 380, 450, kep, 1, '', true) : ''}
+    <div ${spcFr(2)} style="${spcPoz(kep ? 520 : 140, 196, kep ? 680 : 1000)}"><div style="font-size:${kep ? 34 : 40}px;font-weight:700;color:#0e3a6b;line-height:1.3;letter-spacing:-.01em">„${idezet}”</div>
+    <div style="margin-top:24px;font-size:18px;font-weight:600;color:${KF_P.f}">— ${szerzo}</div></div>`, j);
+// a pénzkezelés 7 aranyszabálya – az épp tárgyalt szabály kiemelve
+const KF_7 = [['Kezdje el megtölteni pénztárcáját', 'Takarítsa meg jövedelmének 10%-át'], ['Ellenőrizze a költségeit', 'Minél többet keres, annál többet költ – ez az emberi természet'],
+    ['Tegyen valamit a pénz növelése érdekében', 'Fektesse be, hogy Önnek dolgozzon'], ['Védje kincseit a veszteségektől', ''], ['Tegye otthonát befektetéssé', 'Értéket teremt, ezzel csökkenti megélhetési költségeit'],
+    ['Biztosítson jövedelmet a jövőjére', 'Ha már nem tud dolgozni, akkor is legyen elegendő pénze'], ['Javítsa kereseti lehetőségeit', 'Képezze magát tovább']];
+const kf7 = (ki, j) => kfDia(kfFej('A pénzkezelés 7 aranyszabálya', ki ? `${ki}. ${KF_7[ki - 1][0]}` : 'Babilon leggazdagabb embere szerint') + KF_7.map(([c, s], i) => { const on = i + 1 === ki;
+    return `<div class="ab" style="${spcPoz(96, 168 + i * 66, 1104, 56)}"><div style="height:56px;display:flex;align-items:center;gap:18px;padding:0 22px;border-radius:16px;${on ? `background:${KF_TEAL};color:#fff;box-shadow:0 12px 26px rgba(11,95,99,.28)` : `background:#fff;box-shadow:0 1px 3px rgba(14,58,107,.08);opacity:${ki ? .55 : 1}`}">
+        <b style="font-size:22px;width:28px;color:${on ? '#fff' : KF_P.f}">${i + 1}.</b><b style="font-size:${on ? 21 : 18}px;color:${on ? '#fff' : '#0e3a6b'}">${c}</b>${s ? `<span style="font-size:15px;opacity:.8;margin-left:auto">${s}</span>` : ''}</div></div>`; }).join(''), j);
+// megtakarítói „fűrész”: pozitív (zöld), negatív (piros) és optimális
+function kfFuresz(tip, w, h, cimkek){
+    w = w || 980; h = h || 380; const x = v => 40 + v / 100 * (w - 80), y = v => h - 50 - v / 100 * (h - 110);
+    const poz = [[0, 0], [12, 14], [12, 6], [30, 26], [30, 12], [50, 40], [50, 22], [72, 54], [72, 34], [92, 78], [92, 0]];
+    const neg = [[0, 92], [10, 92], [10, 80], [30, 92], [30, 68], [52, 92], [52, 60], [74, 92], [74, 52], [96, 92]];
+    const opt = [[0, 0], [14, 20], [14, 10], [34, 34], [34, 20], [56, 52], [56, 34], [78, 70], [78, 52], [94, 92], [94, 0]];
+    const p = tip === 'neg' ? neg : tip === 'opt' ? opt : poz, szin = tip === 'neg' ? '#dc2626' : '#16a34a';
+    const ut = 'M' + p.map(([a, b]) => `${x(a).toFixed(1)},${y(b).toFixed(1)}`).join(' L');
+    const tengely = tip === 'neg' ? y(92) : y(0);
+    const cimk = (cimkek || []).map(([a, b, t]) => `<text x="${x(a)}" y="${y(b) - 14}" font-size="16" font-weight="700" fill="#0e3a6b" text-anchor="middle">${t}</text>`).join('');
+    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><path d="M${x(0)} ${tengely} H${x(100)}" stroke="#0e3a6b" stroke-width="3"/><path d="M${x(100) - 12} ${tengely - 8} L${x(100)} ${tengely} L${x(100) - 12} ${tengely + 8}" fill="none" stroke="#0e3a6b" stroke-width="3"/>
+        <text x="${x(94)}" y="${tengely + 28}" font-size="17" font-weight="700" fill="#0e3a6b" text-anchor="middle">65</text>
+        <path d="${ut}" fill="none" stroke="${szin}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" class="spc-rajz"/>${cimk}</svg>`;
+}
+const KF_POZ_C = [[12, 14, 'Autó'], [30, 26, 'Lakás'], [50, 40, 'Autó'], [72, 54, 'Gyerekek, nyaralás'], [92, 78, 'Nyugdíj']];
+const KF_NEG_C = [[10, 80, 'Autó'], [30, 68, 'Lakás'], [52, 60, 'Autó'], [74, 52, 'Gyerekek, nyaralás']];
+// görbék: idő + hozam, életbiztosítás, halogatás
+function kfIdoHozam(){
+    const W = 760, H = 380, x = e => 50 + (e - 23) / 42 * (W - 80), r = .1 / 12, fv = n => 20000 * (Math.pow(1 + r, n) - 1) / r, max = fv(42 * 12) * 1.08, y = v => H - 40 - v / max * (H - 70);
+    const pts = []; for(let e = 23; e <= 65.01; e += .5) pts.push(`${x(e).toFixed(1)},${y(fv((e - 23) * 12)).toFixed(1)}`);
+    const pts2 = []; for(let e = 53; e <= 65.01; e += .5) pts2.push(`${x(e).toFixed(1)},${y(fv((e - 23) * 12)).toFixed(1)}`);
+    return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><path d="M${pts.join(' L')} L${x(65)},${y(0)} L${x(23)},${y(0)} Z" fill="rgba(15,143,134,.18)"/>
+        <path d="M${pts2.join(' L')} L${x(65)},${y(0)} L${x(53)},${y(0)} Z" fill="rgba(15,143,134,.35)"/><path d="M${pts.join(' L')}" fill="none" stroke="${KF_P.f}" stroke-width="4"/>
+        <path d="M${x(23)} ${y(0)} H${x(65) + 10}" stroke="#0e3a6b" stroke-width="2.5"/>
+        ${[23, 35, 53, 65].map(e => `<text x="${x(e)}" y="${H - 14}" font-size="15" font-weight="700" fill="${e === 35 ? '#dc2626' : '#0e3a6b'}" text-anchor="middle">${e}</text>`).join('')}
+        <path d="M${x(35)} ${y(0)} V${y(fv(12 * 12)) - 40}" stroke="#dc2626" stroke-width="2.5" stroke-dasharray="6 5"/>
+        <text x="${x(38)}" y="${y(fv(30 * 12)) - 10}" font-size="15" font-weight="700" fill="#0e3a6b" text-anchor="middle">első 30 év: ~40 millió</text>
+        <text x="${x(59)}" y="${y(fv(42 * 12)) + 20}" font-size="15" font-weight="700" fill="${KF_P.d}" text-anchor="end">utolsó 12 év: ~100 millió</text></svg>`;
+}
+function kfEletbizt(){
+    const W = 900, H = 400, x = e => 60 + e / 36 * (W - 110), y = v => H - 50 - v * (H - 90), f = e => (Math.exp(e / 11) - 1) / (Math.exp(35 / 11) - 1);
+    const pts = []; for(let e = 0; e <= 35.01; e += .5) pts.push(`${x(e).toFixed(1)},${y(f(e)).toFixed(1)}`);
+    const jel = (e, szin, t1, t2, ty) => `<path d="M${x(e)} ${ty + 12} V${y(0) - 6}" stroke="${szin}" stroke-width="3"/><path d="M${x(e) - 7} ${y(0) - 16} L${x(e)} ${y(0) - 4} L${x(e) + 7} ${y(0) - 16}" fill="none" stroke="${szin}" stroke-width="3"/>
+        <text x="${x(e)}" y="${ty - 22}" font-size="16" fill="#6b7788" text-anchor="middle">${t1}</text><text x="${x(e)}" y="${ty}" font-size="18" font-weight="700" fill="${szin}" text-anchor="middle">${t2}</text>`;
+    return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><path d="M${x(0)} ${y(0)} H${x(36)}" stroke="#0e3a6b" stroke-width="2.5"/><path d="M${pts.join(' L')}" fill="none" stroke="#0e3a6b" stroke-width="4"/>
+        ${jel(5, '#dc2626', 'visszavásárlási érték', 'kamatadó-köteles', 230)}${jel(14, '#16a34a', 'visszavásárlási érték', 'kamatadó-mentes', 130)}
+        <path d="M${x(35)} ${y(1)} V${y(0) - 6}" stroke="#16a34a" stroke-width="3" stroke-dasharray="6 5"/>
+        ${[[5, '5', '#dc2626'], [10, '10 év', '#dc2626'], [35, '20–35', '#0e3a6b']].map(([e, t, c]) => `<text x="${x(e)}" y="${H - 18}" font-size="17" font-weight="700" fill="${c}" text-anchor="middle">${t}</text>`).join('')}</svg>`;
+}
+function kfHalogatas(){
+    const W = 760, H = 380, x = t => 70 + t / 20 * (W - 110), max = 20e6, y = v => H - 40 - v / max * (H - 70);
+    const g = (t, csuszas) => { if(t <= csuszas) return 0; const n = t - csuszas, N = 20 - csuszas; return (csuszas ? 13489849 : 18930471) * (Math.pow(1.12, n) - 1) / (Math.pow(1.12, N) - 1); };
+    const a = [], b = []; for(let t = 0; t <= 20.01; t += .25){ a.push(`${x(t).toFixed(1)},${y(g(t, 0)).toFixed(1)}`); b.push(`${x(t).toFixed(1)},${y(g(t, 3)).toFixed(1)}`); }
+    return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><path d="M${a.join(' L')} L${b.slice().reverse().join(' L')} Z" fill="rgba(220,38,38,.75)"/>
+        <path d="M${a.join(' L')}" fill="none" stroke="#7f1d1d" stroke-width="2"/><path d="M${b.join(' L')}" fill="none" stroke="#475569" stroke-width="2"/><path d="M${x(0)} ${y(0)} H${x(20) + 10}" stroke="#0e3a6b" stroke-width="2.5"/>
+        ${[3, 6, 9, 12, 15, 18].map(t => `<text x="${x(t)}" y="${H - 14}" font-size="14" fill="#6b7788" text-anchor="middle">${t} év</text>`).join('')}
+        ${[5, 10, 15].map(m => `<text x="${x(0) - 10}" y="${y(m * 1e6) + 5}" font-size="14" fill="#6b7788" text-anchor="end">${m} M</text>`).join('')}</svg>`;
+}
+const kfPipa = v => v === 2 ? `<span style="width:40px;height:40px;border-radius:50%;background:#16a34a;color:#fff;display:grid;place-items:center;font-size:26px;font-weight:800">+</span>`
+    : v === 1 ? `<span style="width:40px;height:40px;border-radius:50%;background:#f59e0b;color:#fff;display:grid;place-items:center;font-size:20px;font-weight:800" title="feltételesen">±</span>`
+    : `<span style="width:40px;height:40px;border-radius:50%;background:#dc2626;color:#fff;display:grid;place-items:center;font-size:30px;font-weight:800;line-height:1">−</span>`;
+const KF_OPT = [['Magas hozam', 0, 2, 2], ['Hozzáférhetőség', 0, 1, 2], ['Biztonság', 2, 2, 2], ['Rugalmasság', 2, 2, 2], ['Nyugdíj', 0, 2, 2], ['Kamatadó-mentes', 2, 2, 2]];
+const kfOptTabla = (j) => kfDia(kfFej('Optimális megtakarítás', 'Mit tud az LTP, az életbiztosítás és a kifizetési terv?') + `<div ${spcFr(1)} style="${spcPoz(150, 166, 980, 460)}"><div class="spc-card" style="height:460px;padding:10px 30px">
+    <div style="display:grid;grid-template-columns:1fr 200px 200px 200px;align-items:center;height:64px;border-bottom:2px solid #e3e8f0;font-size:19px;font-weight:700;color:#0e3a6b;text-align:center"><span></span><span>LTP</span><span>Életbiztosítás</span><span style="color:${KF_P.f}">Kifizetési terv</span></div>
+    ${KF_OPT.map(([n, ...v]) => `<div style="display:grid;grid-template-columns:1fr 200px 200px 200px;align-items:center;height:62px;border-bottom:1px solid #eef1f6"><b style="font-size:19px;color:#1d2a3a">${n}</b>${v.map((z, i) => `<span class="fr" data-a="zoom" data-k="${i + 2}" style="display:grid;place-items:center">${kfPipa(z)}</span>`).join('')}</div>`).join('')}
+    </div></div>`, j || 'Oszloponként: az LTP-nek nincs magas hozama és nem nyugdíjcélú, az életbiztosítás jobb – a kifizetési terv mindenben megfelel.');
+const KF_DIAK = [
+    // ---------- Nyitás ----------
+    kfDia(`<div class="ab" style="${spcPoz(0, 0, 420, 720)}background:linear-gradient(160deg,#0e3a6b 0,${KF_P.d} 60%,${KF_P.f} 100%)"></div>
+        <div class="ab" data-a="zoom" style="${spcPoz(250, 110, 500, 500)}border-radius:50%;padding:14px;background:#f7f5f1"><div class="spc-ph" style="width:100%;height:100%;border-radius:50%;background-image:url(${KF_K}f-ul.jpg)"></div></div>
+        <div class="ab" style="${spcPoz(56, 60, 320)}font-size:14px;font-weight:600;letter-spacing:.14em;color:rgba(255,255,255,.75);line-height:1.6">FINANCIAL EDUCATION<br>2026</div>
+        <div class="ab" style="left:56px;bottom:50px">${spcLogo('#fff', 60)}</div>
+        <div class="ab" data-a="fel" style="${spcPoz(810, 150)}font-size:14px;font-weight:600;letter-spacing:.14em;color:${KF_P.f}">TANÁCSADÁS</div>
+        <div class="ab" data-a="fel" style="${spcPoz(806, 178, 430)}--d:.1s;font-size:46px;font-weight:700;color:#0e3a6b;line-height:1.08;letter-spacing:-.02em">Kifizetési terv</div>
+        <div class="ab spc-muted" data-a="fel" style="${spcPoz(810, 252, 410)}--d:.2s;font-size:18px;line-height:1.45">A pénzkezelés aranyszabályaitól a lezárásig – Szécsi Márk</div>
+        ${[['korte', 'Financial Education'], ['befektet', 'Optimális megtakarítás'], ['kulcs', 'Unit-linked előnyei'], ['pipa', 'Lezárás és szerviz']].map(([k, t], i) =>
+            `<div ${spcFr(i + 1)} style="${spcPoz(810, 340 + i * 56)}"><div class="spc-sor" style="font-size:19px;font-weight:600"><span class="spc-ic" style="width:42px;height:42px;border-radius:14px;background:${SC_SZINEK[i]}">${spcIc(k, 20)}</span>${t}</div></div>`).join('')}`,
+        'Kifizetési terv – a Financial Education tanácsadás menete.'),
+    kfDia(kfFej('Mielőtt elkezdjük', 'Hamarosan kezdünk – addig készülj fel!') + [['Kapcsold be a kamerát', 'és tartsd végig bekapcsolva – ebből tudjuk, hogy jelen vagy.', 'ugyfel'], ['Némítsd le a mikrofonod', 'és akkor kapcsold be, ha mondani szeretnél valamit.', 'telefon'], ['Teremts nyugodt környezetet', 'zavartalan helyen, ahol tudsz figyelni.', 'csillag']].map(([c, s, ik], i) =>
+        scKartya(96 + i * 372, 190, 356, 380, i + 1, `<span class="spc-ic" style="width:60px;height:60px;border-radius:20px;background:${SC_SZINEK[i]}">${spcIc(ik, 28)}</span><div style="font-size:15px;font-weight:700;color:${KF_P.f};margin-top:24px">${i + 1}.</div><div style="font-size:25px;font-weight:700;color:#0e3a6b;line-height:1.2;margin-top:4px">${c}</div><div class="spc-muted" style="font-size:17px;line-height:1.5;margin-top:10px">${s}</div>`, '32px')).join(''),
+        'Kamera be, mikrofon némítva, nyugodt környezet.'),
+    kfDia(kfFej('Jegyzetelj!', '„A szó elszáll, az írás megmarad”') + kfKep(96, 170, 520, 440, 'jegyzet.jpg', 1, '', true)
+        + [['Látom', '10%', SC_KEK], ['Hallom', '30%', SC_LILA], ['Írom', '50%', KF_TEAL]].map(([c, v, h], i) => scDoboz(660 + i * 184, 250, 168, 260, h, v, c, i + 2, 50)).join(''),
+        'Amit látunk, abból 10%, amit hallunk, 30%, amit leírunk, abból 50% marad meg.'),
+    kfDia(kfFej('Bemutatkozás', 'Szécsi Márk') + kfKep(96, 166, 380, 450, 'marci.jpg', 1, '', true) + `
+        ${[['Születési dátum', '1995. 09. 15.', '#6b7788'], ['OVB kezdés', '2019. 08. 01.', '#16a34a'], ['Fiókvezető', '2020. 10. 01.', '#16a34a'], ['Területi vezető (cél)', '2027. 04. 01.', '#dc2626'], ['Területi igazgató (cél)', '2028. 07. 01.', '#dc2626']].map(([c, d, sz], i) =>
+            `<div ${spcFr(2)} style="${spcPoz(520, 170 + i * 70, 680, 58)}--d:${(i * .06).toFixed(2)}s"><div class="spc-card" style="height:58px;padding:0 22px;display:flex;align-items:center;justify-content:space-between"><b style="font-size:18px;color:#0e3a6b">${c}</b><b style="font-size:19px;color:${sz}">${d}</b></div></div>`).join('')}
+        ${scKartya(520, 530, 680, 86, 3, `<div class="spc-sor" style="height:100%;gap:16px"><span class="spc-ic" style="background:${KF_TEAL}">${spcIc('stopper')}</span><b style="font-size:18px;color:#0e3a6b">Hobbik:</b><span style="font-size:18px;color:#1d2a3a">futás, úszás, bicikli, snowboard</span></div>`, '0 22px')}`,
+        'Pár szó magamról: mikor kezdtem, hol tartok, és mik a következő céljaim.'),
+    kfDia(kfFej('Követelmények', 'Mi kell a továbblépéshez?') + scDoboz(160, 200, 440, 380, KF_TEAL, '6 db', 'elemzés', 1, 96) + scDoboz(680, 200, 440, 380, SC_KEK, '100%', 'szóbeli vizsga', 2, 96),
+        'Hat elemzés és egy 100%-os szóbeli vizsga.'),
+    kfDia(kfFej('Bevezetés', 'Takaríts meg a váratlanra') + `
+        ${scKartya(96, 166, 540, 300, 1, `<div style="font-size:21px;font-weight:700;color:#0e3a6b;line-height:1.35">„Ha valaki egy fa árnyékában ül ma, az azért lehetséges, mert valaki más azt a fát sok-sok évvel ezelőtt elültette.”</div><div style="margin-top:12px;font-size:16px;font-weight:600;color:${KF_P.f}">— Warren Buffett</div>
+            <div class="spc-muted" style="font-size:15px;line-height:1.5;margin-top:16px">Mindannyian tudjuk, hogy a megtakarítás fontos. Riasztó azonban, hogy sokan nem tesznek félre eleget egy vészhelyzetre – ez a rövidlátó pénzügyi szemlélet miatt van.</div>`, '28px')}
+        ${scKartya(96, 486, 540, 130, 2, `<div style="font-size:16px;line-height:1.5;color:#1d2a3a">Kövesd a <b>„magadat fizesd ki először”</b> elvet: amint megkapod a fizetésed, rakj félre a céljaidra. Kérj szakértőt, hogy tudd, hol és mennyit kell befektetned.</div>`, '22px 28px')}
+        ${scDoboz(670, 166, 530, 450, KF_TEAL, '„', 'Ne azt takarítsd meg, ami megmarad a kiadásaid után – hanem azt költsd el, ami megmarad a megtakarításaid után.<br><b style="font-size:20px">Először fizess magadnak!</b>', 3, 80)}`,
+        'Buffett gondolata: először magadat fizesd ki, és csak a maradékot költsd el.'),
+    kfDia(kfFej('Allfinanz szemlélet', 'Az életszínvonal megőrzése a középpontban') + `
+        ${scDoboz(470, 290, 340, 200, KF_PIROS, 'Életszínvonal', 'megőrzése', 1, 36)}
+        ${[[96, 166, 'Meglévő vagyon optimális befektetése', 'adókedvezmények, TBSZ, egyszeri díjas befektetések, pénztárak', '…azáltal, hogy segítünk eligazodni a pénzügyi termékek és szolgáltatások útvesztőjében.', 'befektet'],
+           [96, 430, 'Védelem a kockázatok ellen', 'baleset, betegség, ingatlan, ingóság, gépjármű', '…azáltal, hogy bebiztosítjuk őket a váratlan események negatív anyagi következményei ellen.', 'kulcs'],
+           [846, 300, 'Szükséges tőke felépítése', 'nyugdíj-előtakarékosság, gyerekprogram, lakás-előtakarékosság', '…azáltal, hogy időben felkészítjük őket a jövőben várható anyagi kiadásokra.', 'lepcso']].map(([l, t, c, a, s, ik], i) =>
+            scKartya(l, t, 354, i === 2 ? 300 : 230, i + 2, `<div class="spc-sor" style="gap:12px;align-items:flex-start"><span class="spc-ic" style="background:${SC_SZINEK[i]}">${spcIc(ik)}</span>${scCim(c)}</div><div class="spc-muted" style="font-size:13.5px;margin-top:8px">${a}</div><div style="font-size:14.5px;line-height:1.45;color:#1d2a3a;margin-top:8px">${s}</div>`, '20px 22px')).join('')}`,
+        'Három terület – befektetés, védelem, tőkeépítés – és középen az ügyfél életszínvonalának megőrzése.'),
+    kfDia(kfFej('Financial Education', 'Melyikről akar inkább az ügyfél beszélgetni?') + `<div ${spcFr(1, 'zoom')} style="${spcPoz(96, 180, 560, 430)}"><svg width="560" height="430" viewBox="0 0 560 430">
+        <path d="M280 10 L370 140 L190 140 Z" fill="#1b6aa8"/><path d="M190 146 L370 146 L455 268 L105 268 Z" fill="${KF_P.f}"/><path d="M100 274 L460 274 L550 410 L10 410 Z" fill="#9ccfe8"/>
+        <text x="280" y="124" font-size="14" font-weight="700" fill="#fff" text-anchor="middle">Vagyon kiépítés</text><text x="280" y="215" font-size="22" font-weight="700" fill="#fff" text-anchor="middle">Vagyon felépítés</text><text x="280" y="350" font-size="20" font-weight="700" fill="#0e3a6b" text-anchor="middle">Vagyon biztosítás</text>
+        <ellipse cx="280" cy="207" rx="215" ry="58" fill="none" stroke="#dc2626" stroke-width="6"/></svg></div>
+        ${scKartya(700, 220, 500, 130, 2, `<div style="font-size:15px;color:#6b7788">Erről nem szívesen beszél…</div><div style="font-size:24px;font-weight:700;color:#dc2626;margin-top:6px">Halál, lakástűz, betegség</div>`, '24px 28px')}
+        <div ${spcFr(3)} style="${spcPoz(700, 372, 500)}"><div style="text-align:center;font-size:18px;font-weight:700;color:#6b7788">vagy</div></div>
+        ${scKartya(700, 410, 500, 130, 4, `<div style="font-size:15px;color:#6b7788">…erről viszont igen:</div><div style="font-size:24px;font-weight:700;color:#16a34a;margin-top:6px">Cél, ház, autó</div>`, '24px 28px')}`,
+        'Az ügyfél a céljairól szeret beszélni, nem a kockázatokról – ezért a vagyon felépítéséből indulunk.'),
+    kfDia(kfFej('Financial Education', 'Mire gyűjtünk, és milyen időtávra?') + [['„Napi” tartalék', 'min. 3 havi fizetés', '#e8edf3', '#0e3a6b'], ['Rövid táv', '5 évig', '#9ccfe8', '#0e3a6b'], ['Közép táv', '5–15 év', '#3f9bd6', '#fff'], ['Hosszú táv', '15 év felett', '#1b6aa8', '#fff']].map(([c, s, h, sz], i) =>
+        `<div ${spcFr(i + 1)} style="${spcPoz(180, 176 + i * 108, 460, 96)}"><div style="height:96px;border-radius:18px;background:${h};color:${sz};display:flex;align-items:center;justify-content:space-between;padding:0 30px"><b style="font-size:24px">${c}</b><span style="font-size:20px;font-weight:600">${s}</span></div></div>`).join('')
+        + `<div ${spcFr(5, 'wbal')} style="${spcPoz(660, 284, 80, 312)}"><svg width="80" height="312" viewBox="0 0 80 312"><path d="M6 4 C40 4 40 20 40 60 V136 C40 150 50 156 74 156 C50 156 40 162 40 176 V252 C40 292 40 308 6 308" fill="none" stroke="#0e3a6b" stroke-width="4"/></svg></div>
+        ${scDoboz(770, 360, 400, 150, KF_TEAL, 'Kifizetési terv', 'a rövid, közép és hosszú távú célokra', 5, 40)}`,
+        'A napi tartalék mellé a rövid, közép és hosszú távú célokra egyetlen megoldás: a kifizetési terv.'),
+    // ---------- Helyes prezentáció ----------
+    kfFejezet('f-warmup.jpg', 'HELYES PREZENTÁCIÓ', 'Hogyan prezentáljunk?', 'Jegyzetlap, nagybetűk, egy oldal – egy téma.', 'Néhány szabály, hogy a tanácsadás érthető és követhető legyen.'),
+    kfDia(kfFej('Prezentáció', 'A helyes prezentáció szabályai') + ['Minden beszélgetőpartner kapjon 2–3 oldal jegyzetlapot és tollat', 'Látható, nagy betűkkel írjunk', 'Beszéljünk szépen, érthetően', 'Lehetőleg kék és piros színt használjunk az ábrázoláshoz', 'Egy oldalra csak egy téma kerüljön', 'Mindig mondjuk, amit csinálunk: „Most ezt felírom…”, „Ezt a kört szimbolikusan ennek rajzolom…”'].map((t, i) =>
+        `<div ${spcFr(Math.floor(i / 2) + 1)} style="${spcPoz(96 + (i % 2) * 552, 176 + Math.floor(i / 2) * 146, 536, 130)}"><div class="spc-card" style="height:130px;padding:0 24px;display:flex;align-items:center;gap:18px"><span class="spc-ic" style="width:46px;height:46px;border-radius:15px;background:${SC_SZINEK[i % 5]}"><b style="font-size:19px">${i + 1}</b></span><span style="font-size:18px;font-weight:600;color:#0e3a6b;line-height:1.35">${t}</span></div></div>`).join(''),
+        'Hat egyszerű szabály a jó prezentációhoz.'),
+    // ---------- A pénzkezelés 7 aranyszabálya ----------
+    kfFejezet('f-lezaras.jpg', 'FINANCIAL EDUCATION', 'A pénzkezelés 7 aranyszabálya', 'George S. Clason: Babilon leggazdagabb embere', 'A pénzkezelés hét aranyszabálya – Babilon leggazdagabb embere nyomán.'),
+    kfDia(kfFej('Financial Education', 'Babilon leggazdagabb embere') + kfKep(96, 166, 380, 450, 'babilon.jpg', 1) + `
+        ${scKartya(520, 200, 680, 170, 2, `<div style="font-size:16px;color:#6b7788">Több mint 3 millió példányban világszerte</div><div style="font-size:28px;font-weight:700;color:#0e3a6b;margin-top:8px">George S. Clason</div>`, '30px')}
+        ${scDoboz(520, 400, 680, 200, KF_TEAL, 'Tanulság', 'A jólét nem a szerencsén, hanem az önfegyelmen, a pénzügyi szabályok követésén és a hosszú távú gondolkodáson múlik.', 3, 34)}`,
+        'A jólét nem szerencse kérdése: önfegyelem, szabályok és hosszú távú gondolkodás.'),
+    kf7(1, '1. szabály: takarítsa meg jövedelmének 10%-át.'), kf7(2, '2. szabály: ellenőrizze a költségeit.'), kf7(3, '3. szabály: fektesse be, hogy a pénz dolgozzon.'),
+    kfDia(kfFej('Financial Education', 'Ön dolgozik a pénzért – vagy a pénz Önért?') + kfKep(96, 160, 1104, 470, 'baruch.jpg', 1, 'Bernard Mannes Baruch (1870–1965)'),
+        '„Ezerféleképpen lehet megszabadulni a pénztől, de csak két módon lehet hozzájutni: vagy pénzért dolgozunk, vagy a pénz nekünk dolgozik.”'),
+    kfDia(kfFej('Financial Education', 'A sikeres befektetés időt és türelmet igényel') + kfKep(96, 160, 1104, 470, 'buffett.jpg', 1, 'Warren Buffett'),
+        '„Nem lehet gyereket egy hónap alatt azzal, hogy 9 nő teherbe esik.” – néhány dolog csak időt vesz igénybe.'),
+    kfIdezet('Kamatos kamat csodája', 'A világ nyolcadik csodája', 'A kamatos kamat a világ nyolcadik csodája. Aki megérti, kapja… aki nem, az megfizeti.', 'Albert Einstein', 'einstein.jpg', 'Einstein szerint a kamatos kamat a világ nyolcadik csodája.'),
+    kfDia(kfFej('Nyugdíj-megtakarítási formák', 'Hogyan lehet elérni 25 000 000 Ft-ot?') + [['35 év', [['3%', '34 000'], ['6%', '18 250'], ['9%', '9 250']]], ['45 év', [['3%', '22 250'], ['6%', '9 500'], ['9%', '1 500']]]].map(([ev, l], i) =>
+        `<div ${spcFr(i + 1)} style="${spcPoz(96 + i * 560, 176, 544, 430)}"><div class="spc-card" style="height:430px;overflow:hidden"><div style="background:${i ? KF_TEAL : SC_KEK};color:#fff;padding:18px 28px;font-size:24px;font-weight:700">${ev} megtakarítási idő</div>
+            ${l.map(([h, o], k) => `<div style="display:flex;align-items:center;justify-content:space-between;height:120px;padding:0 30px;border-bottom:${k < 2 ? '1px solid #eef1f6' : 0}"><span style="font-size:22px;color:#6b7788">${h} hozam</span><span><b style="font-size:36px;color:${k === 2 ? '#dc2626' : '#0e3a6b'}">${o} Ft</b><span class="spc-muted" style="font-size:16px"> / hó</span></span></div>`).join('')}</div></div>`).join(''),
+        'Minél hosszabb az idő és magasabb a hozam, annál kevesebb havi befizetés kell ugyanahhoz a célhoz.'),
+    kf7(4, '4. szabály: védje kincseit a veszteségektől.'),
+    kfDia(kfFej('Befektetési egységhez kötött életbiztosítás', 'Mi az a unit-linked?') + `${scDoboz(96, 176, 1104, 200, KF_TEAL, 'Unit-linked', 'más néven befektetési egységekhez kötött életbiztosítás', 1, 56)}
+        ${scKartya(96, 400, 540, 216, 2, `${scCim('Hogyan működik?')}<div style="font-size:17px;line-height:1.55;color:#1d2a3a;margin-top:10px">A szerződő által befizetett díjakat a biztosító a szerződő által kiválasztott befektetési alapokba fekteti – a lejáratkori kifizetést ezen alapok hozama határozza meg.</div>`, '28px')}
+        ${scKartya(660, 400, 540, 216, 3, `${scCim('Miért jó?')}<div style="font-size:17px;line-height:1.55;color:#1d2a3a;margin-top:10px">Rugalmasság, és a klasszikus életbiztosításokénál magasabb hozam.</div>`, '28px')}`,
+        'A unit-linked befektetési egységekhez kötött életbiztosítás: a hozamot a választott alapok adják.'),
+    kf7(5, '5. szabály: tegye otthonát befektetéssé.'), kf7(6, '6. szabály: biztosítson jövedelmet a jövőjére.'),
+    kfDia(kfFej('Financial Education', 'A pénz két legjobb barátja: az idő és a hozam') + `
+        ${scKartya(96, 166, 330, 450, 1, `${scCim('Tételezzük fel:')}${scPontok(['23-tól 65 éves korig', 'havi 20 000 Ft', '10% éves hozam'], 17)}
+            <div style="margin-top:22px;font-size:15px;font-weight:700;color:#dc2626">Ha csak 35 évesen kezdi:</div><div style="font-size:15px;line-height:1.5;color:#1d2a3a;margin-top:4px">12 évvel kevesebb áll rendelkezésére. Minél korábbi a kezdőpont, annál értékesebb egy év.</div>`, '26px')}
+        <div ${spcFr(2, 'wbal')} style="${spcPoz(450, 166, 760, 380)}">${kfIdoHozam()}</div>
+        ${scDoboz(450, 540, 750, 76, KF_TEAL, '≈ 135 000 000 Ft 65 éves korra', '', 3, 30)}`,
+        'Az első 30 év kb. 40 milliót hoz, az utolsó 12 év már kb. 100 milliót – ezért számít minden korábbi év.'),
+    kf7(7, '7. szabály: javítsa kereseti lehetőségeit.'),
+    // ---------- Warm up ----------
+    kfFejezet('f-ul.jpg', 'WARM UP', 'Letisztázó kérdések', 'Meglepetés, ajándék – és a célok újbóli átbeszélése.', 'A második találkozó eleje: ráhangolódás és a célok tisztázása.'),
+    kfNagyKep('Warm up', 'Meglepetés – ajándék', 'warmup.jpg', 'Egy apró ajándék, egy kávé – jó hangulatban indul a beszélgetés.'),
+    kfDia(kfFej('Letisztázó kérdések', 'Mielőtt a megoldást megmutatjuk') + ['A céljai változtak-e az elemzésünk óta? Még mindig ezek a céljai, vágyai?', 'Ezeknek a céloknak az elérésére havi szinten 20–30 000 Ft-ot félretenni – rendelkezésére áll-e az összeg, amiről szó volt?', 'Most aktuális? (az elemzőfüzet 2. oldalán megjelölt témák)', 'Egyedül dönt, vagy jelen van az a személy, aki segíti Önt?'].map((t, i) =>
+        `<div ${spcFr(i + 1)} style="${spcPoz(96, 170 + i * 112, 1104, 98)}"><div class="spc-card" style="height:98px;padding:0 28px;display:flex;align-items:center;gap:20px"><span class="spc-ic" style="width:48px;height:48px;border-radius:16px;background:${SC_SZINEK[i]}"><b style="font-size:20px">${i + 1}</b></span><span style="font-size:20px;font-weight:600;color:#0e3a6b;line-height:1.35">${t}</span></div></div>`).join(''),
+        'Négy kérdés: változtak-e a célok, megvan-e az összeg, aktuális-e, és egyedül dönt-e.'),
+    kfNagyKep('Te mire vágysz?', 'Miről álmodsz?', 'almok.jpg', 'Mire vágyik az ügyfél? Utazás, autó, otthon, család…'),
+    kfNagyKep('Te mire vágysz?', 'A célokból valóság lesz', 'almok2.jpg', 'A célokból – ha jól tervezünk – valóság lesz.'),
+    // ---------- Pozitív / negatív megtakarító ----------
+    kfDia(kfFej('Pozitív megtakarító', 'Előbb gyűjt, aztán költ') + `<div ${spcFr(1, 'wbal')} style="${spcPoz(110, 170, 980, 380)}">${kfFuresz('poz', 980, 380, KF_POZ_C)}</div>
+        ${scDoboz(820, 540, 380, 80, KF_ZOLD, '+1% – +11%', '', 2, 32)}`,
+        'A pozitív megtakarító előbb gyűjt, és a megtakarításából vásárol – a pénze közben kamatozik: +1% és +11% között.'),
+    kfDia(kfFej('Hitelek', 'Mik lehetnek a következmények?') + kfKep(820, 166, 380, 450, 'zseb.jpg', 1) + ['Egzisztenciák mennek tönkre', 'Totális eladósodás', 'A fiatalok nem jönnek ki a káoszból', 'Függőség a bankoktól', 'Elvész az átláthatóság', 'Sokszor már a családalapítás előtt eladósodottság'].map((t, i) =>
+        `<div ${spcFr(2)} style="${spcPoz(96, 166 + i * 76, 690, 64)}--d:${(i * .06).toFixed(2)}s"><div class="spc-card" style="height:64px;padding:0 22px;display:flex;align-items:center;gap:14px;border-left:6px solid #dc2626"><span style="font-size:19px;font-weight:600;color:#0e3a6b">${t}</span></div></div>`).join(''),
+        'A hitelek következményei: eladósodás, függőség, átláthatatlanság.'),
+    kfUzenet('Hitelek', 'A hitel célja, hogy segítsen – átmenetileg megoldja a dolgokat.', 'Nem pedig az, hogy <b style="color:#dc2626">abból éljenek az emberek!</b>', 'A hitel átmeneti segítség, nem életforma.'),
+    kfDia(kfFej('Hitelek', 'Milyen hitelekkel találkozunk?') + [['Diákhitel', 'korte'], ['Folyószámlahitel', 'kiert'], ['Személyi kölcsön', 'ugyfel'], ['Hitelkártya', 'kulcs'], ['Részletfizetés', 'reteg']].map(([t, ik], i) =>
+        scKartya(96 + (i % 3) * 372, 190 + Math.floor(i / 3) * 210, 356, 190, i + 1, `<span class="spc-ic" style="width:56px;height:56px;border-radius:18px;background:${KF_PIROS}">${spcIc(ik, 26)}</span><div style="font-size:24px;font-weight:700;color:#0e3a6b;margin-top:22px">${t}</div>`, '30px')).join(''),
+        'Diákhitel, folyószámla, személyi kölcsön, hitelkártya, részletfizetés.'),
+    kfDia(kfFej('Negatív megtakarító', 'Előbb költ, aztán törleszt') + `<div ${spcFr(1, 'wbal')} style="${spcPoz(110, 170, 980, 380)}">${kfFuresz('neg', 980, 380, KF_NEG_C)}</div>
+        <div ${spcFr(1)} style="${spcPoz(130, 160)}"><b style="font-size:16px;color:#dc2626">Gondtalan élet</b></div>
+        ${scDoboz(820, 540, 380, 80, KF_PIROS, '−5% – −30%', '', 2, 32)}`,
+        'A negatív megtakarító előbb vásárol hitelből, aztán törleszt – a kamatot ő fizeti: −5% és −30% között.'),
+    kfDia(kfFej('Pozitív / negatív megtakarító', 'Mekkora a különbség?') + `
+        ${scKartya(96, 176, 440, 200, 1, `<div style="font-size:16px;color:#6b7788">Pozitív megtakarító</div><div style="font-size:44px;font-weight:700;color:#16a34a;margin-top:6px">+1% – +11%</div>`, '30px')}
+        ${scKartya(96, 410, 440, 200, 2, `<div style="font-size:16px;color:#6b7788">Negatív megtakarító</div><div style="font-size:44px;font-weight:700;color:#dc2626;margin-top:6px">−5% – −30%</div>`, '30px')}
+        ${scDoboz(580, 176, 620, 434, KF_TEAL, '41%', 'akár ekkora is lehet a különbség a két életút között – ugyanazokkal a célokkal', 3, 150)}`,
+        'Ugyanazok a célok, mégis akár 41% különbség – attól függően, hogy előbb gyűjtünk vagy előbb költünk.'),
+    // ---------- Optimális megtakarítás ----------
+    kfOptTabla(),
+    kfDia(kfFej('Lakástakarékpénztárak', 'Az LTP feltételei (2018. 10. 26-tól)') + [['Havi befizetés', '10 000 – 100 000 Ft'], ['Betéti kamat', '0,1%'], ['Kamatbónusz', '5–30%'], ['EBKM', '−1,74% – +5,09%']].map(([c, v], i) =>
+        scKartya(96 + (i % 2) * 280, 176 + Math.floor(i / 2) * 150, 264, 134, i + 1, `<div style="font-size:15px;color:#6b7788">${c}</div><div style="font-size:26px;font-weight:700;color:#0e3a6b;margin-top:8px">${v}</div>`, '24px')).join('')
+        + scKartya(660, 176, 540, 284, 5, `${scCim('Lakáskölcsön a végén')}<div style="font-size:16.5px;line-height:1.55;color:#1d2a3a;margin-top:10px">A megtakarítási idő végén 6,9%-os kamattal (<b>THM: 8,42%</b>) igényelheti a lakáskölcsönt, amivel kiegészítheti az addig gyűjtött megtakarításait. Ha előbb kellene a szerződéses összeg, az áthidaló szakaszban jóval magasabb kamattal igényelheti a hitelt.</div><div class="spc-muted" style="font-size:13px;margin-top:10px">Fundamenta esetén</div>`, '28px')
+        + scKartya(96, 490, 1104, 126, 6, `${scCim('Kinek ajánljuk?')}<div style="font-size:15px;line-height:1.5;color:#1d2a3a;margin-top:8px">Aki lakást, házat vásárolna vagy cserélne · felújítást, bővítést tervez · telket vásárolna · lakáscélú hitelét kiváltaná · gyermekei jövőjéről gondoskodna · társasházaknak, lakásszövetkezeteknek</div>`, '22px 28px'),
+        'Az LTP biztos, de alacsony hozamú, és csak lakáscélra jó.'),
+    kfDia(kfFej('Életbiztosítás', 'Mikor válik adómentessé a megtakarítás?') + `<div ${spcFr(1, 'wbal')} style="${spcPoz(96, 176, 900, 400)}">${kfEletbizt()}</div>
+        ${scKartya(960, 176, 240, 240, 2, `<div style="font-size:14px;color:#6b7788">Hazai piacon befektető pénzintézetnél</div><div style="font-size:30px;font-weight:700;color:#0e3a6b;margin-top:4px">3–5%</div><div style="font-size:14px;color:#6b7788;margin-top:14px">Nemzetközi piacon</div><div style="font-size:30px;font-weight:700;color:${KF_P.f};margin-top:4px">5–10%</div>`, '22px')}
+        ${scDoboz(960, 440, 240, 160, KF_TEAL, '10 év', 'után adómentes – előtte 15% kamatadó', 3, 40)}`,
+        '10 év után a megtakarítás kamatadó-mentes; előtte 15% kamatadót kell fizetni.'),
+    kfDia(kfFej('Optimális megtakarítás', 'Célok egymás után – a megtakarításból') + `<div ${spcFr(1, 'wbal')} style="${spcPoz(110, 170, 980, 420)}">${kfFuresz('opt', 980, 420, [[14, 20, 'Autó'], [34, 34, 'Lakás'], [56, 52, 'Kert, otthon'], [78, 70, 'Felújítás'], [94, 92, 'Nyugdíj']])}</div>`,
+        'Egy jól felépített megtakarításból a célok egymás után valósulnak meg, és a végén ott a nyugdíj.'),
+    // ---------- A megoldás ----------
+    kfDia(kfFej('A megoldás', 'Megtakarítási kalkuláció – példa') + `${scDoboz(96, 176, 400, 430, KF_TEAL, '55,8 M Ft', '20 év után felvehető összeg', 1, 58)}
+        <div ${spcFr(2)} style="${spcPoz(530, 176, 670, 430)}"><div class="spc-card" style="height:430px;padding:14px 30px">${[['Kezdő díj és gyakoriság', '75 000 Ft / hó'], ['Díjfizetési mód', 'átutalás'], ['Éves díjemelés', '5,00% / év'], ['Kezdő éves díj', '900 000 Ft'], ['Megtakarítási időtáv', '20 év'], ['Hozam', '9,00% / év'], ['Összes befizetés', '29 759 172 Ft']].map(([c, v], i) =>
+            `<div style="display:flex;justify-content:space-between;align-items:center;height:57px;border-bottom:${i < 6 ? '1px solid #eef1f6' : 0}"><span style="font-size:17px;color:#6b7788">${c}</span><b style="font-size:19px;color:#0e3a6b">${v}</b></div>`).join('')}</div></div>`,
+        'Egy valós kalkuláció: havi 75 000 Ft, évi 5% díjemeléssel, 20 évre, 9%-os hozammal – a végén 55,8 millió.'),
+    kfNagyKep('A megoldás', 'Összefoglaló – így nő a megtakarítás', 'kalk-grafikon.jpg', 'A 20. év végén a kifizetési megtakarítás 55 783 248 Ft.'),
+    kfNagyKep('A megoldás', 'A számlák alakulása évről évre', 'kalk-tabla.jpg', 'Évről évre látszik a befizetés és a felvehető összeg.'),
+    kfDia(kfFej('A megoldás', 'Mit jelent ez a gyakorlatban?') + `
+        ${scKartya(96, 176, 540, 430, 1, `${scCim('Lejárati összeg folyamatos felhasználása')}<div style="font-size:17px;line-height:1.6;color:#1d2a3a;margin-top:12px">A megjelölt havi összeg (<b>200 000 Ft mai vásárlóértéken</b>) a lejárati értékből (45 661 163 Ft) összesen <b>8 évig és 10 hónapig</b> biztosítható, évi 7,00% hozam és 1% költség mellett.</div><div class="spc-muted" style="font-size:13.5px;line-height:1.5;margin-top:12px">A számítás során a havi szolgáltatás vásárlóértéke (3,00% inflációval) mindvégig állandó; szemléltető jellegű.</div>`, '30px')}
+        ${scKartya(664, 176, 536, 260, 2, `${scCim('Ha később indítja', '#dc2626')}<div style="font-size:17px;line-height:1.6;color:#1d2a3a;margin-top:12px">Ha <b>12 hónappal később</b> indítja a megtakarítását, a lejárati összeg <b style="color:#dc2626">3 902 047 Ft-tal, 9%-kal kevesebb</b>.</div>`, '30px')}
+        ${scDoboz(664, 460, 536, 146, KF_PIROS, '−3,9 M Ft', 'egyetlen év halogatás ára', 3, 44)}`,
+        'A lejárati összegből közel 9 évig fizethető havi 200 ezer forint – és már egy év halogatás is 3,9 millióba kerül.'),
+    kfDia(kfFej('UL rendszeres díjas megtakarítás', 'Ne hagyjuk, hogy az ügyfél halogassa!') + `<div ${spcFr(1, 'wbal')} style="${spcPoz(96, 176, 760, 380)}">${kfHalogatas()}</div>
+        ${scKartya(880, 176, 320, 120, 2, `<div style="font-size:14px;color:#6b7788">Halogatás nélkül</div><div style="font-size:26px;font-weight:700;color:#0e3a6b;margin-top:4px">18 930 471 Ft</div>`, '22px')}
+        ${scKartya(880, 310, 320, 120, 3, `<div style="font-size:14px;color:#6b7788">36 hónap halogatással</div><div style="font-size:26px;font-weight:700;color:#475569;margin-top:4px">13 489 849 Ft</div>`, '22px')}
+        ${scDoboz(880, 446, 320, 160, KF_PIROS, '−5 440 622 Ft', 'különbség: −29%', 4, 30)}
+        <div class="ab spc-muted" style="${spcPoz(96, 580, 760)}font-size:13px">20 év, havi 25 000 Ft, 7% hozam, 5% index · Forrás: Koncepciókészítő</div>`,
+        'Három év halogatás 5,4 millió forintba – a végösszeg 29%-ába – kerül.'),
+    // ---------- Befektetési alapok ----------
+    kfNagyKep('Eszközalapok teljesítménye', '2015. 08. 01-től', 'alapok2015.jpg', 'Az eszközalapok teljesítménye 2015-től.'),
+    kfNagyKep('Eszközalapok teljesítménye', '2020. 08. 01-től', 'alapok2020.jpg', 'Az eszközalapok teljesítménye 2020-tól.'),
+    kfNagyKep('Partnereink alapjai', 'Generali alapok teljesítménye', 'generali.jpg', 'A Generali alapjai.'),
+    kfNagyKep('Partnereink alapjai', 'Uniqa alapok teljesítménye', 'uniqa.jpg', 'Az Uniqa alapjai.'),
+    kfDia(kfFej('A pénz útja', 'Ki keres a pénzünkön?') + [['Bankbetét', 'A bank 1–1,5%-ot ad a pénzünkért…', '1–1,5%', SC_KEK, 'kiert'], ['A bank kihelyezi', '…és a vállalatoknak 5–10%-ért adja tovább.', '5–10%', SC_LILA, 'befektet'], ['Befektetési alap', 'Közvetlenül a vállalatokba fektetve a hozam a miénk.', '5–10%', KF_TEAL, 'lepcso']].map(([c, s, v, h, ik], i) =>
+        scKartya(96 + i * 372, 190, 356, 400, i + 1, `<span class="spc-ic" style="background:${h}">${spcIc(ik)}</span><div style="font-size:24px;font-weight:700;color:#0e3a6b;margin-top:20px">${c}</div><div class="spc-muted" style="font-size:16px;line-height:1.5;margin-top:10px">${s}</div><div style="font-size:46px;font-weight:700;color:${i === 2 ? KF_P.f : '#0e3a6b'};margin-top:28px">${v}</div>`, '30px')).join(''),
+        'A bank 1–1,5%-ot ad, és 5–10%-ot keres a pénzünkön – befektetési alappal ez a hozam a miénk.'),
+    kfNagyKep('Befektetési alap', 'Sok befektető – közös vagyonkezelés', 'befalap.jpg', 'Sok kis befektető pénzét a vagyonkezelő nagy, erős vállalatokba fekteti.'),
+    kfNagyKep('Diverzifikáció', 'Gazdasági területek', 'gazdasag.jpg', 'Sokféle iparágba fektetve kisebb a kockázat.'),
+    kfNagyKep('Diverzifikáció', 'Világszerte', 'vilag.jpg', 'A világ minden fontos tőzsdéjén jelen vannak az alapok.'),
+    kfNagyKep('Befektetési alapok', 'Portfólió befektetési alapokból', 'portfolio.jpg', 'Kockázatcsökkentés és nyereség-optimalizálás: portfólió több alapból.'),
+    kfNagyKep('Iparágak', 'Amire mindig szükség lesz', 'iparagak.jpg', 'Energia, nyersanyag, élelmiszer, gépjármű – ezekre mindig lesz kereslet.'),
+    kfNagyKep('Alapok nettó teljesítménye', '2017. 12. 01. – 2024. 03. 08.', 'alapok-uj.jpg', 'A partnerek alapjainak nettó teljesítménye forintban.'),
+    kfNagyKep('Alapok nettó teljesítménye', '2023. 03. 02. – 2024. 03. 08.', 'alapok-uj2.jpg', 'Az elmúlt egy év teljesítménye.'),
+    // ---------- Unit-linked előnyei ----------
+    kfFejezet('f-vege.jpg', 'KIFIZETÉSI TERV', 'A unit-linked előnyei', '', 'A kifizetési terv (unit-linked) hat legfontosabb előnye.'),
+    kfDia(kfFej('Unit-linked előnyei', 'Miért a kifizetési terv?') + [['Hosszú távon magas hozamokat eredményez', 'befektet'], ['Magas hozam mellett biztosítási védelmet is nyújt', 'kulcs'], ['A kezdeti évek után rugalmasan módosítható, ha változik az élethelyzet', 'eszkoz'], ['Hozzáférhetőség', 'kiert'], ['Adókedvezmény', 'csillag'], ['Akár nyugdíjcélra is', 'nyugdij']].map(([t, ik], i) =>
+        scKartya(96 + (i % 3) * 372, 176 + Math.floor(i / 3) * 222, 356, 206, i + 1, `<span class="spc-ic" style="background:${SC_SZINEK[i % 5]}">${spcIc(ik)}</span><div style="margin-top:18px;font-size:20px;font-weight:700;color:#0e3a6b;line-height:1.3">${t}</div>`, '26px')).join(''),
+        'Hozam, védelem, rugalmasság, hozzáférés, adókedvezmény – és nyugdíjcélra is jó.'),
+    // ---------- Lezárás ----------
+    kfFejezet('f-lezaras.jpg', 'TANÁCSADÁS LEZÁRÁSA', 'Lezárás és kifogáskezelés', '', 'A tanácsadás lezárása és a kifogások kezelése.'),
+    kfNagyKep('Prémium partneri termékeink', 'Generali, Uniqa, Signal', 'premium.jpg', 'Prémium partneri termékeink.'),
+    kfDia(kfFej('Lezárás', 'Hogyan zárjuk le a tanácsadást?') + `
+        ${['A nyomtatott anyagokat egymás mellé téve összefoglaljuk még egyszer a lényeget', 'Röviden kiemeljük és felsoroljuk az előnyöket', '„Van-e ezekhez valamilyen kérdése?”', '„Hogy tetszik Önnek a személyre szabott pénzügyi koncepciója?”'].map((t, i) =>
+            `<div ${spcFr(1)} style="${spcPoz(96, 170 + i * 82, 560, 70)}--d:${(i * .06).toFixed(2)}s"><div class="spc-card" style="height:70px;padding:0 22px;display:flex;align-items:center;gap:14px"><span class="spc-ic" style="width:36px;height:36px;border-radius:12px;background:${SC_SZINEK[i]}"><b style="font-size:15px">${i + 1}</b></span><span style="font-size:16px;font-weight:600;color:#0e3a6b;line-height:1.35">${t}</span></div></div>`).join('')}
+        ${scDoboz(690, 170, 510, 440, KF_TEAL, 'A legfontosabb', '„Ezt a megtakarítást jövő hónap elsejétől tudjuk elindítani! Ehhez most lenne szükségünk személyire, lakcímkártyára, adókártyára.”<br><br>„Van-e valami akadálya, hogy most kitöltsük az ajánlatokat?”', 2, 36)}`,
+        'Összefoglalás, előnyök, kérdések – és a legfontosabb: a konkrét indulás és az ajánlat kitöltése.'),
+    kfUzenet('Lezárás', 'Mindig ott lesz gyorsabb eladás, ahol jó a hangulat.', '', 'A jó hangulat a legjobb lezárás.'),
+    kfDia(kfFej('Hibák a tanácsadás során', 'Hard selling helyett heart selling') + `
+        ${scKartya(96, 170, 360, 150, 1, `<div style="font-size:15px;color:#6b7788">Ne így…</div><div style="font-size:32px;font-weight:700;color:#dc2626;margin-top:6px">Hard selling</div>`, '28px')}
+        ${scKartya(480, 170, 360, 150, 2, `<div style="font-size:15px;color:#6b7788">…hanem így</div><div style="font-size:32px;font-weight:700;color:#16a34a;margin-top:6px">Heart selling</div><div class="spc-muted" style="font-size:13px">az ügyfél hangulata a legfontosabb</div>`, '28px')}
+        ${scDoboz(864, 170, 336, 150, KF_TEAL, 'Bizalom', '= szimpátia × idő', 3, 36)}
+        ${scKartya(96, 344, 1104, 272, 4, `${scPontok(['Mindig figyelni kell, hogy legyen elegendő szünet a beszélgetés alatt!', 'Hagyni kell időt, hogy átgondolja az ügyfél! (ásott kút)'], 17)}
+            <div style="margin-top:18px;font-size:17px;line-height:1.55;color:#1d2a3a"><b>Ügyfél:</b> „Ezen még gondolkoznom kell!”<br><b style="color:${KF_P.f}">Tanácsadó:</b> „Természetesen! Én is pontosan ebből indultam ki! Akkor gondoljuk végig együtt, mert amíg itt vagyok, könnyen tudok válaszolni a felmerülő kérdéseire.”</div>`, '28px')}`,
+        'Heart selling: türelem, szünet, és a „gondolkoznom kell” helyett közös végiggondolás.'),
+    kfDia(kfFej('Lezárás', 'A bizalom egy híd') + kfKep(96, 166, 640, 450, 'hid.jpg', 1, '', true) + `<div ${spcFr(2)} style="${spcPoz(780, 230, 420)}"><div style="font-size:36px;font-weight:700;color:#0e3a6b;line-height:1.3">„A bizalom egy híd az információhiány és a pozitív döntés között!”</div></div>`,
+        'A bizalom köti össze az információhiányt és a döntést.'),
+    // ---------- UL rendszeres díjas ----------
+    kfFejezet('f-zaro.jpg', 'TERMÉK', 'UL rendszeres díjas megtakarítás', 'Hosszú távú megtakarítási program, rugalmassági elemekkel.', 'A rendszeres díjas unit-linked megtakarítás felépítése.'),
+    kfDia(kfFej('UL rendszeres díjas megtakarítás', 'Két rész: rendszeres és eseti') + [['Rendszeres megtakarítási rész', 'Folyamatos, akár kisebb összegű – „kényszer” – befizetések, hogy hosszú távon egy nagyobb tőke épüljön fel.', SC_KEK], ['Eseti megtakarítási rész', 'Kiegészítő megtakarítási-befektetési lehetőség a rendszeres felett, kisebb vagy nagyobb összegekkel (likviditás, hozam, középtávú célok, adóoptimalizálás).', KF_TEAL]].map(([c, s, h], i) =>
+        `<div ${spcFr(i + 1)} style="${spcPoz(96 + i * 560, 190, 544, 400)}"><div class="spc-card" style="height:400px;overflow:hidden"><div style="background:${h};color:#fff;padding:22px 30px;font-size:24px;font-weight:700">${c}</div><div style="padding:28px 30px;font-size:19px;line-height:1.6;color:#1d2a3a">${s}</div></div></div>`).join(''),
+        'Rendszeres rész a hosszú távú tőkeépítésre, eseti rész a rugalmas, kiegészítő befektetésre.'),
+    kfDia(kfFej('UL rendszeres díjas megtakarítás', 'A „főszámla”: rendszeres díjak') + `${scKartya(96, 170, 1104, 120, 1, `<div style="font-size:19px;line-height:1.5;color:#1d2a3a"><b>A hosszú távú tőkefelépítést szolgálja.</b> A korlátozott hozzáférés „kényszer”-megtakarításra ösztönzi a kevésbé tudatos, a pénzügyekben nem fegyelmezett ügyfeleket.</div>`, '26px 30px')}
+        <div ${spcFr(2, 'wbal')} style="${spcPoz(96, 320, 1104, 290)}"><svg width="1104" height="290" viewBox="0 0 1104 290">${(() => { const x = e => 60 + e / 20 * 980;
+            return [[0, 3, '#0b5f63', 'Nem hozzáférhető'], [3, 10, '#5cc8bd', 'Korlátozottan hozzáférhető'], [10, 20, '#1b3f73', 'Rugalmasan hozzáférhető']].map(([a, b, c, t]) => `<rect x="${x(a)}" y="70" width="${x(b) - x(a) - 4}" height="34" rx="8" fill="${c}"/><text x="${(x(a) + x(b)) / 2}" y="50" font-size="17" font-weight="700" fill="#0e3a6b" text-anchor="middle">${t}</text>`).join('')
+            + Array.from({ length: 20 }, (_, i) => `<rect x="${x(i) + 6}" y="130" width="${980 / 20 - 12}" height="70" rx="10" fill="none" stroke="#1b3f73" stroke-width="3"/>`).join('')
+            + `<path d="M${x(0)} 236 H${x(20) + 20}" stroke="#1b3f73" stroke-width="3"/>` + [0, 5, 10, 15, 20].map(e => `<text x="${x(e)}" y="268" font-size="17" font-weight="700" fill="#1b3f73" text-anchor="middle">${e}.</text>`).join('')
+            + `<text x="${x(20) + 20}" y="226" font-size="14" fill="#6b7788" text-anchor="end">eltelt évek</text>`; })()}</svg></div>`,
+        'A rendszeres befizetésekből épül a főszámla: az elején nem, később korlátozottan, végül rugalmasan hozzáférhető.'),
+    kfDia(kfFej('UL rendszeres díjas megtakarítás', 'Rugalmassági elemek') + `
+        <div ${spcFr(1)} style="${spcPoz(96, 170, 544, 340)}"><div class="spc-card" style="height:340px;overflow:hidden"><div style="background:${SC_KEK};color:#fff;padding:18px 28px;font-size:22px;font-weight:700">Tudatos tervezés</div><div style="padding:10px 28px">${scPontok(['Megfelelő időtáv', 'Rendszeres megtakarításból részleges pénzkivonás', 'Eseti megtakarításból részleges visszavásárlás'], 17)}</div></div></div>
+        <div ${spcFr(2)} style="${spcPoz(656, 170, 544, 340)}"><div class="spc-card" style="height:340px;overflow:hidden"><div style="background:${KF_ZOLD};color:#fff;padding:18px 28px;font-size:22px;font-weight:700">Váratlan élethelyzet(ek)</div><div style="padding:10px 28px">${scPontok(['Esetiből részleges pénzkivonás', '3 év eltelte után: díjcsökkentés', 'Rendszeres megtakarításból részleges pénzkivonás', 'Díjfizetés átmeneti szüneteltetése'], 17, '#16a34a')}</div></div></div>
+        ${scDoboz(96, 530, 1104, 86, 'linear-gradient(135deg,#b8740f,#f2b54a)', 'Bónusz-jóváírásokkal optimalizált termékek', 'ez nagyban segíti a hosszú távú megtartást', 3, 24)}`,
+        'Tervezett és váratlan helyzetekre is van rugalmassági elem – és a bónuszok segítik a megtartást.'),
+    kfDia(kfFej('UL rendszeres díjas megtakarítás', 'Befektetési egységekhez kötött…') + `
+        ${scKartya(96, 170, 1104, 110, 1, `<div style="font-size:19px;line-height:1.5;color:#1d2a3a">A befizetett díjak <b>befektetési (eszköz)alapokba</b> kerülnek: különböző értékpapírok összessége, amelyeket portfóliómenedzserek kezelnek.</div>`, '24px 30px')}
+        ${scKartya(96, 300, 1104, 100, 2, `<div style="font-size:19px;line-height:1.5;color:#1d2a3a;font-weight:600">Nem kell befektetési ismeret ahhoz, hogy az ügyfél részesüljön a globális pénzpiacok előnyeiből!</div>`, '24px 30px')}
+        ${scDoboz(96, 420, 1104, 196, KF_TEAL, '5 alapkezelő · 50+ alap', 'Az OVB semleges, független biztosításközvetítő – a prémium partneri termékekhez több mint 50 befektetési alap és számos „kész” portfólió érhető el.', 3, 40)}`,
+        'A díjak profi kezelésű alapokba kerülnek – 5 alapkezelő több mint 50 alapjából lehet választani.'),
+    // ---------- Piaci helyzet ----------
+    kfFejezet('f-piac.jpg', 'PIACI HELYZET', 'Hol tart most a piac?', '', 'A jelenlegi piaci helyzet – miért most érdemes kezdeni.'),
+    kfDia(kfFej('Piaci helyzet', '2022 és 2024 – az MNB adatai') + [['Euro-árfolyam', '389,48 Ft', '394,96 Ft'], ['Jegybanki alapkamat', '13,00%', '9,00%'], ['Infláció', '24,5%', '3,8%']].map(([c, a, b], i) =>
+        `<div ${spcFr(i + 1)} style="${spcPoz(96 + i * 372, 190, 356, 400)}"><div class="spc-card" style="height:400px;padding:30px"><div style="font-size:20px;font-weight:700;color:#0e3a6b">${c}</div>
+            <div style="margin-top:26px;font-size:15px;color:#6b7788">2022</div><div style="font-size:40px;font-weight:700;color:#dc2626">${a}</div>
+            <div style="margin-top:22px;font-size:15px;color:#6b7788">2024</div><div style="font-size:40px;font-weight:700;color:#16a34a">${b}</div></div></div>`).join('')
+        + `<div class="ab spc-muted" style="${spcPoz(96, 606)}font-size:13px">Forrás: Magyar Nemzeti Bank (2022. dec. KSH-infláció, 2024. márc. adatok)</div>`,
+        '2022-höz képest az infláció és a kamatok jelentősen csökkentek – ez kedvez a befektetéseknek.'),
+    kfDia(kfFej('Legjobb időpont', 'A legjobb időpont: MOST') + kfKep(96, 166, 640, 450, 'ora.jpg', 1, '', true) + `<div ${spcFr(2)} style="${spcPoz(780, 260, 420)}"><div style="font-size:44px;font-weight:700;color:#0e3a6b;line-height:1.2">Nem az számít, mikor van jó időpont – hanem hogy <span style="color:${KF_P.f}">mennyi időt</span> töltünk a piacon.</div></div>`,
+        'A legjobb időpont a kezdésre: most.'),
+    kfNagyKep('Legjobb időpont', 'Érzelmek a piacon: ELAD vagy VESZ?', 'eladvesz.jpg', 'Amikor mindenki pánikol és elad, akkor érdemes venni – és fordítva.'),
+    kfNagyKep('Legjobb időpont', 'Havi 100 euró 10 éven át – melyik árfolyam jobb?', 'arfolyam.jpg', 'A hullámzó árfolyam végül többet hozott: 17 948 € a 15 299 € helyett.'),
+    kfDia(kfFej('Legjobb időpont', 'A cost average hatás') + kfKep(96, 166, 540, 300, 'cost2.jpg', 1) + kfKep(660, 166, 540, 300, 'cost3.jpg', 2)
+        + scDoboz(96, 490, 1104, 126, KF_TEAL, 'Rendszeres befektetéssel egyenletesebb eredmény', 'Ha nem egyszerre fekteti be a pénzét, hanem rendszeresen (hetente, havonta, negyedévente), a befektetése eredménye sokkal egyenletesebbé válik.', 3, 26),
+        'Ugyanaz a 100 euró: egyszerre befektetve 100, rendszeresen, ingadozó áron 113 lett belőle.'),
+    // ---------- Szerviz ----------
+    kfFejezet('f-zaro.jpg', 'SZERVIZ', 'Szerviz és ajánlás', '', 'A szerviz: elemzés, nyilvántartás, feladatlista és ajánlás.'),
+    kfNagyKep('Szerviz', 'Szervizelemzés', 'szerviz.jpg', 'A szervizelemzés lapjai.'),
+    kfNagyKep('Szerviz', 'Ügyfélnyilvántartó – minden akciót rögzíteni!', 'nyilvantarto.jpg', 'Minden akciót rögzíteni, elemzőfüzeteket és dokumentumokat feltölteni!'),
+    kfNagyKep('Szerviz', 'A feladatlista folyamatos vezetése', 'feladatlista.jpg', 'A feladatlistát folyamatosan vezetni kell.'),
+    kfIdezet('Szervizszolgáltatás menete', 'Helyesen – és elég gyakran', 'Helyes dolgokat tenni! Helyes dolgokat helyesen tenni! Helyes dolgokat helyesen tenni és elég gyakran!', 'Klaus Gunkel', 'gunkel.jpg', 'Helyes dolgokat helyesen és elég gyakran.'),
+    kfNagyKep('Ajánlás', 'Ajánlás – tanulj a legjobbaktól', 'ajanlas.jpg', 'Ajánlás.'),
+    kfDia(`<div class="ab" style="${spcPoz(0, 0, 1280, 720)}background:linear-gradient(135deg,#0e3a6b 0,${KF_P.d} 55%,${KF_P.f} 100%)"></div>
+        <div class="ab" data-a="zoom" style="${spcPoz(0, 250, 1280)}text-align:center;font-size:80px;font-weight:700;color:#fff;letter-spacing:-.02em">Köszönöm a figyelmet!</div>
+        <div class="ab" data-a="fel" style="${spcPoz(0, 370, 1280)}--d:.2s;text-align:center;font-size:22px;color:rgba(255,255,255,.85)">Szécsi Márk · Kifizetési terv – Financial Education</div>
+        <div class="ab" style="left:50%;bottom:50px;margin-left:-30px">${spcLogo('#fff', 60)}</div>`, 'Köszönöm a figyelmet!'),
+];
+KF_DIAK.forEach((d, i) => { const db = KF_DIAK.length; d.h = d.h.replace(/<div class="ab spc-pgn" data-scszam><\/div>/g, `<div class="ab spc-pgn">Kifizetési terv · ${i + 1} / ${db}</div>`).replace(/(<div class="ab" data-scszam style="[^"]*">)<\/div>/g, `$1Kifizetési terv · ${i + 1} / ${db}</div>`); });
 // fejezetenként külön prezentáció is (a teljes anyag mellett)
 const BED_FEJEZET = [['felveteli', 'Felvételi', 2, 14], ['starter', 'Starter PG', 15, 21], ['relikvia', 'Relikvia', 22, 25], ['pg1', 'PG 1', 26, 27], ['pg2', 'PG 2 – Karrierbeszélgetés', 28, 36], ['pg3', 'PG 3', 37, 42], ['pg4', 'PG 4', 43, 46]];
 // megszűnt beépített sablonok: egy korábbi módosításuk se jelenjen meg saját sablonként
 const PZI_MEGSZUNT = ['tpl-bedolgozas'];
 const PZI_SABLONOK = [
     ...BED_FEJEZET.map(([id, n, a, b], i) => ({ id: 'tpl-bed-' + id, sablon: 1, n: `Bedolgozás 2026 · ${i + 1}. ${n}`, tema: 'vilagos', diak: BED_DIAK.slice(a - 1, b) })),
+    { id: 'tpl-kifizeto-2026', sablon: 1, n: 'Kifizetési terv – Financial Education 2026 (Szécsi Márk)', tema: 'vilagos', diak: KF_DIAK },
     { id: 'tpl-success-2026', sablon: 1, n: 'Success szeminárium 2026 – Ingatlanfinanszírozás (Lőrinc Róbert)', tema: 'vilagos', diak: SC_DIAK },
     { id: 'tpl-100-millio', sablon: 1, n: '100 millió forintos beszélgetés – nyugdíj', tema: 'vilagos', diak: SZM_DIAK },
     { id: 'tpl-felveteli-2026', sablon: 1, n: 'Felvételi 2026 – vállalati működés bemutató', tema: 'vilagos', diak: FLV_DIAK },
