@@ -2764,7 +2764,7 @@ function pziVetit(p, kit, opt){
             <i class="pzi-hal"><i></i></i>
             <button type="button" data-v="jegyzet" title="Előadói jegyzet (J)">Jegyzet</button>
             ${opt.vegen ? `<button type="button" class="pzi-tovabb" data-v="tovabb" hidden>${esc(opt.vegeCim || 'Tovább')} ›</button>` : ''}
-            <button type="button" data-v="teljes" title="Teljes képernyő (F)">⛶</button><button type="button" data-v="ki" title="Kilépés (Esc)">✕</button></div>`;
+            <button type="button" data-v="savrejt" title="Felső sáv elrejtése / visszahozása (H)">⤒</button><button type="button" data-v="teljes" title="Teljes képernyő (F)">⛶</button><button type="button" data-v="ki" title="Kilépés (Esc)">✕</button></div>`;
     // a találkozó közben a sáv felül van, ugyanúgy, mint az elemzésnél és az értékelésnél
     // a navigációs sáv mindig felül van: a találkozón a lépésekkel, máskor a prezentáció nevével
     v.classList.add('pzi-fent');
@@ -2795,7 +2795,11 @@ function pziVetit(p, kit, opt){
     };
     // A dia 1280×720-as vásznon készül, és az ablakhoz méreteződik – így minden kijelzőn ugyanúgy néz ki.
     const meretez = () => { const c = v.querySelector('.pzi-vaszon'); if(!c) return;
-        c.style.setProperty('--pzi-sk', Math.min(v.clientWidth / 1280, (v.clientHeight - 56) / 720)); };
+        c.style.setProperty('--pzi-sk', Math.min(v.clientWidth / 1280, (v.clientHeight - (v.classList.contains('pzi-savrejt') ? 0 : 56)) / 720)); };
+    // sáv nélküli nézet: a felső sáv elrejthető (H vagy a ⤒ gomb); a képernyő tetejére állva az egérrel előjön
+    const savRejt = be => { v.classList.toggle('pzi-savrejt', be); v.classList.remove('pzi-savlat'); try { localStorage.setItem('sf_pzi_savrejt', be ? '1' : ''); } catch(_){}
+        meretez(); if(be){ const t = document.createElement('div'); t.className = 'pzi-savtipp'; t.textContent = 'A sáv rejtve – vidd az egeret a képernyő tetejére, vagy nyomd meg a H-t'; v.appendChild(t); setTimeout(() => t.remove(), 2600); } };
+    v.addEventListener('mousemove', e => { if(!v.classList.contains('pzi-savrejt')) return; if(e.clientY < 36) v.classList.add('pzi-savlat'); else if(e.clientY > 80) v.classList.remove('pzi-savlat'); });
     // Előre: előbb a dia kattintásra előjövő elemei, aztán a következő dia. Vissza: fordítva.
     const lep = d => {
         if(d > 0 && lepes < frs.length){ const g = frs[lepes++]; g.forEach(f => { f.classList.remove('kesz'); f.classList.add('lat'); pziSzamlal(f, true); }); return; }
@@ -2819,11 +2823,12 @@ function pziVetit(p, kit, opt){
         else if(e.key === 'Escape') ki();
         else if(e.key === 'j' || e.key === 'J') jegyzetValt();
         else if(e.key === 'f' || e.key === 'F') teljes();
+        else if(e.key === 'h' || e.key === 'H') savRejt(!v.classList.contains('pzi-savrejt'));
     };
     const teljes = () => { if(document.fullscreenElement) document.exitFullscreen().catch(() => {}); else if(v.requestFullscreen) v.requestFullscreen().catch(() => {}); };
     v.addEventListener('click', e => {
         const b = e.target.closest('[data-v]');
-        if(b){ const k = b.dataset.v; if(k === 'elo') lep(-1); else if(k === 'kov') lep(1); else if(k === 'ki') ki(); else if(k === 'teljes') teljes(); else if(k === 'jegyzet') jegyzetValt(); else if(k === 'tovabb'){ ki(); opt.vegen(); } return; }
+        if(b){ const k = b.dataset.v; if(k === 'elo') lep(-1); else if(k === 'kov') lep(1); else if(k === 'ki') ki(); else if(k === 'teljes') teljes(); else if(k === 'savrejt') savRejt(!v.classList.contains('pzi-savrejt')); else if(k === 'jegyzet') jegyzetValt(); else if(k === 'tovabb'){ ki(); opt.vegen(); } return; }
         if(e.target.closest('.pzi-jegyzet, .pzi-sav')) return;
         lep(e.clientX < innerWidth / 3 ? -1 : 1);   // bal harmad: vissza, máshol: tovább
     });
@@ -2833,6 +2838,7 @@ function pziVetit(p, kit, opt){
     addEventListener('keydown', bill); addEventListener('resize', meretez);
     document.addEventListener('fullscreenchange', meretez);
     p.diak.forEach(x => { if(x.t === 'kep') pziKepUrl(x.kepId); });   // előtöltés, hogy a lapozás ne akadjon
+    try { if(localStorage.getItem('sf_pzi_savrejt') === '1') v.classList.add('pzi-savrejt'); } catch(_){}
     rajz(false); v.focus();
     if(opt.lepes){ if(!document.fullscreenElement && document.documentElement.requestFullscreen && innerWidth > 760) document.documentElement.requestFullscreen().catch(() => {}); }
     else if(v.requestFullscreen && innerWidth > 760) v.requestFullscreen().catch(() => {});
