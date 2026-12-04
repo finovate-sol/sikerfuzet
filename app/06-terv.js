@@ -138,15 +138,29 @@ function haviLezartCount(weekStart){
 // Amit a Sikerfüzet a saját adataiból tud, azt hetente kiszámolja, és az üres Van
 // mezőben javaslatként felkínálja (Enter vagy a "Számoltak beírása" gomb írja be –
 // a füzet a tiéd, nem írunk felül semmit):
-//   EL időpont / TA időpont – a naptárban ezen a héten LÉTREHOZOTT Elemzés (E) / Tanácsadás (TA) időpontok
-//   Elemzés / Tanácsadás / Szerviz – ezen a héten megtartott E / TA / SZ események (a ❌-osak nem)
+//   Kontaktus – a hét telefonpartyján (Heti terv, a hét előtti csütörtök 12:00-tól induló TP-ciklus) elért
+//               ügyfelek: akinél van eredmény (✓ lebeszélve vagy ✕ nem sikerült)
+//   EL időpont / TA időpont – a naptárban ERRE a hétre szóló Elemzés (E) / Tanácsadás (TA) események,
+//               megvalósulástól függetlenül (a ❌ elmaradt is időpont volt)
+//   Elemzés / Tanácsadás / Szerviz – ezen a héten ✓-val megtörténtnek jelölt E / TA / SZ események
+//               (a jelöletlen és a ❌-os csak időpont)
 //   Lezárt ÜF / ES – az ügyféllistában ezen a héten lezárt ügyfelek száma / egységei
 //   Ajánlások – ezen a héten felvett, ajánlóval rögzített új ügyfelek
-// A Kontaktust nem tudjuk megszámolni (a hívások nincsenek rögzítve), azt kézzel kell beírni.
-const HAVI_AUTO_FORRAS = ['', 'a naptár szerint ezen a héten létrehozott Elemzés-időpontok', 'a naptár szerint ezen a héten megtartott Elemzések',
-    'a naptár szerint ezen a héten létrehozott Tanácsadás-időpontok', 'a naptár szerint ezen a héten megtartott Tanácsadások',
+const HAVI_AUTO_FORRAS = ['a hét telefonpartyján elért ügyfelek (✓ lebeszélve + ✕ nem sikerült)', 'a naptár szerint erre a hétre szóló Elemzés-időpontok (az elmaradtak is)', 'a naptár szerint ezen a héten ✓-val megtörténtnek jelölt Elemzések',
+    'a naptár szerint erre a hétre szóló Tanácsadás-időpontok (az elmaradtak is)', 'a naptár szerint ezen a héten ✓-val megtörténtnek jelölt Tanácsadások',
     'az ügyféllistád szerint ezen a héten lezárt ügyfelek', 'az ügyféllistád szerint ezen a héten lezárt ügyfelek egységei',
-    'az ügyféllistád szerint ezen a héten felvett ajánlott ügyfelek', 'a naptár szerint ezen a héten megtartott Szervizek'];
+    'az ügyféllistád szerint ezen a héten felvett ajánlott ügyfelek', 'a naptár szerint ezen a héten ✓-val megtörténtnek jelölt Szervizek'];
+// A hét telefonpartyjának elért ügyfelei (Pénzem lista). A lezárt ciklusé az elmentett listából, a folyóé az élő
+// jelölésekből. Csak a saját fiókban (a TP-lista a saját privát adatod); ha nincs adat, null.
+function haviTpKontakt(ho, w){
+    if(haviViewedUid() !== ezUid() || typeof PRV === 'undefined') return null;
+    const d = PRV.tp_hetek; if(!d) return null;
+    const ck = tpHetCiklus(ho, w), most = tpCiklusKulcs();
+    const elert = e => e === 'ok' || e === 'no';
+    if(ck === most || d.ciklus === ck) return hetSorok('penz').filter(({ r }) => elert(r[HET_MEZO.penz.e])).length;
+    if(ck > most) return null;
+    const pill = d.hetek && d.hetek[ck]; return pill ? (pill.penz || []).filter(x => elert(x.e)).length : null;
+}
 const haviEsemCache = {};
 const haviEsemKulcs = ho => `${haviViewedUid()}|${ho.getFullYear()}-${ho.getMonth()}`;
 // A hónap eseményei egyszer, a hónap végétől még 4 hónappal (a héten felvett időpont későbbre is szólhat).
@@ -172,15 +186,16 @@ function haviAutoErtek(ho, w){
     ki[5] = haviLezartCount(s);
     ki[6] = Math.round(registry.filter(r => sajat(r) && regStatusNorm(r.status) === 'Lezárt – Ügyfél' && benne(new Date(r.lezartAt))).reduce((a, r) => a + ctUfEH(r), 0));
     ki[7] = registry.filter(r => sajat(r) && String(r.ajanlo || '').trim() && benne(new Date(r.created))).length;
+    ki[0] = haviTpKontakt(ho, w) || 0;
     const l = haviEsemCache[haviEsemKulcs(ho)];
     if(Array.isArray(l)){
-        const tip = (x, t) => x.tip === t && x.all !== 'no';
-        const db = f => l.filter(f).length;
-        ki[1] = db(x => tip(x, 'E') && benne(x.letrehozva));
-        ki[2] = db(x => tip(x, 'E') && benne(x.nap) && x.nap <= most);
-        ki[3] = db(x => tip(x, 'TA') && benne(x.letrehozva));
-        ki[4] = db(x => tip(x, 'TA') && benne(x.nap) && x.nap <= most);
-        ki[8] = db(x => tip(x, 'SZ') && benne(x.nap) && x.nap <= most);
+        // időpont: minden erre a hétre szóló esemény; megvalósult (konkrét E/TA/SZ): csak a ✓-val jelölt
+        const db = f => l.filter(f).length, hete = (x, t) => x.tip === t && benne(x.nap), volt = (x, t) => hete(x, t) && x.all === 'yes' && x.nap <= most;
+        ki[1] = db(x => hete(x, 'E'));
+        ki[2] = db(x => volt(x, 'E'));
+        ki[3] = db(x => hete(x, 'TA'));
+        ki[4] = db(x => volt(x, 'TA'));
+        ki[8] = db(x => volt(x, 'SZ'));
     }
     return ki;
 }
@@ -252,6 +267,9 @@ function renderHaviBody(){
     recomputeHaviClients();
     haviTortBetolt();
     haviEsemTolt(haviAnchor);
+    // a Kontaktus a telefonparty mentett heteiből jön – ha még nincs betöltve, betöltjük és frissítünk
+    if(typeof PRV !== 'undefined' && !PRV.tp_hetek && typeof prvBetolt === 'function' && window.sfCurrentUser && haviViewedUid() === ezUid())
+        prvBetolt('tp_hetek').then(() => haviAutoFrissit()).catch(() => {});
     requestAnimationFrame(haviSorMagassag);
 }
 // ===== Nincs havi terv → teljes képernyős zár, „Havi terv beállítása” varázslóval =====
