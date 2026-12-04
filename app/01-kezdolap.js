@@ -565,6 +565,28 @@ document.addEventListener('keydown', e => {
     e.preventDefault(); const [l, gi] = m.dataset.hljegy.split(':');
     if(hlJegyMent(l, gi, m.value)){ m.value = ''; hlJNyit = null; hlRender(); }
 });
+let hlUjNyit = null;      // melyik üres hívás-helyen nyitott az új ügyfél űrlap
+// új ügyfél / MT-jelölt felvétele közvetlenül a hívólistára (TP-vel jelölve, a 10 perces / 2 órás füzetbe is bekerül)
+function hlUjFelvesz(nev, tel){
+    nev = String(nev || '').trim(); if(!nev) return false;
+    const l = (() => { try { return localStorage.getItem('sf_hlful') || 'penz'; } catch(_){ return 'penz'; } })();
+    const owner = window.sfCurrentUser || {}, localKey = '_lk_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+    const r = { name: nev, munkatars: owner.name || '', ajanlo: '', phone: String(tel || '').trim(), lakhely: '', status: 'Új', tp: l === 'penz', mt: l === 'karr', elemzes: false, portal: false, tanacsadas: false,
+        ajanlasok: '', details: {}, celok: {}, ownerUid: owner.uid || '', ownerEmail: owner.email || '', ownerName: owner.name || '', created: new Date().toISOString(), _localKey: localKey };
+    r[HET_MEZO[l].tp] = true;
+    registry.push(r); store.save('sf_registry', registry);
+    if(typeof window.sfAddClient === 'function' && typeof regClientPayload === 'function') window.sfAddClient(regClientPayload(r)).then(id => {
+        if(!id) return; const rec = registry.find(x => x._localKey === localKey);
+        if(rec){ rec.id = id; delete rec._localKey; store.save('sf_registry', registry); persistReg(registry.indexOf(rec)); } }).catch(e => console.warn('Új ügyfél mentése sikertelen:', e));
+    hlUjNyit = null;
+    if(typeof renderMoney === 'function') renderMoney(); if(typeof renderCareer === 'function') renderCareer(); if(typeof renderRegistry === 'function') try { renderRegistry(); } catch(_){}
+    hlRender(); return true;
+}
+document.addEventListener('keydown', e => {
+    const f = e.target.closest && e.target.closest('#hlKartya .hl-ures-ny'); if(!f) return;
+    if(e.key === 'Enter'){ e.preventDefault(); hlUjFelvesz(f.querySelector('[data-hlujnev]').value, f.querySelector('[data-hlujtel]').value); }
+    else if(e.key === 'Escape'){ hlUjNyit = null; hlRender(); }
+});
 function hlKesobb(){ return store.load('sf_hl_kesobb', {}); }
 function hlMono(n){ return String(n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase() || '?'; }
 function hlRender(){
@@ -615,14 +637,24 @@ function hlRender(){
     // látszik – az üresek halvány helykitöltők, hogy érződjön: ennyi hívásnak kellene lennie.
     void kart;
     const HL_MIN = 5, hianyzik = Math.max(0, HL_MIN - lista.length), cel = hlFul === 'karr' ? 'ketoras' : 'ugyfelek';
-    const ures = i => `<a href="#" class="hl-li hl-ures" data-page="${cel}" title="${hlFul === 'karr' ? 'MT-jelölt felvétele a 2 órás füzetben' : 'Ügyfél felvétele a 10 perces füzetben'}">
+    void cel;
+    // az üres helyre kattintva ott helyben felvehető egy új ügyfél / MT-jelölt (név + telefon), rögtön a hívólistára kerül
+    const ures = i => hlUjNyit === i ? `<div class="hl-li hl-ures hl-ures-ny" data-hluresi="${i}"><div class="hl-uj-f">
+            <input type="text" class="hl-uj-n" data-hlujnev placeholder="${hlFul === 'karr' ? 'MT-jelölt neve' : 'Ügyfél neve'}" maxlength="80" autocomplete="off">
+            <input type="tel" class="hl-uj-t" data-hlujtel placeholder="Telefonszám" maxlength="30" autocomplete="off">
+            <div class="hl-uj-g"><button type="button" class="hl-uj-ok" data-hlujment>Felvétel a hívólistára</button><button type="button" class="hl-uj-x" data-hlujmegse>Mégse</button></div></div></div>`
+        : `<div class="hl-li hl-ures" data-hluresi="${i}" role="button" tabindex="0" title="${hlFul === 'karr' ? 'Új MT-jelölt felvétele' : 'Új ügyfél felvétele'} a hívólistára">
         <div class="hl-li-f"><span class="hl-av hl-av-ures">${lista.length + i + 1}</span><div class="hl-li-t"><div class="hl-li1"><b>Hívás helye</b></div>
-        <div class="hl-li2"><span class="hl-mh">+ ${hlFul === 'karr' ? 'jelölt a 2 órás füzetből' : 'ügyfél a 10 perces füzetből (TP)'}</span></div></div><span class="hl-e hl-e-ures">?</span></div></a>`;
+        <div class="hl-li2"><span class="hl-mh">+ ${hlFul === 'karr' ? 'MT-jelölt felvétele' : 'ügyfél felvétele'} – kattints</span></div></div><span class="hl-e hl-e-ures">+</span></div></div>`;
     box.innerHTML = `<div class="hl-lista3">${lista.map(sorHtml).join('')}${Array.from({ length: hianyzik }, (_, i) => ures(i)).join('')}</div>`
         + (!nyit.length && sor.length ? '<div class="hl-kesz">🎉 Mindenkit felhívtál ezen a héten.</div>' : '');
 }
 document.addEventListener('click', e => {
     const k = e.target.closest && e.target.closest('#hlKartya'); if(!k) return;
+    if(e.target.closest('[data-hlujmegse]')){ hlUjNyit = null; hlRender(); return; }
+    if(e.target.closest('[data-hlujment]')){ const f = e.target.closest('.hl-ures-ny'); if(!hlUjFelvesz(f.querySelector('[data-hlujnev]').value, f.querySelector('[data-hlujtel]').value)) f.querySelector('[data-hlujnev]').focus(); return; }
+    const ur = e.target.closest('[data-hluresi]');
+    if(ur && !ur.classList.contains('hl-ures-ny')){ hlUjNyit = +ur.dataset.hluresi; hlRender(); setTimeout(() => document.querySelector('#hlKartya [data-hlujnev]')?.focus(), 0); return; }
     const tr = e.target.closest('[data-hlsor]');
     if(tr && !e.target.closest('a, button, select, input, [data-hlnev], .hl-li-ny')){ const gi = +tr.dataset.hlsor; hlJNyit = hlJNyit === gi ? null : gi; hlRender();
         setTimeout(() => { const i = document.querySelector('#hlKartya .hl-li-ny input'); if(i){ i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 0); return; }
