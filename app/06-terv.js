@@ -193,7 +193,7 @@ function haviForrasok(ho, w){
     const dt = d => d && !isNaN(d) ? `${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}.` : '?';
     // Kontaktus – telefonparty
     const tp = haviTpReszlet(ho, w), EREDM = { ok: '✓ lebeszélve', no: '✕ nem sikerült', pending: '– még nincs eredmény' };
-    if(tp){ ki[0] = tp.db; tp.sorok.forEach(x => f[0].push({ t: `${x.name || '(névtelen)'}${x.c ? ' · mire: ' + x.c : ''}`, be: x.e === 'ok' || x.e === 'no', ok: EREDM[x.e] || x.e })); }
+    if(tp) ki[0] = tp.db;
     // Lezárt ÜF / ES / Ajánlás – ügyféllista
     const lez = registry.filter(r => sajat(r) && regStatusNorm(r.status) === 'Lezárt – Ügyfél' && benne(new Date(r.lezartAt)));
     ki[5] = haviLezartCount(s);
@@ -219,7 +219,26 @@ function haviForrasok(ho, w){
             else egyeb.push({ t, be: false, ok: x.tip ? `típus: ${x.tip}` : 'nincs OVB-típus a címben' });
         });
     }
-    return { ki, f, egyeb, tp, naptar: Array.isArray(l), naptarDb: Array.isArray(l) ? l.length : 0, s, e };
+    // Lebeszélt időpont ↔ naptár: a TP-n ✓-zott ügyfélnek van-e eseménye a naptárban a TP-ciklus kezdete óta
+    // (név a címben; a típus a „mire” szerint). Ha nincs: figyelmeztetés – nem lett beírva, vagy más a cím.
+    const hiany = [];
+    if(tp){
+        const norm = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+        const tol = new Date(tp.ck + 'T00:00:00');
+        tp.sorok.forEach(x => {
+            let ok = EREDM[x.e] || x.e, figy = false;
+            if(x.e === 'ok' && Array.isArray(l)){
+                const n = norm(x.name), talal = n ? l.filter(ev => ev.nap >= tol && (' ' + norm(ev.cim) + ' ').includes(' ' + n + ' ')) : [];
+                const jo = talal.filter(ev => !x.c || ev.tip === x.c);
+                if(jo.length) ok += ` · 📅 naptárban: ${jo.map(ev => `${dt(ev.nap)} ${ev.tip || ''}`.trim()).join(', ')}`;
+                else if(talal.length){ figy = true; ok += ` · ⚠ a naptárban más típussal: ${talal.map(ev => `${dt(ev.nap)} ${ev.tip || 'típus nélkül'}`).join(', ')} (lebeszélve: ${x.c})`; }
+                else { figy = true; ok += ' · ⚠ nincs a naptárban'; }
+                if(figy) hiany.push({ name: x.name || '(névtelen)', c: x.c, mas: talal.length > 0 });
+            }
+            f[0].push({ t: `${x.name || '(névtelen)'}${x.c ? ' · mire: ' + x.c : ''}`, be: x.e === 'ok' || x.e === 'no', ok, figy });
+        });
+    }
+    return { ki, f, egyeb, tp, hiany, naptar: Array.isArray(l), naptarDb: Array.isArray(l) ? l.length : 0, s, e };
 }
 function haviAutoErtek(ho, w){ return haviForrasok(ho, w).ki; }
 const haviAutoHint = (v, i) => v ? ` placeholder="${v}" title="Számolt: ${v} – ${HAVI_AUTO_FORRAS[i]}. Kattints a mezőbe és nyomj Entert a beírásához." data-hauto="${v}"` : '';
@@ -255,14 +274,16 @@ async function haviSzamokFelvitele(w){
     const fej = [`Hét: ${fmt(F.s)} – ${fmt(veg)} (KW ${haviWeekKW(ho, w)})`,
         F.naptar ? `Naptár: betöltve most, ${F.naptarDb} esemény a hónap elejétől` : `Naptár: nem érhető el${haviViewedUid() !== ezUid() ? ' (más nézetében csak a saját naptárad látszik)' : ' (nincs Google-bejelentkezés?)'}`,
         F.tp ? `Telefonparty: a ${F.tp.ck} csütörtökön induló TP-ciklus, ${F.tp.honnan}, ${F.tp.sorok.length} fő` : 'Telefonparty: nincs adat erre a hétre'];
-    const tetel = x => `<li class="${x.be ? 'be' : 'ki'}"><span>${x.be ? '✔' : '○'}</span><b>${esc(x.t)}</b><em>${esc(x.ok)}</em></li>`;
+    const tetel = x => `<li class="${x.be ? 'be' : 'ki'}${x.figy ? ' figy' : ''}"><span>${x.be ? '✔' : '○'}</span><b>${esc(x.t)}</b><em>${esc(x.ok)}</em></li>`;
     const blokk = x => `<details class="hv-szf-m${x.valt ? ' valt' : ''}"${x.valt ? ' open' : ''}><summary><b>${esc(x.n)}</b><small>${FORRAS(x.i)}</small>
         <span class="hv-szf-sz">${x.el ? `${x.regi === '' ? '–' : esc(x.regi)} → <strong>${x.uj}</strong>` : '<i>forrás nem elérhető – nem változik</i>'}</span></summary>
         ${F.f[x.i].length ? `<ul>${F.f[x.i].map(tetel).join('')}</ul>` : '<p class="hv-szf-ures">Nincs tétel ezen a héten.</p>'}</details>`;
-    const szoveg = () => [...fej, '', ...sorok.map(x => `${x.n}: van ${x.regi || '–'} → számolt ${x.el ? x.uj : 'n/a'}${x.valt ? '  (változik)' : ''}\n` + F.f[x.i].map(t => `   ${t.be ? '[+]' : '[ ]'} ${t.t} — ${t.ok}`).join('\n')),
+    const szoveg = () => [...fej, ...(F.hiany.length ? ['', `FIGYELEM: ${F.hiany.length} lebeszélt időpont nincs a naptárban: ` + F.hiany.map(h => `${h.name}${h.c ? ' (' + h.c + ')' : ''}${h.mas ? ' – más típussal' : ''}`).join(', ')] : []), '', ...sorok.map(x => `${x.n}: van ${x.regi || '–'} → számolt ${x.el ? x.uj : 'n/a'}${x.valt ? '  (változik)' : ''}\n` + F.f[x.i].map(t => `   ${t.be ? '[+]' : '[ ]'} ${t.t} — ${t.ok}`).join('\n')),
         F.egyeb.length ? 'Egyéb események a héten (nem számítanak):\n' + F.egyeb.map(t => `   ${t.t} — ${t.ok}`).join('\n') : ''].join('\n');
     ov.querySelector('.modal').innerHTML = `<div class="modal-head"><span>${w + 1}. hét – számok felvitele</span></div>
         <div class="modal-body"><ul class="hv-szf-fej">${fej.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
+            ${F.hiany.length ? `<div class="hv-szf-figy"><b>⚠ ${F.hiany.length} lebeszélt időpont nem látszik a naptárban</b>
+                <ul>${F.hiany.map(h => `<li>${esc(h.name)}${h.c ? ` (${esc(h.c)})` : ''} – ${h.mas ? 'van eseménye, de más típussal: ellenőrizd a típust a címben' : 'nincs eseménye: nem lett beírva a naptárba, vagy a cím nem a TP-n szereplő nevet tartalmazza'}</li>`).join('')}</ul></div>` : ''}
             ${sorok.map(blokk).join('')}
             ${F.egyeb.length ? `<details class="hv-szf-m"><summary><b>Egyéb események a héten</b><small>nem számítanak</small></summary><ul>${F.egyeb.map(tetel).join('')}</ul></details>` : ''}</div>
         <div class="modal-foot"><button type="button" class="btn" data-szf="masol" title="A teljes kimutatás vágólapra – teszteléshez">Másolás</button><span style="flex:1"></span>
@@ -830,14 +851,14 @@ function haviTablaHtml(ranges, weekStartOf, cwIdx){
     let h1 = `<tr><th class="ev-month">Hét</th>${HAVI_METRICS.map((m, i) => `<th class="ev-grp${alt(i)}" style="--gc:${C}"><span class="ev-grp-in"><span class="ev-grp-ic">${ik(HAVI_IKON[i])}</span>${esc(nev(m))}</span></th>`).join('')}<th class="ev-grp hv-szv-h" style="--gc:#b7791f">Szerviz</th></tr>`;
     let sorok = '';
     for(let w = 0; w < n; w++){
-        const cur = w === cwIdx, wk = haviData.weeks[w], auto = haviAutoErtek(haviAnchor, w);
+        const cur = w === cwIdx, wk = haviData.weeks[w], hF = haviForrasok(haviAnchor, w), auto = hF.ki, hHiany = hF.hiany.length;
         const ures = auto.some((v, i) => v && String((i < 8 ? wk.van[i] : wk.szv) ?? '').trim() === '');
         const gorg = haviGorgNyit.has(w);
         // a hét saját fejléce (mint régen): név, KW, dátum, Aktuális jelölés és a hét gombjai
         const csuk = haviCsuk.has(haviCsukKulcs(w)), rejt = csuk ? ' hv-rejt' : '';
         if(w > 0) sorok += `<tr class="hv-het-koz" aria-hidden="true"><td colspan="${HAVI_METRICS.length + 2}"></td></tr>`;
         sorok += `<tr class="hv-het-fejsor${cur ? ' cur' : ''}${csuk ? ' csuk' : ''}" data-hvcsuk="${w}"><td colspan="${HAVI_METRICS.length + 2}"><div class="hv-het-fej"><span class="hv-csuk-ny">▾</span><b>${w + 1}. hét</b><span class="hv-kw">KW ${haviWeekKW(haviAnchor, w)}</span><span>${esc(ranges[w])}</span>
-                <span class="hv-het-fej-g">${w >= 1 && cur ? `<button type="button" class="hv-mini${gorg ? ' on' : ''}" data-hvgorg="${w}" title="Az előző hetek eredményeivel újraszámolja, mennyi kell ezen a héten">↻ Görgetés</button>` : ''}${weekStartOf(w) <= new Date() ? `<button type="button" class="hv-mini${ures ? ' on' : ''}" data-hvauto="${w}" title="A hét Van mezőit a Sikerfüzetből számolt értékekre állítja – a már kitöltötteket is (pl. ha utólag pipáltál be egy eseményt). Előtte megmutatja, mi változik.">Számok felvitele</button>` : ''}${cur ? '<span class="ev-most-c">Aktuális</span>' : ''}</span></div></td></tr>`;
+                <span class="hv-het-fej-g">${w >= 1 && cur ? `<button type="button" class="hv-mini${gorg ? ' on' : ''}" data-hvgorg="${w}" title="Az előző hetek eredményeivel újraszámolja, mennyi kell ezen a héten">↻ Görgetés</button>` : ''}${weekStartOf(w) <= new Date() ? `<button type="button" class="hv-mini${ures ? ' on' : ''}" data-hvauto="${w}"${hHiany ? ` data-figy="${hHiany}"` : ''} title="${hHiany ? `⚠ ${hHiany} lebeszélt időpont nem látszik a naptárban. ` : ''}A hét Van mezőit a Sikerfüzetből számolt értékekre állítja – a már kitöltötteket is (pl. ha utólag pipáltál be egy eseményt). Előtte megmutatja, mi változik.">${hHiany ? `⚠ ${hHiany} · ` : ''}Számok felvitele</button>` : ''}${cur ? '<span class="ev-most-c">Aktuális</span>' : ''}</span></div></td></tr>`;
         // Cél és Van egymás alatt: egy hét = két sor, metrikánként egy oszlop
         sorok += `<tr class="hv-het-sor hv-sor-cel${cur ? ' ev-most' : ''}${rejt}"><td class="ev-month"><span class="hv-het-kis">Cél</span></td>`
             + HAVI_METRICS.map((m, i) => { const szamolt = String(haviData.formula[i] ?? '').trim() !== '';
