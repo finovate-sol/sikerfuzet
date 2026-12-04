@@ -420,11 +420,13 @@ async function stAktivitas(uid, s, e){
     return nk;
 }
 const stNapok = (s, e) => { const l = []; for(let d = new Date(s); d < e && l.length < 400; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) l.push(d); return l; };
+// perc → rövid felirat (10 órától órában, hogy a kártya oszlopaiba beférjen)
+const stPercF = p => !p ? '–' : p >= 600 ? Math.round(p / 60) + 'ó' : p + '′';
 function stMkKartya(e, x, akt, cols, egy){
     const ossz = (c, k) => Object.entries(akt || {}).reduce((t, [nap, v]) => { const d = new Date(nap + 'T12:00:00'); return d >= c.tol && d < c.ig ? t + (v[k] || 0) : t; }, 0);
     const ma = stYmd(new Date());
     const sor = (nev, k) => { const l = cols.map(c => ossz(c, k)), o = l.reduce((a, v) => a + v, 0);
-        return `<tr><th>${nev}</th>${l.map((v, i) => { const p = ctrlPerc(v), c = cols[i]; return `<td class="${p ? '' : 'n'}${k === 'p10' && c.cel && p >= c.cel ? ' g' : ''}${stIdo === 'het' && stYmd(c.tol) === ma ? ' ma' : ''}">${p ? p + '′' : '–'}</td>`; }).join('')}<td class="o">${ctrlPerc(o) ? ctrlPerc(o) + '′' : '–'}</td></tr>`; };
+        return `<tr><th>${nev}</th>${l.map((v, i) => { const p = ctrlPerc(v), c = cols[i]; return `<td class="${p ? '' : 'n'}${k === 'p10' && c.cel && p >= c.cel ? ' g' : ''}${stIdo === 'het' && stYmd(c.tol) === ma ? ' ma' : ''}">${stPercF(p)}</td>`; }).join('')}<td class="o">${stPercF(ctrlPerc(o))}</td></tr>`; };
     const sum = k => ctrlPerc(Object.entries(akt || {}).reduce((t, [nap, v]) => { const d = new Date(nap + 'T12:00:00'); return d >= cols[0].tol && d < cols[cols.length - 1].ig ? t + (v[k] || 0) : t; }, 0));
     let pill = '', pont = '';
     if(x){
@@ -436,7 +438,7 @@ function stMkKartya(e, x, akt, cols, egy){
         pont = l.length ? `<span class="pont ${c}">${jo.length} / ${l.length} jó</span>` : '';
     }
     return `<div class="st2-mk${egy ? ' egy' : ''}"${egy ? '' : ` data-stmt="${esc(e.uid)}" title="Részletek: ${esc(e.name)}"`}><div class="fej"><span class="av">${esc(initialsTt(e.name))}</span><b>${esc(e.name)}<small>${x ? `${x.elemz.length} elemzés · ${x.tal.length} mért találkozó` : ''}</small></b>${pont}</div>
-        <div class="sum"><i class="c10">10p ${sum('p10')}′</i><i class="c2">2ó ${sum('p2')}′</i><i class="co">oldalon ${sum('ossz')}′</i></div>
+        <div class="sum"><i class="c10">10 perces ${stPercF(sum('p10'))}</i><i class="c2">2 órás ${stPercF(sum('p2'))}</i><i class="co">oldalon ${stPercF(sum('ossz'))}</i></div>
         <div class="st2-mk-tk"><table><thead><tr><th></th>${cols.map(c => `<th>${esc(c.c)}${c.al ? `<small>${esc(c.al)}</small>` : ''}</th>`).join('')}<th>Össz.</th></tr></thead>
         <tbody>${sor('10 perces', 'p10')}${sor('2 órás', 'p2')}${sor('Oldalon', 'ossz')}</tbody></table></div>
         ${x ? `<div class="mut">${pill}</div>` : ''}</div>`;
@@ -459,12 +461,18 @@ async function renderStatMutatok(host){
     const sparkS = new Date(e); sparkS.setDate(sparkS.getDate() - 56);
     const hok = [...new Set([...stHonapok(s, e), ...stHonapok(new Date(Math.min(s, sparkS)), e)])];
     const ugyf = stUgyfelek();
-    const napok = stNapok(s, e), cols = stOszlopok(s, e);
+    const napok = stNapok(s, e); let cols = stOszlopok(s, e);
     const [pill, akt, pz, la] = await Promise.all([Promise.all(emb.map(x => Promise.all(hok.map(h => stPill(x.uid, h))))),
         Promise.all(emb.map(x => stAktivitas(x.uid, s, e).catch(() => ({})))),
         Promise.all(emb.map(x => typeof ctrlPreziAdat === 'function' ? ctrlPreziAdat(x.uid, napok).catch(() => []) : [])),
         Promise.all(emb.map(x => typeof ctrlLapAdat === 'function' ? ctrlLapAdat(x.uid, napok).catch(() => ({})) : {}))]);
     if(sajatRajz !== stRajzSzam || !host.isConnected) return;
+    if(stIdo === 'teljes' && cols.length > 1){
+        const van = c => akt.some(a => Object.entries(a || {}).some(([nap, v]) => { const d = new Date(nap + 'T12:00:00'); return d >= c.tol && d < c.ig && (v.p10 || v.p2 || v.ossz); }));
+        let i0 = cols.findIndex(van); if(i0 < 0) i0 = cols.length - 1;
+        cols = cols.slice(i0);
+        if(cols.length > 6){ const reg = cols.slice(0, cols.length - 5); cols = [{ c: 'korábban', al: '', tol: reg[0].tol, ig: reg[reg.length - 1].ig }, ...cols.slice(-5)]; }
+    }
     const adat = emb.map((x, i) => { try { return stSzamol(x.uid, s, e, ugyf, pill[i]); } catch(err){ console.warn('Statisztika:', err); return null; } });
     const atl = {}; ST_M.forEach(mt => { atl[mt.k] = stAtl(adat.filter(Boolean).map(x => x.m[mt.k])); });
     // a csapat oldalankénti átlaga (a találkozók részleteihez)
