@@ -356,6 +356,33 @@ function stTalalkozok(x, csOldal){
     return `<div class="st2-kar"><h3>Találkozók – időbélyegekkel<small>Kattints egy sorra: mettől meddig tartott, és mi volt közben · a fenti számok ugyanebből jönnek</small></h3>
         <div class="st2-mx-w"><table class="st2-tal"><thead><tr><th></th><th>Nap</th><th>Ügyfél</th><th>Mettől – meddig</th><th>Összesen</th><th>Füzet</th><th>Prezi</th><th>Ajánlás</th><th>Szünet</th><th>Menet</th></tr></thead><tbody>${sorok}</tbody></table></div>${x.ulesek.length > 5 ? `<button type="button" class="st2-tobb-gomb" data-sttalmind>${stTalMind ? 'Csak az utolsó 5' : `Mind a ${x.ulesek.length} találkozó`}</button>` : ''}</div>`;
 }
+// átlagos találkozó: minden oldal átlagosan hányadik perctől hányadikig tart (a találkozó kezdetéhez képest)
+function stAtlagUles(x, csOldal){
+    const n = x.ulesek.length;
+    if(!n) return '';
+    const SZIN = { fuzet: '#1f5fd0', prezi: '#7c3aed', ajanlas: '#0d9488' }, RESZ = { fuzet: 'füzet', prezi: 'prezentáció', ajanlas: 'ajánlás' };
+    const m = {}; let fal = 0, szunet = 0;
+    x.ulesek.forEach(({ u, o }) => { fal += o.fal; szunet += o.szunet; const latott = {};
+        (u.sz || []).forEach(([k, nev, resz, t0, t1]) => { const y = m[k] || (m[k] = { k, nev, resz, kezd: 0, hossz: 0, db: 0 });
+            y.hossz += t1 - t0; if(!latott[k]){ latott[k] = 1; y.kezd += t0 - u.t0; y.db++; } }); });
+    const l = Object.values(m).map(y => ({ ...y, kezd: y.kezd / y.db, hossz: y.hossz / y.db })).sort((a, b) => a.kezd - b.kezd);
+    const atlFal = fal / n, f = ms => { const p = Math.round(ms / 60000); return `${Math.floor(p / 60)}:${String(p % 60).padStart(2, '0')}`; };
+    const pp = ms => { const p = ms / 60000; return p < 1 ? '<1 p' : (Math.round(p * 10) / 10).toLocaleString('hu-HU') + ' p'; };
+    // időrendben, a köztük lévő (≥ 1 perces) szünetekkel
+    const lista = []; let t = 0;
+    l.forEach(y => { if(y.kezd - t >= 60000) lista.push({ szunet: 1, kezd: t, hossz: y.kezd - t }); lista.push(y); t = Math.max(t, y.kezd + y.hossz); });
+    if(atlFal - t >= 60000) lista.push({ szunet: 1, kezd: t, hossz: atlFal - t });
+    const sav = lista.map(y => `<span${y.szunet ? ' class="sz"' : ''} style="flex:${y.hossz};${y.szunet ? '' : 'background:' + SZIN[y.resz]}" title="${esc((y.szunet ? 'szünet / tétlen' : y.nev) + ': ' + pp(y.hossz))}">${y.hossz / Math.max(1, atlFal) > 0.05 ? Math.round(y.hossz / 60000) + 'p' : ''}</span>`).join('');
+    const sorok = lista.map(y => { if(y.szunet) return `<div class="e gap"><span class="t">${f(y.kezd)} – ${f(y.kezd + y.hossz)}</span><span class="n">szünet / tétlen (nem számít bele)</span><span class="d">${pp(y.hossz)}</span><span></span></div>`;
+        const cs = csOldal[y.k], cp = cs ? cs.ms / cs.db : null, c = cp == null ? '' : y.hossz < cp * 0.7 ? 'ro' : y.hossz > cp * 1.5 ? 'fi' : 'ok';
+        return `<div class="e" style="--c:${SZIN[y.resz]}"><span class="t">${f(y.kezd)} – ${f(y.kezd + y.hossz)}</span><span class="n">${esc(y.nev)}<small>${RESZ[y.resz] || ''}${y.db < n ? ` · ${y.db} / ${n} találkozón` : ''}</small></span><span class="d">${pp(y.hossz)}</span><span class="c">${cp != null ? `<span class="st2-c ${c}">csapat ${pp(cp)}</span>` : ''}</span></div>`; }).join('');
+    return `<div class="st2-kar"><h3>Átlagos találkozó – időbélyegekkel<small>${n} mért találkozó átlaga · az idő a találkozó kezdetétől számít (óra:perc)</small></h3>
+        <div class="st2-idv"><div class="sav">${sav}</div><div class="ora"><span>0:00</span><span>${f(atlFal)}</span></div>
+        <div class="st2-tl2"><div class="e hat"><span class="t">0:00</span><span class="n"><b>Találkozó kezdete</b></span><span></span><span></span></div>${sorok}
+        <div class="e hat"><span class="t">${f(atlFal)}</span><span class="n"><b>Találkozó vége</b><small>átlagosan</small></span><span></span><span></span></div></div>
+        <div class="st2-osz"><div><b>${stPerc(atlFal)}</b>átlagos találkozó</div><div><b>${stPerc(szunet / n)}</b>átlagos szünet</div>
+        <div class="jelm"><span><i style="background:#1f5fd0"></i>füzet</span><span><i style="background:#7c3aed"></i>prezentáció</span><span><i style="background:#0d9488"></i>ajánlás</span></div></div></div></div>`;
+}
 function stOldalak(x, csOldal){
     const l = Object.entries(x.oldal).map(([k, o]) => ({ k, n: o.n, resz: o.resz, p: o.ms / o.db / 60000, cs: csOldal[k] ? csOldal[k].ms / csOldal[k].db / 60000 : null, elso: o.elso }))
         .sort((a, b) => a.elso - b.elso).slice(0, 30);
@@ -517,7 +544,7 @@ async function renderStatMutatok(host){
             + `<div class="mt2-g">${stMtCsoport('☎', '#0369a1', '10 perces', 'hívások és ügyféladatok', ['eleres', 'idopontar', 'kitolt'], x, xs, atl, cols)}
                ${stMtCsoport('✓', '#0f766e', 'Időpontok és tanácsadás', 'lemondás, TA időzítés, kötések', ['lemondas', 'lebesz', 'megval', 'egyseg'], x, xs, atl, cols)}</div>`
             + stMtCsoport('▦', '#7c3aed', 'Elemzés', 'találkozó, elemzőfüzet, költségvetés, termékek, ajánlás', ['talalkozo', 'fuzet', 'ajanlasi', 'koltseg', 'termek', 'ajanlas', 'szabad'], x, xs, atl, cols)
-            + `<div class="mt2-k">${stTalalkozok(x, csOldal)}</div>`
+            + `<div class="mt2-k">${stTalalkozok(x, csOldal)}${stAtlagUles(x, csOldal)}</div>`
             + `<div class="st2-ket mt2-k">${stOldalak(x, csOldal)}${stTizperces(x)}</div>` + stMtEgyeb(x, pz[i])
             + stDet('elemz', 'Elemzések és keresztértékesítés', 'hiányzó témakörök az ügyfeleinél', '<div class="st2-elemz"></div>');
     }
