@@ -30,7 +30,7 @@
 // különben ki tudná zárni magát a beállításból.
 const SF_PAGES = [
     ['feladatok','Feladatok'], ['havi','Havi Terv'], ['eves','Éves Terv'], ['kovetkezo','Negyedéves / Incentive'],
-    ['ugyfelek','10 perces füzet'], ['ketoras','2 órás füzet'], ['pg','Bedolgozás'], ['csendes','Csendes PG'], ['sablonok','Sablonok'], ['prezik','Prezentációk'], ['idd','IDD vizsgák'], ['gst','GST vizsga'], ['tudastar','Tudásbázis'],
+    ['ugyfelek','10 perces füzet'], ['ketoras','2 órás füzet'], ['pg','Bedolgozás'], ['csendes','Csendes PG'], ['sablonok','Sablonok'], ['prezik','Prezentációk'], ['idd','IDD vizsgák'], ['gst','GST vizsga'], ['tudastar','Tudásbázis'], ['statisztika','Statisztika'],
     ['csapatterv','Csapatterv'], ['karrierterv','Karrierterv'], ['struktura','Struktúra'], ['onismeret','Önismeret'], ['penzugyek','Pénzügyek'], ['celok','Célok'], ['edzes','Edzés'],
 ];
 // A hozzáférés-beállítás oldallistája MINDIG a menüből épül (Sikerfüzet, SZEM, közös), így egy új
@@ -215,6 +215,7 @@ window.sfApplyPageAccess = function(map){
         // A Kiértékelő telefon saját jogosultságot is néz (navKiertekelo),
         // azt nem írjuk felül – csak tiltani tudjuk.
         if(hatas.has(pg)) a.hidden = true;
+        else if(a.id === 'navStat') a.hidden = !(window.sfIsLeader || window.sfIsTeamAdmin || (window.sfVanAdmin && window.sfVanAdmin()));
         else if(a.id !== 'navKiertekelo') a.hidden = false;
         else a.hidden = !window.sfIsLeader;
         const tilt = isOther && munkTilt.has(pg) && !a.hidden;

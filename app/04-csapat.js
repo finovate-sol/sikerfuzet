@@ -80,6 +80,8 @@ let statFul = store.load('sf_stat_ful', 'control'); if(statFul !== 'elemzes') st
 let statHost = null;
 const statValto = () => `<div class="tt-fo sf-seg" role="tablist">${[['control', 'Control'], ['elemzes', 'Elemzések']].map(([k, n]) => `<button type="button" role="tab" data-statful="${k}" class="${statFul === k ? 'on' : ''}" aria-selected="${statFul === k}">${n}</button>`).join('')}</div>`;
 window.sfStatRajz = host => { statHost = host; host.classList.add('stat-gyoker'); host.dataset.stat = statFul; return statFul === 'elemzes' ? renderElemzesek(host) : renderControl(host); };
+// a menüben is (Vezetői → Statisztika): vezetőknek, csapat-adminnak, fő adminnak
+window.sfShowStatisztika = () => { const h = document.getElementById('statisztikaBody'); if(!h) return; h.innerHTML = '<div class="bl-stat"></div>'; return window.sfStatRajz(h.querySelector('.bl-stat')); };
 const statUjra = () => { if(statHost && statHost.isConnected) window.sfStatRajz(statHost); };
 document.addEventListener('click', e => {
     if(!e.target.closest || !e.target.closest('.stat-gyoker')) return;
