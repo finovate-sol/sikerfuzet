@@ -54,24 +54,26 @@ function elUgyfelek(){
     const l = [...new Set([...(window.sfAllClients || []), ...registry])].filter(r => r && r.elemzofuzet && typeof r.elemzofuzet === 'object');
     return l.map(r => ({ r, uid: r.ownerUid || cu.uid })).filter(x => uids.has(x.uid));
 }
-function renderElemzesek(host, beagy){
+// csakUid: a Statisztika munkatárs-nézetében csak az ő elemzései (a csapat többi tagja nélkül)
+function renderElemzesek(host, beagy, csakUid){
     const ho = new Date(); ho.setDate(1); ho.setMonth(ho.getMonth() + elHo);
     const hoK = `${ho.getFullYear()}-${String(ho.getMonth() + 1).padStart(2, '0')}`;
-    const emb = ctrlEmberek(), l = elUgyfelek();
+    const emb = ctrlEmberek().filter(e => !csakUid || e.uid === csakUid), l = elUgyfelek().filter(x => !csakUid || x.uid === csakUid);
+    const elE = csakUid || elEmber;
     const benne = iso => String(iso || '').slice(0, 7) === hoK;
     // amíg a „Banki, biztosítói kapcsolatok” / piramis oldalon nincs semmi, a témakörök még nincsenek felmérve
     const felmert = r => !!r.elemzofuzet.kesz || Object.keys(r.elemzofuzet.a || {}).some(k => /^(kb|mt|bf|pir)\./.test(k));
     const sorok = l.map(x => ({ ...x, pir: felmert(x.r) ? elPiramis(x.r) : [] }));
-    const nemFelmert = sorok.filter(x => !x.pir.length && (!elEmber || x.uid === elEmber)).length;
+    const nemFelmert = sorok.filter(x => !x.pir.length && (!elE || x.uid === elE)).length;
     const ember = emb.map(e => { const s = sorok.filter(x => x.uid === e.uid);
         return { e, indult: s.filter(x => benne(x.r.elemzofuzet.indult)).length, kesz: s.filter(x => benne(x.r.elemzofuzet.kesz)).length,
             folyamat: s.filter(x => !x.r.elemzofuzet.kesz).length, hiany: s.reduce((a, x) => a + x.pir.filter(p => p.all === 'hianyzik').length, 0),
             mashol: s.reduce((a, x) => a + x.pir.filter(p => p.all === 'mashol').length, 0), ugyfel: s.length }; });
     const temak = []; efPirElemek().forEach(({ id, n }) => temak.push({ id, n: id === 'hatra' ? 'Hátramaradottak (kockázati élet)' : n,
-        hiany: sorok.filter(x => (!elEmber || x.uid === elEmber) && x.pir.some(p => p.id === id && p.all === 'hianyzik')).length,
-        mashol: sorok.filter(x => (!elEmber || x.uid === elEmber) && x.pir.some(p => p.id === id && p.all === 'mashol')).length }));
+        hiany: sorok.filter(x => (!elE || x.uid === elE) && x.pir.some(p => p.id === id && p.all === 'hianyzik')).length,
+        mashol: sorok.filter(x => (!elE || x.uid === elE) && x.pir.some(p => p.id === id && p.all === 'mashol')).length }));
     const csak = p => elCsak === 'mind' ? (p.all === 'hianyzik' || p.all === 'mashol') : p.all === elCsak;
-    const lista = sorok.filter(x => (!elEmber || x.uid === elEmber)).map(x => ({ ...x, cel: x.pir.filter(csak) }))
+    const lista = sorok.filter(x => (!elE || x.uid === elE)).map(x => ({ ...x, cel: x.pir.filter(csak) }))
         .filter(x => x.cel.length && (!elTema || x.cel.some(p => p.id === elTema)))
         .sort((a, b) => b.cel.length - a.cel.length || String(a.r.name).localeCompare(String(b.r.name), 'hu'));
     const nev = uid => { const e = emb.find(x => x.uid === uid); return e ? e.name.replace(/ \(te\)$/, '') : ''; };
@@ -87,13 +89,13 @@ function renderElemzesek(host, beagy){
             <div class="card hi"><b>${ossz('hiany')}</b><span>hiányzó témakör</span></div>
             <div class="card ma"><b>${ossz('mashol')}</b><span>máshol kötött, átnézhető</span></div>
         </div>
-        <div class="card el-tabla-k"><table class="el-tabla"><thead><tr><th>Munkatárs</th><th>Elkezdett</th><th>Befejezett</th><th>Folyamatban</th><th>Elemzett ügyfél</th><th>Hiányzó</th><th>Máshol</th></tr></thead>
+        ${csakUid ? '' : `<div class="card el-tabla-k"><table class="el-tabla"><thead><tr><th>Munkatárs</th><th>Elkezdett</th><th>Befejezett</th><th>Folyamatban</th><th>Elemzett ügyfél</th><th>Hiányzó</th><th>Máshol</th></tr></thead>
         <tbody>${ember.map(x => `<tr class="${elEmber === x.e.uid ? 'on' : ''}" data-elember="${esc(x.e.uid)}" title="Szűrés erre a munkatársra"><td><span class="tt-av">${esc(initialsTt(x.e.name))}</span>${esc(x.e.name)}</td>
             <td class="${x.indult ? '' : 'nulla'}">${x.indult || '–'}</td><td class="${x.kesz ? 'ok' : 'nulla'}">${x.kesz || '–'}</td><td class="${x.folyamat ? '' : 'nulla'}">${x.folyamat || '–'}</td>
-            <td class="${x.ugyfel ? '' : 'nulla'}">${x.ugyfel || '–'}</td><td class="${x.hiany ? 'hi' : 'nulla'}">${x.hiany || '–'}</td><td class="${x.mashol ? 'ma' : 'nulla'}">${x.mashol || '–'}</td></tr>`).join('')}</tbody></table></div>
+            <td class="${x.ugyfel ? '' : 'nulla'}">${x.ugyfel || '–'}</td><td class="${x.hiany ? 'hi' : 'nulla'}">${x.hiany || '–'}</td><td class="${x.mashol ? 'ma' : 'nulla'}">${x.mashol || '–'}</td></tr>`).join('')}</tbody></table></div>`}
         <div class="el-kl-fej"><h3>Keresztértékesítési lista</h3>
             <div class="sb-chipek">${[['hianyzik', 'Hiányzó'], ['mashol', 'Máshol kötött'], ['mind', 'Mindkettő']].map(([k, n]) => `<button type="button" class="sb-chip ${elCsak === k ? 'on' : ''}" data-elcsak="${k}">${n}</button>`).join('')}</div>
-            ${elEmber ? `<button type="button" class="tt-gomb" data-elember="">${esc(nev(elEmber))} ✕</button>` : ''}</div>
+            ${elEmber && !csakUid ? `<button type="button" class="tt-gomb" data-elember="">${esc(nev(elEmber))} ✕</button>` : ''}</div>
         <div class="el-temak">${temak.map(t => { const v = elCsak === 'mashol' ? t.mashol : elCsak === 'mind' ? t.hiany + t.mashol : t.hiany;
             return `<button type="button" class="el-tema ${elTema === t.id ? 'on' : ''}" data-eltema="${t.id}"${v ? '' : ' disabled'}><span>${esc(t.n)}</span><b>${v}</b></button>`; }).join('')}</div>
         <div class="card el-lista">${lista.length ? lista.map(x => { const sajat = registry.indexOf(x.r);

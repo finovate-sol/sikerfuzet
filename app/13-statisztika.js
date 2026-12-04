@@ -539,20 +539,31 @@ async function renderStatMutatok(host){
         const xs = cols.map(c => { try { return stSzamol(e0.uid, c.tol, c.ig, ugyf, pill[i]); } catch(_){ return null; } });
         const fc = { kontakt: 0, hivott: 0, idopont: 0, elemzes: 0, ta: 0, kotes: 0 };
         adat.filter(Boolean).forEach(y => Object.keys(fc).forEach(k => fc[k] += y.funnel[k]));
+        const idoSzov = stIdo === 'het' ? 'ezen a héten' : 'a kiválasztott időszakban';
+        // minden doboz egy kétoszlopos rácsban, soronként egyforma magassággal
+        const dobozok = [
+            stMtTolcser(x.funnel, fc),
+            typeof ctrlAlakKartya === 'function' ? ctrlAlakKartya(e0.uid) : '',
+            stMtCsoport('☎', '#0369a1', '10 perces', 'hívások és ügyféladatok', ['eleres', 'idopontar', 'kitolt'], x, xs, atl, cols),
+            stMtCsoport('✓', '#0f766e', 'Időpontok és tanácsadás', 'lemondás, TA időzítés, kötések', ['lemondas', 'lebesz', 'megval', 'egyseg'], x, xs, atl, cols),
+            stMtCsoport('▦', '#7c3aed', 'Elemzés', 'találkozó, füzet, költségvetés, termékek, ajánlás', ['talalkozo', 'fuzet', 'ajanlasi', 'koltseg', 'termek', 'ajanlas', 'szabad'], x, xs, atl, cols),
+            stMtEgyeb(x, pz[i]),
+            stAtlagUles(x, csOldal) || `<div class="st2-kar"><h3>Átlagos találkozó – időbélyegekkel</h3><p class="st2-ures">Ebben az időszakban nincs mért találkozó.</p></div>`,
+            stOldalak(x, csOldal),
+            stTalalkozok(x, csOldal),
+            stTizperces(x),
+            typeof ctrlLapHtml === 'function' ? ctrlLapHtml([e0], [la[i]]).replace(/ezen a héten/g, idoSzov) : '',
+            `<div class="st2-kar"><h3>Elemzések és keresztértékesítés<small>csak ${esc(e0.name.replace(/ \(te\)$/, ''))} ügyfelei</small></h3><div class="st2-elemz mt2-elemz"></div></div>`
+        ].filter(Boolean);
         html += stMkKartya(e0, x, akt[i], cols, true, stMtFejl(x, atl))
-            + stMtTolcser(x.funnel, fc)
-            + `<div class="mt2-g">${stMtCsoport('☎', '#0369a1', '10 perces', 'hívások és ügyféladatok', ['eleres', 'idopontar', 'kitolt'], x, xs, atl, cols)}
-               ${stMtCsoport('✓', '#0f766e', 'Időpontok és tanácsadás', 'lemondás, TA időzítés, kötések', ['lemondas', 'lebesz', 'megval', 'egyseg'], x, xs, atl, cols)}</div>`
-            + stMtCsoport('▦', '#7c3aed', 'Elemzés', 'találkozó, elemzőfüzet, költségvetés, termékek, ajánlás', ['talalkozo', 'fuzet', 'ajanlasi', 'koltseg', 'termek', 'ajanlas', 'szabad'], x, xs, atl, cols)
-            + `<div class="mt2-k">${stTalalkozok(x, csOldal)}${stAtlagUles(x, csOldal)}</div>`
-            + `<div class="st2-ket mt2-k">${stOldalak(x, csOldal)}${stTizperces(x)}</div>` + stMtEgyeb(x, pz[i])
-            + stDet('elemz', 'Elemzések és keresztértékesítés', 'hiányzó témakörök az ügyfeleinél', '<div class="st2-elemz"></div>');
+            + `<div class="mt2-racs">${dobozok.map(d => `<div class="mt2-cella">${d}</div>`).join('')}</div>`;
     }
     host.innerHTML = `<div class="st2">${html}</div>`;
     // a beágyazott részek: elemzések / keresztértékesítés és a havi alakulás
     const el = host.querySelector('.st2-elemz');
-    if(el && typeof renderElemzesek === 'function'){ if(stNezet === 'mt') elEmber = stEmber; try { renderElemzesek(el, true); } catch(err){ console.warn('Elemzések:', err); } }
-    if(host.querySelector('#ctlAlak') && typeof haviAlakBetolt === 'function') haviAlakBetolt();
+    if(el && typeof renderElemzesek === 'function'){ try { renderElemzesek(el, true, stNezet === 'mt' ? stEmber : ''); } catch(err){ console.warn('Elemzések:', err); } }
+    const alak = host.querySelector('#ctlAlak');
+    if(alak && typeof haviAlakBetolt === 'function') haviAlakBetolt(alak.dataset.uid || '');
 }
 // ===== Beállítások → Statisztikai tartomány =====
 window.sfStatTartomany = async host => {

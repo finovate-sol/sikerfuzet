@@ -229,24 +229,31 @@ async function renderControl(host){
                 <div class="ctrl-pz-sz"><span>Prezentációk</span>${ctrlPreziSorok(pz[i])}</div></div>`; }).join('')}</div>` + ctrlAlakKartya() + ctrlLapHtml(emb, la) + ctrlPreziOsszesito(emb, pz);
 }
 // a saját havi tervek Van számai, utolsó 12 hónap (a Havi tervből áthozva)
-function ctrlAlakKartya(){ return `<section class="card hv-k ctl-alak" id="ctlAlak">${haviAlakHtml(new Date())}</section>`; }
+// uid: kinek a Havi tervéből (alapból a nézett/saját) – a Statisztika munkatárs-nézete a kiválasztott munkatársét kéri
+function ctrlAlakBelso(uid){
+    if(!uid) return haviAlakHtml(new Date());
+    const regi = window.sfViewedUid; window.sfViewedUid = uid;   // a haviKey a nézett felhasználóból számol
+    try { return haviAlakHtml(new Date()); } finally { window.sfViewedUid = regi; }
+}
+function ctrlAlakKartya(uid){ return `<section class="card hv-k ctl-alak" id="ctlAlak"${uid ? ` data-uid="${esc(uid)}"` : ''}>${ctrlAlakBelso(uid)}</section>`; }
 // a korábbi hónapok lehet, hogy csak a felhőben vannak meg
 const haviAlakKert = new Set();
-async function haviAlakBetolt(){
+async function haviAlakBetolt(uid){
     if(!(window.sfIsConfigured && typeof window.sfGetHaviTerv === 'function')) return;
     const ma = new Date(), kerek = [];
     for(let k = 0; k <= 11; k++){
-        const key = haviKey(new Date(ma.getFullYear(), ma.getMonth() - k, 1));
+        const d = new Date(ma.getFullYear(), ma.getMonth() - k, 1);
+        const key = uid ? `sf_havi_${uid}_${d.getFullYear()}_${d.getMonth()}` : haviKey(d);
         if(store.load(key, null) || haviAlakKert.has(key)) continue;
         haviAlakKert.add(key);
         kerek.push(window.sfGetHaviTerv(key.replace(/^sf_havi_/, '')).then(r => { if(r){ store.save(key, r); return true; } return false; }).catch(() => false));
     }
     if(!kerek.length) return;
-    if((await Promise.all(kerek)).some(Boolean)){ const el = document.getElementById('ctlAlak'); if(el) el.innerHTML = haviAlakHtml(new Date()); }
+    if((await Promise.all(kerek)).some(Boolean)){ const el = document.getElementById('ctlAlak'); if(el && (el.dataset.uid || '') === (uid || '')) el.innerHTML = ctrlAlakBelso(uid); }
 }
 document.addEventListener('click', e => {
     const tm = e.target.closest('#ctlAlak [data-hvtm]'); if(!tm) return;
-    haviTortMetr = +tm.dataset.hvtm; const el = document.getElementById('ctlAlak'); if(el) el.innerHTML = haviAlakHtml(new Date());
+    haviTortMetr = +tm.dataset.hvtm; const el = document.getElementById('ctlAlak'); if(el) el.innerHTML = ctrlAlakBelso(el.dataset.uid || '');
 });
 const initialsTt = n => String(n || '?').replace(/\(te\)$/, '').trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || '?';
 function ttModal(p){
