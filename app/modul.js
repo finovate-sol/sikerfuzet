@@ -257,6 +257,26 @@
         return saveActivityTimer(u.uid + "_" + kulcs, Object.assign({ uid: u.uid }, adat)); };
     window.sfTvjLista = function(col){ return isConfigured ? listActivityByCol(col) : Promise.resolve([]); };
     window.sfAktivitasOlvas = function(key){ return isConfigured ? getActivityTimer(key) : Promise.resolve(null); };
+    // Statisztika: a saját naptár és telefonparty havi pillanatképe a vezetőnek (activity_timers/{uid}_stat_{YYYY-MM})
+    window.sfStatIr = function(ho, adat){ const u = window.sfCurrentUser; if (!isConfigured || !u || !u.uid) return Promise.resolve();
+        return saveActivityTimer(`${u.uid}_stat_${ho}`, Object.assign({ uid: u.uid, name: u.name || "", col: "stat", period: ho, updatedAt: Date.now() }, adat)); };
+    // Elemzőfüzet → Következő lépések: a tanácsadás a fő naptárba („Név (TA)”). Van id-val frissít, ha az esemény már nincs meg, újat ír.
+    window.sfTaNaptarba = async function({ nev, start, perc, hely, id }){
+        if (!getCalendarToken() && !(await silentOnce())) throw new Error("A naptár nincs összekötve.");
+        const summary = `${nev || "Ügyfél"} (TA)`, tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Budapest";
+        if (id){
+            // a fő naptárban frissítjük (oda írtuk), nem az éppen aktív naptárban
+            const patch = { summary, location: hely || "", start: { dateTime: localIso(start), timeZone: tz }, end: { dateTime: localIso(new Date(start.getTime() + (perc || 60) * 60000)), timeZone: tz } };
+            const hiv = tok => fetch("https://www.googleapis.com/calendar/v3/calendars/primary/events/" + encodeURIComponent(id),
+                { method: "PATCH", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify(patch) });
+            let res = await hiv(getCalendarToken() || await silentOnce());
+            if (res.status === 401 || res.status === 403) res = await hiv(await reconnectCalendar());
+            if (res.ok){ try { calCacheEsemeny(await res.json(), { calId: null }); } catch(_){} return id; }
+            if (res.status !== 404 && res.status !== 410) throw await apiError(res, "Naptár-frissítés hiba");
+        }
+        const ev = await createCalendarEvent({ summary, location: hely || "", colorId: "2", start, durationMin: perc || 60, calId: "primary" });
+        return ev && ev.id;
+    };
     window.sfSaveTimer = function(col, periodKey, seconds){
         if (!isConfigured) return;
         const owner = (typeof window.sfCurrentUser === 'object' && window.sfCurrentUser) || {};

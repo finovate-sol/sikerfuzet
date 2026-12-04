@@ -1196,11 +1196,11 @@ function efFejHtml(f){
         ${[2, 3].map(n => `<div class="ef-racs3">${efInp(`lp.${n}.cel`, `${n}. lépés`)}${efInp(`lp.${n}.osszeg`, 'Összeg', { szam: 1, me: 'Ft' })}${efInp(`lp.${n}.mikor`, 'Mikortól')}</div>`).join('')}
         ${efInp('lp.fontos', 'Van-e valami fontos, amiről most nem esett szó? Van-e olyan piaci szereplő vagy pénzügyi terület, amellyel kevésbé pozitív tapasztalatai vannak?', { sor: 2, szeles: 1 })}
         <h3 class="ef-kiemelt-c">Az elemzést követően olyan tájékoztatást tudunk nyújtani, amely lehetővé teszi az Ön számára a legmegfelelőbb termék vagy szolgáltatás kiválasztását.</h3>
-        <h4>Mely időpontok alkalmasak az Ön számára?</h4>
-        <div class="ef-tabla-k"><table class="ef-tabla ef-idoracs"><thead><tr><th></th>${EF_NAPOK.map(n => `<th>${n}</th>`).join('')}</tr></thead><tbody>
-        ${EF_SAVOK.map((s, si) => `<tr><td>${s}</td>${EF_NAPOK.map((_, ni) => { const k = `lp.ido.${ni}.${si}`;
-            return `<td><button type="button" class="ef-van${a[k] ? ' on' : ''}" data-efvan="${k}">${a[k] ? '✓' : ''}</button></td>`; }).join('')}</tr>`).join('')}</tbody></table></div>
-        <div class="ef-mezo"><span>Helyszín</span>${efJel('lp.helyszin', ['OVB iroda', 'Önnél', 'Egyéb'], { egy: 1 })}</div>
+        <h4>A tanácsadás időpontja</h4>
+        <div class="ef-ta"><div class="ef-racs3">${efInp('lp.datum', 'Dátum', { tip: 'date' })}${efInp('lp.kezd', 'Kezdés', { tip: 'time' })}
+            <label class="ef-mezo"><span>Időtartam</span><span class="ef-in-k"><select class="ef-in" data-ef="lp.hossz">${[[30, '30 perc'], [45, '45 perc'], [60, '1 óra'], [90, '1,5 óra'], [120, '2 óra']].map(([v, n]) => `<option value="${v}"${String(a['lp.hossz'] || 60) === String(v) ? ' selected' : ''}>${n}</option>`).join('')}</select></span></label></div>
+        <div class="ef-mezo"><span>Helyszín</span>${efJel('lp.helyszin', ['OVB iroda', 'Önnél', 'Online', 'Egyéb'], { egy: 1 })}</div>
+        <div class="ef-ta-all" data-eftaall>${efTaAllHtml(registry[efI])}</div></div>
         ${efInp('lp.nemer', 'Van esetleg olyan időszak, amikor egyáltalán nem ér rá (például külföldön tartózkodik)?', { szeles: 1 })}
         <div class="ef-racs2"><div class="ef-mezo"><span>Ki vesz részt majd a tanácsadáson, hogy döntését elősegítse?</span>${efJel('lp.ki', ['Egyedül', 'Más is jelen lesz'], { egy: 1 })}</div>${efInp('lp.resztvevo', 'Aki(k) jelen lesz(nek)')}</div>
         ${efInp('lp.elvaras', 'Milyen elvárásai vannak a következő megbeszéléssel kapcsolatban?', { szeles: 1 })}
@@ -1235,7 +1235,7 @@ function efFejHtml(f){
         ${nym || celossz ? `<h3>Nyugdíj</h3>${nym ? `<p class="ef-mondat">${nym}</p>` : ''}${celossz ? `<p class="ef-mondat">Öngondoskodás célösszege: <b>${esc(efTagol(celossz))} millió Ft</b>${a['ny.u.ido'] ? `, erre ${esc(a['ny.u.ido'])} év áll rendelkezésre` : ''}.</p>` : ''}` : ''}
         <h3>Következő lépések</h3>
         <ol class="ef-ossz-lep">${lepesek.map(([c, o, m]) => `<li><b>${esc(c)}</b>${o ? ` · ${esc(efTagol(o))} Ft` : ''}${m ? ` · ${esc(m)}-tól` : ''}</li>`).join('')}</ol>
-        ${ido.length || a['lp.helyszin'] ? `<p class="ef-mondat">Következő találkozó: ${ido.length ? esc(ido.slice(0, 4).join(', ')) : ''}${a['lp.helyszin'] ? ` · helyszín: ${esc(a['lp.helyszin'])}` : ''}</p>` : ''}
+        ${a['lp.datum'] ? `<p class="ef-mondat">Következő találkozó: ${esc(efTaSzoveg(a))}</p>` : ido.length || a['lp.helyszin'] ? `<p class="ef-mondat">Következő találkozó: ${ido.length ? esc(ido.slice(0, 4).join(', ')) : ''}${a['lp.helyszin'] ? ` · helyszín: ${esc(a['lp.helyszin'])}` : ''}</p>` : ''}
         <p class="ef-ossz-tan">Tanácsadója: <b>${esc(a['sz.tanacsado'] || a.tanacsado || '')}</b></p></div>`; }
     if(f === 'vallalkozo') return `<h2 class="ef-h">Vállalkozói elemzés</h2>
         <div class="ef-racs2">${efInp('vl.alapitas', 'Mikor alapították a céget?')}${efInp('vl.tevekenyseg', 'Cég fő tevékenysége')}</div>
@@ -1312,6 +1312,7 @@ function efRajz(gorget){
     efSzamol();
     if(efEgyes) efEgyesAlkalmaz(gorget);
     if(gorget) ov.querySelector('.ef-tart').scrollTop = 0;
+    if(typeof imJel === 'function') imJel(r, 'ef:' + efFej, (EF_FEJ.find(x => x[0] === efFej) || [, efFej])[1], efFej === 'karrier' ? 'ajanlas' : 'fuzet');
 }
 // „Kérdésenként” nézet: az oldal kérdés-egységei közül mindig csak egy látszik, nagyban.
 const EF_Q_SEL = '.ef-mezo, .ef-tabla-k, table.ef-tabla, .ef-celok, .ef-nyabra, .ef-pirok, .ef-merleg, .ef-szemely, .ef-alkalom, .ef-lepes, .ef-pir2, .ef-nyevek, .ef-racs4, .ef-kv-abra, .ef-ossz';
@@ -1372,7 +1373,7 @@ function efNyit(i){
 }
 function efBezar(kerdez){
     if(kerdez && !confirm('Bezárod az elemzést? Minden adat el van mentve, később folytatható.')) return;
-    efMent(true);
+    efMent(true); if(typeof imKi === 'function') imKi('ef:');
     document.querySelector('.ef')?.remove(); document.body.classList.remove('ef-nyitva');
     efI = null; talI = null; renderRegistry();
 }
@@ -1392,6 +1393,42 @@ function efAjanlottFelvesz(n){
         if(!id) return; const rec = registry.find(x => x._localKey === localKey);
         if(rec){ rec.id = id; delete rec._localKey; store.save('sf_registry', registry); persistReg(registry.indexOf(rec)); } }).catch(e => console.warn('Ajánlott mentése sikertelen:', e));
     a[`aj.${n}.felveve`] = 1; efMent(true); efRajz(false);
+}
+
+// ===== KÖVETKEZŐ LÉPÉSEK: a tanácsadás időpontja → a munkatárs fő naptárába („Név (TA)”) =====
+const efTaSzoveg = a => { const d = new Date(a['lp.datum'] + 'T' + (a['lp.kezd'] || '00:00') + ':00'), p = +a['lp.hossz'] || 60;
+    if(isNaN(d)) return a['lp.datum'] || '';
+    const v = new Date(d.getTime() + p * 60000), ido = a['lp.kezd'] ? ` ${a['lp.kezd']}–${v.toTimeString().slice(0, 5)}` : '';
+    return `${d.toLocaleDateString('hu-HU', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' })}${ido}${a['lp.helyszin'] ? ' · ' + a['lp.helyszin'] : ''}`; };
+function efTaAllHtml(r){
+    const a = (r && r.elemzofuzet && r.elemzofuzet.a) || {}, ind = r && r.elemzofuzet && r.elemzofuzet.indult;
+    if(!a['lp.datum'] || !a['lp.kezd']) return `<div class="ef-ta-sor"><span class="ik">TA</span><div><b>Még nincs időpont</b><small>Add meg a dátumot és a kezdést – a tanácsadás magától bekerül a fő naptáradba.</small></div></div>`;
+    const nap = ind ? Math.round((new Date(a['lp.datum'] + 'T12:00:00') - new Date(new Date(ind).setHours(12, 0, 0, 0))) / 86400000) : null;
+    const kesz = a['lp.esemId'] && a['lp.esemKulcs'] === efTaKulcs(r);
+    return `<div class="ef-ta-sor${kesz ? ' kesz' : ''}"><span class="ik">TA</span><div><b>${esc((r.name || 'Ügyfél') + ' (TA)')}</b><small>${esc(efTaSzoveg(a))} · fő naptár</small></div>
+        <span class="all">${kesz ? '✓ Naptárba írva' : a['lp.tahiba'] ? '⚠ ' + esc(a['lp.tahiba']) : 'Naptárba írás…'}</span></div>
+        ${nap != null ? `<p class="ef-tipp">${nap} nappal az elemzés után.${a['lp.esemId'] ? ' Ha az időpont módosul, a naptárban is frissül.' : ''}</p>` : ''}`;
+}
+const efTaKulcs = r => { const a = r.elemzofuzet.a; return [a['lp.datum'], a['lp.kezd'], a['lp.hossz'] || 60, a['lp.helyszin'] || '', r.name || ''].join('|'); };
+let efTaT = 0;
+function efTaIdozit(){ clearTimeout(efTaT); const r = registry[efI]; efTaT = setTimeout(() => efTaSzinkron(r), 1200); }
+async function efTaSzinkron(r){
+    if(!r || !r.elemzofuzet) return;
+    const a = r.elemzofuzet.a || {}, frissit = () => { const el = document.querySelector('.ef [data-eftaall]'); if(el && registry[efI] === r) el.innerHTML = efTaAllHtml(r); };
+    if(!a['lp.datum'] || !a['lp.kezd']){ frissit(); return; }
+    const cu = window.sfCurrentUser;
+    if(window.sfViewedUid && cu && window.sfViewedUid !== cu.uid){ a['lp.tahiba'] = 'más nézetében nem írunk a naptárba'; frissit(); return; }
+    const kulcs = efTaKulcs(r); if(a['lp.esemId'] && a['lp.esemKulcs'] === kulcs){ frissit(); return; }
+    if(typeof window.sfTaNaptarba !== 'function'){ a['lp.tahiba'] = 'a naptár nem érhető el'; frissit(); return; }
+    delete a['lp.tahiba']; frissit();
+    try {
+        const start = new Date(a['lp.datum'] + 'T' + a['lp.kezd'] + ':00');
+        if(isNaN(start)) throw new Error('hibás dátum');
+        const id = await window.sfTaNaptarba({ nev: r.name, start, perc: +a['lp.hossz'] || 60, hely: a['lp.helyszin'] || '', id: a['lp.esemId'] || '' });
+        if(id){ a['lp.esemId'] = id; a['lp.esemKulcs'] = kulcs; }
+    } catch(e){ a['lp.tahiba'] = 'nem sikerült: ' + ((e && e.message) || e); }
+    const i = registry.indexOf(r); if(i >= 0){ store.save('sf_registry', registry); persistReg(i); }
+    frissit();
 }
 
 // ===== ELEMZÉS-TALÁLKOZÓ: cégbemutató (1. rész) → elemzőfüzet → cégbemutató az ABS-től → ajánláskérés =====
@@ -1480,7 +1517,7 @@ function akNyit(i, oldal){
 }
 function akBezar(vege){
     const ov = document.querySelector('.ak'); if(!ov) return;
-    if(akI != null) akMent(true);
+    if(akI != null) akMent(true); if(typeof imKi === 'function') imKi('ak:');
     ov.remove(); document.body.classList.remove('ef-nyitva'); akI = null;
     if(vege) talVege();
 }
@@ -1516,6 +1553,7 @@ function akKartyaHtml(n){
 function akRajz(){
     const host = document.querySelector('.ak-test'); if(!host || akI == null) return;
     const r = registry[akI];
+    if(typeof imJel === 'function') imJel(r, 'ak:' + akOldal, akOldal === 'ert' ? 'Értékelés' : 'Ajánláskérés', 'ajanlas');
     const fent = host.scrollTop;
     const cim = `<div class="ak-cim"><div><h1>${akOldal === 'ert' ? 'Az Ön véleménye' : 'Ajánlott személyek az<br>OVB személyes vagyontanácsadására'}</h1></div><img src="prezi/ceg/ovb-logo.png" alt="OVB" class="ak-logo"></div>`;
     if(akOldal === 'ert'){
@@ -1659,6 +1697,7 @@ function efNyomtat(){
 document.addEventListener('input', e => {
     const t = e.target; if(efI == null || !t.closest || !t.closest('.ef') || !t.dataset.ef) return;
     efA()[t.dataset.ef] = t.value; efMent(); efSzamol();
+    if(/^lp\.(datum|kezd|hossz)$/.test(t.dataset.ef)) efTaIdozit();
     if(/^gy\.mk\./.test(t.dataset.ef)){ const gy = document.querySelector('.ef [data-efgyabra]'); if(gy) gy.innerHTML = efGyerekAbra(efA()); }
     if(/^(kv\.u\.netto|ny\.)/.test(t.dataset.ef)){ const ab = document.querySelector('.ef [data-efnyabra]'); if(ab) ab.innerHTML = efNyugdijAbra(efA()); }
     const nb = document.querySelector(`.ef-nav [data-effej="${efFej}"]`); if(nb){ const db = efKitoltott(efFej); let em = nb.querySelector('em'); if(db){ if(!em){ em = document.createElement('em'); nb.appendChild(em); } em.textContent = db; } else if(em) em.remove(); }
@@ -1705,7 +1744,7 @@ document.addEventListener('click', e => {
             if(rg && a[k]){ ['hozzáférhetőség', 'hozam', 'biztonság'].forEach(t => { const kk = `va.rang${rg[1]}.${t}`; if(kk !== k && a[kk] === a[k]) a[kk] = ''; }); efMent(); efRajz(false); return; } }
         else { const l = Array.isArray(a[k]) ? a[k] : []; a[k] = l.includes(v) ? l.filter(x => x !== v) : [...l, v]; }
         const csop = jb.parentElement; csop.querySelectorAll('[data-efj]').forEach(b => b.classList.toggle('on', jb.dataset.efegy ? a[k] === b.dataset.efv : a[k].includes(b.dataset.efv)));
-        efMent(); efSzamol(); if(k === 'ny.nem') efSzamol(); return; }
+        efMent(); efSzamol(); if(k === 'lp.helyszin') efTaIdozit(); return; }
     const cb = e.target.closest('[data-efcel]');
     if(cb){ const k = 'cel.' + cb.dataset.efcel; a[k] = a[k] === cb.dataset.efp ? '' : cb.dataset.efp; efMent(); efRajz(false); return; }
     const kv = e.target.closest('[data-efkiv]');

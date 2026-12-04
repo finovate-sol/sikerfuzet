@@ -2789,6 +2789,7 @@ function pziVetit(p, kit, opt){
         (dia ? [...dia.querySelectorAll('.fr')] : []).forEach((f, n) => { const k = f.dataset.k != null ? 'k' + String(f.dataset.k).padStart(3, '0') : 'e' + n; if(!csop.has(k)) csop.set(k, []); csop.get(k).push(f); });
         frs = [...csop.keys()].sort((a, b) => a[0] === b[0] ? (a[0] === 'k' ? a.localeCompare(b) : +a.slice(1) - +b.slice(1)) : 0).map(k => csop.get(k)); lepes = 0;
         meretez(); pziKepekBetolt(szinpad); sav();
+        if(typeof imDia === 'function') imDia(p, i, (szinpad.querySelector('.spc-tt, .spc-eb, h1, h2, h3') || {}).textContent || p.diak[i].cim || '');
         if(!dia) return;
         if(vissza){ dia.classList.add('kesz', 'be'); frs.flat().forEach(f => f.classList.add('lat')); lepes = frs.length; }
         else { void dia.offsetWidth; requestAnimationFrame(() => { dia.classList.add('be'); pziSzamlal(dia, false); }); }
@@ -2813,7 +2814,7 @@ function pziVetit(p, kit, opt){
         // a találkozó közben a teljes képernyő a lépések között is megmarad
         if(document.fullscreenElement && !opt.lepes) document.exitFullscreen().catch(() => {});
         if(window.__pziKi === ki) window.__pziKi = null;
-        mer.vege();
+        mer.vege(); if(typeof imKi === 'function') imKi('p:');
         v.remove(); document.body.classList.remove('pzi-vetit'); };
     window.__pziKi = ki;
     const bill = e => {

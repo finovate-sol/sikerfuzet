@@ -82,10 +82,10 @@ function ttTabla(l, cs){
 let ttFo = store.load('sf_tt_fo', 'tudas'); if(ttFo !== 'bed') ttFo = 'tudas';   // 'tudas' | 'bed'
 const ttFoValto = () => `<div class="tt-fo sf-seg" role="tablist">${[['tudas', 'Tudásbázis'], ['bed', 'Bedolgozás']].map(([k, n]) => `<button type="button" role="tab" data-ttfo="${k}" class="${ttFo === k ? 'on' : ''}" aria-selected="${ttFo === k}">${n}</button>`).join('')}</div>`;
 // Beállítások → Statisztika: Control | Elemzések
-let statFul = store.load('sf_stat_ful', 'control'); if(statFul !== 'elemzes') statFul = 'control';
+let statFul = store.load('sf_stat_ful', 'attek'); if(!['attek', 'control', 'elemzes'].includes(statFul)) statFul = 'attek';
 let statHost = null;
-const statValto = () => `<div class="tt-fo sf-seg" role="tablist">${[['control', 'Control'], ['elemzes', 'Elemzések']].map(([k, n]) => `<button type="button" role="tab" data-statful="${k}" class="${statFul === k ? 'on' : ''}" aria-selected="${statFul === k}">${n}</button>`).join('')}</div>`;
-window.sfStatRajz = host => { statHost = host; host.classList.add('stat-gyoker'); host.dataset.stat = statFul; return statFul === 'elemzes' ? renderElemzesek(host) : renderControl(host); };
+const statValto = () => `<div class="tt-fo sf-seg" role="tablist">${[['attek', 'Mutatók'], ['control', 'Control'], ['elemzes', 'Elemzések']].map(([k, n]) => `<button type="button" role="tab" data-statful="${k}" class="${statFul === k ? 'on' : ''}" aria-selected="${statFul === k}">${n}</button>`).join('')}</div>`;
+window.sfStatRajz = host => { statHost = host; host.classList.add('stat-gyoker'); host.dataset.stat = statFul; return statFul === 'elemzes' ? renderElemzesek(host) : statFul === 'attek' && typeof renderStatMutatok === 'function' ? renderStatMutatok(host) : renderControl(host); };
 // a menüben is (Vezetői → Statisztika): vezetőknek, csapat-adminnak, fő adminnak
 window.sfShowStatisztika = () => { const h = document.getElementById('statisztikaBody'); if(!h) return; h.innerHTML = '<div class="bl-stat"></div>'; return window.sfStatRajz(h.querySelector('.bl-stat')); };
 const statUjra = () => { if(statHost && statHost.isConnected) window.sfStatRajz(statHost); };

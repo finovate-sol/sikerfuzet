@@ -19,6 +19,7 @@ Az `index.html` csak a váz (HTML + pár apró indító szkript). A stílusok é
 | `10-edzes.js` | edzés |
 | `11-privat.js` | a privát rész (szokások, olvasás, egészség, feladatok, Ma oldal …) |
 | `12-kozos-vege.js` | közös sor-megnyitás, ajánlási fa, globális kereső, képnéző, Mai nap |
+| `13-statisztika.js` | Statisztika → Mutatók: az elemzés-találkozó időmérése, havi pillanatkép a vezetőnek, csapat-mátrix és munkatárs-nézet |
 | `modul.js` | Firebase-es modulszkript (bejelentkezés, adatbetöltés) – az `auth.js`-t importálja |
 | `stilus-3-01-terv-tervezet.css`, `stilus-3-02-stoa.css`, `app-2.js` | tervezés és Tervezet-készítő V2, a Stoa (privát rész) dizájnja, késői szkriptek |
 | `stilus-3-05-komponensek.css` | **közös komponensek** (oldalfejléc, fülválasztó, kapcsoló) – utolsóként töltődik be, felülírja a régi, oldalankénti változatokat |
