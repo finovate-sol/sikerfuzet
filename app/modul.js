@@ -5052,7 +5052,14 @@
             getStructure(uid).catch(()=>null),
             getKarrierLetra(uid).catch(()=>null),
         ]);
-        pgLive = { tree, karrier: karrier || {} };
+        pgLive = { tree, karrier: karrier || {}, esem: null };
+        // jövő hét OVB-s időpontjai a saját naptárból (a Csendes PG oldalsávjához) – a háttérben
+        const kezd = pgWeekShift(pgCsendesWeek, 1), tol = pgWeekMonday(kezd), ig = new Date(tol); ig.setDate(ig.getDate() + 7);
+        const cel = pgLive;
+        Promise.resolve(typeof window.sfEsemenyekKozott === 'function' ? window.sfEsemenyekKozott(tol, ig, true) : null)
+            .then(l => { cel.esem = Array.isArray(l) ? l.filter(x => x.tip || /telefon\s*part|\bpg\b/i.test(x.cim)) : []; })
+            .catch(() => { cel.esem = []; })
+            .finally(() => { if(pgLive === cel && pgTab === 'csendes' && !document.querySelector('#pgMount textarea:focus, #pgMount input:focus')) renderPG(); });
     }
     function pgStrPoints(tree){
         if(!tree || !tree.children) return 0;
@@ -5118,48 +5125,178 @@
         </div>`;
     }
 
-    function pgCsendesHtml(){
-        const rec = pgMyCsendes(pgCsendesWeek);
-        const c = (rec && rec.csendes) || {};
+    // ===== CSENDES PG – vezetett, lépésenkénti nézet =====
+    // Hét lépés, egyszerre egy kérdés. A számokat az app hozza (Havi terv, ügyfelek, struktúra, karrier),
+    // csak azt kell leírni, amit a számok nem mondanak el; koppintható címkék, és lépésenként akcióterv.
+    // A végén a hét 3 vállalása akciótervvé válik. Tárolás: a heti rekord csendes{} mezőjében
+    // (a régi mezőnevek maradnak: ugyfelAkt, ugyfelKov, pgAkt, pgKov, strFeladat, koltsegvetes, ertekeles, evesAllas, otletek).
+    const CS_LEPES = [
+        { k:'ert', t:'Értékelés', q:'Hogy ment a hét?', al:'A számok a Havi tervből jönnek – csak azt írd le, amit a számok nem mondanak el.',
+          m:[['ertekeles','Mi segített, mi akadt el?'],['evesAllas','Éves terv állása']], ch:['Megvolt a heti cél','Jó telefonparty','Sok lemondás','Kevés elemzés-időpont','Ajánlás-kérés elmaradt','Kevés idő','Betegség / szabadság'] },
+        { k:'ugy', t:'Ügyfelek', q:'Kikkel haladsz, és kik jönnek jövő héten?', al:'Gondold végig a folyamatban lévő ügyfeleidet: kinél mi a következő lépés?',
+          m:[['ugyfelAkt','Aktuális hét'],['ugyfelKov','Következő hét']], ch:['Kiértékelő telefon kell','Ajánlást kérni','Szerviz esedékes','Elakadt ügyfél','Új TA-időpont kell','Lezárandó ügyfél'] },
+        { k:'str', t:'Struktúra & PG-k', q:'Kivel tartasz PG-t, mire van szüksége a csapatnak?', al:'Az első szinted és a PG-id a Struktúrából és a Személyes PG-kből.',
+          m:[['pgAkt','Aktuális heti PG-k'],['pgKov','Következő heti PG-k'],['strFeladat','Feladatok a struktúrához']], ch:['Új munkatárs-jelölt','Felvételi időpont kell','Bedolgozás','Valaki lemaradt','Elismerés jár valakinek','Karrierterv-beszélgetés (PG2)'] },
+        { k:'kar', t:'Karrier', q:'Mit teszel a héten a következő szintért?', al:'A következő pozíció feltételei a Karrier-létráról; a részletes terv a Karrierterv oldalon.',
+          m:[['karrier','Mit teszel érte a héten?']], ch:['Termelés a terv szerint','Lemaradtam a tervtől','Struktúra-építés kell','Képzés / vizsga esedékes'] },
+        { k:'penz', t:'Pénz', q:'Rendben van a havi költségvetés?', al:'A pénzügyeid privátak – itt csak a megjegyzésed szerepel.',
+          m:[['koltsegvetes','Megjegyzés a hónaphoz']], ch:['Költségvetésen belül','Túlköltés','Nagyobb kiadás jön','Megtakarítás megvolt'] },
+        { k:'otl', t:'Ötletek', q:'Mi jutott eszedbe a héten?', al:'Bármi: új ügyfélkör, rendezvény, jobb módszer – ne vesszen el.',
+          m:[['otletek','']], ch:[] },
+        { k:'vall', t:'A hét 3 vállalása', q:'Mi az a 3 dolog, amit jövő héten biztosan megcsinálsz?', al:'Ezekből akcióterv lesz – a Feladatoknál és a Sikerfüzeten is látod őket.', m:[], ch:[] },
+    ];
+    const csLepesMost = {};               // hét → lépés index (csak ebben a munkamenetben)
+    let csIdoKezd = Date.now(), csIdoHet = '', csIdoTimer = null;
+    const csC = () => { const r = pgMyCsendes(pgCsendesWeek); return (r && r.csendes) || {}; };
+    const csVanBenne = (c, l) => l.m.some(([k]) => String(c[k] || '').trim()) || ((c.ch || {})[l.k] || []).length > 0
+        || (l.k === 'vall' && (c.vall || []).some(v => v && String(v.t || '').trim()));
+    function csSorozat(){
+        // egymást követő hetek (a mostaniból vagy az előzőből visszafelé), amikor volt Csendes PG
+        const van = w => { const r = pgMyCsendes(w), c = (r && r.csendes) || {}; return !!(c.kesz || CS_LEPES.some(l => csVanBenne(c, l))); };
+        let w = isoWeekKey(new Date()), n = 0;
+        if(!van(w)) w = pgWeekShift(w, -1);
+        while(n < 104 && van(w)){ n++; w = pgWeekShift(w, -1); }
+        return n;
+    }
+    function csSzamokHtml(){
+        const h = typeof window.sfHaviHetSzamok === 'function' ? window.sfHaviHetSzamok(pgWeekMonday(pgCsendesWeek)) : null;
+        if(!h) return '';
+        const mut = [[0,'Kontakt'],[2,'Elemzés'],[4,'Tanácsadás'],[6,'ES']];
+        if(!mut.some(([i]) => h.cel[i] || h.van[i])) return `<p class="cs-ures">A Havi tervben erre a hétre még nincs szám – a „Számok felvitele” gombbal töltheted ki.</p>`;
+        return `<div class="cs-szamok">${mut.map(([i, n]) => { const c = h.cel[i], v = h.van[i], p = c ? Math.min(100, Math.round(v / c * 100)) : (v ? 100 : 0);
+            return `<div class="cs-szam${c && v >= c ? ' jo' : c && p < 60 ? ' gy' : ''}"><small>${n}</small><b>${Math.round(v)}${c ? ` <em>/ ${Math.round(c)}</em>` : ''}</b><div class="cs-m"><i style="width:${p}%"></i></div></div>`; }).join('')}</div>`;
+    }
+    function csAdatHtml(l){
+        const uid = pgOwnUid();
+        const sz = (n, t) => `<div class="cs-szam"><small>${t}</small><b>${n}</b></div>`;
+        if(l.k === 'ert') return csSzamokHtml();
+        if(l.k === 'ugy'){
+            const cl = (window.sfAllClients || []).filter(c => c.ownerUid === uid && !c.mt);
+            const st = s => cl.filter(c => regStatusNorm(c.status) === s).length;
+            const fo = cl.filter(c => c.status && !regIsClosed(c.status) && c.status !== 'Inaktív' && c.status !== 'Archív').length;
+            return `<div class="cs-szamok">${sz(fo, 'Folyamatban')}${sz(st('Elemzés'), 'Elemzésben')}${sz(st('Tanácsadás'), 'Tanácsadáson')}${sz(st('Szerviz'), 'Szervizen')}</div>`;
+        }
+        if(l.k === 'str'){
+            if(!pgLive || pgLive.off) return '';
+            const nw = pgWeekShift(pgCsendesWeek, 1);
+            const pgDb = w => pgRecs.filter(r => r.type === 'szemelyes' && r.leaderUid === uid && pgWeekOfDate(r.date) === w).length;
+            return `<div class="cs-szamok">${sz(pgStrCount(pgLive.tree), 'Első szint')}${sz(pgStrPoints(pgLive.tree), 'Struktúra pont')}${sz(pgDb(pgCsendesWeek), 'PG e héten')}${sz(pgDb(nw), 'PG jövő héten')}</div>`;
+        }
+        if(l.k === 'kar'){
+            if(!pgLive || pgLive.off) return '';
+            const k = pgLive.karrier || {}, nt = pgNextTier(k);
+            return `<div class="cs-kar">${nt ? `<b>Következő: ${escM(nt.title)}</b>${k[nt.tier] ? `<span>cél: ${escM(pgDateLabel(k[nt.tier]))}</span>` : ''}
+                ${nt.reqs.length ? `<ul>${nt.reqs.map(r => `<li>${escM(r)}</li>`).join('')}</ul>` : ''}` : '<b>Minden szint megvan 🎉</b>'}
+                <a class="link" href="#" data-pggo="karrierterv">Karrierterv megnyitása →</a></div>`;
+        }
+        return '';
+    }
+    function csVallHtml(c, rec){
+        const v = (c.vall || []).slice(); while(v.length < 3) v.push({ t: '', due: '' });
         const ak = rec ? pgAkciokOf(rec.id) : [];
+        return `<div class="cs-vall">${v.slice(0, 3).map((x, i) => `<div class="cs-v${x.akId ? ' kesz' : ''}"><i>${i + 1}</i>
+                <input type="text" data-csvall="${i}" value="${escM(x.t || '')}" placeholder="${['pl. 4 elemzés-időpont a szerdai telefonpartyn', 'pl. PG Rolanddal – a karrierterve', 'pl. 2 ajánlás kérése a szervizeken'][i]}" maxlength="200"${x.akId ? ' disabled' : ''}>
+                <input type="date" data-csvalld="${i}" value="${escM(x.due || '')}" aria-label="Határidő"${x.akId ? ' disabled' : ''}>
+                ${x.akId ? '<span class="cs-v-ok">✓ akcióterv</span>' : ''}</div>`).join('')}</div>
+            ${ak.length ? `<h4 class="cs-h4">A hét akciótervei</h4><div class="pg-ak-list">${ak.map(pgAkcioRowHtml).join('')}</div>` : ''}`;
+    }
+    function pgCsendesHtml(){
+        const rec = pgMyCsendes(pgCsendesWeek), c = (rec && rec.csendes) || {};
         const thisWeek = isoWeekKey(new Date());
-        const miert = (pgLive && pgLive.karrier && pgLive.karrier.miert) || {};
-        const miertFilled = PG_MIERT_FIELDS.filter(([k]) => (miert[k]||'').trim());
-
-        const groups = PG_CSENDES_GROUPS.map(g => `<div class="pg-cs-group">
-            <h4>${escM(g.t)}</h4>
-            ${g.f.map(([k,label]) => `<label class="pg-cs-field">${label ? `<span>${escM(label)}</span>` : ''}<textarea class="pg-ta" data-pgcs="${k}" rows="3" placeholder="…">${escM(c[k]||'')}</textarea></label>`).join('')}
-        </div>`).join('');
-
-        return `<section class="card pg-card">
-            <div class="card-head">
-                <h2><span class="icon">${pgIc('<path d="M12 3a4 4 0 0 1 4 4v3a4 4 0 0 1-8 0V7a4 4 0 0 1 4-4z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3M8 21h8"/>')}</span>Csendes PG</h2>
-                <div class="pg-week">
-                    <button data-pgweek="-1" title="Előző hét">‹</button>
-                    <span>${escM(pgWeekLabel(pgCsendesWeek))}</span>
-                    <button data-pgweek="1" title="Következő hét">›</button>
-                    ${pgCsendesWeek !== thisWeek ? `<button class="pg-week-now" data-pgweek="0">Aktuális hét</button>` : ''}
-                </div>
-                <span class="pg-saved" id="pgSaved"></span>
-            </div>
-            <div class="card-body">
-                <p class="pg-note-txt">Hetente egyszer, önmagaddal. Amit az app már tud, azt nem kell újra begépelni – az alábbi panel élő adat.</p>
-                ${pgLiveHtml()}
-                <div class="pg-cs-grid">${groups}</div>
-
-                <h3 class="pg-h3">Akciótervek</h3>
-                <div class="pg-ak-list">${ak.length ? ak.map(pgAkcioRowHtml).join('') : `<div class="pg-empty">Még nincs akcióterv ebből a hétből.</div>`}</div>
-                ${pgAkcioAddHtml('pgCs')}
-
-                <button class="pg-miert-toggle${pgMiertOpen?' open':''}" id="pgMiertToggle">
-                    ${pgIc('<path d="m6 9 6 6 6-6"/>')}<span>Miért akarom a következő pozíciót?</span>
-                    <span class="pg-miert-count">${miertFilled.length}/${PG_MIERT_FIELDS.length} kitöltve</span>
-                </button>
-                ${pgMiertOpen ? `<div class="pg-miert">
-                    ${PG_MIERT_FIELDS.map(([k,label]) => `<div class="pg-miert-item"><h5>${escM(label)}</h5><p>${miert[k] ? escM(miert[k]) : '<span class="muted">— még nincs kitöltve</span>'}</p></div>`).join('')}
-                    <a class="link" href="#" data-pggo="struktura">Kitöltés a Karrier-létrán →</a>
-                </div>` : ''}
-            </div></section>`;
+        if(csIdoHet !== pgCsendesWeek){ csIdoHet = pgCsendesWeek; csIdoKezd = Date.now(); }
+        let li = csLepesMost[pgCsendesWeek];
+        if(li == null){ li = c.kesz ? CS_LEPES.length - 1 : Math.max(0, CS_LEPES.findIndex(l => !csVanBenne(c, l))); csLepesMost[pgCsendesWeek] = li; }
+        const l = CS_LEPES[li], ch = (c.ch || {})[l.k] || [], sajatCh = ch.filter(x => !l.ch.includes(x));
+        const sor = csSorozat(), kesz = !!c.kesz;
+        const lista = CS_LEPES.map((x, i) => `<li class="${i === li ? 'most' : csVanBenne(c, x) ? 'kesz' : ''}" data-csl="${i}"><i>${csVanBenne(c, x) && i !== li ? '✓' : i + 1}</i>${escM(x.t)}${i === li ? '<small>most</small>' : ''}</li>`).join('');
+        const mezok = l.m.map(([k, cim]) => `<label class="cs-mezo">${cim ? `<span>${escM(cim)}</span>` : ''}<textarea class="pg-ta" data-pgcs="${k}" rows="${l.m.length > 1 ? 2 : 3}" placeholder="…">${escM(c[k] || '')}</textarea></label>`).join('');
+        const chipek = l.ch.length || sajatCh.length ? `<div class="cs-cimke">Mi igaz a hétre? <span>– koppints rá, vagy add hozzá a sajátodat</span></div>
+            <div class="cs-chipek">${l.ch.concat(sajatCh).map(x => `<button type="button" class="cs-chip${ch.includes(x) ? ' on' : ''}" data-cschip="${escM(x)}">${escM(x)}</button>`).join('')}<button type="button" class="cs-chip plusz" data-cssajat>+ saját</button></div>` : '';
+        const kov = CS_LEPES[li + 1];
+        const nav = `<div class="cs-lab">${li > 0 ? `<button type="button" class="cs-gomb" data-csl="${li - 1}">‹ Vissza</button>` : '<span></span>'}
+            <span class="pg-saved" id="pgSaved"></span>
+            ${kov ? `<button type="button" class="cs-gomb fo" data-csl="${li + 1}">Tovább: ${escM(kov.t)} ›</button>`
+                  : `<button type="button" class="cs-gomb fo" data-cskesz>${kesz ? 'Újra lezárom ✓' : 'Kész a heti PG ✓'}</button>`}</div>`;
+        // oldalsáv: jövő heti naptár + a miértem
+        const k = (pgLive && pgLive.karrier) || {}, terv = k.terv || {};
+        const miert = String(terv.miert || '').trim() || (PG_MIERT_FIELDS.map(([f]) => String((k.miert || {})[f] || '').trim()).find(Boolean) || '');
+        const esem = (pgLive && Array.isArray(pgLive.esem)) ? pgLive.esem : null;
+        const NAP = ['V','H','K','Sze','Cs','P','Szo'];
+        const esemHtml = esem === null ? '<p class="cs-ures">A naptár betöltése…</p>' : esem.length
+            ? esem.slice(0, 9).map(x => `<div class="cs-esem"><time>${NAP[x.nap.getDay()]} ${x.egesz ? '' : String(x.nap.getHours()).padStart(2, '0') + ':' + String(x.nap.getMinutes()).padStart(2, '0')}</time><span>${escM(String(x.cim).replace(/^[✅❌]\s*/, '').replace(/\s*\((E|TA|SZ|F1|F2)\).*$/, ''))}</span>${x.tip ? `<em class="t-${escM(x.tip)}">${escM(x.tip)}</em>` : ''}</div>`).join('')
+            : '<p class="cs-ures">Nincs OVB-s időpont a jövő hétre a naptárban.</p>';
+        const perc = Math.floor((Date.now() - csIdoKezd) / 1000);
+        return `<div class="cs">
+            ${sfLapFej('Csendes PG', `${escM(pgWeekLabel(pgCsendesWeek))} · heti 15 perc önmagaddal`, `<div class="cs-fej-j">${sor ? `<span class="cs-pill tuz" title="Ennyi egymást követő héten volt Csendes PG-d">🔥 ${sor} hete egymás után</span>` : ''}${kesz ? '<span class="cs-pill ok">✓ A hét PG-je kész</span>' : ''}
+                    <div class="pg-week"><button data-pgweek="-1" title="Előző hét">‹</button><span>KW ${escM(String(pgCsendesWeek).split('-W')[1] || '')}</span><button data-pgweek="1" title="Következő hét">›</button>
+                    ${pgCsendesWeek !== thisWeek ? `<button class="pg-week-now" data-pgweek="0">Aktuális hét</button>` : ''}</div></div>`)}
+            <div class="cs-lay">
+                <aside class="card cs-k"><ul class="cs-lepes">${lista}</ul>
+                    <div class="cs-ido">Eltelt idő<b id="csIdo">${Math.floor(perc / 60)}:${String(perc % 60).padStart(2, '0')}</b><div class="cs-ido-sav"><i id="csIdoSav" style="width:${Math.min(100, perc / 9)}%"></i></div><small>cél: kb. 15 perc</small></div></aside>
+                <section class="card cs-k cs-fo">
+                    <div class="cs-lsz">${li + 1} / ${CS_LEPES.length} · ${escM(l.t)}</div>
+                    <h2>${escM(l.q)}</h2><p class="cs-al">${escM(l.al)}</p>
+                    ${csAdatHtml(l)}
+                    ${l.k === 'vall' ? csVallHtml(c, rec) : `${chipek}${mezok}
+                        <details class="cs-akc"><summary>＋ Akcióterv ebből a témából</summary>${pgAkcioAddHtml('pgCs')}</details>`}
+                    ${nav}
+                </section>
+                <aside class="card cs-k cs-oldal"><h3>Jövő héten a naptárban</h3>${esemHtml}
+                    ${miert ? `<div class="cs-miert"><b>Miért csinálom?</b>„${escM(miert)}”</div>` : `<div class="cs-miert ures"><b>Miért csinálom?</b>Még nincs megírva – a <a class="link" href="#" data-pggo="karrierterv">Karriertervben</a> adhatod meg.</div>`}</aside>
+            </div></div>`;
+    }
+    // Csendes PG: lépés, címkék, vállalások, lezárás
+    async function csMent(patch){
+        const r = await pgEnsureCsendes(); if(!r) return null;
+        const csendes = Object.assign({}, r.csendes || {}, typeof patch === 'function' ? patch(r.csendes || {}) : patch);
+        await pgPersist(r, { csendes }); return r;
+    }
+    function csBekot(m){
+        const q = sel => [...m.querySelectorAll(sel)];
+        q('[data-csl]').forEach(b => b.addEventListener('click', () => { csLepesMost[pgCsendesWeek] = +b.dataset.csl; renderPG(); window.scrollTo({ top: 0, behavior: 'smooth' }); }));
+        const li = csLepesMost[pgCsendesWeek] || 0, lk = CS_LEPES[li] && CS_LEPES[li].k;
+        q('[data-cschip]').forEach(b => b.addEventListener('click', async () => {
+            const x = b.dataset.cschip; b.classList.toggle('on');
+            await csMent(c => { const ch = Object.assign({}, c.ch || {}), l = (ch[lk] || []).slice(), i = l.indexOf(x); if(i >= 0) l.splice(i, 1); else l.push(x); ch[lk] = l; return { ch }; });
+            renderPG();
+        }));
+        q('[data-cssajat]').forEach(b => b.addEventListener('click', async () => {
+            const x = (prompt('Saját címke:') || '').trim().slice(0, 60); if(!x) return;
+            await csMent(c => { const ch = Object.assign({}, c.ch || {}), l = (ch[lk] || []).slice(); if(!l.includes(x)) l.push(x); ch[lk] = l; return { ch }; });
+            renderPG();
+        }));
+        const vallMent = (i, kulcs, ert) => pgDebounce('csv' + i + kulcs, () => csMent(c => { const v = (c.vall || []).slice(); while(v.length < 3) v.push({ t: '', due: '' }); v[i] = Object.assign({}, v[i], { [kulcs]: ert }); return { vall: v }; }));
+        q('[data-csvall]').forEach(inp => inp.addEventListener('input', () => vallMent(+inp.dataset.csvall, 't', inp.value)));
+        q('[data-csvalld]').forEach(inp => inp.addEventListener('change', () => vallMent(+inp.dataset.csvalld, 'due', inp.value)));
+        q('[data-cskesz]').forEach(b => b.addEventListener('click', async () => {
+            b.disabled = true;
+            // a beírt mezők mentése előbb (ne vesszen el a még várakozó gépelés)
+            const v = q('[data-csvall]').map(inp => ({ t: inp.value.trim(), due: (m.querySelector(`[data-csvalld="${inp.dataset.csvall}"]`) || {}).value || '' }));
+            const r = await pgEnsureCsendes(); if(!r){ b.disabled = false; return; }
+            const regi = (r.csendes && r.csendes.vall) || [];
+            const uj = [];
+            for(let i = 0; i < 3; i++){
+                const x = Object.assign({}, regi[i] || {}, v[i] && !(regi[i] && regi[i].akId) ? v[i] : {});
+                if(x.t && !x.akId){
+                    const a = { mtUid: pgOwnUid(), mtName: pgOwnName(), text: x.t, prio: 'Magas', due: x.due || '', source: 'csendes', fromPgId: r.id, fromName: '',
+                        leaderUid: pgOwnUid(), leaderName: pgOwnName(), done: false, taskId: '', created: new Date().toISOString(), updated: new Date().toISOString() };
+                    try { a.id = isConfigured ? await addAkcio(a) : 'local-' + Date.now() + i; pgAkciok.push(a); x.akId = a.id; }
+                    catch(e){ alert('Nem sikerült akciótervet létrehozni: ' + (e.message || e)); }
+                }
+                uj.push(x);
+            }
+            const ido = Math.round((Date.now() - csIdoKezd) / 1000) + (+(r.csendes || {}).ido || 0);
+            await pgPersist(r, { csendes: Object.assign({}, r.csendes || {}, { vall: uj, kesz: new Date().toISOString(), ido }) });
+            csIdoKezd = Date.now();
+            renderPG(); pgFlash('A heti PG kész – szép munka! 🎉');
+        }));
+        // időmérő (csak amíg a Csendes PG látszik)
+        clearInterval(csIdoTimer);
+        csIdoTimer = setInterval(() => {
+            const el = document.getElementById('csIdo'); if(!el){ clearInterval(csIdoTimer); return; }
+            const s = Math.floor((Date.now() - csIdoKezd) / 1000); el.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+            const sav = document.getElementById('csIdoSav'); if(sav) sav.style.width = Math.min(100, s / 9) + '%';
+        }, 1000);
     }
 
     // ===== RENDER + MENTÉS =====
@@ -5387,6 +5524,7 @@
         })));
         const mt = document.getElementById('pgMiertToggle');
         if(mt) mt.addEventListener('click', () => { pgMiertOpen = !pgMiertOpen; renderPG(); });
+        if(pgTab === 'csendes') csBekot(m);
     }
 
     function pgSetTab(tab){

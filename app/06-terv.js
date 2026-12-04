@@ -1290,3 +1290,12 @@ document.getElementById('evesBody').addEventListener('input', e=>{
 document.getElementById('evesPrev').addEventListener('click', ()=>{ evesAnchor--; renderEves(); });
 document.getElementById('evesNext').addEventListener('click', ()=>{ evesAnchor++; renderEves(); });
 document.getElementById('evesToday').addEventListener('click', ()=>{ evesAnchor=new Date().getFullYear(); renderEves(); });
+// A Csendes PG-nek: egy nap OVB-hetének Cél / Van számai a Havi tervből (HAVI_METRICS sorrendben, + Szerviz).
+window.sfHaviHetSzamok = function(datum){
+    try {
+        const m = haviWeekForDate(datum), h = loadHavi(m.monthDate), wk = h.weeks[m.weekIdx] || { cel: [], van: [], szv: '' };
+        const s = hetKezd(m.monthDate, m.weekIdx);
+        return { kw: haviKW(s), nevek: HAVI_METRICS.slice(), cel: HAVI_METRICS.map((x, i) => haviNum(wk.cel[i])),
+            van: HAVI_METRICS.map((x, i) => haviNum(wk.van[i])), vanKit: HAVI_METRICS.map((x, i) => String(wk.van[i] ?? '').trim() !== ''), szv: haviNum(wk.szv) };
+    } catch(e){ return null; }
+};
