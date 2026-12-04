@@ -1880,6 +1880,7 @@ function regCardDetailHtml(i){
         ['celok', 'Elemzés / Célok', ''],
         ['ugyletek', 'Ügyletek', (r.ugyletek || []).length ? String(r.ugyletek.length) : ''],
         ['jegyzetek', 'Jegyzetek', noteN ? String(noteN) : '', cliHasUnread(r)],
+        ['feladatok', 'Feladatok', regUfFdDb(r)],
         ['kiertekelo', 'Kiértékelő', ktDone ? '1' : ''],
         ['elozmenyek', 'Előzmények', histN ? String(histN) : ''],
     ];
@@ -1887,6 +1888,7 @@ function regCardDetailHtml(i){
     if(regDetailTab === 'celok') pane = rdCelokFields(r);
     else if(regDetailTab === 'ugyletek') pane = ugyletekHtml(i);
     else if(regDetailTab === 'jegyzetek') pane = cliNotesHtml(i, 'reg');
+    else if(regDetailTab === 'feladatok') pane = regUfFdHtml(r, i);
     else if(regDetailTab === 'kiertekelo') pane = kiertekeloSummaryHtml(r.kiertekelo, i) || '<div class="rc-pane-empty">Még nincs kiértékelő telefon rögzítve.</div>';
     else if(regDetailTab === 'elozmenyek') pane = kezeloHistoryHtml(r.kezeloHistory) || '<div class="rc-pane-empty">Még nincs kezelő-váltás.</div>';
     else pane = rdAdatokFields(r, i);
@@ -1980,6 +1982,7 @@ function regCardDetailMobil(i){
             { k: 'celok', ik: 'lista', szin: 'cian', cim: 'Elemzés / Célok', al: '', pane: () => rdCelokFields(r) },
             { k: 'ugyletek', ik: 'aktataska', szin: 'narancs', cim: 'Ügyletek', al: (r.ugyletek || []).length ? String(r.ugyletek.length) : '—', pane: () => ugyletekHtml(i) },
             { k: 'jegyzetek', ik: 'uzenet', szin: 'kek', cim: 'Jegyzetek', al: noteN ? String(noteN) : '—', pont: cliHasUnread(r), pane: () => cliNotesHtml(i, 'reg') },
+            { k: 'feladatok', ik: 'pipadoboz', szin: 'indigo', cim: 'Feladatok', al: regUfFdDb(r) || '—', pane: () => regUfFdHtml(r, i) },
             { k: 'kiertekelo', ik: 'pipadoboz', szin: 'zold', cim: 'Kiértékelő', al: ktDone ? 'kész' : '—', pane: () => kiertekeloSummaryHtml(r.kiertekelo, i) || '<div class="rc-pane-empty">Még nincs kiértékelő telefon rögzítve.</div>' },
             { k: 'elozmenyek', ik: 'ora', szin: 'acel', cim: 'Előzmények', al: histN ? String(histN) : '—', pane: () => kezeloHistoryHtml(r.kezeloHistory) || '<div class="rc-pane-empty">Még nincs kezelő-váltás.</div>' },
         ],
@@ -2290,7 +2293,7 @@ function openClientTaskModal(idx){
         const note = [r.name, r.phone, r.lakhely].filter(Boolean).join(' · ');
         const listId = listEl.value || '';
         try {
-            await window.sfCreateTask(text, note, dueEl.value || '', listId);
+            await window.sfCreateTask(text, note, dueEl.value || '', listId, r.id ? { id: r.id, name: r.name || '' } : null);
             if(listId) store.save('sf_clienttask_list', listId);
             close();
         } catch(err){
@@ -2299,6 +2302,34 @@ function openClientTaskModal(idx){
         }
     });
 }
+
+// ===== AZ ÜGYFÉLHEZ KÖTÖTT FELADATOK (adatlap „Feladatok” része) =====
+// A feladatok a Google Tasksban élnek; a kötés (ügyfél-azonosító) a modul task_meta táblájában.
+function regUfFdDb(r){
+    const f = r && r.id && typeof window.sfUgyfelFeladatok === 'function' ? window.sfUgyfelFeladatok(r.id) : null;
+    const n = f ? f.filter(x => !x.kesz).length : 0; return n ? String(n) : '';
+}
+function regUfFdHtml(r, i){
+    if(!r.id) return '<div class="rc-pane-empty">Az ügyfél mentése után köthetsz hozzá feladatot.</div>';
+    const f = typeof window.sfUgyfelFeladatok === 'function' ? window.sfUgyfelFeladatok(r.id) : [];
+    const uj = `<button type="button" class="btn uf-fd-uj" data-cltask="${i}">+ Új feladat</button>`;
+    if(f === null) return `<div class="uf-fd"><div class="uf-fd-fej"><b>Feladatok</b>${uj}</div><div class="rc-pane-empty">Feladatok betöltése…</div></div>`;
+    const ma = new Date().toISOString().slice(0, 10);
+    const dat = ymd => ymd ? new Date(ymd + 'T12:00:00').toLocaleDateString('hu-HU', { month: 'short', day: 'numeric' }) : '';
+    const sor = x => `<div class="uf-fd-s${x.kesz ? ' kesz' : ''}${!x.kesz && x.ymd && x.ymd < ma ? ' lej' : ''}">
+        <input type="checkbox" data-ufkesz="${esc(x.id)}"${x.kesz ? ' checked' : ''} aria-label="Kész">
+        <button type="button" class="uf-fd-c" data-ufnyit="${esc(x.id)}" title="Megnyitás a Feladatok oldalon">${esc(x.title || '(névtelen feladat)')}</button>
+        ${!x.kesz && x.allapot && x.allapot !== 'Feladat' ? `<small>${esc(x.allapot)}</small>` : ''}${x.ymd ? `<em>${esc(dat(x.ymd))}</em>` : ''}</div>`;
+    const ny = f.filter(x => !x.kesz), k = f.filter(x => x.kesz);
+    return `<div class="uf-fd"><div class="uf-fd-fej"><b>Feladatok róla</b><span>${ny.length} nyitott</span>${uj}</div>
+        ${ny.length ? ny.map(sor).join('') : '<div class="rc-pane-empty">Nincs nyitott feladat ehhez az ügyfélhez.</div>'}
+        ${k.length ? `<details class="uf-fd-k"><summary>Kész (${k.length})</summary>${k.map(sor).join('')}</details>` : ''}</div>`;
+}
+// a modul szól, ha a feladatok változtak: a nyitott „Feladatok” részt újrarajzoljuk
+window.sfUgyfelFeladatFrissit = () => { if(regDetailTab === 'feladatok' && regExpandedIdx != null && regExpandedIdx >= 0 && !document.querySelector('#regViews input:focus, #regViews textarea:focus')) renderRegistry(); };
+document.addEventListener('change', e => { const cb = e.target.closest && e.target.closest('[data-ufkesz]'); if(!cb || typeof window.sfFeladatKesz !== 'function') return;
+    cb.disabled = true; Promise.resolve(window.sfFeladatKesz(cb.dataset.ufkesz, cb.checked)).catch(err => alert('Nem sikerült menteni: ' + (err.message || err))); });
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-ufnyit]'); if(!b || typeof window.sfFeladatMegnyit !== 'function') return; e.preventDefault(); window.sfFeladatMegnyit(b.dataset.ufnyit); });
 
 // ===== ÚJ ÜGYFÉL FELVITELE =====
 // Külön űrlapon, nem a lista aljára ejtett üres sorban. Így a felvitelkor egyben

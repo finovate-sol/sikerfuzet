@@ -2889,6 +2889,11 @@
                             <select id="qcLista" class="evb-be" aria-label="Lista"></select>
                             <select id="qcPrio" class="evb-be evb-prio" aria-label="Prioritás"><option value="">Prioritás: nincs</option>${FD_PRIOS.map(p => `<option value="${escM(p)}">Prioritás: ${escM(p)}</option>`).join("")}</select>
                         </div>
+                        <div class="evb-sor evb-naptar csak-feladat">
+                            <span class="evb-ik">${evbIk("ember")}</span>
+                            <input id="qcUgyfel" class="evb-be" list="qcUgyfelL" placeholder="Ügyfélhez kötés (nem kötelező)" autocomplete="off" aria-label="Ügyfél"
+                                value="${escM(((o.ugyfelId && ufUgyfelek().find(r => r.id === o.ugyfelId)) || {}).name || "")}">${ufDatalist("qcUgyfelL")}
+                        </div>
                         <div class="evb-sor">
                             <span class="evb-ik">${evbIk("naptar")}</span>
                             <div class="evb-ido">
@@ -3329,6 +3334,8 @@
                 if (note) f.note = note; if (rep) f.rep = rep; if (prio) f.prio = prio;
                 try { if (Object.keys(f).length) await taskSaveFields(t, f); } catch(e){ if (!e.metaOnly) throw e; }
                 if (status === "yes") await taskSetDone(t, true);
+                const ufNev = ($("#qcUgyfel") || {}).value || "", ufR = ufKeres(ufNev);
+                if (ufR) { try { await ufKot(uj.id, ufR); } catch(e){ console.warn("Az ügyfél-kötés nem mentődött:", e); } }
             }
             await loadAllTasks(true); await loadTaskMeta();
             refreshPGViews(); close(); initCalendar();
@@ -3410,7 +3417,7 @@
         const s = defaultNewEventStart();
         if (opt.datum){ const [y, m, d] = opt.datum.split("-").map(Number); s.setFullYear(y, m - 1, d); }
         // feladat alapból csak dátummal (Egész nap); időpont az „Egész nap” kikapcsolásával adható
-        evbAblak({ mod: "uj", fajta: "task", start: s, durationMin: 30, listId: opt.listId, allDay: opt.egeszNap !== false });
+        evbAblak({ mod: "uj", fajta: "task", start: s, durationMin: 30, listId: opt.listId, allDay: opt.egeszNap !== false, ugyfelId: opt.ugyfelId });
     };
 
     // Ha egy újabb renderelés indul (pl. megjött a config, ablak-átméretezés),
@@ -5396,8 +5403,32 @@
 
     // A jobb oldali sáv "Feladatok" füle és a PG oldal ugyanabból a Google Tasks
     // listából dolgozik – egy adatváltozás után mindkettőt frissítjük.
+    // ===== Ügyfélhez kötött feladatok: a task_meta „uf” (ügyfél-azonosító) és „ufn” (név) kulcsa =====
+    const ufUgyfelek = () => { const m = new Map();
+        [].concat(window.sfAllClients || [], typeof registry !== "undefined" ? registry : []).forEach(r => { if(r && r.id && String(r.name || "").trim() && !m.has(r.id)) m.set(r.id, r); });
+        return [...m.values()].sort((a, b) => String(a.name).localeCompare(String(b.name), "hu")); };
+    const ufKeres = nev => { const n = String(nev || "").trim().toLowerCase(); if(!n) return null;
+        return ufUgyfelek().find(r => String(r.name).trim().toLowerCase() === n) || null; };
+    const ufDatalist = id => `<datalist id="${id}">${ufUgyfelek().map(r => `<option value="${escM(r.name)}">${escM([r.phone, r.lakhely].filter(Boolean).join(" · "))}</option>`).join("")}</datalist>`;
+    async function ufKot(taskId, r){ await taskMetaSet(taskId, { uf: r ? r.id : "", ufn: r ? String(r.name).trim() : "" }); }
+    // a 10 perces adatlap „Feladatok” része ebből olvas (null: még töltődik)
+    let ufToltes = null;
+    window.sfUgyfelFeladatok = cid => {
+        if(!cid) return [];
+        if(!taskMetaLoaded || !gtTasks.length){
+            if(!ufToltes) ufToltes = Promise.resolve().then(() => loadAllTasks(false)).then(() => loadTaskMeta()).catch(() => {}).then(() => { if(typeof window.sfUgyfelFeladatFrissit === "function") window.sfUgyfelFeladatFrissit(); });
+            if(!taskMetaLoaded) return null;
+        }
+        return gtTasks.filter(t => taskMetaOf(t).uf === cid).map(t => ({ id: t.id, title: t.title || "", ymd: (taskDue(t) || {}).ymd || "", kesz: taskIsDone(t),
+            allapot: (TK_ALLAPOT.find(x => x[0] === tkAllapot(t)) || [])[1] || "", prio: taskPrio(t) }))
+            .sort((a, b) => (a.ymd || "9999").localeCompare(b.ymd || "9999"));
+    };
+    window.sfFeladatKesz = (id, kesz) => pgToggle(id, !!kesz);
+    window.sfFeladatMegnyit = id => { fdOpenId = id; fdListSel = ""; fdFilter = "aktiv"; fxFul = "sajat";
+        const a = document.querySelector('[data-page="feladatok"]'); if(a) a.click(); setTimeout(() => renderFeladatok(), 0); };
     function refreshPGViews(){
         sfJelvenyFrissit(); renderSbFd(); renderMai();
+        if (typeof window.sfUgyfelFeladatFrissit === "function") window.sfUgyfelFeladatFrissit();
         if (document.getElementById("pgMount")) renderPG();
         if (document.getElementById("railFeladatokMount")) renderRailFeladatok();
         const fp = document.getElementById("page-feladatok");
@@ -5417,7 +5448,7 @@
         return { lists: gtLists.map(l => ({ id: l.id, title: l.title })), pgListId };
     };
     // listId nélkül a PG lista a cél – így a korábbi hívások változatlanul működnek.
-    window.sfCreateTask = async function(title, notes, due, listId){
+    window.sfCreateTask = async function(title, notes, due, listId, ugyfel){
         const t = String(title || '').trim();
         if(!t) throw new Error('Üres feladat.');
         if(!listId) await ensurePGList(true);
@@ -5434,6 +5465,7 @@
         }
         if(due) body.due = due + 'T00:00:00.000Z';
         const created = await tasksFetch(`/lists/${target}/tasks`, { method:'POST', body: JSON.stringify(body) }, true);
+        if(ugyfel && ugyfel.id && created && created.id){ try { await ufKot(created.id, ugyfel); } catch(e){ console.warn("Az ügyfél-kötés nem mentődött:", e); } }
         await loadAllTasks(true);
         refreshPGViews();
         return created;
@@ -5908,6 +5940,7 @@
             <div class="tk-kb-cim">${prio ? `<s class="tk-pr p${{ "Magas": 3, "Közepes": 2, "Alacsony": 1 }[prio]}" title="${escM(prio)} prioritás">${escM(FD_PRIO_MARK[prio] || "!")}</s>` : ""}<b>${escM(t.title || "(névtelen feladat)")}</b></div>
             ${tg.length ? `<div class="tk-kb-tg">${tg.map(x => `<span>#${escM(x)}</span>`).join("")}</div>` : ""}
             <div class="tk-kb-alj">${due ? `<span class="tk-kb-dat${lej ? " lej" : due.ymd === ma ? " ma" : ""}">${tkIk("nap", 2)}${escM(tkDatumSzo(due))}</span>` : ""}
+                ${taskMetaOf(t).ufn ? `<span class="tk-kb-uf" title="Ügyfél">👤 ${escM(taskMetaOf(t).ufn)}</span>` : ""}
                 ${!fdListSel && l ? `<span class="tk-kb-l"><i style="background:${fdListColor(l.id)}"></i>${escM(l.title)}</span>` : ""}</div>
         </div>`;
     }
@@ -5972,7 +6005,7 @@
         const l = gtLists.find(x => x.id === t.listId), rp = taskRepeat(t);
         const jegyzet = (() => { if(isPgTask(t)){ try { return String((pgMeta(t) || {}).note || "").split("\n").map(x => x.trim()).find(Boolean) || ""; } catch(_){ return ""; } }
             const n = String(t.notes || "").split("\n").map(x => x.trim()).find(Boolean) || ""; return /^\{".*\}$/.test(n) ? "" : n; })();
-        const al = [jegyzet ? escM(jegyzet) : "", rp ? "↻ " + escM(FD_REPEAT_LABEL(rp)) : "", ...taskTags(t).map(x => "#" + escM(x))].filter(Boolean).join(" · ");
+        const al = [jegyzet ? escM(jegyzet) : "", rp ? "↻ " + escM(FD_REPEAT_LABEL(rp)) : "", ...taskTags(t).map(x => "#" + escM(x)), taskMetaOf(t).ufn ? "👤 " + escM(taskMetaOf(t).ufn) : ""].filter(Boolean).join(" · ");
         return `<div class="fd-row tk-sor${kesz ? " done" : ""}${lej ? " lej" : ""}${fdOpenId === t.id ? " open" : ""}${varo ? " fd-pipalva" : ""}" data-fdrow="${escM(t.id)}" data-fdsrc="${escM(t.listId || "")}" draggable="true" style="--lc:${fdListColor(t.listId)}">
             <label class="fd-check tk-kor" title="${kesz ? "Visszanyitás" : "Kész"}"><input type="checkbox" data-fdtoggle="${escM(t.id)}"${kesz || varo ? " checked" : ""} aria-label="Kész"><i>${tkIk("pipa", 3)}</i></label>
             <span class="tk-dat${lej ? " lej" : mai ? " ma" : ""}">${due ? `<span>${escM(tkDatumSzo({ ymd: due.ymd }))}</span>${taskTimeLabel(due) ? `<small>${escM(taskTimeLabel(due))}</small>` : ""}` : ""}</span>
@@ -5999,6 +6032,7 @@
                 ${sor(tkIk("ism"), "Ismétlés", ert(`<select data-fdf="rep">${FD_REPEATS.map(([k, lab]) => `<option value="${escM(k)}"${k === repKey ? " selected" : ""}>${escM(k ? lab : "Soha")}</option>`).join("")}${egyedi ? `<option value="${escM(repKey)}" selected>${escM(FD_REPEAT_LABEL(repKey))}</option>` : ""}</select>`, repKey ? FD_REPEAT_LABEL(repKey) : "Soha"))}
                 ${sor(`<span style="color:${TK_PRIO_SZIN[prio] || "var(--tk-mute)"}">${tkIk("zaszlo")}</span>`, "Prioritás", ert(`<select data-fdf="prio"><option value=""${prio ? "" : " selected"}>Nincs</option>${FD_PRIOS.slice().reverse().map(o => `<option value="${escM(o)}"${o === prio ? " selected" : ""}>${escM(o)}</option>`).join("")}</select>`, prio || "Nincs", prio ? `<i class="tk-pont" style="background:${TK_PRIO_SZIN[prio]}"></i>` : ""))}
                 ${sor(tkIk("lista"), "Lista", ert(`<select data-fxlista>${gtLists.slice().sort((a, b) => fdRank(a.id) - fdRank(b.id)).map(x => `<option value="${escM(x.id)}"${x.id === t.listId ? " selected" : ""}>${escM(x.title)}</option>`).join("")}</select>`, l ? l.title : "", `<i class="tk-pont" style="background:${fdListColor(t.listId)}"></i>`))}
+                ${(() => { const m = taskMetaOf(t); return sor(tkIk("csoport"), "Ügyfél", `<input type="text" class="tk-cimke-be tk-uf-be${m.uf ? " van" : ""}" data-tkuf="${escM(t.id)}" list="tkUfL" value="${escM(m.ufn || "")}" placeholder="+ Ügyfél" autocomplete="off" aria-label="Ügyfél">${ufDatalist("tkUfL")}${m.uf ? `<button type="button" class="tk-uf-nyit" data-tkufnyit="${escM(m.uf)}" title="Az ügyfél adatlapja">Adatlap ↗</button>` : ""}`); })()}
                 ${sor(tkIk("cimke"), "Címkék", `<input type="text" class="tk-cimke-be${taskTags(t).length ? " van" : ""}" data-fdf="tags" value="${escM(taskTags(t).join(", "))}" placeholder="+ Címke" maxlength="200" aria-label="Címkék (vesszővel elválasztva)">`)}
             </div>
             <div class="tk-r-alj"><span class="fx-r-allapot" data-fxallapot></span><button type="button" class="tk-torles-gomb" data-fddel="${escM(t.id)}" title="A feladat törlése">${tkIk("kuka", 2)}<span>Törlés</span></button></div>
@@ -6314,6 +6348,15 @@
             renderFeladatok(); }));
         body.querySelectorAll("[data-tkkanban]").forEach(b => b.addEventListener("click", () => { tkKanban = b.dataset.tkkanban === "1"; store.save("sf_tk_kanban", tkKanban); renderFeladatok(); }));
         body.querySelectorAll("[data-tkkbtobb]").forEach(b => b.addEventListener("click", e => { e.stopPropagation(); const k = b.dataset.tkkbtobb; tkKbTobb.has(k) ? tkKbTobb.delete(k) : tkKbTobb.add(k); renderFeladatok(); }));
+        body.querySelectorAll("[data-tkuf]").forEach(inp => { const ment = async () => {
+            const id = inp.dataset.tkuf, m = taskMetaOf(id), v = inp.value.trim();
+            if(v === String(m.ufn || "")) return;
+            const r = v ? ufKeres(v) : null;
+            if(v && !r){ if(typeof stRToast === "function") stRToast("Nincs ilyen nevű ügyfél", "Válassz a felkínált nevek közül."); inp.value = m.ufn || ""; return; }
+            try { await ufKot(id, r); } catch(e){ if(typeof stRToast === "function") stRToast("Nem sikerült menteni", fsErrText(e)); }
+            renderFeladatok(); };
+            inp.addEventListener("change", ment); inp.addEventListener("keydown", e => { if(e.key === "Enter"){ e.preventDefault(); inp.blur(); } }); });
+        body.querySelectorAll("[data-tkufnyit]").forEach(b => b.addEventListener("click", () => { if(typeof window.sfUgyfelAdatlap === "function") window.sfUgyfelAdatlap(b.dataset.tkufnyit, "feladatok"); }));
         body.querySelectorAll("[data-tkst]").forEach(sel => sel.addEventListener("change", () => tkAllapotAllit(sel.dataset.tkst, sel.value)));
         // Kanban: kártya áthúzása másik állapot-oszlopba
         body.querySelectorAll("[data-tkkbcol]").forEach(col => {
