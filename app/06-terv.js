@@ -201,7 +201,11 @@ function haviForrasok(ho, w){
     ki[6] = Math.round(lez.reduce((a, r) => a + ctUfEH(r), 0));
     lez.forEach(r => f[6].push({ t: r.name || '(névtelen)', be: ctUfEH(r) > 0, ok: `${ctUfEH(r)} ES` }));
     const aj = registry.filter(r => sajat(r) && String(r.ajanlo || '').trim() && benne(new Date(r.created)));
-    ki[7] = aj.length; aj.forEach(r => f[7].push({ t: r.name || '(névtelen)', be: true, ok: `ajánló: ${r.ajanlo} · felvéve ${dt(new Date(r.created))}` }));
+    // ajánlónként csoportosítva: kitől hány ajánlott került a héten a 10 percesbe
+    ki[7] = aj.length;
+    const ajCs = {}; aj.forEach(r => { const k = String(r.ajanlo).trim(); (ajCs[k] = ajCs[k] || []).push(r); });
+    Object.entries(ajCs).sort((a, b) => b[1].length - a[1].length).forEach(([k, l]) => l.forEach(r =>
+        f[7].push({ t: `${k} → ${r.name || '(névtelen)'}`, be: true, ok: `${l.length} ajánlás tőle · felvéve ${dt(new Date(r.created))}` })));
     // naptár: időpont = minden erre a hétre szóló esemény; megvalósult = csak a ✓-val jelölt, elmúlt
     const l = haviEsemCache[haviEsemKulcs(ho)], egyeb = [];
     if(Array.isArray(l)){
