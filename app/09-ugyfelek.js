@@ -151,52 +151,37 @@ function renderRegFilters(){
     const tgl = document.getElementById('regFToggle');
     if(tgl) tgl.classList.toggle('on', regChipsOpen || nActive > 0);
     const bar = document.getElementById('regFilterBar'); if(!bar) return;
-    const statusChips = REG_STATUS.flatMap(([,items]) => items)
-        .map(st => `<button class="fbtn${regFilterIdx('status',st)>=0?' on':''}" data-fq="status:${esc(st)}">${esc(st)}</button>`).join('');
-    const flagChips = REG_QUICK_FLAGS.map(k => {
-        const fld = regFieldOf(k);
-        return `<button class="fbtn${regFilterIdx(k,'true')>=0?' on':''}" data-fq="${k}:true">${esc(fld?fld.label:k)}</button>`;
-    }).join('');
+    // Kompakt panel lenyíló mezőkkel: mezőnként egy érték választható („Mind” = nincs szűrés).
+    // Ha egy mezőre több feltétel is áll (régebbi chipekből), azt „N kiválasztva” jelzi; az aktív sávban törölhetők.
     const archTotal = registry.filter(r => !r.mt && regIsArchived(r.status)).length;
-    const cimkek = regCimkek(false);
-    const tagChips = cimkek.map(([t, db]) => `<button class="fbtn${regFilterIdx('tags',t)>=0?' on':''}" data-fq="tags:${esc(t)}">#${esc(t)} <span class="fdb">${db}</span></button>`).join('');
-    // Tervezett hónap: a listában előforduló hónapok időrendben, darabszámmal,
-    // a végén azok, akik még nincsenek hónapra tervezve.
+    const valaszt = (field, opts) => { const akt = regFilters.filter(f => f.field === field);
+        return `<option value="">Mind</option>${akt.length > 1 ? `<option value="__tobb" selected disabled>${akt.length} kiválasztva</option>` : ''}`
+            + opts.map(([v, l]) => `<option value="${esc(v)}"${akt.length === 1 && String(akt[0].value) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join(''); };
+    const statusOpts = REG_STATUS.map(([g, items]) => `<optgroup label="${esc(g)}">` + items.map(st => `<option value="${esc(st)}"${regFilters.filter(f => f.field === 'status').length === 1 && regFilterIdx('status', st) >= 0 ? ' selected' : ''}>${esc(st)}</option>`).join('') + '</optgroup>').join('');
+    const stDb = regFilters.filter(f => f.field === 'status').length;
     const hoDb = new Map(); let nincsDb = 0;
     registry.forEach(r => { if(r.mt || regIsArchived(r.status)) return; if(regTervHoOk(r.tervHo)) hoDb.set(r.tervHo, (hoDb.get(r.tervHo) || 0) + 1); else nincsDb++; });
-    const maHo = (d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`)(new Date());
-    const hoChips = hoDb.size ? [...hoDb.entries()].sort((a, b) => a[0].localeCompare(b[0]))
-        .map(([h, db]) => `<button class="fbtn${regFilterIdx('tervHo',h)>=0?' on':''}${h === maHo ? ' reg-fho-most' : ''}" data-fq="tervHo:${h}">${esc(regTervHoNev(h))} <span class="fdb">${db}</span></button>`).join('')
-        + `<button class="fbtn${regFilterIdx('tervHo','nincs')>=0?' on':''}" data-fq="tervHo:nincs">Nincs tervezve <span class="fdb">${nincsDb}</span></button>` : '';
+    const hoOpts = [...hoDb.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([h, db]) => [h, `${regTervHoNev(h)} (${db})`]).concat(hoDb.size ? [['nincs', `Nincs tervezve (${nincsDb})`]] : []);
+    const cimkek = regCimkek(false);
+    const flagAkt = REG_QUICK_FLAGS.filter(k => regFilterIdx(k, 'true') >= 0);
     const textFields = REG_FIELDS.filter(f => f.type === 'text');
     if(!textFields.some(f => f.key === regLive.field)) regLive.field = textFields[0].key;
-    const textOpts = textFields
-        .map(f => `<option value="${f.key}"${f.key===regLive.field?' selected':''}>${f.label}</option>`).join('');
-    // Két sor: fent a státuszok, alatta egymás mellett a jelölők, a mezőszűrő és az archivált-kapcsoló.
-    bar.innerHTML = `
-        <div class="reg-fsec"><span class="lbl">Státusz</span><div class="chips">${statusChips}</div></div>
-        ${hoChips ? `<div class="reg-fsep"></div><div class="reg-fsec"><span class="lbl">Tervezett hónap</span><div class="chips">${hoChips}</div></div>` : ''}
-        ${tagChips ? `<div class="reg-fsep"></div><div class="reg-fsec"><span class="lbl">Címke</span><div class="chips">${tagChips}</div></div>` : ''}
-        <div class="reg-fsep"></div>
-        <div class="reg-fsor2">
-            <div class="reg-fsec"><span class="lbl">Jelölő</span><div class="chips">${flagChips}</div></div>
-            <div class="reg-fsec reg-fmezo"><span class="lbl">Mező</span><div class="chips">
-                <select id="regFField">${textOpts}</select>
-                <input id="regFVal" type="text" placeholder="gépelj a szűréshez…" value="${esc(regLive.value)}" autocomplete="off">
-                <button class="btn" id="regFAdd" title="Rögzíti chipként, hogy egy másik mezőre is szűrhess">+ Hozzáad</button>
-            </div></div>
-            <div class="reg-fsec"><span class="lbl">Archivált</span><div class="chips">
-                <button class="fbtn${regShowArchived?' on':''}" id="regFArch" title="Az archivált sorok alapból kimaradnak a listából">${
-                    regShowArchived ? `Látszanak${archTotal?` (${archTotal})`:''}`
-                                    : `Elrejtve${archTotal?` (${archTotal})`:''}`}</button>
-            </div></div>
-        </div>`;
-    bar.querySelectorAll('[data-fq]').forEach(b => b.addEventListener('click', ()=>{
-        const raw = b.dataset.fq, i = raw.indexOf(':');
-        regFilterToggle(raw.slice(0,i), raw.slice(i+1));
-    }));
+    const textOpts = textFields.map(f => `<option value="${f.key}"${f.key===regLive.field?' selected':''}>${f.label}</option>`).join('');
+    bar.innerHTML = `<div class="reg-fp-fej"><b>Szűrők</b>${nActive ? '<button type="button" class="reg-fp-tor" data-fclear2>Törlés</button>' : ''}</div>
+        <label class="reg-fp-sor"><span>Státusz</span><select data-fsel="status"><option value="">Mind</option>${stDb > 1 ? `<option value="__tobb" selected disabled>${stDb} kiválasztva</option>` : ''}${statusOpts}</select></label>
+        ${hoOpts.length ? `<label class="reg-fp-sor"><span>Tervezett hónap</span><select data-fsel="tervHo">${valaszt('tervHo', hoOpts)}</select></label>` : ''}
+        ${cimkek.length ? `<label class="reg-fp-sor"><span>Címke</span><select data-fsel="tags">${valaszt('tags', cimkek.map(([t, db]) => [t, `#${t} (${db})`]))}</select></label>` : ''}
+        <label class="reg-fp-sor"><span>Jelölő</span><select data-fflag><option value="">Mind</option>${flagAkt.length > 1 ? `<option value="__tobb" selected disabled>${flagAkt.length} kiválasztva</option>` : ''}${REG_QUICK_FLAGS.map(k => { const fld = regFieldOf(k); return `<option value="${k}"${flagAkt.length === 1 && flagAkt[0] === k ? ' selected' : ''}>${esc(fld ? fld.label : k)}</option>`; }).join('')}</select></label>
+        <div class="reg-fp-sor"><span>Mező</span><div class="reg-fp-mezo"><select id="regFField">${textOpts}</select>
+            <input id="regFVal" type="text" placeholder="gépelj…" value="${esc(regLive.value)}" autocomplete="off">
+            <button type="button" class="btn" id="regFAdd" title="Rögzíti, hogy egy másik mezőre is szűrhess">+</button></div></div>
+        <label class="sf-kapcs reg-fp-arch"><input type="checkbox" id="regFArch"${regShowArchived ? ' checked' : ''}><i></i><span>Archiváltak is${archTotal ? ` (${archTotal})` : ''}</span></label>`;
+    const csere = (field, v) => { regFilters = regFilters.filter(f => f.field !== field); if(v) regFilters.push({ field, value: v }); renderRegFilters(); renderRegistry(); };
+    bar.querySelectorAll('[data-fsel]').forEach(s => s.addEventListener('change', () => csere(s.dataset.fsel, s.value)));
+    bar.querySelector('[data-fflag]').addEventListener('change', e => { regFilters = regFilters.filter(f => !REG_QUICK_FLAGS.includes(f.field)); if(e.target.value) regFilters.push({ field: e.target.value, value: 'true' }); renderRegFilters(); renderRegistry(); });
+    bar.querySelector('[data-fclear2]')?.addEventListener('click', () => { regFilters = []; regLive.value = ''; regShowArchived = false; renderRegFilters(); renderRegistry(); });
     const archBtn = document.getElementById('regFArch');
-    if(archBtn) archBtn.addEventListener('click', ()=>{ regShowArchived = !regShowArchived; renderRegFilters(); renderRegistry(); });
+    if(archBtn) archBtn.addEventListener('change', ()=>{ regShowArchived = archBtn.checked; renderRegFilters(); renderRegistry(); });
     const fieldSel = document.getElementById('regFField');
     const valEl = document.getElementById('regFVal');
     // Gépelés közben csak a listát és az aktív sávot rajzoljuk újra – a panelt
@@ -2513,6 +2498,9 @@ function openRegAddModal(){
     if(resetBtn) resetBtn.addEventListener('click', ()=>{ regChipsOpen=false; regFilterClearAll(); });
     const fToggle=document.getElementById('regFToggle');
     if(fToggle) fToggle.addEventListener('click', ()=>{ regChipsOpen=!regChipsOpen; renderRegFilters(); });
+    // a lenyíló szűrőpanel a gomb alatt balra nyílik; kattintás mellé vagy Esc bezárja
+    document.addEventListener('mousedown', e => { if(regChipsOpen && !e.target.closest('.reg-fw')){ regChipsOpen = false; renderRegFilters(); } });
+    document.addEventListener('keydown', e => { if(e.key === 'Escape' && regChipsOpen && document.getElementById('regFilterPanel')?.contains(document.activeElement || null)){ regChipsOpen = false; renderRegFilters(); fToggle.focus(); } });
     const gSel=document.getElementById('regGroupSel');
     if(gSel){
         gSel.value = regGroupBy;
