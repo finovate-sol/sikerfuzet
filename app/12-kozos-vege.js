@@ -77,8 +77,7 @@ function renderElemzesek(host){
     const nev = uid => { const e = emb.find(x => x.uid === uid); return e ? e.name.replace(/ \(te\)$/, '') : ''; };
     const tobb = emb.length > 1;
     const ossz = k => ember.reduce((a, x) => a + x[k], 0);
-    host.innerHTML = statValto() + `<div class="tt-fej"><div><h2>Elemzések</h2><p>Ki hány elemzést kezdett és fejezett be, és hol tudunk még segíteni az ügyfeleknek (a vagyoni piramis alapján)</p></div>
-        <div class="ctrl-het"><button type="button" class="tt-gomb" data-elho="-1" aria-label="Előző hónap">‹</button><span>${ho.getFullYear()}. ${ho.toLocaleDateString('hu-HU', { month: 'long' })}</span><button type="button" class="tt-gomb" data-elho="1" aria-label="Következő hónap"${elHo >= 0 ? ' disabled' : ''}>›</button></div></div>
+    host.innerHTML = sfLapFej('Elemzések', 'Ki hány elemzést kezdett és fejezett be, és hol tudunk még segíteni az ügyfeleknek (a vagyoni piramis alapján)', `<div class="ctrl-het"><button type="button" class="tt-gomb" data-elho="-1" aria-label="Előző hónap">‹</button><span>${ho.getFullYear()}. ${ho.toLocaleDateString('hu-HU', { month: 'long' })}</span><button type="button" class="tt-gomb" data-elho="1" aria-label="Következő hónap"${elHo >= 0 ? ' disabled' : ''}>›</button></div>` + statValto()) + `
         <div class="el-kpi">
             <div class="card"><b>${ossz('indult')}</b><span>elkezdett elemzés</span></div>
             <div class="card"><b>${ossz('kesz')}</b><span>befejezett elemzés</span></div>
@@ -127,6 +126,9 @@ function gkKeres(q){
         tesz('Ugrás', lapok.map(l => ({ ...l, p: 0, ic: 'lap', fn: () => prvMenj(l.lap) })), 30);
         return ki;
     }
+    // „+” elöl: csak az új feladat (pl. „+ holnap 9-kor ajánlás kérése”)
+    const uj = gkUjFeladat(q);
+    if(/^\s*\+/.test(q)){ if(uj) ki.push(uj); return ki; }
     // a SZEM (privát) kereső csak a SZEM tartalmában keres, a Sikerfüzet-é csak a Sikerfüzetben
     const priv = window.sfTer === 'priv';
     if(!priv) tesz('Ügyfelek', registry.map((r, i) => ({ r, i })).filter(({ r }) => r && !r.mt && egyezik([r.name, r.phone, r.lakhely, r.ajanlo, r.status, r.munkatars, r.email].join(' ')))
@@ -142,10 +144,36 @@ function gkKeres(q){
     if(priv) tesz('Szabályaim', (gkAdat.szabaly || []).filter(x => egyezik(x.c + ' ' + x.m + ' ' + x.tema))
         .map(x => ({ cim: x.c, al: x.tema + (x.m ? ' · ' + x.m : ''), p: pont(x.c), ic: 'szabaly', fn: () => window.sfSzabalyNyit(x.id) })), 6);
     tesz('Ugrás', lapok.filter(l => egyezik(l.cim)).map(l => ({ ...l, p: pont(l.cim), ic: 'lap', fn: () => prvMenj(l.lap) })), 4);
+    // gyors feladat: ha nincs más találat, ez az első (Enter rögtön felveszi), különben a lista végén – Shift+Enter mindig ezt választja
+    if(uj){ if(ki.length) ki.push(uj); else ki.unshift(uj); }
     return ki;
 }
+// ===== Gyors feladat a keresőből: a beírt szöveg természetes nyelvű feladat lesz („holnap 9:00 ajánlás kérése”) =====
+function gkDatumSzoveg(d){
+    if(!d) return '';
+    const [y, m, n] = d.split('-').map(Number), dt = new Date(y, m - 1, n), ma = new Date(); ma.setHours(0, 0, 0, 0);
+    const k = Math.round((dt - ma) / 864e5);
+    if(k === 0) return 'ma'; if(k === 1) return 'holnap'; if(k === 2) return 'holnapután';
+    return dt.toLocaleDateString('hu-HU', { month: 'short', day: 'numeric' }) + ', ' + dt.toLocaleDateString('hu-HU', { weekday: 'long' });
+}
+function gkUjFeladat(q){
+    const nyers = String(q || '').replace(/^\s*\+\s*/, '').trim();
+    if(!nyers || typeof window.sfFeladatGyors !== 'function') return null;
+    let p = { cim: nyers, datum: '', hm: '' };
+    try { if(window.sfFeladatNyelv) p = window.sfFeladatNyelv(nyers) || p; } catch(_){}
+    const mikor = [gkDatumSzoveg(p.datum), p.hm].filter(Boolean).join(' · ');
+    return { csop: 'Új feladat', uj: true, cim: 'Feladat hozzáadása: „' + (p.cim || nyers) + '”', al: mikor ? 'Határidő: ' + mikor : 'Határidő nélkül – írd hozzá: ma, holnap, péntek, 9:00…', ic: 'ujfeladat',
+        fn: async () => {
+            try {
+                const r = await window.sfFeladatGyors(nyers);
+                gkAdat.ido = 0;
+                const al = [gkDatumSzoveg(r.datum), r.hm].filter(Boolean).join(' · ');
+                if(typeof stRToast === 'function') stRToast('Feladat felvéve', [r.cim, al].filter(Boolean).join(' · '), r.id && window.sfFeladatTorol ? async () => { await window.sfFeladatTorol(r.listId, r.id); gkAdat.ido = 0; } : null);
+            } catch(e){ if(typeof stRToast === 'function') stRToast('A feladatot nem sikerült felvenni', 'Próbáld újra a Feladatok oldalon'); }
+        } };
+}
 const GK_IC = { ugyfel: '<path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="8" r="4"/>', jelolt: '<path d="M16 21a6 6 0 0 0-12 0"/><circle cx="10" cy="8" r="4"/><path d="M19 8v6M16 11h6"/>',
-    feladat: '<path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>', jegyzet: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>', szabaly: '<path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M9 7h7M9 11h7"/>', lap: '<path d="M5 12h14M13 6l6 6-6 6"/>' };
+    feladat: '<path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>', jegyzet: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>', szabaly: '<path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M9 7h7M9 11h7"/>', lap: '<path d="M5 12h14M13 6l6 6-6 6"/>', ujfeladat: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>' };
 function gkRajz(){
     const ov = document.getElementById('gkOv'); if(!ov) return;
     const q = ov.querySelector('input').value;
@@ -166,13 +194,13 @@ function gkRajz(){
         // telefonon csoportonként egy-egy kártya, fentről lefelé (a legjobb találat felül), az egyező rész kiemelve
         const csopok = []; gkTalalat.forEach((x, k) => { let c = csopok.find(g => g.n === x.csop); if(!c) csopok.push(c = { n: x.csop, l: [] }); c.l.push([x, k]); });
         const l = ov.querySelector('.gk-l');
-        l.innerHTML = csopok.map(c => `<div class="gk-cs">${esc(c.n)}</div><div class="gk-csop">` + c.l.map(([x, k]) => `<button type="button" class="gk-t" data-gk="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${GK_IC[x.ic]}</svg><span><b>${gkKiem(x.cim, q)}</b>${x.al ? `<small>${gkKiem(x.al, q)}</small>` : ''}</span></button>`).join('') + '</div>').join('')
+        l.innerHTML = csopok.map(c => `<div class="gk-cs">${esc(c.n)}</div><div class="gk-csop">` + c.l.map(([x, k]) => `<button type="button" class="gk-t${x.uj ? ' gk-uj' : ''}" data-gk="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${GK_IC[x.ic]}</svg><span><b>${gkKiem(x.cim, q)}</b>${x.al ? `<small>${gkKiem(x.al, q)}</small>` : ''}</span></button>`).join('') + '</div>').join('')
             + (!gkTalalat.length ? `<p class="gk-ures">${tolt ? 'Keresés…' : 'Nincs találat erre: „' + esc(q.trim()) + '”'}</p>` : tolt ? '<p class="gk-ures kicsi">Feladatok és jegyzetek betöltése…</p>' : '');
         l.scrollTop = 0;
         return;
     }
     ov.querySelector('.gk-l').innerHTML = gkTalalat.map((x, k) => (x.csop !== csop ? `<div class="gk-cs">${esc(csop = x.csop)}</div>` : '')
-        + `<button type="button" class="gk-t${k === gkSel ? ' on' : ''}" data-gk="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${GK_IC[x.ic]}</svg><span><b>${esc(x.cim)}</b>${x.al ? `<small>${esc(x.al)}</small>` : ''}</span>${k === gkSel ? '<kbd>↵</kbd>' : ''}</button>`).join('')
+        + `<button type="button" class="gk-t${k === gkSel ? ' on' : ''}${x.uj ? ' gk-uj' : ''}" data-gk="${k}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${GK_IC[x.ic]}</svg><span><b>${esc(x.cim)}</b>${x.al ? `<small>${esc(x.al)}</small>` : ''}</span>${k === gkSel ? '<kbd>↵</kbd>' : ''}</button>`).join('')
         + (!gkTalalat.length ? `<p class="gk-ures">${tolt ? 'Keresés…' : 'Nincs találat.'}</p>` : tolt ? '<p class="gk-ures kicsi">Feladatok és jegyzetek betöltése…</p>' : '');
     const on = ov.querySelector('.gk-t.on'); if(on) on.scrollIntoView({ block: 'nearest' });
 }
@@ -201,8 +229,8 @@ function gkNyit(){
     if(document.getElementById('gkOv')) return;
     const ov = document.createElement('div'); ov.id = 'gkOv'; ov.className = 'gk-ov';
     ov.innerHTML = `<div class="gk" role="dialog" aria-modal="true" aria-label="Keresés"><div class="gk-in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input type="search" enterkeyhint="search" placeholder="${window.sfTer === 'priv' ? 'Jegyzet, szabály vagy oldal…' : 'Ügyfél, jelölt, feladat, jegyzet vagy oldal…'}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><button type="button" class="gk-torol" data-gktorol hidden aria-label="Mező törlése">×</button><kbd>Esc</kbd></div><button type="button" class="gk-megse" data-gkzar>Mégse</button><div class="gk-legut" hidden></div><div class="gk-l"></div>
-        <div class="gk-lab"><span><kbd>↑</kbd><kbd>↓</kbd> választás</span><span><kbd>↵</kbd> megnyitás</span><span><kbd>Ctrl</kbd>+<kbd>K</kbd> bárhonnan</span></div></div>`;
+        <input type="search" enterkeyhint="search" placeholder="${window.sfTer === 'priv' ? 'Keresés vagy új feladat…' : 'Keresés vagy új feladat (pl. holnap 9:00 ajánlás kérése)…'}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><button type="button" class="gk-torol" data-gktorol hidden aria-label="Mező törlése">×</button><kbd>Esc</kbd></div><button type="button" class="gk-megse" data-gkzar>Mégse</button><div class="gk-legut" hidden></div><div class="gk-l"></div>
+        <div class="gk-lab"><span><kbd>↑</kbd><kbd>↓</kbd> választás</span><span><kbd>↵</kbd> megnyitás</span><span><kbd>⇧</kbd>+<kbd>↵</kbd> új feladat</span><span><kbd>Ctrl</kbd>+<kbd>K</kbd> bárhonnan</span></div></div>`;
     document.body.appendChild(ov);
     // a háttér ne görögjön a kereső alatt (iPhone-on a húzás különben az alatta lévő oldalt mozgatja)
     document.documentElement.classList.add('gk-nyitva');
@@ -275,7 +303,9 @@ document.addEventListener('keydown', e => {
     if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); gkZar(); }
     else if(e.key === 'ArrowDown'){ e.preventDefault(); gkSel = Math.min(gkTalalat.length - 1, gkSel + 1); gkRajz(); }
     else if(e.key === 'ArrowUp'){ e.preventDefault(); gkSel = Math.max(0, gkSel - 1); gkRajz(); }
-    else if(e.key === 'Enter'){ e.preventDefault(); gkValaszt(gkSel); }
+    else if(e.key === 'Enter'){ e.preventDefault();
+        if(e.shiftKey){ const k = gkTalalat.findIndex(x => x.uj); if(k >= 0) gkValaszt(k); return; }
+        gkValaszt(gkSel); }
 }, true);
 // a kicsúszó menü nyitva marad a kereső alatt (Mégse/Esc után ott folytatható); csak találat választásakor csukódik
 document.addEventListener('click', e => { if(e.target.closest('#navKereso')){ e.preventDefault(); gkNyit(); } });

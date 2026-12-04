@@ -85,8 +85,8 @@ function iddListaHtml(adat){
             ${iddBorito(v, 'idd-bor')}<div class="idd-k-test"><b>${esc(v.n)}</b>${iddCimkeHtml(v.t)}
             <span class="sb-tipp" style="margin:0">${v.q.length} kérdés${v.sajatDb ? ` · ebből ${v.sajatDb} saját` : ''}</span>${iddHalad(v)}</div></button>`).join('')}</div>`;
     }
-    return `<div class="sb-fej"><div><h2>IDD vizsgák</h2><p>Vizsgakérdések és válaszok · ${adat.length} témakör · ${ossz} kérdés · ${tud} már megy</p></div>
-            <button type="button" class="btn" data-iddujtema title="Saját témakör a saját kérdéseidnek">+ Saját témakör</button></div>
+    return sfLapFej('IDD vizsgák', `Vizsgakérdések és válaszok · ${adat.length} témakör · ${ossz} kérdés · ${tud} már megy`,
+            '<button type="button" class="btn" data-iddujtema title="Saját témakör a saját kérdéseidnek">+ Saját témakör</button>' + vizsgaValto('idd')) + `
         <div class="idd-szur"><label class="idd-kereso">${IDD_KERESO_IKON}<input type="search" class="sb-in" data-iddkeres placeholder="Keresés az összes kérdésben és válaszban…" value="${esc(iddKeres)}" autocomplete="off"></label>
         <div class="sb-chipek">${chip('mind', 'Mind')}${IDD_CIMKEK.map(c => chip(c, c)).join('')}${chip('Egyéb', 'Egyéb')}${adat.some(v => v.sajatTema || v.sajatDb) ? chip('Saját', 'Saját') : ''}</div></div>${tartalom}`;
 }
@@ -108,8 +108,8 @@ function iddReszletHtml(v){
     const fej = `<button type="button" class="idd-vissza" data-iddvissza>← Összes témakör</button>${iddBorito(v, 'idd-hos')}
         <div class="idd-reszlet-fej">${iddCimkeHtml(v.t)}</div>
         <div class="idd-eszk"><label class="idd-kereso">${IDD_KERESO_IKON}<input type="search" class="sb-in" data-iddbelso placeholder="Keresés ebben a témakörben…" value="${esc(iddBelso)}" autocomplete="off"></label>
-        <div class="sb-seg" role="tablist"><button type="button" class="${iddMod === 'lista' ? 'on' : ''}" data-iddmod="lista">Tanulás</button><button type="button" class="${iddMod === 'gyak' ? 'on' : ''}" data-iddmod="gyak">Gyakorlás</button></div>
-        <label class="sb-kapcs"><input type="checkbox" data-iddcsaknem ${iddCsakNem ? 'checked' : ''}> Csak ami még nem megy</label>${iddHalad(v)}
+        <div class="sb-seg sf-seg" role="tablist"><button type="button" class="${iddMod === 'lista' ? 'on' : ''}" data-iddmod="lista">Tanulás</button><button type="button" class="${iddMod === 'gyak' ? 'on' : ''}" data-iddmod="gyak">Gyakorlás</button></div>
+        <label class="sf-kapcs"><input type="checkbox" data-iddcsaknem ${iddCsakNem ? 'checked' : ''}><i></i><span>Csak ami még nem megy</span></label>${iddHalad(v)}
         <button type="button" class="btn primary idd-ujk" data-iddujk>+ Új kérdés</button></div>`;
     const sajKezd = v.q.length - (v.sajatDb || 0), si = i => i >= sajKezd ? i - sajKezd : null;
     if(!v.q.length) return fej + `<div class="card idd-ures">Ebben a témakörben még nincs kérdés. Az <b>+ Új kérdés</b> gombbal vehetsz fel egyet.${v.sajatTema ? ' <button type="button" class="idd-szerk piros" data-iddtematorol>Témakör törlése</button>' : ''}</div>`;
@@ -135,6 +135,12 @@ function iddReszletHtml(v){
         : '<div class="card idd-ures">Nincs találat ebben a témakörben.</div>');
     return fej + (sorok.length ? `<div class="idd-lista">${sorok.map(([q, i]) => iddKerdesHtml(q, i, t, '', si(i))).join('')}</div>`
         : '<div class="card idd-ures">Minden kérdés megy ebből a témakörből.</div>');
+}
+// IDD ↔ GST váltó a fejléc jobb szélén (csak ha mindkettő elérhető)
+function vizsgaValto(akt){
+    const lat = k => typeof sfLapLathato !== 'function' || sfLapLathato(k);
+    if(!lat('idd') || !lat('gst')) return '';
+    return `<div class="sf-seg vizsga-ful" role="tablist">${[['idd', 'IDD vizsgák'], ['gst', 'GST vizsga']].map(([k, n]) => `<button type="button" role="tab" data-vizsgaful="${k}" class="${k === akt ? 'on' : ''}" aria-selected="${k === akt}">${n}</button>`).join('')}</div>`;
 }
 async function renderIdd(){
     const host = document.getElementById('iddBody'); if(!host) return;
@@ -280,7 +286,7 @@ function gstListaHtml(adat){
             ${iddBorito(v, 'idd-bor')}${kesz[v.id] ? '<span class="gst-jel">✓ Megy</span>' : ''}<div class="idd-k-test"><b>${esc(v.n)}</b></div></button>`).join('')}</div>`;
     }
     const db = adat.filter(v => kesz[v.id]).length;
-    return `<div class="sb-fej"><div><h2>GST vizsga</h2><p>Tananyag és beszélgetés-forgatókönyvek · ${adat.length} anyag · ${db} már megy</p></div></div>
+    return sfLapFej('GST vizsga', `Tananyag és beszélgetés-forgatókönyvek · ${adat.length} anyag · ${db} már megy`, vizsgaValto('gst')) + `
         <div class="idd-szur"><label class="idd-kereso">${IDD_KERESO_IKON}<input type="search" class="sb-in" data-gstkeres placeholder="Keresés a teljes GST tananyagban…" value="${esc(gstKeres)}" autocomplete="off"></label></div>${tartalom}`;
 }
 function gstReszletHtml(v){

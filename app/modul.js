@@ -404,7 +404,7 @@
                     <button class="btn" id="ktArchTog">${ktShowDone ? "Elrejtem" : "Megmutatom"}</button>
                </div>`
             : "";
-        body.innerHTML = `<div class="str-hero"><div><h2>Kiértékelő telefon</h2><p>A "Portálon fent" jelölésnél rögzített kérések – itt adható rájuk visszajelzés.</p></div></div>
+        body.innerHTML = sfLapFej("Kiértékelő telefon", "A „Portálon fent” jelölésnél rögzített kérések – itt adható rájuk visszajelzés.") + `
             ${archBar}
             <div class="kt-list">${rowsHtml}</div>`;
         const archTog = document.getElementById("ktArchTog");
@@ -5529,6 +5529,7 @@
         try { await loadAllTasks(false); refreshPGViews(); } catch(_){}
         return { ...p, id: uj && uj.id, listId };
     };
+    window.sfFeladatNyelv = fdNyelv;   // a globális kereső gyors feladat-előnézetéhez
     window.sfFeladatTorol = async (listId, id) => { await tasksFetch(`/lists/${listId}/tasks/${id}`, { method:"DELETE" }, true); try { await loadAllTasks(false); refreshPGViews(); } catch(_){} };
     async function fdLetrehoz(listId, cim, datum, hm){
         const b = { title: cim };

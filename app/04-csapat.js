@@ -74,11 +74,11 @@ function ttTabla(l, cs){
 // A Tudásbázis oldal a tudásról szól (ki hol tart): Tudásbázis + Bedolgozás. A statisztika (Control, Elemzések)
 // a Beállítások → Statisztika pontban van, a vezetőknek és a fejlesztőnek.
 let ttFo = store.load('sf_tt_fo', 'tudas'); if(ttFo !== 'bed') ttFo = 'tudas';   // 'tudas' | 'bed'
-const ttFoValto = () => `<div class="tt-fo" role="tablist">${[['tudas', 'Tudásbázis'], ['bed', 'Bedolgozás']].map(([k, n]) => `<button type="button" role="tab" data-ttfo="${k}" class="${ttFo === k ? 'on' : ''}" aria-selected="${ttFo === k}">${n}</button>`).join('')}</div>`;
+const ttFoValto = () => `<div class="tt-fo sf-seg" role="tablist">${[['tudas', 'Tudásbázis'], ['bed', 'Bedolgozás']].map(([k, n]) => `<button type="button" role="tab" data-ttfo="${k}" class="${ttFo === k ? 'on' : ''}" aria-selected="${ttFo === k}">${n}</button>`).join('')}</div>`;
 // Beállítások → Statisztika: Control | Elemzések
 let statFul = store.load('sf_stat_ful', 'control'); if(statFul !== 'elemzes') statFul = 'control';
 let statHost = null;
-const statValto = () => `<div class="tt-fo" role="tablist">${[['control', 'Control'], ['elemzes', 'Elemzések']].map(([k, n]) => `<button type="button" role="tab" data-statful="${k}" class="${statFul === k ? 'on' : ''}" aria-selected="${statFul === k}">${n}</button>`).join('')}</div>`;
+const statValto = () => `<div class="tt-fo sf-seg" role="tablist">${[['control', 'Control'], ['elemzes', 'Elemzések']].map(([k, n]) => `<button type="button" role="tab" data-statful="${k}" class="${statFul === k ? 'on' : ''}" aria-selected="${statFul === k}">${n}</button>`).join('')}</div>`;
 window.sfStatRajz = host => { statHost = host; host.classList.add('stat-gyoker'); host.dataset.stat = statFul; return statFul === 'elemzes' ? renderElemzesek(host) : renderControl(host); };
 const statUjra = () => { if(statHost && statHost.isConnected) window.sfStatRajz(statHost); };
 document.addEventListener('click', e => {
@@ -89,7 +89,7 @@ document.addEventListener('click', e => {
 async function renderTudastar(){
     const host = document.getElementById('tudastarBody'); if(!host) return;
     if(ttFo === 'bed'){
-        const fej = ttFoValto() + '<div class="tt-fej"><div><h2>Bedolgozás</h2><p>Az új munkatársak útja: Starter PG → PG 1–4 → Lezárás – ki hol tart, és kinél nyitott a házi feladat</p></div></div>';
+        const fej = sfLapFej('Bedolgozás', 'Az új munkatársak útja: Starter PG → PG 1–4 → Lezárás – ki hol tart, és kinél nyitott a házi feladat', ttFoValto());
         if(typeof window.sfBedAttekintes !== 'function'){ host.innerHTML = fej + sfVaz(); return; }
         return window.sfBedAttekintes(host, fej);
     }
@@ -102,11 +102,10 @@ async function renderTudastar(){
     if(!cs) ttNezet = 'attek';
     const ful = (k, n) => `<button type="button" class="sb-chip ${ttNezet === k ? 'on' : ''}" data-ttnezet="${k}">${esc(n)}</button>`;
     const kchip = (k, n) => `<button type="button" class="sb-chip ${ttKarrier === k ? 'on' : ''}" data-ttkarrier="${k}">${esc(n)}</button>`;
-    host.innerHTML = ttFoValto() + `<div class="tt-fej"><div><h2>Tudásbázis</h2><p>Ki mennyire tudja az anyagokat · ${d.sz.length} munkatárs · 80% fölött számít késznek egy anyag</p></div>
-</div>
+    host.innerHTML = sfLapFej('Tudásbázis', `Ki mennyire tudja az anyagokat · ${d.sz.length} munkatárs · 80% fölött számít késznek egy anyag`, ttFoValto()) + `
         <div class="tt-ful">${ful('attek', 'Áttekintés')}${TT_CSOP.map(c => ful(c.k, c.n)).join('')}</div>
         <div class="tt-szur"><div class="sb-chipek">${kchip('mind', 'Mindenki')}${TT_KARRIER.map(k => kchip(k, k)).join('')}</div>
-        <label class="sb-kapcs"><input type="checkbox" data-ttcsakgst ${ttCsakGst ? 'checked' : ''}> Csak GST-jelöltek</label></div>
+        <label class="sf-kapcs"><input type="checkbox" data-ttcsakgst ${ttCsakGst ? 'checked' : ''}><i></i><span>Csak GST-jelöltek</span></label></div>
         ${ttNezet === 'attek' || !cs ? ttKartyak(l) : ttTabla(l, cs)}
         ${prvNemFriss('tudastar') ? '<p class="sb-tipp">A szerver most lassú – a változások helyben mentődnek, és később szinkronizálódnak.</p>' : ''}`;
 }
@@ -193,8 +192,7 @@ function ctrlLapHtml(emb, la){
 async function renderControl(host){
     const napok = ctrlNapok(), ma = ctrlNapK(new Date());
     const cim = `${napok[0].getFullYear()}. ${napok[0].toLocaleDateString('hu-HU', { month: 'short', day: 'numeric' })} – ${napok[6].toLocaleDateString('hu-HU', { month: 'short', day: 'numeric' })}`;
-    const fej = statValto() + `<div class="tt-fej"><div><h2>Control</h2><p>Ki melyik nap hány percet foglalkozott a 10 perces és a 2 órás füzettel, és mennyit volt az oldalon</p></div>
-        <div class="ctrl-het"><button type="button" class="tt-gomb" data-ctrlhet="-1" aria-label="Előző hét">‹</button><span>${ctrlHet === 0 ? 'Ez a hét' : ctrlHet === -1 ? 'Előző hét' : esc(cim)}</span><button type="button" class="tt-gomb" data-ctrlhet="1" aria-label="Következő hét"${ctrlHet >= 0 ? ' disabled' : ''}>›</button></div></div>`;
+    const fej = sfLapFej('Control', 'Ki melyik nap hány percet foglalkozott a 10 perces és a 2 órás füzettel, és mennyit volt az oldalon', `<div class="ctrl-het"><button type="button" class="tt-gomb" data-ctrlhet="-1" aria-label="Előző hét">‹</button><span>${ctrlHet === 0 ? 'Ez a hét' : ctrlHet === -1 ? 'Előző hét' : esc(cim)}</span><button type="button" class="tt-gomb" data-ctrlhet="1" aria-label="Következő hét"${ctrlHet >= 0 ? ' disabled' : ''}>›</button></div>` + statValto());
     if(typeof window.sfAktivitasOlvas !== 'function'){ host.innerHTML = fej + sfVaz(); return; }
     const emb = ctrlEmberek(true);
     host.innerHTML = fej + sfVaz() + ctrlAlakKartya();
@@ -500,10 +498,10 @@ async function renderTelefonparty(){
         const hk = ctrlNapK(abl.tol);
         if(ossz) tpEredRogzit(hk, { kw, ablak: ablSzo, ossz: { pot: ossz, kont: kontakt, ok, no, meg: ossz - ok - no, cel: celOssz }, tagok: tg, mentve: Date.now() });
     } catch(e){ console.warn(e); }
-    const fulGomb = `<div class="seg tp-ful"><button type="button" data-tpful="akt" class="${tpFul === 'akt' ? 'active' : ''}">Aktuális</button><button type="button" data-tpful="eredm" class="${tpFul === 'eredm' ? 'active' : ''}">Eredmények</button></div>`;
+    const fulGomb = `<div class="sf-seg tp-ful" role="tablist"><button type="button" role="tab" data-tpful="akt" class="${tpFul === 'akt' ? 'on' : ''}">Aktuális</button><button type="button" role="tab" data-tpful="eredm" class="${tpFul === 'eredm' ? 'on' : ''}">Eredmények</button></div>`;
     const fulKot = () => host.querySelectorAll('[data-tpful]').forEach(b => b.addEventListener('click', () => { if(tpFul !== b.dataset.tpful){ tpFul = b.dataset.tpful; renderTelefonparty(); } }));
     if(tpFul === 'eredm'){
-        host.innerHTML = `<div class="tp-fix"><div class="pg-hero"><div class="pg-hero-txt"><h2>Telefonparty</h2><p>A korábbi hetek eredményei</p></div>${fulGomb}</div></div><div class="tp-gorg tp-e-gorg"><div class="card pg-loading">Betöltés…</div></div>`;
+        host.innerHTML = `<div class="tp-fix">${sfLapFej('Telefonparty', 'A korábbi hetek eredményei', fulGomb)}</div><div class="tp-gorg tp-e-gorg"><div class="card pg-loading">Betöltés…</div></div>`;
         fulKot(); tpMagassag();
         const lista = await tpEredBetolt();
         if(tpFul !== 'eredm' || !host.isConnected) return;
@@ -513,7 +511,7 @@ async function renderTelefonparty(){
         rajz(); return;
     }
     const gorgVolt = (host.querySelector('.tp-gorg') || {}).scrollTop || 0;
-    host.innerHTML = `<div class="tp-fix"><div class="pg-hero"><div class="pg-hero-txt"><h2>Telefonparty</h2><p>A csapat TP-s ügyfelei – sikerült-e időpontot egyeztetni a következő hétre (KW ${kw} · ${esc(hetSzo)}) · lebeszéltnek számít a naptárban ${esc(ablSzo)} között rögzített időpont</p></div>${fulGomb}</div>
+    host.innerHTML = `<div class="tp-fix">${sfLapFej('Telefonparty', `A csapat TP-s ügyfelei – sikerült-e időpontot egyeztetni a következő hétre (KW ${kw} · ${esc(hetSzo)}) · lebeszéltnek számít a naptárban ${esc(ablSzo)} között rögzített időpont`, fulGomb)}
         <div class="tp-kpik">
             ${kpi('TP ügyfél potenciál', ossz, `${vanTag.filter(t => t.l.length).length} munkatársnál`, '#1f5fd0')}
             ${kpi('Kontaktus', kontakt, `felhívva${ossz ? ' · ' + pct(kontakt, ossz) + '% a TP-sekből' : ''}`, '#0891b2')}

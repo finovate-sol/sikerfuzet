@@ -104,3 +104,11 @@ function avatarColor(name){
     for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
     return AVATAR_PALETTE[h % AVATAR_PALETTE.length];
 }
+
+// ===== Egységes oldalfejléc (stilus-3-05-komponensek.css) =====
+// Bal oldalon a cím (h2) és az alcím, jobb oldalon a gombok és a kapcsoló (fülválasztó) – a kapcsoló mindig a jobb szélen.
+// A cim és az al HTML (a hívó escape-eli), a jobb a jobb oldal HTML-je; az extra osztály(ok) a régi, oldalspecifikus stílusokhoz.
+function sfLapFej(cim, al, jobb, extra){
+    return `<div class="sf-lapfej${extra ? ' ' + extra : ''}"><div class="sf-lapfej-cim"><h2>${cim}</h2>${al ? `<p>${al}</p>` : ''}</div>`
+        + (jobb ? `<div class="sf-lapfej-jobb">${jobb}</div>` : '') + '</div>';
+}

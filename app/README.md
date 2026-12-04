@@ -21,8 +21,16 @@ Az `index.html` csak a váz (HTML + pár apró indító szkript). A stílusok é
 | `12-kozos-vege.js` | közös sor-megnyitás, ajánlási fa, globális kereső, képnéző, Mai nap |
 | `modul.js` | Firebase-es modulszkript (bejelentkezés, adatbetöltés) – az `auth.js`-t importálja |
 | `stilus-3-01-terv-tervezet.css`, `stilus-3-02-stoa.css`, `app-2.js` | tervezés és Tervezet-készítő V2, a Stoa (privát rész) dizájnja, késői szkriptek |
+| `stilus-3-05-komponensek.css` | **közös komponensek** (oldalfejléc, fülválasztó, kapcsoló) – utolsóként töltődik be, felülírja a régi, oldalankénti változatokat |
 
 ## Szabályok
+
+- **Közös komponensek** – új vagy átdolgozott oldalon ezeket használd, ne saját változatot:
+  - oldalfejléc: `sfLapFej(cim, alcim, jobbOldal)` (`00-kozos.js`) – bal oldalt a 24px-es cím és az alcím,
+    jobb oldalt a gombok, a **fülválasztó / kapcsoló mindig a jobb szélen** (sosem a cím fölött);
+  - fülválasztó: `<div class="sf-seg"><button class="on">…</button>…</div>`;
+  - be/ki kapcsoló: `<label class="sf-kapcs"><input type="checkbox"><i></i><span>Felirat</span></label>`.
+  Átállítva eddig: a Vezetői rész (IDD, GST, Tudásbázis/Bedolgozás, Telefonparty, Kiértékelő telefon) és a Control/Elemzések.
 
 - A CSS-fájlok sorrendje a kaszkád miatt számít: ugyanaz a szabály a későbbi fájlban felülírja a korábbit.
   Új stílus a témájához illő fájl végére kerüljön.

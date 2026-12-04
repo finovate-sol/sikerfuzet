@@ -1,0 +1,44 @@
+/* =====================================================================
+   KÖZÖS KOMPONENSEK – minden oldalon ugyanaz
+   Ez a fájl töltődik be utoljára, így felülírja a régi, oldalankénti
+   változatokat. Új oldalon ezeket használd:
+     · oldalfejléc:   sfLapFej(cim, al, jobb)  →  .sf-lapfej
+     · fülválasztó:   <div class="sf-seg"><button class="on">…</button>…</div>
+     · kapcsoló:      <label class="sf-kapcs"><input type="checkbox"><i></i><span>Felirat</span></label>
+   ===================================================================== */
+
+/* ---- Oldalfejléc: bal oldalt cím + alcím, jobb oldalt gombok, a kapcsoló a jobb szélen ---- */
+.sf-lapfej { display:flex; align-items:flex-end; justify-content:space-between; gap:12px 20px; flex-wrap:wrap; margin:0 0 16px; }
+.sf-lapfej-cim { flex:1 1 320px; min-width:0; }
+.sf-lapfej-cim h2 { margin:0; font-size:24px; line-height:1.2; font-weight:800; letter-spacing:-.01em; color:var(--navy); }
+.sf-lapfej-cim p { margin:4px 0 0; max-width:760px; font-size:13px; line-height:1.5; color:var(--muted); }
+.sf-lapfej-jobb { flex:none; margin-left:auto; display:flex; align-items:center; justify-content:flex-end; gap:10px; flex-wrap:wrap; }
+.sf-lapfej-jobb > * { margin:0 !important; }
+@media (max-width:640px){
+    .sf-lapfej { align-items:flex-start; }
+    .sf-lapfej-cim h2 { font-size:21px; }
+    .sf-lapfej-jobb { margin-left:0; justify-content:flex-start; }
+}
+
+/* ---- Fülválasztó (szegmens): szürke sáv, a kiválasztott fehér lapocska ---- */
+.sf-seg { display:inline-flex; align-items:center; gap:2px; padding:3px; width:max-content; max-width:100%; margin:0;
+    background:rgba(15,23,42,.065); border:0; border-radius:999px; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; box-shadow:none; }
+.sf-seg::-webkit-scrollbar { display:none; }
+.sf-seg > button { flex:none; white-space:nowrap; border:0 !important; background:none; font:inherit; font-size:13.5px; font-weight:700; line-height:1.2;
+    color:var(--muted); padding:7px 16px; border-radius:999px; cursor:pointer; box-shadow:none; transition:background .15s, color .15s; }
+.sf-seg > button:hover:not(.on):not(.active) { color:var(--navy); }
+.sf-seg > button:is(.on, .active) { background:#fff; color:var(--navy); box-shadow:0 1px 4px rgba(15,23,42,.12); }
+.sf-seg > button[hidden] { display:none; }
+body.sf-privat .sf-seg > button:is(.on, .active) { color:#6d28d9; }
+html:is(.sf-st-termeszet, .sf-st-tiszta) .sf-seg { background:var(--st-ful); }
+@media (max-width:520px){ .sf-seg > button { padding:7px 12px; font-size:13px; } }
+
+/* ---- Kapcsoló (be/ki) ---- */
+.sf-kapcs { display:inline-flex; align-items:center; gap:9px; font-size:13px; font-weight:600; color:var(--text); cursor:pointer; position:relative; -webkit-user-select:none; user-select:none; }
+.sf-kapcs input { position:absolute; opacity:0; width:1px; height:1px; pointer-events:none; }
+.sf-kapcs i { flex:none; position:relative; width:36px; height:20px; border-radius:999px; background:#cfd6e1; transition:background .2s; }
+.sf-kapcs i::after { content:''; position:absolute; left:2px; top:2px; width:16px; height:16px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(15,23,42,.25); transition:transform .2s; }
+.sf-kapcs input:checked + i { background:var(--blue); }
+.sf-kapcs input:checked + i::after { transform:translateX(16px); }
+.sf-kapcs input:focus-visible + i { outline:2px solid var(--blue); outline-offset:2px; }
+body.sf-privat .sf-kapcs input:checked + i { background:#7c3aed; }
