@@ -567,6 +567,11 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
                 <div class="zb-temak bl-temak bl-mod">${[['ki', 'Világos', '#eef1f5', '#ffffff'], ['be', 'Sötét', '#0f1724', '#22324a'], ['rendszer', 'Automatikus', 'linear-gradient(90deg,#eef1f5 50%,#0f1724 50%)', 'linear-gradient(90deg,#ffffff 50%,#22324a 50%)']].map(([k, n, bg, kt]) => {
                     const on = window.sfSotetMod() === k;
                     return `<button type="button" data-blsotet="${k}" class="${on ? 'on' : ''}" aria-pressed="${on}"><i style="background:${bg}"><b style="background:${kt}"></b><b style="background:${kt}"></b></i><span>${n}</span></button>`; }).join('')}</div></section>`;
+            // teszt: lebegő elrendezés (A – „Dia”) a Sikerfüzet felületén, gépen
+            if(!document.body.classList.contains('sf-privat')){ const lb = document.documentElement.classList.contains('sf-lebego');
+                host.insertAdjacentHTML('beforeend', `<section class="card bl-k"><h3>Lebegő elrendezés <small style="font-weight:600;color:var(--muted)">· teszt</small></h3><p class="bl-megj">A menü, a naptár és a jobb panel külön lebegő kártyák színátmenetes háttéren; a Teendők a jobb panel tetejére kerül. Csak gépen, a Sikerfüzet felületén.</p>
+                    <div class="zb-temak bl-temak bl-mod">${[['ki', 'Kikapcsolva', '#eef1f5', '#ffffff'], ['be', 'Bekapcsolva', 'linear-gradient(135deg,#c9d6e8,#d8cfe6,#ead6c6)', 'rgba(255,255,255,.85)']].map(([k, n, bg, kt]) => { const on = (k === 'be') === lb;
+                        return `<button type="button" data-bllebego="${k}" class="${on ? 'on' : ''}" aria-pressed="${on}"><i style="background:${bg}"><b style="background:${kt}"></b><b style="background:${kt}"></b></i><span>${n}</span></button>`; }).join('')}</div></section>`); }
             // az app-ikonok is itt (korábban külön menüpont volt)
             // a Stoa app-ikonja csak a Stoa (privát) beállításaiban állítható, a Sikerfüzet felületén nem
             const stoaBen = document.body.classList.contains('sf-privat');
@@ -650,6 +655,10 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
             window.dispatchEvent(new Event('resize'));
             window.sfShowBeallitasok(); return;
         }
+        const lbg = e.target.closest('[data-bllebego]');
+        if(lbg){ const be = lbg.dataset.bllebego === 'be'; document.documentElement.classList.toggle('sf-lebego', be);
+            try { localStorage.setItem('sf_lebego', be ? '1' : ''); } catch(_){}
+            if(typeof window.sfTeendokRendez === 'function') window.sfTeendokRendez(); window.dispatchEvent(new Event('resize')); window.sfShowBeallitasok(); return; }
         const so = e.target.closest('[data-blsotet]');
         if(so){ try { localStorage.setItem('sf_sotet', so.dataset.blsotet); } catch(_){} window.sfSotetEllenoriz(true); window.sfShowBeallitasok(); return; }
         const hm = e.target.closest('[data-blhomok]');

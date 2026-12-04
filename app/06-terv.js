@@ -272,7 +272,9 @@ let hzOk = {}, hzFut = false, hzLep = 0, hzAdat = null;
             const lista = doboz.querySelector('.sf-teendok-l');
             savok.forEach(x => lista.appendChild(x));
             const n = lista.children.length;
-            if(n){ if(doboz.parentElement !== h || h.firstElementChild !== doboz) h.prepend(doboz); }
+            // lebegő elrendezésben (gépen) a jobb panel tetejére kerül, egyébként a kezdőlap tetejére
+            const cel = document.documentElement.classList.contains('sf-lebego') && innerWidth > 1000 && document.getElementById('sideViewSikerfuzet') || h;
+            if(n){ if(doboz.parentElement !== cel || cel.firstElementChild !== doboz) cel.prepend(doboz); }
             else if(doboz.parentElement) doboz.remove();
             doboz.querySelector('em').textContent = n;
             doboz.querySelector('small').textContent = [...lista.children].map(x => (x.querySelector('b') || x).textContent.trim()).join(' · ');
@@ -281,7 +283,7 @@ let hzOk = {}, hzFut = false, hzLep = 0, hzAdat = null;
     new MutationObserver(() => rendez()).observe(h, { childList: true });
     // a dobozban lévő sávok eltűnése (remove) is frissítse a számot
     const figyel = () => { if(doboz) new MutationObserver(() => rendez()).observe(doboz.querySelector('.sf-teendok-l'), { childList: true }); };
-    rendez(); figyel();
+    rendez(); figyel(); window.sfTeendokRendez = rendez; addEventListener('resize', () => rendez());
     document.addEventListener('click', e => { if(!e.target.closest('[data-teendokcsuk]')) return; doboz.classList.toggle('csukva'); store.save('sf_teendok_csuk', doboz.classList.contains('csukva')); });
 })();
 // ===== Oldalhasználat mérése (Control → „Oldalak használata”) =====
