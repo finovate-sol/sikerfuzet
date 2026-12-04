@@ -223,6 +223,8 @@ function fmtHourMin(totalSec){
 // rész nem számít bele –, és az elmúlt 5 percben volt koppintás / gépelés / görgetés.
 // p10 = a 10 perces füzeten, p2 = a 2 órás füzeten, ossz = az oldalon összesen. Percenként
 // (és a fül elhagyásakor) növeléssel kerül a szerverre, így a vezető is láthatja.
+// Más nézetében (vezető a munkatárs füzetét nézi) nem mérünk a 10 perces / 2 órás füzetre – az nem a saját munkája.
+const sfMasNezetben = () => !!(window.sfViewedUid && window.sfCurrentUser && window.sfViewedUid !== window.sfCurrentUser.uid);
 (function(){
     let buf = { p10: 0, p2: 0, ossz: 0 }, nap = todayKey(), utolso = Date.now(), kuldes = false;
     const jel = () => { utolso = Date.now(); };
@@ -239,7 +241,7 @@ function fmtHourMin(totalSec){
         const n = todayKey(); if(n !== nap){ kuld(); nap = n; }
         if(document.hidden || document.body.classList.contains('sf-privat') || Date.now() - utolso > 5 * 60000) return;
         buf.ossz++; const p = lap();
-        if(p === 'ugyfelek') buf.p10++; else if(p === 'ketoras') buf.p2++;
+        if(!sfMasNezetben()){ if(p === 'ugyfelek') buf.p10++; else if(p === 'ketoras') buf.p2++; }
         if(buf.ossz >= 60) kuld();
     }, 1000);
     document.addEventListener('visibilitychange', () => { if(document.hidden) kuld(); });
@@ -274,6 +276,8 @@ function startPageTimer(opts){
     const tick = () => {
         if(document.hidden) return;
         if(opts.pageCheck && !opts.pageCheck()) return;
+        if(sfMasNezetben()){ if(badgeEl && !badgeEl.dataset.mas){ badgeEl.dataset.mas = '1'; badgeEl.textContent = 'szünetel – más nézete'; badgeEl.classList.remove('done'); badgeEl.title = 'Amíg egy munkatárs nézetében vagy, a füzeten töltött idő nem számít bele a saját mérésedbe.'; } return; }
+        if(badgeEl && badgeEl.dataset.mas){ delete badgeEl.dataset.mas; badgeEl.title = ''; }
         seconds += 1;
         store.save(opts.storeKey, seconds);
         render();
