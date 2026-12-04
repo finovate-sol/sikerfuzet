@@ -451,23 +451,27 @@ const stTog = (k, alap) => { const cs = stCs(k, alap);
     return `<span class="mt2-tog" role="tablist" aria-label="Nézet"><button type="button" data-sttog="${k}" data-v="tb" class="${cs ? '' : 'on'}" title="Táblázat">▦ Tábla</button><button type="button" data-sttog="${k}" data-v="cs" class="${cs ? 'on' : ''}" title="Csúszkák">▬ Csúszka</button></span>`; };
 document.addEventListener('click', e => { const b = e.target.closest('.stat-gyoker [data-sttog]'); if(!b) return;
     stDobozNezet[b.dataset.sttog] = b.dataset.v; store.save('sf_st_doboz', stDobozNezet); statUjra(); });
-// egy csúszka-sor: sáv (érték), zöld háttérsáv (jó tartomány), fekete vonal (csapat)
-function stCsSor({ nev, cim, v, cs, max, lo, hi, c, vF, csF }){
+// egy csúszka („A” terv): fölötte a név és nagy számmal az érték, alatta vastag sáv –
+// zöld mező = jó tartomány, színes sáv = a munkatárs, fekete vonal = a csapat
+const stCsSzam = x => x == null ? '…' : (Math.round(x * 10) / 10).toLocaleString('hu-HU');
+function stCsSor({ nev, cim, v, cs, max, lo, hi, c, vF, csF, savF, csCim = 'csapat' }){
     max = max > 0 ? max : 1;
-    const p = x => Math.max(0, Math.min(100, x / max * 100));
-    const sav = lo != null || hi != null ? `<s style="left:${p(lo ?? 0)}%;width:${p(hi ?? max) - p(lo ?? 0)}%"></s>` : '';
-    return `<tr><th class="nv"${cim ? ` title="${esc(cim)}"` : ''}>${esc(nev)}</th><td class="mt2-cs-td"><div class="mt2-bar">${sav}${v != null ? `<i class="${c || ''}" style="width:${p(v)}%"></i>` : ''}${cs != null ? `<u style="left:${p(cs)}%"></u>` : ''}</div></td>
-        <td class="mt2-ert">${v == null ? '<span class="n">–</span>' : c === 'ro' || c === 'fi' ? `<span class="b ${c}">${vF}</span>` : vF}</td><td class="csp">${csF ?? ''}</td></tr>`;
+    const p = x => Math.max(0, Math.min(100, x / max * 100)), van = lo != null || hi != null;
+    if(!c && v != null && van) c = (lo == null || v >= lo) && (hi == null || v <= hi) ? 'ok' : '';
+    const sav = savF != null ? savF : van ? `${stCsSzam(lo)}–${stCsSzam(hi)}` : '';
+    const al = sav || (cs != null && csF != null && csF !== '') || (csF && cs == null);
+    return `<div class="mt2-a-s"><div class="fe"><span${cim ? ` title="${esc(cim)}"` : ''}>${esc(nev)}</span><b class="${v == null ? 'n' : c || ''}">${v == null ? '–' : vF}</b></div>
+        <div class="mt2-a-sv">${van ? `<s style="left:${p(lo ?? 0)}%;width:${p(hi ?? max) - p(lo ?? 0)}%"></s>` : ''}${v != null ? `<i class="${c || ''}" style="width:${p(v)}%"></i>` : ''}${cs != null ? `<u style="left:${p(cs)}%"></u>` : ''}</div>
+        ${al ? `<div class="al"><span>${sav ? 'jó: ' + sav : ''}</span><span>${csF != null && csF !== '' ? `${csCim}: ${csF}` : ''}</span></div>` : ''}</div>`;
 }
-const stCsTabla = (sorok, fej1 = 'Ő', fej2 = 'Csapat') => `<div class="st2-mk-tk"><table class="mt2-cs-t"><thead><tr><th class="mt2-nv"></th><th></th><th class="mt2-j">${fej1}</th><th class="mt2-j">${fej2}</th></tr></thead><tbody>${sorok}</tbody></table></div>`;
+const stCsTabla = sorok => `<div class="mt2-a">${sorok}</div>`;
 const stCsJelm = szoveg => `<div class="mt2-jav mt2-jelm"><span><s></s>jó tartomány</span><span><u></u>csapat</span>${szoveg ? `<span>${szoveg}</span>` : ''}</div>`;
 // egy mutató csúszkája (a jó tartománnyal)
 function stMtCsuszka(mt, v, cs){
-    const sv = stSavOf(mt), lo = sv.ir === 'kev' ? 0 : sv.lo, hi = sv.ir === 'tobb' ? null : sv.hi;
+    const sv = stSavOf(mt);
     const vals = [v, cs, sv.lo, sv.hi].filter(x => x != null && isFinite(x));
     let max = Math.max(1, ...vals) * 1.2; if(mt.me === '%' && Math.max(0, ...vals) <= 100) max = 100;
-    const c = stOsztaly(mt, v);
-    return stCsSor({ nev: mt.n, cim: mt.info, v, cs, max, lo: lo ?? (hi != null ? 0 : null), hi: hi ?? (lo != null ? max : null), c: c === 'ok' ? '' : c, vF: stMtF(mt, v), csF: stMtF(mt, cs) });
+    return stCsSor({ nev: mt.n, cim: mt.info, v, cs, max, lo: sv.lo, hi: sv.hi, c: stOsztaly(mt, v), vF: stMtF(mt, v), csF: stMtF(mt, cs), savF: stSavSzoveg(mt) });
 }
 function stMtTolcser(f, fc){
     const l = [['Hívott', 'hivott'], ['Kontakt', 'kontakt'], ['Időpont', 'idopont'], ['Elemzés', 'elemzes'], ['Tanácsadás', 'ta'], ['Kötés', 'kotes']];
@@ -477,7 +481,7 @@ function stMtTolcser(f, fc){
     if(stCs('tolcser')){
         const max = Math.max(100, ...l.map((_, i) => Math.max(at(f, i) || 0, at(fc, i) || 0))) * 1.05;
         return `<div class="st2-mk egy mt2-blokk">${fej}${stCsTabla(l.slice(1).map((y, j) => { const i = j + 1, p = at(f, i), pc = at(fc, i);
-            return stCsSor({ nev: `${l[i - 1][0]} → ${y[0]}`, v: p, cs: pc, max, c: cl(p) === 'ok' ? '' : cl(p), vF: p == null ? '–' : `${Math.round(p)}% <small>(${f[y[1]]})</small>`, csF: pc == null ? '–' : Math.round(pc) + '%' }); }).join(''), 'Átjutás')}
+            return stCsSor({ nev: `${l[i - 1][0]} → ${y[0]}`, v: p, cs: pc, max, c: cl(p), vF: p == null ? '–' : `${Math.round(p)}% <small>(${f[y[1]]} db)</small>`, csF: pc == null ? '–' : Math.round(pc) + '%' }); }).join(''), 'Átjutás')}
             ${stCsJelm('sáv: az előző lépésből átjutók aránya, zárójelben a darabszám')}</div>`;
     }
     return `<div class="st2-mk egy mt2-blokk">${fej}
@@ -511,7 +515,7 @@ function stMtEgyeb(x, pz){
         return `<div class="st2-mk egy mt2-blokk">${fej}
             ${blokk('A kiválasztott 2 cél – hány elemzésnél', cel.map(c => stCsSor({ nev: c.n, v: c.p, max: 100, vF: Math.round(c.p) + '%' })).join(''), 'még nincs kiválasztott cél')}
             ${blokk('Kihagyott fejezetek', kih.map(([k, db]) => stCsSor({ nev: nev(k), v: db, max: n, c: 'ro', vF: db + '×' })).join(''), 'nem hagyott ki fejezetet')}
-            ${blokk('Megnyitott prezentációk', (pz || []).map(r => stCsSor({ nev: r.nev, v: r.db, max: pzMax, c: 'pz', vF: r.db + '×', csF: ido(r.sec) })).join(''), 'nem nyitott meg prezentációt')}</div>`;
+            ${blokk('Megnyitott prezentációk', (pz || []).map(r => stCsSor({ nev: r.nev, v: r.db, max: pzMax, c: 'pz', vF: r.db + '×', csF: ido(r.sec), csCim: 'vetítés' })).join(''), 'nem nyitott meg prezentációt')}</div>`;
     }
     const sor = (cim, belso) => `<div class="mt2-cs"><small>${cim}</small><div class="mt2-cel">${belso}</div></div>`;
     return `<div class="st2-mk egy mt2-blokk">${fej}
@@ -539,7 +543,7 @@ function stMtTizperces(x){
     const c = p => p == null ? '' : p >= 75 ? '' : p >= 50 ? 'fi' : 'ro';
     const kor = `<div class="st2-kor"><div class="st2-korb"><b class="z">${x.korr.tel == null ? '–' : Math.round(x.korr.tel) + '%'}</b><small>időpont teljes adatú ügyfélnél (${x.korr.telDb} hívás)</small></div><div class="st2-korb"><b class="p">${x.korr.hi == null ? '–' : Math.round(x.korr.hi) + '%'}</b><small>időpont hiányos adatú ügyfélnél (${x.korr.hiDb} hívás)</small></div></div>
         <div class="mt2-jav">Teljes adat: legalább 75% kitöltve. Ha a két szám között nagy a különbség, a hiányzó adat miatt nem sikerül a hívás.</div>`;
-    if(stCs('tiz', 'cs')) return `<div class="st2-mk egy mt2-blokk">${fej}${stCsTabla(x.mezok.map(([n, p]) => stCsSor({ nev: n, v: p, max: 100, lo: 75, hi: 100, c: c(p), vF: p == null ? '–' : Math.round(p) + '%' })).join(''), 'Kitöltve', '')}${kor}</div>`;
+    if(stCs('tiz', 'cs')) return `<div class="st2-mk egy mt2-blokk">${fej}${stCsTabla(x.mezok.map(([n, p]) => stCsSor({ nev: n, v: p, max: 100, lo: 75, hi: 100, savF: '75–100%', c: c(p), vF: p == null ? '–' : Math.round(p) + '%' })).join(''), 'Kitöltve', '')}${kor}</div>`;
     return `<div class="st2-mk egy mt2-blokk">${fej}<div class="st2-mk-tk"><table><thead><tr><th class="mt2-nv">Mező</th><th>Kitöltve</th><th>Jó</th></tr></thead><tbody>${x.mezok.map(([n, p]) =>
         `<tr><th class="nv">${esc(n)}</th><td>${p == null ? '<span class="n">–</span>' : `<span class="b ${c(p) || 'ok'}">${Math.round(p)}%</span>`}</td><td class="jo">≥ 75%</td></tr>`).join('')}</tbody></table></div>${kor}</div>`;
 }
@@ -551,7 +555,7 @@ function stMtTalalkozok(x, csOldal, atl){
     if(!l.length) return `<div class="st2-mk egy mt2-blokk">${fej}<p class="mt2-ures">Ebben az időszakban nincs mért találkozó.</p></div>`;
     const sv = stSavOf(mt), mx = Math.max(sv.hi || 0, atl.talalkozo || 0, ...l.map(y => y.o.fal / 60000)) * 1.1;
     return `<div class="st2-mk egy mt2-blokk">${fej}${stCsTabla(l.map(y => { const p = y.o.fal / 60000, c = stOsztaly(mt, p), d = new Date(y.u.t0);
-        return stCsSor({ nev: `${d.toLocaleDateString('hu-HU', { month: 'short', day: 'numeric' })} · ${y.r.name || 'Névtelen'}`, v: p, cs: atl.talalkozo, max: mx, lo: sv.lo, hi: sv.hi, c: c === 'ok' ? '' : c, vF: stMtF(mt, p), csF: stMtF(mt, atl.talalkozo) }); }).join(''))}
+        return stCsSor({ nev: `${d.toLocaleDateString('hu-HU', { month: 'short', day: 'numeric' })} · ${y.r.name || 'Névtelen'}`, v: p, cs: atl.talalkozo, max: mx, lo: sv.lo, hi: sv.hi, savF: stSavSzoveg(mt), c, vF: stMtF(mt, p), csF: stMtF(mt, atl.talalkozo) }); }).join(''))}
         ${x.ulesek.length > 8 ? `<button type="button" class="st2-tobb-gomb" data-sttalmind>${stTalMind ? 'Kevesebb' : `Mind a ${x.ulesek.length} találkozó`}</button>` : ''}${stCsJelm('a részletes időbélyegek a Tábla nézetben')}</div>`;
 }
 let stRajzSzam = 0;
