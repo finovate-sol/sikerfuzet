@@ -676,10 +676,10 @@ function ctNyitHtml(t, h){
     const lez = r => regStatusNorm(r.status) === 'Lezárt – Ügyfél';
     const ehO = l.reduce((a, r) => a + ctUfEH(r), 0), ehL = l.filter(lez).reduce((a, r) => a + ctUfEH(r), 0);
     const ufLista = !t.uid ? '' : `<div class="ct-uf3"><div class="ct-uf3-f"><b>Tervezett ügyfelek ebben a hónapban</b><span>${l.length} ügyfél${ehO ? ` · ${ctFt(ehO)} EH, ebből ${ctFt(ehL)} EH lezárva` : ''}</span></div>
-        ${l.length ? [...l].sort((a, b) => ctUfEH(b) - ctUfEH(a) || String(a.name || '').localeCompare(String(b.name || ''), 'hu')).map(r => { const c = avatarColor(r.name || '?'), sz = szak(r);
-            return `<div class="ct-uf3-s${lez(r) ? ' lez' : ''}"><span class="ct-ic-av" style="background:${c.bg};color:${c.fg}">${esc(regInitials(r.name || '?'))}</span>
+        ${l.length ? '<div class="ct-uf3-l">' + [...l].sort((a, b) => ctUfEH(b) - ctUfEH(a) || String(a.name || '').localeCompare(String(b.name || ''), 'hu')).map(r => { const c = avatarColor(r.name || '?'), sz = szak(r);
+            return `<div class="ct-uf3-s${lez(r) ? ' lez' : ''}" data-ctuf="${esc(r.id || '')}" role="button" tabindex="0" title="Az ügyfél adatai"><span class="ct-ic-av" style="background:${c.bg};color:${c.fg}">${esc(regInitials(r.name || '?'))}</span>
                 <div class="t"><b>${esc(r.name || 'Névtelen')}</b><small>${r.ajanlo ? 'ajánló: ' + esc(r.ajanlo) : esc(r.phone || '')}</small></div>
-                <span class="ct-uf3-st" style="--c:${sz.szin}">${esc(r.status || 'Új')}</span><b class="eh">${ctUfEH(r) ? ctFt(ctUfEH(r)) + ' <em>EH</em>' : '<em>nincs EH</em>'}</b></div>`; }).join('')
+                <span class="ct-uf3-st" style="--c:${sz.szin}">${esc(r.status || 'Új')}</span><b class="eh">${ctUfEH(r) ? ctFt(ctUfEH(r)) + ' <em>EH</em>' : '<em>nincs EH</em>'}</b></div>`; }).join('') + '</div>'
         : '<div class="ct-ures">Ehhez a hónaphoz még nincs tervezett ügyfél – a 10 perces füzetben az ügyfél adatlapján a „Tervezett hónap” mezőben állítható.</div>'}</div>`;
     const n = haviWeekRanges(ctHo).length || 4, het = [];
     for(let w = 0; w < n; w++){ const x = (h && h.weeks || [])[w] || {}, v = x.van || [], van = k => ctSzam(v[k]);
@@ -809,6 +809,45 @@ function ctRekordModal(id){
         v => { const n = v('n'); if(!n) return false; Object.assign(x, { n, csapat: v('csapat'), darab: v('darab'), darabD: v('darabD'), es: v('es'), esD: v('esD') }); if(uj) d.rekordok.push(x); },
         uj ? null : () => { if(!confirm('Törlöd ezt a rekordot?')) return false; d.rekordok = d.rekordok.filter(y => y !== r); prvMent('csapatterv'); return true; });
 }
+// ===== Ügyfél-ablak (középen): a munkatárs tervezett ügyfelének adatai, csak olvasásra =====
+function ctUfModal(id){
+    const r = (window.sfAllClients || []).find(x => x && x.id === id); if(!r) return;
+    document.querySelector('.ct-uf-modal')?.remove();
+    const c = avatarColor(r.name || '?'), st = regStatusNorm(r.status) || 'Új', eh = ctUfEH(r);
+    const tel = String(r.phone || '').replace(/[^\d+]/g, '');
+    const sor = (cim, ert) => ert ? `<div><small>${cim}</small><span>${ert}</span></div>` : '';
+    const jegyz = cliNotes(r).slice().sort((a, b) => String(b.at || '').localeCompare(String(a.at || ''))).slice(0, 3);
+    const k = r.kiertekelo && r.kiertekelo.status && r.kiertekelo.status !== 'nem_kell' ? r.kiertekelo : null;
+    const ov = document.createElement('div'); ov.className = 'ct-modal ct-uf-modal';
+    ov.innerHTML = `<div role="dialog" aria-modal="true" tabindex="-1" aria-label="${esc(r.name || 'Ügyfél')}">
+        <button type="button" class="ct-uf-x" data-cufzar aria-label="Bezárás">×</button>
+        <div class="ct-uf-fej"><span class="ct-ic-av" style="background:${c.bg};color:${c.fg}">${esc(regInitials(r.name || '?'))}</span>
+            <div><h3>${esc(r.name || 'Névtelen')}</h3><p>${esc(r.ownerName || '')}${r.ownerName ? ' ügyfele' : ''}${r.tervHo ? ' · tervezve: ' + esc(regTervHoNev(r.tervHo)) : ''}</p></div></div>
+        <div class="ct-uf-cimkek"><span class="ct-uf3-st" style="--c:${regStatusSzin(r.status)}">${esc(st)}</span>
+            <span class="ct-uf-eh">${eh ? ctFt(eh) + ' EH' : 'nincs EH'}</span>${k ? `<span class="kt-status-badge${k.status === 'elvegezve' ? ' done' : ''}">Kiértékelő: ${k.status === 'elvegezve' ? 'elvégezve' : 'függő'}</span>` : ''}</div>
+        <div class="ct-uf-adat">
+            ${sor('Telefon', tel ? `<a href="tel:${esc(tel)}">${esc(r.phone)}</a>` : '')}
+            ${sor('E-mail', r.email ? `<a href="mailto:${esc(r.email)}">${esc(r.email)}</a>` : '')}
+            ${sor('Település', esc(r.lakhely || ''))}
+            ${sor('Ajánló', esc(r.ajanlo || ''))}
+            ${sor('Tanácsadó', esc(r.munkatars || ''))}
+            ${sor('Ajánlások', r.ajanlasok ? esc(String(r.ajanlasok)) : '')}
+        </div>
+        ${jegyz.length ? `<div class="ct-uf-jegyz"><small>Legutóbbi jegyzetek</small>${jegyz.map(n => `<div><b>${esc(n.byName || '—')}</b><em>${esc(cliNoteDate(n.at))}</em><p>${esc(n.text || '')}</p></div>`).join('')}</div>` : ''}
+        <div class="sor"><button type="button" data-cufzar>Bezárás</button>${typeof window.sfUgyfelAdatlap === 'function' && r.id ? '<button type="button" class="fo" data-cufadatlap>Teljes adatlap a 10 perces füzetben</button>' : ''}</div>
+    </div>`;
+    document.body.appendChild(ov);
+    const zar = () => { ov.remove(); document.removeEventListener('keydown', bill, true); };
+    const bill = e => { if(e.key === 'Escape'){ e.stopPropagation(); zar(); } };
+    document.addEventListener('keydown', bill, true);
+    ov.addEventListener('click', e => {
+        if(e.target === ov || e.target.closest('[data-cufzar]')) zar();
+        else if(e.target.closest('[data-cufadatlap]')){ zar(); window.sfUgyfelAdatlap(r.id, 'adatok'); }
+    });
+    ov.firstElementChild.focus();
+}
+// billentyűzettel is megnyitható (Enter / szóköz a fókuszált ügyfél-soron)
+document.addEventListener('keydown', e => { if((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('#page-csapatterv [data-ctuf]')){ e.preventDefault(); ctUfModal(e.target.dataset.ctuf); } });
 function ctTagModal(){
     ctModal('Munkatárs felvétele', `${ctMezo('n', 'Név')}<label class="sb-mezo"><span>Karrierszint</span><select class="sb-in" data-cm="k"><option value="">–</option>${CT_KARRIER.map(k => `<option>${k}</option>`).join('')}</select></label>
         <p class="sb-tipp" style="margin:0">Akkor kell, ha a munkatárs nem használja a Sikerfüzetet – a beosztottaid automatikusan megjelennek.</p>`,
@@ -832,6 +871,7 @@ document.addEventListener('click', e => {
     if(e.target.closest('[data-ctcelok]')){ ctCelokModal(); return; }
     const rk = e.target.closest('[data-ctrek]'); if(rk){ ctRekordModal(rk.dataset.ctrek); return; }
     const sz = e.target.closest('[data-ctszerk]'); if(sz){ ctSorModal(sz.dataset.ctszerk); return; }
+    const uf = e.target.closest('[data-ctuf]'); if(uf){ ctUfModal(uf.dataset.ctuf); return; }
     const ny = e.target.closest('[data-ctnyit]'); if(ny && !e.target.closest('button, a, input')){ const id = ny.dataset.ctnyit;
         ctValaszt = ctValaszt === id ? null : id; renderCsapatterv(); return; }
     const ki = e.target.closest('[data-ctki]');

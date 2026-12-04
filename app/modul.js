@@ -320,6 +320,14 @@
             initCalendar();
         };
         window.sfViewAsSajat = () => { if ((window.sfViewedUid || own) !== own) applyView(''); };
+        // a Kiértékelő telefon oldalról: egy munkatárs ügyfelének adatlapjához előbb az ő nézetére váltunk (megvárva a betöltést)
+        window.sfViewAsUid = async uid => {
+            if (uid && !employees.some(e => e.uid === uid)) throw new Error("Ennek a munkatársnak a nézete nem érhető el.");
+            window.sfViewedUid = uid || own; rajz(); nyit(false);
+            await loadAndDistributeClients();
+            if (typeof window.sfOnViewSwitch === "function") window.sfOnViewSwitch();
+            initCalendar();
+        };
         rajz(); nyit(false);
         // Újrahíváskor a kezelők is cserélődnek (onclick, ill. a korábbi levétele),
         // hogy mindig a friss munkatárslistával dolgozzanak.
@@ -343,7 +351,29 @@
     // Az elvégzett hívások archívumba kerülnek: a listán csak a nyitott kérések
     // maradnak. Nem néma elrejtés – a lista fölött mindig ott a darabszám és a
     // "Megmutatom" gomb (ugyanaz a minta, mint a 10 perces archiválásánál).
-    let ktShowDone = false;
+    // A lista a 10 perces füzet kártyasoros táblázatának mintájára épül: avatar + név, kis címkés
+    // mezők, és a sorra kattintva az ügyfél adatlapja nyílik (a 10 perces füzetben, a Kiértékelő fülön).
+    // Az eredmény rögzítése a sor „Eredmény” gombjával lenyíló részben történik.
+    let ktSzuro = "nyitott", ktKeres = "";
+    const ktNyitott = new Set();
+    const KT_CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+    const KT_KERESO = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>';
+    const ktNorm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+    // Ügyfél adatlapja: ha másik munkatársé, előbb az ő nézetére váltunk (ránézés), aztán a 10 perces füzetben kinyitjuk.
+    // (a Csapatterv ügyfél-ablakából is: sfUgyfelAdatlap(id, 'adatok'))
+    window.sfKtAdatlap = (cid) => window.sfUgyfelAdatlap(cid, "kiertekelo");
+    window.sfUgyfelAdatlap = async function(cid, ful){
+        const c = (window.sfAllClients || []).find(x => x.id === cid);
+        const own = window.sfCurrentUser && window.sfCurrentUser.uid;
+        const cel = c && c.ownerUid;
+        if (cel && cel !== (window.sfViewedUid || own)){
+            if (typeof window.sfViewAsUid !== "function"){ alert("Ennek az ügyfélnek az adatlapját a Nézet (ránézés) váltóval, a munkatárs nézetében tudod megnyitni."); return; }
+            await window.sfViewAsUid(cel === own ? "" : cel);
+        }
+        const idx = registry.findIndex(r => r && r.id === cid);
+        if (idx < 0){ alert("Az ügyfél adatlapja nem érhető el (lehet, hogy azóta törölték vagy átkerült)."); return; }
+        if (typeof regSorNyit === "function") regSorNyit(idx, ful || "adatok");
+    };
     async function renderKiertekeloPage(){
         const body = document.getElementById("kiertekeloBody");
         if (!body) return;
@@ -351,37 +381,44 @@
             body.innerHTML = `<div class="card"><div class="card-body" style="padding:40px 20px;text-align:center;color:var(--muted);">Ehhez az oldalhoz nincs jogosultságod.</div></div>`;
             return;
         }
-        body.innerHTML = '<div class="card pg-loading">Kiértékelő telefonok betöltése…</div>';
+        if (!body.querySelector(".kt-rows")) body.innerHTML = '<div class="card pg-loading">Kiértékelő telefonok betöltése…</div>';
         const list = isConfigured ? await getClients() : store.load("sf_registry", []);
         window.sfAllClients = list;
         if (typeof window.sfRefreshCliBadges === "function") window.sfRefreshCliBadges();   // a menü számlálója is frissül
         const all = list.filter(c => c.kiertekelo && c.kiertekelo.status !== 'nem_kell');
-        const doneN = all.filter(c => c.kiertekelo.status === "elvegezve").length;
-        const requests = ktShowDone ? all : all.filter(c => c.kiertekelo.status !== "elvegezve");
-        requests.sort((a,b) => (a.kiertekelo.status==="elvegezve"?1:0) - (b.kiertekelo.status==="elvegezve"?1:0));
-        const rowsHtml = requests.map(c => {
-            const k = c.kiertekelo;
-            const er = k.eredmeny || {};
-            const isDone = k.status === "elvegezve";
-            return `<div class="kt-row" data-cid="${c.id}">
-                <div class="kt-row-head">
-                    <div>
-                        <div class="kt-row-name">${escM(k.name || c.name || "")}</div>
-                        <div class="kt-row-meta">Munkatárs: ${escM(c.ownerName || c.munkatars || "—")} · Tanácsadó: ${escM(k.advisor || "—")}</div>
+        const kesz = c => c.kiertekelo.status === "elvegezve";
+        const doneN = all.filter(kesz).length, openN = all.length - doneN;
+        const kulcs = c => ktNorm([c.kiertekelo.name, c.name, c.ownerName, c.munkatars, c.kiertekelo.advisor, c.kiertekelo.topic, c.kiertekelo.contact].join(" "));
+        const szo = ktNorm(ktKeres).split(/\s+/).filter(Boolean);
+        const requests = all.filter(c => (ktSzuro === "mind" || (ktSzuro === "kesz") === kesz(c)) && szo.every(s => kulcs(c).includes(s)));
+        // nyitottak elöl, azon belül a legkorábbi időpont elöl
+        requests.sort((a, b) => (kesz(a) - kesz(b)) || String(a.kiertekelo.date || "9").localeCompare(String(b.kiertekelo.date || "9")));
+        const ido = d => { if (!d) return ""; const x = new Date(d); return isNaN(x) ? String(d).replace("T", " ") : x.toLocaleString("hu-HU", { month: "short", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" }); };
+        const mezo = (cim, ert, extra) => `<div class="rc-mezo${extra ? " " + extra : ""}"><small>${cim}</small><span class="kt-ert${ert ? "" : " ures"}">${ert || "—"}</span></div>`;
+        const rowHtml = c => {
+            const k = c.kiertekelo, er = k.eredmeny || {}, isDone = kesz(c), open = ktNyitott.has(c.id);
+            const nev = k.name || c.name || "";
+            const ac = nev ? avatarColor(nev) : null;
+            const tel = String(k.contact || "").replace(/[^\d+]/g, "");
+            return `<div class="rc kt-rc${open ? " open" : ""}${isDone ? " kesz" : ""}" data-ktadatlap="${escM(c.id)}" data-cid="${escM(c.id)}">
+                <div class="rc-line">
+                    <div class="reg-person">
+                        <span class="reg-avatar${nev ? "" : " empty"}"${ac ? ` style="background:${ac.bg};color:${ac.fg};"` : ""}>${nev ? escM(regInitials(nev)) : "?"}${isDone ? '<i class="reg-av-pipa" title="Kiértékelő telefon elvégezve">✓</i>' : ""}</span>
+                        <div class="reg-person-meta">
+                            <div class="reg-name-cell"><button type="button" class="reg-name${nev ? "" : " empty"}" title="Az ügyfél adatlapja">${nev ? escM(nev) : "Nincs név megadva"}</button></div>
+                            <div class="kt-alsor">${escM(ido(k.date) || "nincs időpont")}</div>
+                        </div>
                     </div>
-                    <select class="kt-status-sel" data-kf="status">
-                        <option value="fuggo"${!isDone?" selected":""}>Függő</option>
-                        <option value="elvegezve"${isDone?" selected":""}>Elvégezve</option>
-                    </select>
+                    ${mezo("Munkatárs", escM(c.ownerName || c.munkatars || ""))}
+                    ${mezo("Tanácsadó", escM(k.advisor || ""))}
+                    <div class="rc-mezo"><small>Elérhetőség</small>${tel.length >= 6 ? `<a class="kt-ert kt-tel" href="tel:${escM(tel)}">${escM(k.contact)}</a>` : `<span class="kt-ert${k.contact ? "" : " ures"}">${escM(k.contact || "—")}</span>`}</div>
+                    ${mezo("Téma", escM(k.topic || ""))}
+                    ${mezo("Összeg", escM(k.amount || ""))}
+                    <div class="rc-mezo"><small>Állapot</small><span class="kt-status-badge${isDone ? " done" : ""}">${isDone ? "Elvégezve" : "Függő"}</span></div>
+                    <button type="button" class="btn kt-eredm-gomb${open ? " on" : ""}" data-kteredm="${escM(c.id)}" aria-expanded="${open}" title="A kiértékelő telefon eredményének rögzítése">${er.at ? "Eredmény ✓" : "Eredmény"}<i>${KT_CHEV}</i></button>
                 </div>
-                <div class="kt-row-grid">
-                    <div><label>Elérhetőség</label><span>${escM(k.contact || "—")}</span></div>
-                    <div><label>Időpont</label><span>${escM(k.date ? k.date.replace("T"," ") : "—")}</span></div>
-                    <div><label>Téma</label><span>${escM(k.topic || "—")}</span></div>
-                    <div><label>Összeg</label><span>${escM(k.amount || "—")}</span></div>
-                    ${k.other ? `<div class="kt-row-full"><label>Egyéb</label><span>${escM(k.other)}</span></div>` : ""}
-                </div>
-                <div class="kt-result">
+                ${open ? `<div class="kt-result">
+                    ${k.other ? `<div class="kt-egyeb"><label>Egyéb (a munkatárstól)</label><p>${escM(k.other)}</p></div>` : ""}
                     <div class="kt-result-title">Kiértékelő telefon eredménye</div>
                     <div class="kt-result-grid">
                         <label>Értékelés<input class="kt-inp" data-kf="pont" value="${escM(er.pont || "")}" placeholder="pl. 10/9"></label>
@@ -390,64 +427,82 @@
                     </div>
                     <label class="kt-fb-label">Megjegyzés a munkatársnak</label>
                     <textarea class="kt-feedback-inp" data-kf="feedback" rows="2" placeholder="Amit ezen felül tudnia kell…">${escM(k.feedback || "")}</textarea>
-                    ${er.at ? `<div class="kt-result-meta">Rögzítve: ${escM(ktDateLabel(er.at))}${er.byName ? " · " + escM(er.byName) : ""}</div>` : ""}
-                    <button class="btn primary kt-save-btn">Mentés</button>
-                </div>
+                    <div class="kt-result-lab">
+                        <label class="kt-allapot">Állapot<select class="kt-status-sel" data-kf="status">
+                            <option value="fuggo"${!isDone ? " selected" : ""}>Függő</option>
+                            <option value="elvegezve"${isDone ? " selected" : ""}>Elvégezve</option>
+                        </select></label>
+                        ${er.at ? `<div class="kt-result-meta">Rögzítve: ${escM(ktDateLabel(er.at))}${er.byName ? " · " + escM(er.byName) : ""}</div>` : ""}
+                        <button type="button" class="btn primary kt-save-btn">Mentés</button>
+                    </div>
+                </div>` : ""}
             </div>`;
-        }).join("") || `<div class="card"><div class="card-body" style="padding:40px 20px;text-align:center;color:var(--muted);">${
-            doneN && !ktShowDone ? "Nincs nyitott kiértékelő telefon kérés – minden elvégzett." : "Nincs kiértékelő telefon kérés."}</div></div>`;
-        const archBar = doneN
-            ? `<div class="kt-archbar">
-                    <span>${KT_ARCH_IC}${ktShowDone
-                        ? `Az elvégzettek is látszanak (<b>${doneN}</b>).`
-                        : `<b>${doneN}</b> elvégzett kiértékelő archiválva.`}</span>
-                    <button class="btn" id="ktArchTog">${ktShowDone ? "Elrejtem" : "Megmutatom"}</button>
-               </div>`
-            : "";
-        body.innerHTML = sfLapFej("Kiértékelő telefon", "A „Portálon fent” jelölésnél rögzített kérések – itt adható rájuk visszajelzés.") + `
-            ${archBar}
-            <div class="kt-list">${rowsHtml}</div>`;
-        const archTog = document.getElementById("ktArchTog");
-        if (archTog) archTog.addEventListener("click", () => { ktShowDone = !ktShowDone; renderKiertekeloPage(); });
-        body.querySelectorAll(".kt-row").forEach(rowEl => {
-            const cid = rowEl.dataset.cid;
-            const saveBtn = rowEl.querySelector(".kt-save-btn");
-            if (!saveBtn) return;
-            saveBtn.addEventListener("click", async () => {
-                const client = requests.find(c => c.id === cid);
-                if (!client) return;
-                const status = rowEl.querySelector('[data-kf="status"]').value;
-                const feedback = rowEl.querySelector('[data-kf="feedback"]').value.trim();
-                const val = f => (rowEl.querySelector(`[data-kf="${f}"]`) || {}).value || '';
-                const pont = val('pont').trim(), tema = val('tema').trim(), osszeg = val('osszeg').trim();
-                // A vezető eredménye külön blokk: a munkatárs által beküldött
-                // Téma/Összeg megmarad, mellette látszik, mit derített ki a hívás.
-                const prev = (client.kiertekelo && client.kiertekelo.eredmeny) || {};
-                const filled = !!(pont || tema || osszeg);
-                const changed = pont !== (prev.pont||'') || tema !== (prev.tema||'') || osszeg !== (prev.osszeg||'');
-                const eredmeny = filled
-                    ? { pont, tema, osszeg,
-                        at: (changed || !prev.at) ? new Date().toISOString() : prev.at,
-                        byName: (window.sfCurrentUser && (window.sfCurrentUser.name || window.sfCurrentUser.email)) || '' }
-                    : {};
-                client.kiertekelo = Object.assign({}, client.kiertekelo, { status, feedback, eredmeny });
-                saveBtn.disabled = true; saveBtn.textContent = "Mentés…";
-                try {
-                    if (isConfigured) await saveClient(cid, { kiertekelo: client.kiertekelo });
-                    saveBtn.textContent = "Mentve ✓";
-                    // "Elvégezve"-re állítva a sor átkerül az archívumba: újrarajzoljuk,
-                    // hogy tényleg eltűnjön a nyitott kérések közül.
-                    if (status === "elvegezve" && !ktShowDone){
-                        setTimeout(() => renderKiertekeloPage(), 700);
-                        return;
-                    }
-                    setTimeout(() => { saveBtn.disabled = false; saveBtn.textContent = "Mentés"; }, 1200);
-                } catch(e){
-                    alert("Mentés sikertelen: " + (e.message || e));
-                    saveBtn.disabled = false; saveBtn.textContent = "Mentés";
-                }
-            });
-        });
+        };
+        const ures = szo.length ? `Nincs találat erre: „${escM(ktKeres.trim())}”.`
+            : ktSzuro === "nyitott" ? (doneN ? "Nincs nyitott kiértékelő telefon kérés – minden elvégzett." : "Nincs kiértékelő telefon kérés.")
+            : ktSzuro === "kesz" ? "Még nincs elvégzett kiértékelő telefon." : "Nincs kiértékelő telefon kérés.";
+        const rows = requests.map(rowHtml).join("") || `<div class="rc-empty">${ures}</div>`;
+        const ful = (k, n, db) => `<button type="button" role="tab" data-ktszuro="${k}" class="${ktSzuro === k ? "on" : ""}" aria-selected="${ktSzuro === k}">${n}${db != null ? ` <span class="kt-db">${db}</span>` : ""}</button>`;
+        const sor = body.querySelector(".kt-rows .rc-body");
+        if (sor){
+            // csak a lista frissül – a keresőmező (és benne a kurzor) a helyén marad
+            sor.innerHTML = rows;
+            const seg = body.querySelector(".kt-bar .sf-seg"); if (seg) seg.innerHTML = ful("nyitott", "Nyitott", openN) + ful("kesz", "Elvégzett", doneN) + ful("mind", "Mind");
+        } else {
+            body.innerHTML = `<div class="card reg-bar kt-bar">
+                    <h2 title="A „Portálon fent” jelölésnél rögzített kérések – itt adható rájuk visszajelzés">Kiértékelő telefon</h2>
+                    <div class="reg-search">${KT_KERESO}<input type="text" id="ktKeres" placeholder="Keresés: ügyfél, munkatárs, tanácsadó, téma…" value="${escM(ktKeres)}" autocomplete="off"></div>
+                    <div class="reg-tools"><div class="sf-seg" role="tablist">${ful("nyitott", "Nyitott", openN) + ful("kesz", "Elvégzett", doneN) + ful("mind", "Mind")}</div></div>
+                </div>
+                <div class="rc-wrap"><div class="rc-rows kt-rows"><div class="rc-body">${rows}</div></div></div>`;
+            const inp = body.querySelector("#ktKeres");
+            inp.addEventListener("input", () => { ktKeres = inp.value; clearTimeout(window.__ktT); window.__ktT = setTimeout(renderKiertekeloPage, 150); });
+            if (!body.dataset.ktkot){ body.dataset.ktkot = "1"; body.addEventListener("click", ktKattintas); }
+        }
+    }
+    // A lista kattintásai (egyszer kötve a body-ra): szűrő, Eredmény lenyitása, mentés, különben az adatlap.
+    async function ktKattintas(e){
+        const body = document.getElementById("kiertekeloBody");
+        const sz = e.target.closest("[data-ktszuro]");
+        if (sz){ ktSzuro = sz.dataset.ktszuro; renderKiertekeloPage(); return; }
+        const eg = e.target.closest("[data-kteredm]");
+        if (eg){ const id = eg.dataset.kteredm; ktNyitott.has(id) ? ktNyitott.delete(id) : ktNyitott.add(id); renderKiertekeloPage(); return; }
+        const saveBtn = e.target.closest(".kt-save-btn");
+        if (saveBtn){ await ktMent(saveBtn.closest(".kt-rc"), saveBtn); return; }
+        if (e.target.closest(".kt-result, a, input, select, textarea")) return;
+        const sorEl = e.target.closest("[data-ktadatlap]");
+        if (sorEl && body.contains(sorEl)) window.sfKtAdatlap(sorEl.dataset.ktadatlap);
+    }
+    async function ktMent(rowEl, saveBtn){
+        if (!rowEl) return;
+        const cid = rowEl.dataset.cid;
+        const client = (window.sfAllClients || []).find(c => c.id === cid);
+        if (!client) return;
+        const val = f => (rowEl.querySelector(`[data-kf="${f}"]`) || {}).value || '';
+        const status = val('status') || 'fuggo', feedback = val('feedback').trim();
+        const pont = val('pont').trim(), tema = val('tema').trim(), osszeg = val('osszeg').trim();
+        // A vezető eredménye külön blokk: a munkatárs által beküldött
+        // Téma/Összeg megmarad, mellette látszik, mit derített ki a hívás.
+        const prev = (client.kiertekelo && client.kiertekelo.eredmeny) || {};
+        const filled = !!(pont || tema || osszeg);
+        const changed = pont !== (prev.pont||'') || tema !== (prev.tema||'') || osszeg !== (prev.osszeg||'');
+        const eredmeny = filled
+            ? { pont, tema, osszeg,
+                at: (changed || !prev.at) ? new Date().toISOString() : prev.at,
+                byName: (window.sfCurrentUser && (window.sfCurrentUser.name || window.sfCurrentUser.email)) || '' }
+            : {};
+        client.kiertekelo = Object.assign({}, client.kiertekelo, { status, feedback, eredmeny });
+        saveBtn.disabled = true; saveBtn.textContent = "Mentés…";
+        try {
+            if (isConfigured) await saveClient(cid, { kiertekelo: client.kiertekelo });
+            const ri = registry.findIndex(r => r && r.id === cid); if (ri >= 0) registry[ri].kiertekelo = client.kiertekelo;
+            saveBtn.textContent = "Mentve ✓";
+            // mentés után a sor becsukódik; „Elvégezve”-re állítva átkerül az Elvégzett fülre
+            setTimeout(() => { ktNyitott.delete(cid); renderKiertekeloPage(); }, 700);
+        } catch(e){
+            alert("Mentés sikertelen: " + (e.message || e));
+            saveBtn.disabled = false; saveBtn.textContent = "Mentés";
+        }
     }
     window.sfShowKiertekelo = function(){ renderKiertekeloPage(); };
 
