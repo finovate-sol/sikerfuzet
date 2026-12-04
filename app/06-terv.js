@@ -136,7 +136,7 @@ function haviLezartCount(weekStart){
 }
 // ===== SZÁMOLT VAN-ÉRTÉKEK =====
 // Amit a Sikerfüzet a saját adataiból tud, azt hetente kiszámolja, és az üres Van
-// mezőben javaslatként felkínálja (Enter vagy a "Számoltak beírása" gomb írja be –
+// mezőben javaslatként felkínálja (Enter írja be, a hét „Számok felvitele” gombja pedig a már kitöltötteket is frissíti –
 // a füzet a tiéd, nem írunk felül semmit):
 //   Kontaktus – a hét telefonpartyján (Heti terv, a hét előtti csütörtök 12:00-tól induló TP-ciklus) elért
 //               ügyfelek: akinél van eredmény (✓ lebeszélve vagy ✕ nem sikerült)
@@ -207,6 +207,30 @@ function haviAutoBeir(w){
     if(a[8] && String(wk.szv ?? '').trim() === ''){ wk.szv = String(a[8]); db++; }
     if(db){ saveHavi(); updateHaviEgysegCard(); renderPlan(); }
     return db;
+}
+// „Számok felvitele”: a hét Van mezőit a mostani számolt értékekre állítja – a már kitöltötteket is
+// (pl. utólag ✓-zott esemény). Csak azt írja át, aminek a forrása elérhető (naptár, TP-lista), és
+// előtte megmutatja, mi változik.
+function haviSzamokFelvitele(w){
+    const a = haviAutoErtek(haviAnchor, w), wk = haviData.weeks[w];
+    const naptar = Array.isArray(haviEsemCache[haviEsemKulcs(haviAnchor)]), tp = haviTpKontakt(haviAnchor, w) != null;
+    const elerheto = i => i === 0 ? tp : [1, 2, 3, 4, 8].includes(i) ? naptar : true;
+    const nev = i => i === 8 ? 'Szerviz' : HAVI_METRICS[i];
+    const valt = [];
+    for(let i = 0; i < 9; i++){
+        if(!elerheto(i)) continue;
+        const regi = String((i < 8 ? wk.van[i] : wk.szv) ?? '').trim(), uj = String(a[i] || 0);
+        if(regi === '' && !a[i]) continue;          // üres marad, ha nincs mit beírni
+        if(regi !== uj) valt.push({ i, regi, uj });
+    }
+    const hiany = [!naptar && 'a naptár (EL/TA időpont, Elemzés, Tanácsadás, Szerviz)', !tp && 'a telefonparty-lista (Kontaktus)'].filter(Boolean);
+    if(!naptar) haviEsemTolt(haviAnchor);
+    const megj = hiany.length ? `\n\nMég nem érhető el: ${hiany.join(', ')} – ezek nem változnak.` : '';
+    if(!valt.length){ alert(`A ${w + 1}. hét számai már a mostani állapotot mutatják.${megj}`); return; }
+    const felul = valt.filter(v => v.regi !== '');
+    if(!confirm(`${w + 1}. hét – számok felvitele:\n\n${valt.map(v => `${nev(v.i)}: ${v.regi === '' ? '–' : v.regi} → ${v.uj}`).join('\n')}${felul.length ? `\n\n${felul.length} már kitöltött mező átíródik.` : ''}${megj}\n\nMehet?`)) return;
+    valt.forEach(v => { if(v.i < 8) wk.van[v.i] = v.uj; else wk.szv = v.uj; });
+    saveHavi(); updateHaviEgysegCard(); renderPlan();
 }
 // Megjött a naptár: a javaslatok frissítése (gépelés közben nem rajzolunk újra).
 function haviAutoFrissit(){
@@ -771,7 +795,7 @@ function haviTablaHtml(ranges, weekStartOf, cwIdx){
         const csuk = haviCsuk.has(haviCsukKulcs(w)), rejt = csuk ? ' hv-rejt' : '';
         if(w > 0) sorok += `<tr class="hv-het-koz" aria-hidden="true"><td colspan="${HAVI_METRICS.length + 2}"></td></tr>`;
         sorok += `<tr class="hv-het-fejsor${cur ? ' cur' : ''}${csuk ? ' csuk' : ''}" data-hvcsuk="${w}"><td colspan="${HAVI_METRICS.length + 2}"><div class="hv-het-fej"><span class="hv-csuk-ny">▾</span><b>${w + 1}. hét</b><span class="hv-kw">KW ${haviWeekKW(haviAnchor, w)}</span><span>${esc(ranges[w])}</span>
-                <span class="hv-het-fej-g">${w >= 1 && cur ? `<button type="button" class="hv-mini${gorg ? ' on' : ''}" data-hvgorg="${w}" title="Az előző hetek eredményeivel újraszámolja, mennyi kell ezen a héten">↻ Görgetés</button>` : ''}${ures ? `<button type="button" class="hv-mini" data-hvauto="${w}" title="Az üres Van mezőkbe beírja a Sikerfüzetből számolt értékeket">Számoltak beírása</button>` : ''}${cur ? '<span class="ev-most-c">Aktuális</span>' : ''}</span></div></td></tr>`;
+                <span class="hv-het-fej-g">${w >= 1 && cur ? `<button type="button" class="hv-mini${gorg ? ' on' : ''}" data-hvgorg="${w}" title="Az előző hetek eredményeivel újraszámolja, mennyi kell ezen a héten">↻ Görgetés</button>` : ''}${weekStartOf(w) <= new Date() ? `<button type="button" class="hv-mini${ures ? ' on' : ''}" data-hvauto="${w}" title="A hét Van mezőit a Sikerfüzetből számolt értékekre állítja – a már kitöltötteket is (pl. ha utólag pipáltál be egy eseményt). Előtte megmutatja, mi változik.">Számok felvitele</button>` : ''}${cur ? '<span class="ev-most-c">Aktuális</span>' : ''}</span></div></td></tr>`;
         // Cél és Van egymás alatt: egy hét = két sor, metrikánként egy oszlop
         sorok += `<tr class="hv-het-sor hv-sor-cel${cur ? ' ev-most' : ''}${rejt}"><td class="ev-month"><span class="hv-het-kis">Cél</span></td>`
             + HAVI_METRICS.map((m, i) => { const szamolt = String(haviData.formula[i] ?? '').trim() !== '';
@@ -964,7 +988,7 @@ document.getElementById('haviBody').addEventListener('click', e=>{
         saveHavi(); renderHaviBody(); return;
     }
     const au=e.target.closest('[data-hvauto]');
-    if(au){ e.stopPropagation(); haviAutoBeir(+au.dataset.hvauto); haviTablaFrissit(); return; }
+    if(au){ e.stopPropagation(); haviSzamokFelvitele(+au.dataset.hvauto); haviTablaFrissit(); return; }
     if(e.target.closest('[data-hvszerk]')){ haviData.rogzitve=''; saveHavi(); renderHaviBody(); return; }
     const tm=e.target.closest('[data-hvtm]');
 
