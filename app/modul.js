@@ -3770,12 +3770,17 @@
     // Ugyanez tetszőleges időszakra (a Havi terv Aktuális hét nézetéhez és a heti
     // Van-számításhoz). A nyers cím (cim) mellett a típus (tip: E/TA/SZ…), a
     // jelölés (all: yes/no) és a létrehozás ideje (letrehozva) is visszajön.
-    window.sfEsemenyekKozott = async (kezd, vege) => {
+    // csakSajat: csak a saját naptárak (fő + a „Saját” csoport bekapcsoltjai) – a munkatársak megosztott naptárai nélkül
+    window.sfEsemenyekKozott = async (kezd, vege, csakSajat) => {
         let token = getCalendarToken() || await silentOnce();
         if (!token) return null;
+        if (csakSajat && !calLista) try { calListaMentett(); } catch(_){}
         const l = calLista || [];
         const sajat = l.find(c => c.primary);
-        const ids = [...new Set([sajat ? sajat.id : "primary", ...l.filter(c => calBe(c)).map(c => c.id)])].filter(Boolean);
+        // saját: a fő naptár + a magad létrehozta (…@group.calendar.google.com) naptárak; más ember (e-mail című) naptára nem
+        const sajatE = c => calFoE(c) || (calCsopOf(c) === "sajat" && /@group\.calendar\.google\.com$/.test(c.id));
+        const ids = [...new Set([sajat ? sajat.id : "primary", ...l.filter(c => calBe(c) && (!csakSajat || sajatE(c))).map(c => c.id)])].filter(Boolean);
+        const nevOf = id => { const c = l.find(x => x.id === id); return c ? (c.nev || c.summary || "") : (id === "primary" ? "Saját" : ""); };
         const ki = [], latott = new Set();
         for (const id of ids){
             let items;
@@ -3796,7 +3801,7 @@
                     tol: egesz ? null : new Date(ev.start.dateTime), ig: egesz ? null : new Date(ev.end.dateTime),
                     nap: egesz ? new Date(ev.start.date + "T00:00:00") : new Date(ev.start.dateTime),
                     tip: tp.type ? (tp.type.suffix || tp.type.label) : "", eh: parseFloat(tp.units) || 0, all: status,
-                    letrehozva: ev.created ? new Date(ev.created) : null });
+                    letrehozva: ev.created ? new Date(ev.created) : null, naptar: nevOf(id) });
             }
         }
         return ki.sort((a, b) => (a.egesz ? 0 : a.tol) - (b.egesz ? 0 : b.tol));

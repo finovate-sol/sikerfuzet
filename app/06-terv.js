@@ -179,7 +179,7 @@ async function haviEsemTolt(ho, friss){
     const kezd = haviKezdet(ho.getFullYear(), ho.getMonth()), vege = haviKezdet(ho.getFullYear(), ho.getMonth() + 1);
     const meddig = new Date(vege); meddig.setMonth(meddig.getMonth() + 4);
     let l = null;
-    try { l = await window.sfEsemenyekKozott(kezd, meddig); } catch(e){}
+    try { l = await window.sfEsemenyekKozott(kezd, meddig, true); /* csak a saját naptáraid, a munkatársakéi nem */ } catch(e){}
     haviEsemCache[k] = Array.isArray(l) ? l : null; haviEsemIdo[k] = Date.now();
     if(!l) { delete haviEsemCache[k]; return; }   // pl. még nincs token – később újra megpróbáljuk
     haviAutoFrissit();
@@ -205,9 +205,9 @@ function haviForrasok(ho, w){
     // naptár: időpont = minden erre a hétre szóló esemény; megvalósult = csak a ✓-val jelölt, elmúlt
     const l = haviEsemCache[haviEsemKulcs(ho)], egyeb = [];
     if(Array.isArray(l)){
-        const ALL = { yes: '✓ megtörtént', no: '❌ elmaradt', '': 'jelöletlen' };
+        const ALL = { yes: '✅ megtörtént', no: '❌ elmaradt', '': 'jelöletlen (nincs ✅ a cím elején)' };
         l.filter(x => benne(x.nap)).forEach(x => {
-            const t = `${dt(x.nap)} ${x.cim}`, all = ALL[x.all] ?? x.all, volt = x.all === 'yes' && x.nap <= most;
+            const t = `${dt(x.nap)} ${x.cim}${x.naptar ? ` · ${x.naptar}` : ''}`, all = ALL[x.all || ''] ?? x.all, volt = x.all === 'yes' && x.nap <= most;
             const miert = volt ? all : x.all === 'yes' ? '✓, de még jövőbeli' : all + ' – csak időpont';
             if(x.tip === 'E'){ ki[1]++; f[1].push({ t, be: true, ok: all }); if(volt) ki[2]++; f[2].push({ t, be: volt, ok: miert }); }
             else if(x.tip === 'TA'){ ki[3]++; f[3].push({ t, be: true, ok: all }); if(volt) ki[4]++; f[4].push({ t, be: volt, ok: miert }); }
