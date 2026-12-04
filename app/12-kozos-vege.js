@@ -386,3 +386,8 @@ setTimeout(maiFrissit, 2500);
 setInterval(() => { const v = document.getElementById('sideViewMaiNap'); if(v && v.offsetParent && !document.hidden) maiFrissit(); }, 300000);
 document.addEventListener('click', e => { const a = e.target.closest('.nav a[data-page="home"]'); if(a) setTimeout(() => { const v = document.getElementById('sideViewMaiNap'); if(v && !v.hidden) maiFrissit(); }, 50); });
 
+// A kijelölt menüsor mindig látszódjon: ha a menü le van görgetve, odagörgetünk hozzá.
+(() => { const nav = document.querySelector('#sidebar .nav'); if(!nav) return;
+    new MutationObserver(ms => { if(!ms.some(m => m.target.classList && m.target.classList.contains('active'))) return;
+        const a = nav.querySelector('a.active'); if(a) a.scrollIntoView({ block: 'nearest' }); })
+        .observe(nav, { subtree: true, attributes: true, attributeFilter: ['class'] }); })();
