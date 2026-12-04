@@ -611,7 +611,15 @@ function hlRender(){
             <button type="button" class="hl-e ${j[0]}" data-hl="${x.l}:${x.gi}:${kv}" title="${j[2]} – kattints a váltáshoz">${j[1]}</button></div>
             ${ny ? `<div class="hl-li-ny"><div class="hl-sjm"><input type="text" class="hl-jegy" data-hljegy="${x.l}:${x.gi}" value="${esc(jegy(x))}" placeholder="Jegyzet a hívásról… (Enter: mentés)" maxlength="300"><button type="button" data-hljment="${x.l}:${x.gi}">Mentés</button></div>
                 ${eredGombok(x)}</div>` : ''}</div>`; };
-    box.innerHTML = kart + (lista.length ? `<div class="hl-lista3">${lista.map(sorHtml).join('')}</div>` : '');
+    // Felül nincs külön „Következő” kártya: a lista első nyitott sora a következő. Mindig legalább 5 hívás-hely
+    // látszik – az üresek halvány helykitöltők, hogy érződjön: ennyi hívásnak kellene lennie.
+    void kart;
+    const HL_MIN = 5, hianyzik = Math.max(0, HL_MIN - lista.length), cel = hlFul === 'karr' ? 'ketoras' : 'ugyfelek';
+    const ures = i => `<a href="#" class="hl-li hl-ures" data-page="${cel}" title="${hlFul === 'karr' ? 'MT-jelölt felvétele a 2 órás füzetben' : 'Ügyfél felvétele a 10 perces füzetben'}">
+        <div class="hl-li-f"><span class="hl-av hl-av-ures">${lista.length + i + 1}</span><div class="hl-li-t"><div class="hl-li1"><b>Hívás helye</b></div>
+        <div class="hl-li2"><span class="hl-mh">+ ${hlFul === 'karr' ? 'jelölt a 2 órás füzetből' : 'ügyfél a 10 perces füzetből (TP)'}</span></div></div><span class="hl-e hl-e-ures">?</span></div></a>`;
+    box.innerHTML = `<div class="hl-lista3">${lista.map(sorHtml).join('')}${Array.from({ length: hianyzik }, (_, i) => ures(i)).join('')}</div>`
+        + (!nyit.length && sor.length ? '<div class="hl-kesz">🎉 Mindenkit felhívtál ezen a héten.</div>' : '');
 }
 document.addEventListener('click', e => {
     const k = e.target.closest && e.target.closest('#hlKartya'); if(!k) return;

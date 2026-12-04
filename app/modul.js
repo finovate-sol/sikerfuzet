@@ -2609,6 +2609,18 @@
         return frissEv;
     }
 
+    // Esemény áthelyezése másik naptárba (Google Calendar events.move). Sorozatnál a teljes sorozat mozog.
+    async function moveCalendarEvent(id, honnanCal, hovaCal){
+        let token = getCalendarToken();
+        const doMove = tok => fetch("https://www.googleapis.com/calendar/v3/calendars/" + honnanCal + "/events/" + encodeURIComponent(id) + "/move?destination=" + encodeURIComponent(hovaCal),
+            { method: "POST", headers: { Authorization: "Bearer " + tok } });
+        let res = await doMove(token);
+        if (res.status === 401 || res.status === 403){ token = await reconnectCalendar(); res = await doMove(token); }
+        if (!res.ok) throw await apiError(res, "Áthelyezés hiba");
+        calCacheTorol(id);
+        return res.json();
+    }
+
     async function deleteCalendarEvent(id){
         let token = getCalendarToken();
         const doDel = tok => fetch(
@@ -2973,12 +2985,19 @@
         const calPontSzin = () => { const op = calSel.selectedOptions[0]; calPont.style.background = op ? op.dataset.szin : "#94a3b8"; };
         const calToltes = l => {
             // szerkesztéskor csak kiírjuk, melyik naptárban van az esemény (áthelyezni a Google Naptárban lehet)
+            // szerkesztéskor a jelenlegi naptár van kiválasztva; másikat választva mentéskor az esemény átkerül oda
             if (szerk){
                 const kid = ev && ev._kulso, L = l || [];
                 const c = L.find(x => kid ? x.id === kid : (calOwnId ? x.id === calOwnId : x.primary)) || (!kid && L.find(x => x.primary));
                 if (!c){ calWrap.hidden = true; return; }
-                calSel.innerHTML = `<option data-szin="${escM(c.szin || "#94a3b8")}">${escM(c.primary ? "Saját naptár" : c.nev)}</option>`;
-                calSel.disabled = true; calSel.classList.add("csak-kiir"); calWrap.title = "Ebben a naptárban van az esemény"; calWrap.hidden = false; calPontSzin(); return;
+                const sajatVal = c.primary ? "primary" : c.id;
+                const masok = (masNezet || (ev && ev._kulso && !ev._iras)) ? [] : L.filter(x => x.iras && x !== c);
+                calSel.innerHTML = [c, ...masok].map(x => { const v = x.primary ? "primary" : x.id;
+                    return `<option value="${escM(v)}" data-szin="${escM(x.szin || "#94a3b8")}"${v === sajatVal ? " selected" : ""}>${escM(x.primary ? "Saját naptár" : x.nev)}${x === c ? "" : " – áthelyezés ide"}</option>`; }).join("");
+                calSel.dataset.eredeti = sajatVal; calSel.dataset.honnan = kid ? encodeURIComponent(kid) : (c.primary ? "primary" : encodeURIComponent(c.id));
+                calSel.disabled = !masok.length; calSel.classList.toggle("csak-kiir", !masok.length);
+                calWrap.title = masok.length ? "Melyik naptárban legyen – másikat választva mentéskor átkerül" : "Ebben a naptárban van az esemény";
+                calWrap.hidden = false; calPontSzin(); return;
             }
             const irhato = (l || []).filter(c => c.iras);
             if (masNezet || irhato.length < 2){ calWrap.hidden = true; return; }
@@ -2988,7 +3007,7 @@
                 return `<option value="${escM(v)}" data-szin="${escM(c.szin)}"${v === al ? " selected" : ""}>${escM(c.primary ? "Saját naptár" : c.nev)}</option>`; }).join("");
             calWrap.hidden = false; calPontSzin();
         };
-        calSel.addEventListener("change", () => { calPontSzin(); try { localStorage.setItem("sf_cal_uj", calSel.value); } catch(_){} });
+        calSel.addEventListener("change", () => { calPontSzin(); if (!szerk) try { localStorage.setItem("sf_cal_uj", calSel.value); } catch(_){} });
         if (calLista) calToltes(calLista); else if (!masNezet) calListaBetolt(getCalendarToken()).then(l => { if (overlay.isConnected) calToltes(l); }).catch(() => {});
 
         // ---- lista (új feladatnál) ----
@@ -3225,6 +3244,15 @@
             }
             if (status !== status0 && typeof window.sfApplyResultFromEvent === "function")
                 window.sfApplyResultFromEvent(ev, status === "yes" ? "ok" : status === "no" ? "no" : "pending");
+            // áthelyezés másik naptárba (sorozatnál a teljes sorozat)
+            if (!calWrap.hidden && calSel.dataset.eredeti && calSel.value !== calSel.dataset.eredeti){
+                const sor = isRecurring(ev);
+                if (!sor || confirm("Ismétlődő eseménynél a teljes sorozat kerül át a másik naptárba. Mehet?")){
+                    uzi("Áthelyezés…");
+                    try { await moveCalendarEvent(sor ? seriesIdOf(ev) : id, calSel.dataset.honnan, calSel.value === "primary" ? "primary" : calSel.value); }
+                    catch(e){ alert("Az esemény elmentődött, de az áthelyezés nem sikerült: " + (e && e.message || e)); }
+                }
+            }
             close(); initCalendar();
         }
 
