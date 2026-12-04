@@ -5853,17 +5853,34 @@
         const ma = pgToday();
         const kiadott = pgAkciok.filter(a => a.leaderUid === pgOwnUid() && a.mtUid !== pgOwnUid() && (!fxMtSz || a.mtUid === fxMtSz));
         const sorr = (x, y) => String(x.due || "9999").localeCompare(String(y.due || "9999"));
-        const ny = kiadott.filter(a => !a.done).sort(sorr), kesz = kiadott.filter(a => a.done);
+        const ny = kiadott.filter(a => !a.done).sort(sorr), kesz = kiadott.filter(a => a.done).sort((x, y) => String(y.doneAt || y.due || "").localeCompare(String(x.doneAt || x.due || "")));
         const lej = ny.filter(a => a.due && a.due < ma), mai = ny.filter(a => a.due === ma), kes = ny.filter(a => !a.due || a.due > ma);
-        const HN = ["vasárnap", "hétfő", "kedd", "szerda", "csütörtök", "péntek", "szombat"];
-        const blokk = (k, n, al, l) => l.length ? `<div class="pg-group fx-cim fx-nap${k === "lej" ? " lej" : ""}"><span>${n}</span><span>${escM(al)}</span></div><div class="fx-sorok">${l.map(fxMtSorHtml).join("")}</div>` : "";
         const emp = fxMtSz && fxAkMunkatarsak().find(e => e.uid === fxMtSz);
+        // ugyanazok a csoportok és sorok, mint a saját feladatoknál (Lejárt · Ma · Később · Kész), összecsukható fejléccel
+        const csop = [["mtlej", "Lejárt", lej], ["mtma", "Ma", mai], ["mtkes", "Később", kes], ["mtkesz", "Kész", kesz]];
+        const csopHtml = csop.filter(x => x[2].length).map(([k, n, l]) => { const csuk = tkCsuk.has(k);
+            const ik = k === "mtlej" ? '<i class="tk-cs-pont"></i>' : k === "mtkesz" ? `<i class="tk-cs-pipa">${tkIk("pipa", 3)}</i>` : `<i class="tk-cs-nyil">${tkIk("nyil", 2.4)}</i>`;
+            const kk = { mtlej: "lej", mtma: "ma", mtkes: "kes", mtkesz: "kesz" }[k];
+            return `<section class="tk-cs tk-cs-${kk}${csuk ? " csuk" : ""}"><button type="button" class="tk-cs-fej" data-tkcsuk="${k}" aria-expanded="${!csuk}">${ik}<span>${escM(n)}</span><em>${l.length}</em></button>
+                ${csuk ? "" : `<div class="tk-cs-l">${l.map(fxMtTkSor).join("")}</div>`}</section>`; }).join("");
         return `<section class="fx-ak fx-mt2">
             <div class="fx-mt2-kiad"><b>Új feladat kiadása${emp ? ` – ${escM(emp.name || emp.email)}` : ""}</b>${fxAkKiadHtml(fxMtSz || "")}</div>
-            ${blokk("lej", "Lejárt", `${lej.length} feladat`, lej)}${blokk("ma", "Ma", `${HN[new Date(ma + "T12:00:00").getDay()]}, ${new Date(ma + "T12:00:00").toLocaleDateString("hu-HU", { month: "short", day: "numeric" })}`, mai)}${blokk("kes", "Később", `${kes.length} feladat`, kes)}
+            ${csopHtml}
             ${!ny.length ? `<div class="pg-empty fx-ures">${kiadott.length ? "Minden kiadott feladat kész. 🎉" : "Még nem adtál ki feladatot" + (emp ? " neki." : " a munkatársaidnak.")}</div>` : ""}
-            ${kesz.length ? `<details class="fx-mt-kesz"><summary>Kész (${kesz.length})</summary><div class="fx-sorok">${kesz.map(fxMtSorHtml).join("")}</div></details>` : ""}
             <p class="pg-note-txt">A munkatárs a saját Feladatok oldalán, az „Akcióterv és feladat” részben látja, és ő pipálja ki – a pipát itt is látod.</p></section>`;
+    }
+    // egy kiadott akcióterv sora a saját feladatok sorának mintájára (kész: pipás kör, áthúzott cím)
+    function fxMtTkSor(a){
+        const ma = pgToday(), lej = a.due && a.due < ma && !a.done, mai = a.due === ma && !a.done;
+        const nev = a.mtName || pgEmpName(a.mtUid) || "munkatárs";
+        const p = { "Magas": 3, "Közepes": 2, "Alacsony": 1 }[a.prio] || 0;
+        return `<div class="fd-row tk-sor fx-mt-tk${a.done ? " done" : ""}${lej ? " lej" : ""}" data-akid="${escM(a.id)}">
+            <label class="fd-check tk-kor" title="A munkatárs pipálja ki"><input type="checkbox" data-akdone="${escM(a.id)}"${a.done ? " checked" : ""} disabled aria-label="Kész"><i>${tkIk("pipa", 3)}</i></label>
+            <span class="tk-dat${lej ? " lej" : mai ? " ma" : ""}">${a.due ? `<span>${escM(tkDatumSzo({ ymd: a.due }))}</span>` : ""}</span>
+            <span class="tk-cim"><b class="fd-title">${p ? `<s class="tk-pr p${p}" title="${escM(a.prio)} prioritás">${escM(FD_PRIO_MARK[a.prio] || "!")}</s>` : ""}${escM(a.text || "")}</b></span>
+            <span class="tk-lc fx-mt-ki"><i>${escM(fxMono(nev))}</i>${escM(nev)}</span>
+            <button type="button" class="pg-x fx-mt-x" data-akdel="${escM(a.id)}" title="Törlés">×</button>
+        </div>`;
     }
     // ===== Feladatok – új elrendezés (tk): balra nézetek + listák, középen fejléc, Mind / Aktív / Kész fülek,
     // csoportok (Lejárt · Ma · Később · Kész), jobbra a kijelölt feladat részletei =====
