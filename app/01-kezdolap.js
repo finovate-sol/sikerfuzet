@@ -1280,6 +1280,7 @@ window.addEventListener('popstate', e => {
         if(p === 'pg' && typeof window.sfShowPG === 'function') window.sfShowPG();
         if(p === 'csendes' && typeof window.sfShowCsendes === 'function') window.sfShowCsendes();
         if(p === 'struktura' && typeof window.sfShowStruktura === 'function') window.sfShowStruktura();
+        if(p === 'karrierterv' && typeof window.sfShowKarrierterv === 'function') window.sfShowKarrierterv();
         if(p === 'ugyfelek' && typeof window.sfShowUgyfelek === 'function') window.sfShowUgyfelek();
         if(p === 'ketoras') renderKetorasList();
         if(p === 'jegyzetek' && typeof window.sfShowJegyzetek === 'function') window.sfShowJegyzetek();

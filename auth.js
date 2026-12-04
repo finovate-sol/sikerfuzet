@@ -200,6 +200,12 @@ export async function saveKarrierLetra(uid, data){
     if(!isConfigured || !db) throw new Error("A Firebase nincs beállítva.");
     await setDoc(doc(db, "karrier_letra", uid), data);
 }
+// A Karrierterv (célpozíció, dátumok, mérföldkövek, PG2-lépések) ugyanebben a dokumentumban, a „terv” kulcson.
+// Csak ezt a kulcsot írja (merge), a létra többi adatához nem nyúl.
+export async function saveKarrierTerv(uid, terv){
+    if(!isConfigured || !db) throw new Error("A Firebase nincs beállítva.");
+    await setDoc(doc(db, "karrier_letra", uid), { terv }, { merge: true });
+}
 
 // Megosztott "Ki lesz a következő" adatok, negyedévenként – kov_quarters/{year}_Q{q}
 // Negyedéves / Incentive: az alap csapat a régi kulcsokon, a többi csapat „{csapat}~{kulcs}” alatt.
