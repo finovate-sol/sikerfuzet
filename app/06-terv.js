@@ -152,20 +152,26 @@ const HAVI_AUTO_FORRAS = ['a hét telefonpartyján elért ügyfelek (✓ lebesz�
     'az ügyféllistád szerint ezen a héten felvett ajánlott ügyfelek', 'a naptár szerint ezen a héten ✓-val megtörténtnek jelölt Szervizek'];
 // A hét telefonpartyjának elért ügyfelei (Pénzem lista). A lezárt ciklusé az elmentett listából, a folyóé az élő
 // jelölésekből. Csak a saját fiókban (a TP-lista a saját privát adatod); ha nincs adat, null.
-function haviTpKontakt(ho, w){
+function haviTpKontakt(ho, w){ const r = haviTpReszlet(ho, w); return r ? r.db : null; }
+// a TP-lista sorai a forrás megnevezésével (a részletező ablakhoz is)
+function haviTpReszlet(ho, w){
     if(haviViewedUid() !== ezUid() || typeof PRV === 'undefined') return null;
     const d = PRV.tp_hetek; if(!d) return null;
-    const ck = tpHetCiklus(ho, w), most = tpCiklusKulcs();
+    const ck = tpHetCiklus(ho, w), most = tpCiklusKulcs(), m = HET_MEZO.penz;
     const elert = e => e === 'ok' || e === 'no';
-    if(ck === most || d.ciklus === ck) return hetSorok('penz').filter(({ r }) => elert(r[HET_MEZO.penz.e])).length;
-    if(ck > most) return null;
-    const pill = d.hetek && d.hetek[ck]; return pill ? (pill.penz || []).filter(x => elert(x.e)).length : null;
+    let sorok, honnan;
+    if(ck === most || d.ciklus === ck){ sorok = hetSorok('penz').map(({ r }) => ({ name: r.name, c: r[m.c] || '', e: r[m.e] || 'pending' })); honnan = 'élő lista (a folyó TP-ciklus)'; }
+    else if(ck > most) return null;
+    else { const pill = d.hetek && d.hetek[ck]; if(!pill) return null; sorok = (pill.penz || []).map(x => ({ name: x.name, c: x.c || '', e: x.e || 'pending' })); honnan = 'elmentett lista'; }
+    return { ck, honnan, sorok, db: sorok.filter(x => elert(x.e)).length };
 }
-const haviEsemCache = {};
+const haviEsemCache = {}, haviEsemIdo = {};
 const haviEsemKulcs = ho => `${haviViewedUid()}|${ho.getFullYear()}-${ho.getMonth()}`;
 // A hónap eseményei egyszer, a hónap végétől még 4 hónappal (a héten felvett időpont későbbre is szólhat).
-async function haviEsemTolt(ho){
+async function haviEsemTolt(ho, friss){
     const k = haviEsemKulcs(ho);
+    // 2 percnél régebbi naptár-adatot újrakérünk (utólag ✓-zott események), a gomb mindig frissen kér
+    if(k in haviEsemCache && Array.isArray(haviEsemCache[k]) && (friss || Date.now() - (haviEsemIdo[k] || 0) > 120000)) delete haviEsemCache[k];
     if(k in haviEsemCache) return;
     // a naptárat csak a saját fiókunkból érjük el
     if(haviViewedUid() !== ezUid() || typeof window.sfEsemenyekKozott !== 'function'){ haviEsemCache[k] = null; return; }
@@ -174,31 +180,44 @@ async function haviEsemTolt(ho){
     const meddig = new Date(vege); meddig.setMonth(meddig.getMonth() + 4);
     let l = null;
     try { l = await window.sfEsemenyekKozott(kezd, meddig); } catch(e){}
-    haviEsemCache[k] = Array.isArray(l) ? l : null;
+    haviEsemCache[k] = Array.isArray(l) ? l : null; haviEsemIdo[k] = Date.now();
     if(!l) { delete haviEsemCache[k]; return; }   // pl. még nincs token – később újra megpróbáljuk
     haviAutoFrissit();
 }
-function haviAutoErtek(ho, w){
+// A hét számolt Van-értékei a forrásaikkal együtt: f[i] = [{ t: szöveg, be: beleszámít-e, ok: miért (nem) }]
+function haviForrasok(ho, w){
     const s = hetKezd(ho, w), e = new Date(s); e.setDate(s.getDate() + 7);
-    const most = new Date(), uid = haviViewedUid(), ki = Array(9).fill(0);
+    const most = new Date(), uid = haviViewedUid(), ki = Array(9).fill(0), f = Array.from({ length: 9 }, () => []);
     const benne = d => d && !isNaN(d) && d >= s && d < e;
     const sajat = r => r && !r.mt && (!r.ownerUid || r.ownerUid === uid);
+    const dt = d => d && !isNaN(d) ? `${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}.` : '?';
+    // Kontaktus – telefonparty
+    const tp = haviTpReszlet(ho, w), EREDM = { ok: '✓ lebeszélve', no: '✕ nem sikerült', pending: '– még nincs eredmény' };
+    if(tp){ ki[0] = tp.db; tp.sorok.forEach(x => f[0].push({ t: `${x.name || '(névtelen)'}${x.c ? ' · mire: ' + x.c : ''}`, be: x.e === 'ok' || x.e === 'no', ok: EREDM[x.e] || x.e })); }
+    // Lezárt ÜF / ES / Ajánlás – ügyféllista
+    const lez = registry.filter(r => sajat(r) && regStatusNorm(r.status) === 'Lezárt – Ügyfél' && benne(new Date(r.lezartAt)));
     ki[5] = haviLezartCount(s);
-    ki[6] = Math.round(registry.filter(r => sajat(r) && regStatusNorm(r.status) === 'Lezárt – Ügyfél' && benne(new Date(r.lezartAt))).reduce((a, r) => a + ctUfEH(r), 0));
-    ki[7] = registry.filter(r => sajat(r) && String(r.ajanlo || '').trim() && benne(new Date(r.created))).length;
-    ki[0] = haviTpKontakt(ho, w) || 0;
-    const l = haviEsemCache[haviEsemKulcs(ho)];
+    lez.forEach(r => f[5].push({ t: r.name || '(névtelen)', be: true, ok: 'lezárva ' + dt(new Date(r.lezartAt)) }));
+    ki[6] = Math.round(lez.reduce((a, r) => a + ctUfEH(r), 0));
+    lez.forEach(r => f[6].push({ t: r.name || '(névtelen)', be: ctUfEH(r) > 0, ok: `${ctUfEH(r)} ES` }));
+    const aj = registry.filter(r => sajat(r) && String(r.ajanlo || '').trim() && benne(new Date(r.created)));
+    ki[7] = aj.length; aj.forEach(r => f[7].push({ t: r.name || '(névtelen)', be: true, ok: `ajánló: ${r.ajanlo} · felvéve ${dt(new Date(r.created))}` }));
+    // naptár: időpont = minden erre a hétre szóló esemény; megvalósult = csak a ✓-val jelölt, elmúlt
+    const l = haviEsemCache[haviEsemKulcs(ho)], egyeb = [];
     if(Array.isArray(l)){
-        // időpont: minden erre a hétre szóló esemény; megvalósult (konkrét E/TA/SZ): csak a ✓-val jelölt
-        const db = f => l.filter(f).length, hete = (x, t) => x.tip === t && benne(x.nap), volt = (x, t) => hete(x, t) && x.all === 'yes' && x.nap <= most;
-        ki[1] = db(x => hete(x, 'E'));
-        ki[2] = db(x => volt(x, 'E'));
-        ki[3] = db(x => hete(x, 'TA'));
-        ki[4] = db(x => volt(x, 'TA'));
-        ki[8] = db(x => volt(x, 'SZ'));
+        const ALL = { yes: '✓ megtörtént', no: '❌ elmaradt', '': 'jelöletlen' };
+        l.filter(x => benne(x.nap)).forEach(x => {
+            const t = `${dt(x.nap)} ${x.cim}`, all = ALL[x.all] ?? x.all, volt = x.all === 'yes' && x.nap <= most;
+            const miert = volt ? all : x.all === 'yes' ? '✓, de még jövőbeli' : all + ' – csak időpont';
+            if(x.tip === 'E'){ ki[1]++; f[1].push({ t, be: true, ok: all }); if(volt) ki[2]++; f[2].push({ t, be: volt, ok: miert }); }
+            else if(x.tip === 'TA'){ ki[3]++; f[3].push({ t, be: true, ok: all }); if(volt) ki[4]++; f[4].push({ t, be: volt, ok: miert }); }
+            else if(x.tip === 'SZ'){ if(volt) ki[8]++; f[8].push({ t, be: volt, ok: miert }); }
+            else egyeb.push({ t, be: false, ok: x.tip ? `típus: ${x.tip}` : 'nincs OVB-típus a címben' });
+        });
     }
-    return ki;
+    return { ki, f, egyeb, tp, naptar: Array.isArray(l), naptarDb: Array.isArray(l) ? l.length : 0, s, e };
 }
+function haviAutoErtek(ho, w){ return haviForrasok(ho, w).ki; }
 const haviAutoHint = (v, i) => v ? ` placeholder="${v}" title="Számolt: ${v} – ${HAVI_AUTO_FORRAS[i]}. Kattints a mezőbe és nyomj Entert a beírásához." data-hauto="${v}"` : '';
 // Az üres Van mezők kitöltése a számolt értékekkel (egy hét).
 function haviAutoBeir(w){
@@ -208,29 +227,48 @@ function haviAutoBeir(w){
     if(db){ saveHavi(); updateHaviEgysegCard(); renderPlan(); }
     return db;
 }
-// „Számok felvitele”: a hét Van mezőit a mostani számolt értékekre állítja – a már kitöltötteket is
-// (pl. utólag ✓-zott esemény). Csak azt írja át, aminek a forrása elérhető (naptár, TP-lista), és
-// előtte megmutatja, mi változik.
-function haviSzamokFelvitele(w){
-    const a = haviAutoErtek(haviAnchor, w), wk = haviData.weeks[w];
-    const naptar = Array.isArray(haviEsemCache[haviEsemKulcs(haviAnchor)]), tp = haviTpKontakt(haviAnchor, w) != null;
-    const elerheto = i => i === 0 ? tp : [1, 2, 3, 4, 8].includes(i) ? naptar : true;
-    const nev = i => i === 8 ? 'Szerviz' : HAVI_METRICS[i];
-    const valt = [];
-    for(let i = 0; i < 9; i++){
-        if(!elerheto(i)) continue;
-        const regi = String((i < 8 ? wk.van[i] : wk.szv) ?? '').trim(), uj = String(a[i] || 0);
-        if(regi === '' && !a[i]) continue;          // üres marad, ha nincs mit beírni
-        if(regi !== uj) valt.push({ i, regi, uj });
-    }
-    const hiany = [!naptar && 'a naptár (EL/TA időpont, Elemzés, Tanácsadás, Szerviz)', !tp && 'a telefonparty-lista (Kontaktus)'].filter(Boolean);
-    if(!naptar) haviEsemTolt(haviAnchor);
-    const megj = hiany.length ? `\n\nMég nem érhető el: ${hiany.join(', ')} – ezek nem változnak.` : '';
-    if(!valt.length){ alert(`A ${w + 1}. hét számai már a mostani állapotot mutatják.${megj}`); return; }
-    const felul = valt.filter(v => v.regi !== '');
-    if(!confirm(`${w + 1}. hét – számok felvitele:\n\n${valt.map(v => `${nev(v.i)}: ${v.regi === '' ? '–' : v.regi} → ${v.uj}`).join('\n')}${felul.length ? `\n\n${felul.length} már kitöltött mező átíródik.` : ''}${megj}\n\nMehet?`)) return;
-    valt.forEach(v => { if(v.i < 8) wk.van[v.i] = v.uj; else wk.szv = v.uj; });
-    saveHavi(); updateHaviEgysegCard(); renderPlan();
+// „Számok felvitele”: a naptárat frissen lekéri, majd ablakban megmutatja a hét minden számát a forrásaival
+// (mi számít bele és mi nem, miért). Felvitelkor a Van mezőket a számolt értékre állítja – a kitöltötteket is –,
+// de csak azt, aminek a forrása elérhető (naptár, TP-lista).
+async function haviSzamokFelvitele(w){
+    const ov = document.createElement('div'); ov.className = 'modal-overlay';
+    ov.innerHTML = `<div class="modal hv-szf" role="dialog" aria-modal="true"><div class="modal-head"><span>${w + 1}. hét – számok felvitele</span></div><div class="modal-body"><p class="hv-szf-tolt">Naptár frissítése…</p></div></div>`;
+    document.body.appendChild(ov);
+    const zar = () => ov.remove();
+    ov.addEventListener('mousedown', e => { if(e.target === ov) zar(); });
+    const ho = haviAnchor;
+    await haviEsemTolt(ho, true);
+    if(typeof PRV !== 'undefined' && !PRV.tp_hetek && typeof prvBetolt === 'function' && haviViewedUid() === ezUid()) { try { await prvBetolt('tp_hetek'); } catch(e){} }
+    if(!document.body.contains(ov) || ho !== haviAnchor) return;
+    const F = haviForrasok(ho, w), wk = haviData.weeks[w];
+    const elerheto = i => i === 0 ? !!F.tp : [1, 2, 3, 4, 8].includes(i) ? F.naptar : true;
+    const NEV = [...HAVI_METRICS, 'Szerviz'], FORRAS = i => i === 0 ? 'telefonparty' : [1, 2, 3, 4, 8].includes(i) ? 'naptár' : 'ügyféllista';
+    const sorok = NEV.map((n, i) => { const regi = String((i < 8 ? wk.van[i] : wk.szv) ?? '').trim(), uj = String(F.ki[i] || 0);
+        const valt = elerheto(i) && !(regi === '' && !F.ki[i]) && regi !== uj; return { i, n, regi, uj, valt, el: elerheto(i) }; });
+    const valtDb = sorok.filter(x => x.valt).length;
+    const fmt = d => `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}.`;
+    const veg = new Date(F.e); veg.setDate(veg.getDate() - 1);
+    const fej = [`Hét: ${fmt(F.s)} – ${fmt(veg)} (KW ${haviWeekKW(ho, w)})`,
+        F.naptar ? `Naptár: betöltve most, ${F.naptarDb} esemény a hónap elejétől` : `Naptár: nem érhető el${haviViewedUid() !== ezUid() ? ' (más nézetében csak a saját naptárad látszik)' : ' (nincs Google-bejelentkezés?)'}`,
+        F.tp ? `Telefonparty: a ${F.tp.ck} csütörtökön induló TP-ciklus, ${F.tp.honnan}, ${F.tp.sorok.length} fő` : 'Telefonparty: nincs adat erre a hétre'];
+    const tetel = x => `<li class="${x.be ? 'be' : 'ki'}"><span>${x.be ? '✔' : '○'}</span><b>${esc(x.t)}</b><em>${esc(x.ok)}</em></li>`;
+    const blokk = x => `<details class="hv-szf-m${x.valt ? ' valt' : ''}"${x.valt ? ' open' : ''}><summary><b>${esc(x.n)}</b><small>${FORRAS(x.i)}</small>
+        <span class="hv-szf-sz">${x.el ? `${x.regi === '' ? '–' : esc(x.regi)} → <strong>${x.uj}</strong>` : '<i>forrás nem elérhető – nem változik</i>'}</span></summary>
+        ${F.f[x.i].length ? `<ul>${F.f[x.i].map(tetel).join('')}</ul>` : '<p class="hv-szf-ures">Nincs tétel ezen a héten.</p>'}</details>`;
+    const szoveg = () => [...fej, '', ...sorok.map(x => `${x.n}: van ${x.regi || '–'} → számolt ${x.el ? x.uj : 'n/a'}${x.valt ? '  (változik)' : ''}\n` + F.f[x.i].map(t => `   ${t.be ? '[+]' : '[ ]'} ${t.t} — ${t.ok}`).join('\n')),
+        F.egyeb.length ? 'Egyéb események a héten (nem számítanak):\n' + F.egyeb.map(t => `   ${t.t} — ${t.ok}`).join('\n') : ''].join('\n');
+    ov.querySelector('.modal').innerHTML = `<div class="modal-head"><span>${w + 1}. hét – számok felvitele</span></div>
+        <div class="modal-body"><ul class="hv-szf-fej">${fej.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
+            ${sorok.map(blokk).join('')}
+            ${F.egyeb.length ? `<details class="hv-szf-m"><summary><b>Egyéb események a héten</b><small>nem számítanak</small></summary><ul>${F.egyeb.map(tetel).join('')}</ul></details>` : ''}</div>
+        <div class="modal-foot"><button type="button" class="btn" data-szf="masol" title="A teljes kimutatás vágólapra – teszteléshez">Másolás</button><span style="flex:1"></span>
+            <button type="button" class="btn" data-szf="megse">Mégse</button><button type="button" class="btn primary" data-szf="ok"${valtDb ? '' : ' disabled'}>${valtDb ? `Felvitel (${valtDb} változás)` : 'Nincs változás'}</button></div>`;
+    ov.querySelector('[data-szf="megse"]').onclick = zar;
+    ov.querySelector('[data-szf="masol"]').onclick = async e => { try { await navigator.clipboard.writeText(szoveg()); e.target.textContent = 'Kimásolva ✓'; } catch(_){ prompt('Másold ki:', szoveg()); } };
+    ov.querySelector('[data-szf="ok"]').onclick = () => {
+        sorok.filter(x => x.valt).forEach(x => { if(x.i < 8) wk.van[x.i] = x.uj; else wk.szv = x.uj; });
+        saveHavi(); updateHaviEgysegCard(); renderPlan(); zar(); haviTablaFrissit();
+    };
 }
 // Megjött a naptár: a javaslatok frissítése (gépelés közben nem rajzolunk újra).
 function haviAutoFrissit(){
