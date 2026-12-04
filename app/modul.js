@@ -732,10 +732,13 @@
             if (ctrl) ctrl.abort();
             ctrl = new AbortController();
             try {
-                const url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=hu&q=" + encodeURIComponent(q);
-                const res = await fetch(url, { signal: ctrl.signal, headers: { Accept: "application/json" } });
-                if (!res.ok) throw new Error(res.status);
-                const data = await res.json();
+                const kerdez = async k => { const res = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=hu&q=" + encodeURIComponent(k), { signal: ctrl.signal, headers: { Accept: "application/json" } });
+                    if (!res.ok) throw new Error(res.status); return res.json(); };
+                // Félig begépelt szónál (pl. „Váci út 1”, „Kossuth La”) a kereső gyakran semmit nem ad –
+                // ilyenkor az utolsó, még gépelt szó nélkül kérdezünk, hogy a javaslatlista ne ürüljön ki.
+                let data = await kerdez(q);
+                if ((!data || !data.length) && /\s/.test(q)) data = await kerdez(q.replace(/\s+\S*$/, ""));
+                if (input.value.trim() !== q) return;            // közben tovább gépelt – a régi találatot nem rajzoljuk ki
                 items = (data || []).map(d => {
                     const parts = String(d.display_name || "").split(", ");
                     return { full: d.display_name || "", main: parts[0] || "", sub: parts.slice(1).join(", ") };
@@ -841,7 +844,7 @@
         const s = clean || "";
         const m = /^(.*)\s\(([^()]+)\)(?:\s-\s(\d+)\s*EH)?$/.exec(s);
         if (m){
-            const type = EVENT_TYPES.find(t => t.suffix === m[2]);
+            const type = EVENT_TYPES.find(t => t.suffix === m[2]) || EVENT_TYPES.find(t => t.label.toLowerCase() === m[2].toLowerCase());
             if (type) return { base: m[1], type, units: m[3] || "" };
         }
         return { base: s, type: detectEventType(s), units: "" };
@@ -980,7 +983,8 @@
         let times = "";
         for (let h=START_H; h<END_H; h++) times += `<div class="t">${String(h).padStart(2,"0")}:00</div>`;
         let lines = "";
-        for (let i=0;i<=hoursCount;i++) lines += `<div class="wk-line" style="top:${i*ROW}px"></div>`;
+        // óránként erősebb vonal, félóránként halvány szaggatott – könnyebb pontosan behúzni az eseményeket
+        for (let i=0;i<=hoursCount;i++) lines += `<div class="wk-line" style="top:${i*ROW}px"></div>` + (i < hoursCount ? `<div class="wk-line fel" style="top:${i*ROW + ROW/2}px"></div>` : "");
         let colsHtml = "";
         for (let i=0;i<n;i++) colsHtml += `<div class="wk-col${[0,6].includes(cols[i].getDay()) ? " hetvege" : ""}" style="left:${i*(100/n)}%; width:${100/n}%"></div>`;
         let zones = "";
@@ -2635,7 +2639,7 @@
         if (!list.length) return "";
         return `<div class="ev-guests">` + list.map(a => {
             const st = ATT_STATE[a.responseStatus] || ATT_STATE.needsAction;
-            return `<span class="ev-guest"><span class="dot" style="background:${st[1]}"></span>${escM(a.email)} · ${st[0]}</span>`;
+            return `<span class="ev-guest" data-evbvendeg="${escM(a.email)}"><span class="dot" style="background:${st[1]}"></span>${escM(a.email)} · ${st[0]}<button type="button" class="ev-guest-x" data-evbvendegki="${escM(a.email)}" title="Meghívott törlése" aria-label="${escM(a.email)} törlése">×</button></span>`;
         }).join("") + `</div>`;
     }
 
@@ -2782,8 +2786,10 @@
         // A típus elsősorban a címből jön; ha onnan nem, a Google-színből – nem az „Egyéb”-ből, különben
         // egy puszta mentés más színre festené az eseményt.
         const szinTipus = (szerk || o.masol) && ev && ev.colorId && EVENT_TYPES.find(t => t.colorId === ev.colorId);
-        let curType = Math.max(0, EVENT_TYPES.indexOf(tipus0 || szinTipus || EVENT_TYPES.find(t => t.label === (fromClient ? "Tanácsadás" : "Egyéb"))));
         const priv0 = (ev && ev.extendedProperties && ev.extendedProperties.private) || {};
+        // a mentéskor választott típus (sfTipus) az elsődleges – a szín több típusnál is ugyanaz lehet, ezért abból csak végső esetben
+        const mentettTipus = (szerk || o.masol) && priv0.sfTipus && EVENT_TYPES.find(t => t.label === priv0.sfTipus);
+        let curType = Math.max(0, EVENT_TYPES.indexOf(mentettTipus || tipus0 || szinTipus || EVENT_TYPES.find(t => t.label === (fromClient ? "Tanácsadás" : "Egyéb"))));
         const travel0 = parseInt(priv0.sfTravelMin, 10) || 0;
         const dateStr = ymd(start), startStr = hmOf(start), endStr = hmOf(end);
         const zaro = allDay0 ? addDays(end, -1) : end;
@@ -2966,8 +2972,16 @@
         const masNezet = window.sfViewedUid && window.sfCurrentUser && window.sfViewedUid !== window.sfCurrentUser.uid;
         const calPontSzin = () => { const op = calSel.selectedOptions[0]; calPont.style.background = op ? op.dataset.szin : "#94a3b8"; };
         const calToltes = l => {
+            // szerkesztéskor csak kiírjuk, melyik naptárban van az esemény (áthelyezni a Google Naptárban lehet)
+            if (szerk){
+                const kid = ev && ev._kulso, L = l || [];
+                const c = L.find(x => kid ? x.id === kid : (calOwnId ? x.id === calOwnId : x.primary)) || (!kid && L.find(x => x.primary));
+                if (!c){ calWrap.hidden = true; return; }
+                calSel.innerHTML = `<option data-szin="${escM(c.szin || "#94a3b8")}">${escM(c.primary ? "Saját naptár" : c.nev)}</option>`;
+                calSel.disabled = true; calSel.classList.add("csak-kiir"); calWrap.title = "Ebben a naptárban van az esemény"; calWrap.hidden = false; calPontSzin(); return;
+            }
             const irhato = (l || []).filter(c => c.iras);
-            if (szerk || masNezet || irhato.length < 2){ calWrap.hidden = true; return; }
+            if (masNezet || irhato.length < 2){ calWrap.hidden = true; return; }
             let al = ""; try { al = localStorage.getItem("sf_cal_uj") || ""; } catch(_){}
             if (!irhato.some(c => (c.primary ? "primary" : c.id) === al)) al = calOwnId && irhato.some(c => c.id === calOwnId) ? calOwnId : "primary";
             calSel.innerHTML = irhato.map(c => { const v = c.primary ? "primary" : c.id;
@@ -2975,7 +2989,7 @@
             calWrap.hidden = false; calPontSzin();
         };
         calSel.addEventListener("change", () => { calPontSzin(); try { localStorage.setItem("sf_cal_uj", calSel.value); } catch(_){} });
-        if (!szerk){ if (calLista) calToltes(calLista); else if (!masNezet) calListaBetolt(getCalendarToken()).then(l => { if (overlay.isConnected) calToltes(l); }).catch(() => {}); }
+        if (calLista) calToltes(calLista); else if (!masNezet) calListaBetolt(getCalendarToken()).then(l => { if (overlay.isConnected) calToltes(l); }).catch(() => {});
 
         // ---- lista (új feladatnál) ----
         let listaKesz = false;
@@ -3035,14 +3049,24 @@
 
         // ---- helyszín, jegyzet, további beállítások ----
         // meghívottak: struktúra-gombok
+        // Egy már meghívott ember gombjára újra kattintva lekerül; a meghívottak listája (válaszokkal) élőben frissül, × gombbal is törölhető.
+        const vendegSync = () => {
+            const lista = parseAttendees($("#qcGuests").value).map(y => y.toLowerCase());
+            overlay.querySelectorAll("[data-evbkap]").forEach(x => x.classList.toggle("van", lista.includes(x.dataset.evbkap.toLowerCase())));
+            const g = overlay.querySelector(".ev-guests"); if (!g) return;
+            g.querySelectorAll("[data-evbvendeg]").forEach(x => { x.hidden = !lista.includes(x.dataset.evbvendeg.toLowerCase()); });
+        };
+        const vendegKi = email => { const inp = $("#qcGuests");
+            inp.value = parseAttendees(inp.value).filter(x => x.toLowerCase() !== email.toLowerCase()).join(", "); inp.dispatchEvent(new Event("input", { bubbles: true })); };
         overlay.querySelectorAll("[data-evbkap], [data-evbkapmind]").forEach(b => b.addEventListener("click", () => {
             const inp = $("#qcGuests"), van = new Set(parseAttendees(inp.value).map(x => x.toLowerCase()));
+            if (b.hasAttribute("data-evbkap") && van.has(b.dataset.evbkap.toLowerCase())) return vendegKi(b.dataset.evbkap);
             const uj = b.hasAttribute("data-evbkapmind") ? (window.sfStrukturaKapcsolatok || []).map(x => x.email) : [b.dataset.evbkap];
-            const lista = parseAttendees(inp.value).concat(uj.filter(x => !van.has(x.toLowerCase())));
-            inp.value = lista.join(", "); inp.dispatchEvent(new Event("input", { bubbles: true }));
-            overlay.querySelectorAll("[data-evbkap]").forEach(x => x.classList.toggle("van", lista.map(y => y.toLowerCase()).includes(x.dataset.evbkap.toLowerCase())));
+            inp.value = parseAttendees(inp.value).concat(uj.filter(x => !van.has(x.toLowerCase()))).join(", "); inp.dispatchEvent(new Event("input", { bubbles: true }));
         }));
-        { const van = parseAttendees($("#qcGuests").value).map(y => y.toLowerCase()); overlay.querySelectorAll("[data-evbkap]").forEach(x => x.classList.toggle("van", van.includes(x.dataset.evbkap.toLowerCase()))); }
+        $("#qcGuests").addEventListener("input", vendegSync);
+        overlay.addEventListener("click", e => { const x = e.target.closest("[data-evbvendegki]"); if (x) vendegKi(x.dataset.evbvendegki); });
+        vendegSync();
         // meghívásra válasz (elfogadom / talán / nem megyek)
         overlay.querySelectorAll("[data-evbrsvp]").forEach(b => b.addEventListener("click", async () => {
             const v = b.dataset.evbrsvp; overlay.querySelectorAll("[data-evbrsvp]").forEach(x => x.disabled = true);
@@ -3155,6 +3179,7 @@
                 priv.sfList = o.srcList; priv.sfRegId = (srcRow && srcRow.id != null) ? String(srcRow.id) : ""; priv.sfRegIdx = String(o.srcIndex);
             }
             const tm = utazas(); if (tm > 0) priv.sfTravelMin = String(tm);
+            priv.sfTipus = type.label;
             await createCalendarEvent({ summary, description: descParts.length ? descParts.join("\n\n") : undefined, location: locInput.value.trim(), colorId: type.colorId,
                 start: v.sDt, durationMin: Math.max(15, Math.round((v.eDt - v.sDt) / 60000)), addMeet: !v.isAllDay && !!($("#qcMeet") && $("#qcMeet").checked),
                 recurrence: ujRec(), extendedProperties: Object.keys(priv).length ? { private: priv } : undefined, allDay: v.isAllDay,
@@ -3172,8 +3197,12 @@
             const mc = $("#qcMeet"); if (mc && mc.checked) patch.conferenceData = meetConferenceData();
             // a meghívottak listáját egészében küldjük, a korábbi válaszokat megtartva
             const prev = {}; ((ev && ev.attendees) || []).forEach(a => { if (a.email) prev[a.email.toLowerCase()] = a; });
-            patch.attendees = parseAttendees(meghivott()).map(email => { const old = prev[email.toLowerCase()]; return old ? { email, responseStatus: old.responseStatus } : { email }; });
-            const priv = {}, tm = utazas();
+            // a kivett meghívott lekerül; a saját (szervezői) bejegyzés és a tárgyak (terem) maradnak
+            const sajat = ((ev && ev.attendees) || []).filter(a => a.self || a.resource);
+            const ujak = parseAttendees(meghivott()).filter(email => !sajat.some(a => (a.email || "").toLowerCase() === email.toLowerCase()))
+                .map(email => { const old = prev[email.toLowerCase()]; return old ? { email, responseStatus: old.responseStatus } : { email }; });
+            patch.attendees = ujak.length ? sajat.concat(ujak) : [];
+            const priv = { sfTipus: EVENT_TYPES[curType].label }, tm = utazas();
             if (tm > 0) priv.sfTravelMin = String(tm); else if (travel0 > 0) priv.sfTravelMin = "";
             if (Object.keys(priv).length) patch.extendedProperties = { private: priv };
             return patch;
@@ -3665,7 +3694,8 @@
     }
     // Típus-szűrő a naptárra: Mind / Ügyfél / Felvételi (eszközönként megjegyezve)
     let calSzur = (() => { try { return localStorage.getItem("sf_cal_szur") || "mind"; } catch(_){ return "mind"; } })();
-    const CAL_UGYF = ["Elemzés", "Tanácsadás", "Szerviz", "Telefonparty"], CAL_FELV = ["Felvételi 1", "Felvételi 2", "Munkatársnyerő"];
+    // a szűrők csak a valódi ügyfél-, illetve felvételi találkozókat mutatják (Telefonparty és MT-nyerő nélkül)
+    const CAL_UGYF = ["Elemzés", "Tanácsadás", "Szerviz"], CAL_FELV = ["Felvételi 1", "Felvételi 2"];
     function calSzurOk(ev){
         if (calSzur === "mind") return true;
         const cl = parseValidation(ev.summary || "").clean, t = splitEventTitle(cl).type, n = t ? t.label : "";

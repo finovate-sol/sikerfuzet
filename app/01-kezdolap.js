@@ -657,6 +657,16 @@ document.addEventListener('click', e => {
         o.addEventListener('pointermove', mozog); o.addEventListener('pointerup', vege); o.addEventListener('pointercancel', vege);
     });
     o.addEventListener('dblclick', () => { mentett = 0; alkalmaz(0); try { localStorage.removeItem('sf_ps_arany'); } catch(_){} });
+    // A Hívólista (3-2-1) vagy a Teendők összecsukható: akkor csak a fejléce marad, a másik kitölti a helyet.
+    const sv = document.getElementById('sideViewSikerfuzet');
+    let csuk = ''; try { csuk = localStorage.getItem('sf_ps_csuk') || ''; } catch(_){}
+    const csukAlk = () => { if(!sv) return;
+        sv.classList.toggle('ps-csuk-hl', csuk === 'hl'); sv.classList.toggle('ps-csuk-mt', csuk === 'mt');
+        sv.querySelectorAll('[data-pskart]').forEach(b => { const on = b.dataset.pskart === csuk; b.classList.toggle('on', on); b.setAttribute('aria-expanded', String(!on)); });
+        if(csuk) alkalmaz(0); else if(mentett > 0.1 && mentett < 0.9) alkalmaz(mentett); };
+    csukAlk();
+    document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#sideViewSikerfuzet [data-pskart]'); if(!b) return;
+        e.stopPropagation(); csuk = csuk === b.dataset.pskart ? '' : b.dataset.pskart; try { localStorage.setItem('sf_ps_csuk', csuk); } catch(_){} csukAlk(); });
 })();
 // Hívólista: a típus (E/TA/SZ, F1/F2) a sorban módosítható
 document.addEventListener('change', e => {
