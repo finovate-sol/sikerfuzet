@@ -2025,11 +2025,16 @@ const PIPE_IC = {
 // Az ügyféltől kapott ajánlások száma – a mező szövegként tárolódik, mint a többi.
 function ajanlasNum(r){ const n = parseFloat(String(r && r.ajanlasok || '').replace(',','.')); return isNaN(n) || n <= 0 ? 0 : n; }
 // A státusz nélküli (frissen felvitt) ügyfél az "Új" oszlopba kerül.
+// Kanban: a lezárt státuszok (Ügyfél, Nem ügyfél, Inaktív, Archív) egy közös „Lezárva” oszlopban
+const REG_KANBAN_LEZ = 'Lezárva';
 function regPipeCol(status){
     const st = regStatusNorm(status);
-    if(REG_PIPE_CLOSED.some(c => c.key === st)) return st;
+    if(REG_PIPE_CLOSED.some(c => c.key === st)) return REG_KANBAN_LEZ;
     return REG_PIPE_COLS.some(c => c.key === st) ? st : 'Új';
 }
+// oszloponként alapból 5 kártya (egy képernyőn elférjen), a többi a „+N további” gombbal nyílik
+const REG_KANBAN_MAX = 5;
+let regPipeTobb = new Set();
 function regPipeCardHtml(r, i){
     const hasName = !!(r.name && r.name.trim());
     const ac = hasName ? avatarColor(r.name) : null;
@@ -2051,6 +2056,7 @@ function regPipeCardHtml(r, i){
             <span class="pipe-chip${r.elemzes?' on':''}">EL</span>
             <span class="pipe-chip${r.portal?' on':''}">PF</span>
             <span class="pipe-chip${r.tanacsadas?' on':''}">TA</span>
+            ${regPipeCol(r.status) === REG_KANBAN_LEZ ? (() => { const c = REG_PIPE_CLOSED.find(x => x.key === regStatusNorm(r.status)) || {}; return `<span class="pipe-lez" style="--c:${c.color || '#64748b'}">${esc(c.label || r.status)}</span>`; })() : ''}
             ${ajanlasNum(r) ? `<span class="pipe-ref" title="Tőle kapott ajánlások">${ajanlasNum(r)} ajánlás</span>` : ''}
         </div>
     </div>`;
@@ -2058,18 +2064,17 @@ function regPipeCardHtml(r, i){
 function renderRegPipeline(matched){
     const host = document.getElementById('regPipeline');
     if(!host) return;
-    const cols = REG_PIPE_COLS.concat(REG_PIPE_CLOSED);
+    const cols = REG_PIPE_COLS.concat([{ key: REG_KANBAN_LEZ, label: 'Lezárva', color: '#0d9488' }]);
     const buckets = {}; cols.forEach(c => buckets[c.key] = []);
     matched.forEach(o => buckets[regPipeCol(o.r.status)].push(o));
-    const refTotal = matched.reduce((s,o)=>s+ajanlasNum(o.r), 0);
-    const kpis = REG_PIPE_COLS.map(c =>
-        `<div class="pipe-kpi" style="border-left-color:${c.color};"><div class="lab">${esc(c.label)}</div><div class="val">${buckets[c.key].length}</div></div>`).join('')
-        + `<div class="pipe-kpi" style="border-left-color:#92720a;"><div class="lab">Kapott ajánlás</div><div class="val">${refTotal}</div></div>`;
-    const board = cols.map(c => `<div class="pipe-col" data-pipecol="${esc(c.key)}">
-        <div class="pipe-head"><span class="pipe-dot" style="background:${c.color};"></span><span class="nm">${esc(c.label)}</span><span class="n">${buckets[c.key].length}</span></div>
-        <div class="pipe-cards">${buckets[c.key].map(o => regPipeCardHtml(o.r, o.i)).join('') || '<div class="pipe-empty">Húzz ide kártyát</div>'}</div>
-    </div>`).join('');
-    host.innerHTML = `<div class="pipe-kpis">${kpis}</div><div class="pipe-board">${board}</div>${regDrawerHtml(matched)}`;
+    const board = cols.map(c => { const l = buckets[c.key], tobb = regPipeTobb.has(c.key), lat = tobb ? l : l.slice(0, REG_KANBAN_MAX), rejt = l.length - lat.length;
+        return `<div class="pipe-col${tobb ? ' tobb' : ''}" data-pipecol="${esc(c.key)}">
+        <div class="pipe-head"><span class="pipe-dot" style="background:${c.color};"></span><span class="nm">${esc(c.label)}</span><span class="n">${l.length}</span></div>
+        <div class="pipe-cards">${lat.map(o => regPipeCardHtml(o.r, o.i)).join('') || '<div class="pipe-empty">Húzz ide kártyát</div>'}
+            ${rejt > 0 ? `<button type="button" class="pipe-tobb" data-pipetobb="${esc(c.key)}" title="${esc(l.slice(REG_KANBAN_MAX).map(o => o.r.name || 'Névtelen').join(', '))}">+ ${rejt} további</button>`
+                : tobb && l.length > REG_KANBAN_MAX ? `<button type="button" class="pipe-tobb" data-pipetobb="${esc(c.key)}">Kevesebb</button>` : ''}</div>
+    </div>`; }).join('');
+    host.innerHTML = `<div class="pipe-board">${board}</div>${regDrawerHtml(matched)}`;
 }
 // Oldalpanel: a pipeline kártyára kattintva ez nyílik ki az adatlappal.
 function regDrawerHtml(matched){
@@ -2618,20 +2623,39 @@ function openRegAddModal(){
         const col = e.target.closest('[data-pipecol]');
         if(!col || dragIdx==null) return;
         e.preventDefault();
-        const r = registry[dragIdx];
+        const r = registry[dragIdx], idx = dragIdx;
         const target = col.dataset.pipecol;
-        // Az oszlop kulcsa maga a státusz – a lezárt oldalon is (Ügyfél /
-        // Nem ügyfél / Inaktív), ezért a húzás közvetlenül átállítja.
-        if(r && regPipeCol(r.status) !== target){
-            regSetStatus(r, target);
-            store.save('sf_registry', registry); refreshMoneyCareer(); persistReg(dragIdx);
-        }
         dragIdx = null;
+        tbl.querySelectorAll('.pipe-col.over').forEach(x=>x.classList.remove('over'));
+        if(!r || regPipeCol(r.status) === target){ renderRegistry(); return; }
+        // A folyamatban lévő oszlopok kulcsa maga a státusz; a Lezárva oszlopnál kiválasztod, melyik lezárás
+        if(target === REG_KANBAN_LEZ){ regLezValaszto(e.clientX, e.clientY, val => {
+            regSetStatus(r, val); store.save('sf_registry', registry); refreshMoneyCareer(); persistReg(idx); renderRegistry(); }); return; }
+        regSetStatus(r, target);
+        store.save('sf_registry', registry); refreshMoneyCareer(); persistReg(idx);
         renderRegistry();
     });
+    tbl.addEventListener('click', e => { const t = e.target.closest('[data-pipetobb]'); if(!t) return; e.stopPropagation();
+        const k = t.dataset.pipetobb; regPipeTobb.has(k) ? regPipeTobb.delete(k) : regPipeTobb.add(k); renderRegistry(); });
     document.getElementById('regAdd').addEventListener('click', openRegAddModal);
     renderRegistry();
 })();
+// Lezárva oszlopba ejtéskor: kis menü a lezárás fajtájával (Ügyfél / Nem ügyfél / Inaktív / Archív)
+function regLezValaszto(x, y, kesz){
+    document.querySelector('.pipe-lez-menu')?.remove();
+    const m = document.createElement('div'); m.className = 'pipe-lez-menu'; m.setAttribute('role', 'menu');
+    m.innerHTML = '<b>Lezárás módja</b>' + REG_PIPE_CLOSED.map(c => `<button type="button" role="menuitem" data-lezval="${esc(c.key)}"><i style="background:${c.color}"></i>${esc(c.label)}</button>`).join('')
+        + '<button type="button" class="megse" data-lezval="">Mégse</button>';
+    document.body.appendChild(m);
+    const w = m.offsetWidth, h = m.offsetHeight;
+    m.style.left = Math.max(8, Math.min(x - w / 2, innerWidth - w - 8)) + 'px'; m.style.top = Math.max(8, Math.min(y + 8, innerHeight - h - 8)) + 'px';
+    const zar = () => { m.remove(); document.removeEventListener('mousedown', kint, true); document.removeEventListener('keydown', bill, true); };
+    const kint = e => { if(!m.contains(e.target)) zar(); };
+    const bill = e => { if(e.key === 'Escape'){ e.stopPropagation(); zar(); } };
+    setTimeout(() => { document.addEventListener('mousedown', kint, true); document.addEventListener('keydown', bill, true); }, 0);
+    m.addEventListener('click', e => { const b = e.target.closest('[data-lezval]'); if(!b) return; zar(); if(b.dataset.lezval) kesz(b.dataset.lezval); });
+    m.querySelector('button').focus();
+}
 
 // ===== Ajánlólap (PDF) importja a 10 perces füzetbe =====
 // Az OVB "Ajánlott személyek" lapja: személyenként Név / Életkor, Település / Telefonszám,
