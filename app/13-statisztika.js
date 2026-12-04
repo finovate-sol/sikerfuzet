@@ -108,9 +108,9 @@ setTimeout(() => stPublikal(), 25000);
 setInterval(() => stPublikal(), 10 * 60000);
 
 // ===== 3. MÉRŐSZÁMOK =====
-// ir: 'sav' (tól–ig), 'tobb' (több jobb, csak tól), 'kev' (kevesebb jobb, csak ig)
+// minden mutatónak tól–ig jó tartománya van (a Beállítások → Statisztikai tartomány alatt átírható)
 const ST_M = [
-    { k: 'lemondas', cs: 'Időpontok', n: 'Lemondás / elmaradás', r: 'Lemondás', me: '%', ir: 'kev', hi: 20,
+    { k: 'lemondas', cs: 'Időpontok', n: 'Lemondás / elmaradás', r: 'Lemondás', me: '%', ir: 'sav', lo: 0, hi: 20,
         info: 'A naptárban lévő, már elmúlt E / TA / SZ időpontok közül hány nem lett ✅ megtörtént (❌ vagy jelöletlen).',
         jav: 'nézzétek át a lebeszélést és az előző napi visszaigazolást' },
     { k: 'talalkozo', cs: 'Elemzés', n: 'Teljes találkozó (elemzés + prezi)', r: 'Találkozó', me: 'perc', ir: 'sav', lo: 90, hi: 150, ido: 1,
@@ -122,16 +122,16 @@ const ST_M = [
     { k: 'ajanlasi', cs: 'Elemzés', n: 'Ajánlási oldal ideje', r: 'Ajánlási o.', me: 'perc', ir: 'sav', lo: 10, hi: 20, ido: 1,
         info: 'Az „Álmai munkája · Ajánlás” oldalon, az értékelésen és az ajánláskérőn töltött aktív idő egy találkozón.',
         jav: 'az ajánláskérés gyakorlása – több idő az értékelésre és a nevekre' },
-    { k: 'koltseg', cs: 'Elemzés', n: 'Költségvetés kitöltött sorok', r: 'Költségv.', me: '%', ir: 'tobb', lo: 80,
+    { k: 'koltseg', cs: 'Elemzés', n: 'Költségvetés kitöltött sorok', r: 'Költségv.', me: '%', ir: 'sav', hi: 100, lo: 80,
         info: `A Költségvetés ${EF_KIADASOK.length} kiadás-sorából hány van kitöltve – azoknál az elemzéseknél, ahol a költségvetéshez eljutottak.`,
         jav: 'a Költségvetés oldal végigvétele – minden kiadás-sor kérdezése' },
     { k: 'szabad', cs: 'Elemzés', n: 'Átlagos szabad jövedelem', r: 'Szabad jöv.', me: 'eFt/hó', ir: 'sav',
         info: 'Összes bevétel − összes kiadás a Költségvetés oldalon (ahol mindkettő ki van töltve), ezer forintban.',
         jav: 'a bevételek és kiadások pontosítása a Költségvetésnél' },
-    { k: 'termek', cs: 'Elemzés', n: 'Meglévő termékek / ügyfél', r: 'Termékek', me: 'db', ir: 'tobb', lo: 2, tized: 1,
+    { k: 'termek', cs: 'Elemzés', n: 'Meglévő termékek / ügyfél', r: 'Termékek', me: 'db', ir: 'sav', hi: 5, lo: 2, tized: 1,
         info: 'A „Banki, biztosítói kapcsolatok” oldalon kipipált meglévő termékek (biztosítás, megtakarítás, befektetés, számla, hitel) ügyfelenként.',
         jav: 'a meglévő szerződések részletes felmérése (kapcsolatok oldal)' },
-    { k: 'ajanlas', cs: 'Elemzés', n: 'Ajánlás / elemzés', r: 'Ajánlás / E', me: 'fő', ir: 'tobb', lo: 3, tized: 1,
+    { k: 'ajanlas', cs: 'Elemzés', n: 'Ajánlás / elemzés', r: 'Ajánlás / E', me: 'fő', ir: 'sav', hi: 8, lo: 3, tized: 1,
         info: 'A befejezett elemzésekből kapott ajánlott nevek száma (az ügyfélnél a „Tőle kapott ajánlások”), elemzésenként.',
         jav: 'az ajánláskérés gyakorlása (értékelés → kvóta → nevek)' },
     { k: 'lebesz', cs: 'Tanácsadás', n: 'Elemzés → TA (lebeszélt)', r: 'Lebesz. nap', me: 'nap', ir: 'sav', lo: 3, hi: 7, tized: 1,
@@ -140,16 +140,16 @@ const ST_M = [
     { k: 'megval', cs: 'Tanácsadás', n: 'Elemzés → TA (megvalósult)', r: 'Megval. nap', me: 'nap', ir: 'sav', lo: 3, hi: 10, tized: 1,
         info: 'Hány nappal az elemzés után valósult meg a tanácsadás (a naptárban ✅-tel jelölt TA az ügyfél nevével).',
         jav: 'a tanácsadás ne csússzon: visszaigazolás és gyors új időpont' },
-    { k: 'egyseg', cs: 'Tanácsadás', n: 'Egység / kötés', r: 'Egység', me: 'EH', ir: 'tobb', lo: 25,
+    { k: 'egyseg', cs: 'Tanácsadás', n: 'Egység / kötés', r: 'Egység', me: 'EH', ir: 'sav', hi: 60, lo: 25,
         info: 'A „Lezárt – Ügyfél” lezárásoknál rögzített egység, kötésenként (csak ahol volt egység).',
         jav: 'a predesztinált és a kötött egység összevetése a tanácsadáson' },
-    { k: 'kitolt', cs: '10 perces', n: 'Ügyféladatok kitöltöttsége', r: 'Kitöltöttség', me: '%', ir: 'tobb', lo: 75,
+    { k: 'kitolt', cs: '10 perces', n: 'Ügyféladatok kitöltöttsége', r: 'Kitöltöttség', me: '%', ir: 'sav', hi: 100, lo: 75,
         info: 'A felhívott ügyfelek személyes adatainak kitöltöttsége (életkor, település, miért gondolt rá, lakáshelyzet, családi állapot, kapcsolat, honnan ismeri, foglalkozás, vagyoni helyzet, gyerekek, legkisebb gyerek, megjegyzés).',
         jav: 'közös 10 perces átnézés – hívás előtt a személyes adatok pótlása' },
-    { k: 'eleres', cs: '10 perces', n: 'Elérés (kontakt / hívott)', r: 'Elérés', me: '%', ir: 'tobb', lo: 45,
+    { k: 'eleres', cs: '10 perces', n: 'Elérés (kontakt / hívott)', r: 'Elérés', me: '%', ir: 'sav', hi: 100, lo: 45,
         info: 'A telefonparty-listán szereplők közül hányat ért el (✓ vagy ✕ eredmény).',
         jav: 'hívás-időpontok és a lista előkészítésének átnézése' },
-    { k: 'idopontar', cs: '10 perces', n: 'Időpont / hívott', r: 'Időpont-ar.', me: '%', ir: 'tobb', lo: 25,
+    { k: 'idopontar', cs: '10 perces', n: 'Időpont / hívott', r: 'Időpont-ar.', me: '%', ir: 'sav', hi: 60, lo: 25,
         info: 'A telefonparty-listán szereplők közül hánnyal beszélt le időpontot (✓).',
         jav: 'telefonos forgatókönyv gyakorlása (kiértékelő telefon)' },
 ];
@@ -271,7 +271,7 @@ function stSzamol(uid, s, e, ugyf, pill){
 }
 // a jó tartomány: a mentett beállítás, különben a javasolt alap
 const stSavOf = mt => { const x = (stSav && stSav[mt.k]) || {}; const v = (k, d) => (x[k] === '' || x[k] == null) ? (x.mentve ? null : d) : +x[k];
-    return { lo: v('lo', mt.lo), hi: v('hi', mt.hi), ir: x.ir || mt.ir }; };
+    return { lo: v('lo', mt.lo), hi: v('hi', mt.hi), ir: 'sav' }; };
 // eltérés: 0 = jó tartományban; egyébként a sávtól való relatív távolság
 function stElteres(mt, v){
     if(v == null) return null;
@@ -285,7 +285,7 @@ const stOsztaly = (mt, v) => { const d = stElteres(mt, v); return d == null ? ''
 const stIrany = (mt, v) => { const s = stSavOf(mt); if(v == null) return ''; if(s.lo != null && s.ir !== 'kev' && v < s.lo) return mt.ido ? 'rövid' : mt.k === 'lebesz' || mt.k === 'megval' ? 'gyors' : 'kevés';
     if(s.hi != null && s.ir !== 'tobb' && v > s.hi) return mt.ido ? 'hosszú' : mt.k === 'lebesz' || mt.k === 'megval' ? 'hosszú' : 'sok'; return stElteres(mt, v) === 0 ? 'jó' : ''; };
 const stSzam = (mt, v) => v == null ? '–' : (mt.tized || (mt.me === 'nap' && v < 10)) ? (Math.round(v * 10) / 10).toLocaleString('hu-HU') : Math.round(v).toLocaleString('hu-HU');
-const stSavSzoveg = mt => { const s = stSavOf(mt); return s.ir === 'tobb' ? (s.lo != null ? `≥ ${s.lo}` : '') : s.ir === 'kev' ? (s.hi != null ? `≤ ${s.hi}` : '') : (s.lo != null || s.hi != null ? `${s.lo ?? '…'}–${s.hi ?? '…'}` : ''); };
+const stSavSzoveg = mt => { const s = stSavOf(mt); return s.lo != null && s.hi != null ? `${s.lo}–${s.hi}` : s.lo != null ? `≥ ${s.lo}` : s.hi != null ? `≤ ${s.hi}` : ''; };
 const stPerc = ms => { const p = Math.round(ms / 60000); return p >= 60 ? `${Math.floor(p / 60)} ó ${p % 60} p` : `${p} p`; };
 const stOra = t => new Date(t).toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' });
 
@@ -636,11 +636,10 @@ window.sfStatTartomany = async host => {
     await stSavBetolt();
     const ir = !window.sfIsConfigured || window.sfIsAdmin || window.sfIsLeader || window.sfIsTeamAdmin;
     let csop = '';
-    host.innerHTML = `<section class="card bl-k st2 st2-tartk"><h3>Statisztikai tartomány</h3><p class="bl-megj">Mutatónként megadod, mi számít jónak – ehhez színez a Statisztika: zöld a tartományban, borostyán 20%-on belül, azon túl piros. Üresen hagyva nincs színezés. A csapat minden vezetője ugyanezt látja.</p>
-        <div class="st2-bt-k"><table class="st2-bt"><thead><tr><th>Mutató</th><th>Egység</th><th>Irány</th><th>Tól</th><th>Ig</th></tr></thead><tbody>${ST_M.map(mt => { const sv = stSavOf(mt);
-            const fej = mt.cs !== csop ? `<tr class="cs"><td colspan="5">${esc(mt.cs)}</td></tr>` : ''; csop = mt.cs;
+    host.innerHTML = `<section class="card bl-k st2 st2-tartk"><h3>Statisztikai tartomány</h3><p class="bl-megj">Mutatónként megadod a jó tartományt (tól–ig) – ehhez színez a Statisztika: zöld a tartományban, borostyán 20%-on belül, azon túl piros. Üresen hagyva nincs színezés. A csapat minden vezetője ugyanezt látja.</p>
+        <div class="st2-bt-k"><table class="st2-bt"><thead><tr><th>Mutató</th><th>Egység</th><th>Tól</th><th>Ig</th></tr></thead><tbody>${ST_M.map(mt => { const sv = stSavOf(mt);
+            const fej = mt.cs !== csop ? `<tr class="cs"><td colspan="4">${esc(mt.cs)}</td></tr>` : ''; csop = mt.cs;
             return fej + `<tr data-stsavk="${mt.k}"><td title="${esc(mt.info)}">${esc(mt.n)}<small>${esc(mt.info)}</small></td><td>${esc(mt.me)}</td>
-                <td><select data-f="ir"${ir ? '' : ' disabled'}>${[['sav', 'sávon belül'], ['tobb', 'több jobb'], ['kev', 'kevesebb jobb']].map(([k, n]) => `<option value="${k}"${sv.ir === k ? ' selected' : ''}>${n}</option>`).join('')}</select></td>
                 <td><input data-f="lo" inputmode="decimal" value="${sv.lo ?? ''}" placeholder="–"${ir ? '' : ' disabled'}></td><td><input data-f="hi" inputmode="decimal" value="${sv.hi ?? ''}" placeholder="–"${ir ? '' : ' disabled'}></td></tr>`; }).join('')}</tbody></table></div>
         ${ir ? '<div class="lab"><span class="st2-uzi" role="status"></span><button type="button" class="btn primary" data-stsavment>Mentés</button></div>' : '<p class="bl-megj">Csak a vezetők módosíthatják.</p>'}</section>`;
 };
@@ -648,7 +647,7 @@ document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('.st2-tartk [data-stsavment]'); if(!b) return;
     const root = b.closest('.st2-tartk'), uj = {};
     root.querySelectorAll('[data-stsavk]').forEach(tr => { const g = f => tr.querySelector(`[data-f="${f}"]`).value.trim().replace(',', '.');
-        uj[tr.dataset.stsavk] = { ir: g('ir'), lo: g('lo') === '' || isNaN(+g('lo')) ? '' : +g('lo'), hi: g('hi') === '' || isNaN(+g('hi')) ? '' : +g('hi'), mentve: 1 }; });
+        uj[tr.dataset.stsavk] = { lo: g('lo') === '' || isNaN(+g('lo')) ? '' : +g('lo'), hi: g('hi') === '' || isNaN(+g('hi')) ? '' : +g('hi'), mentve: 1 }; });
     stSav = uj; store.save('sf_stat_sav', uj);
     const uzi = root.querySelector('.st2-uzi'); if(uzi) uzi.textContent = 'Mentés…';
     Promise.resolve(typeof window.sfSaveKovQuarter === 'function' ? window.sfSaveKovQuarter('stat_sav', { m: uj }) : null)
