@@ -47,8 +47,14 @@ function ttSzinkron(d){
     }
     if(valt) prvMent('tudastar');
 }
+// csak a saját csapat (és a beosztottak) – más csapat munkatársai nem látszanak; a fő admin a „Minden csapat” kapcsolóval
+function ttLathato(){
+    const cu = window.sfCurrentUser || {};
+    return new Set([cu.uid, ...(window.sfViewAsEmployees || []).map(e => e.uid), ...(window.sfVisibleUids || [])].filter(Boolean));
+}
 function ttSzurt(){
-    let l = ttLista().slice();
+    const lat = ttLathato(), mind = window.sfIsAdmin && ctrlMindCsapat;
+    let l = ttLista().filter(p => mind || !p.u || lat.has(p.u));
     if(ttKarrier !== 'mind') l = l.filter(p => p.k === ttKarrier);
     if(ttCsakGst) l = l.filter(p => p.g);
     return l.sort((a, b) => TT_KARRIER.indexOf(b.k) - TT_KARRIER.indexOf(a.k) || String(a.n).localeCompare(String(b.n), 'hu'));
@@ -88,6 +94,8 @@ document.addEventListener('click', e => {
     const f = e.target.closest('[data-statful]'); if(f){ statFul = f.dataset.statful; store.save('sf_stat_ful', statFul); statUjra(); return; }
     const ch = e.target.closest('[data-ctrlhet]'); if(ch){ ctrlHet = Math.min(0, ctrlHet + +ch.dataset.ctrlhet); statUjra(); return; }
 });
+document.addEventListener('change', e => { const cb = e.target.closest && e.target.closest('[data-ctrlmind]'); if(!cb) return; ctrlMindCsapat = cb.checked; store.save('sf_ctrl_mind', ctrlMindCsapat); statUjra();
+    const tt = document.getElementById('page-tudastar'); if(tt && !tt.hidden) renderTudastar(); });
 async function renderTudastar(){
     const host = document.getElementById('tudastarBody'); if(!host) return;
     if(ttFo === 'bed'){
@@ -104,10 +112,10 @@ async function renderTudastar(){
     if(!cs) ttNezet = 'attek';
     const ful = (k, n) => `<button type="button" class="sb-chip ${ttNezet === k ? 'on' : ''}" data-ttnezet="${k}">${esc(n)}</button>`;
     const kchip = (k, n) => `<button type="button" class="sb-chip ${ttKarrier === k ? 'on' : ''}" data-ttkarrier="${k}">${esc(n)}</button>`;
-    host.innerHTML = sfLapFej('Tudásbázis', `Ki mennyire tudja az anyagokat · ${d.sz.length} munkatárs · 80% fölött számít késznek egy anyag`, ttFoValto()) + `
+    host.innerHTML = sfLapFej('Tudásbázis', `Ki mennyire tudja az anyagokat · ${ttSzurt().length} munkatárs · 80% fölött számít késznek egy anyag`, ttFoValto()) + `
         <div class="tt-ful">${ful('attek', 'Áttekintés')}${TT_CSOP.map(c => ful(c.k, c.n)).join('')}</div>
         <div class="tt-szur"><div class="sb-chipek">${kchip('mind', 'Mindenki')}${TT_KARRIER.map(k => kchip(k, k)).join('')}</div>
-        <label class="sf-kapcs"><input type="checkbox" data-ttcsakgst ${ttCsakGst ? 'checked' : ''}><i></i><span>Csak GST-jelöltek</span></label></div>
+        <label class="sf-kapcs"><input type="checkbox" data-ttcsakgst ${ttCsakGst ? 'checked' : ''}><i></i><span>Csak GST-jelöltek</span></label>${window.sfIsAdmin ? `<label class="sf-kapcs"><input type="checkbox" data-ctrlmind${ctrlMindCsapat ? ' checked' : ''}><i></i><span>Minden csapat</span></label>` : ''}</div>
         ${ttNezet === 'attek' || !cs ? ttKartyak(l) : ttTabla(l, cs)}
         ${prvNemFriss('tudastar') ? '<p class="sb-tipp">A szerver most lassú – a változások helyben mentődnek, és később szinkronizálódnak.</p>' : ''}`;
 }
@@ -122,10 +130,14 @@ function ctrlNapok(){
     const h = new Date(ma); h.setDate(ma.getDate() - (ma.getDay() + 6) % 7 + ctrlHet * 7);
     return Array.from({ length: 7 }, (_, i) => { const d = new Date(h); d.setDate(h.getDate() + i); return d; });
 }
+// a fő admin a Controlban alapból a saját csapatát látja; a „Minden csapat” kapcsolóval a többit is
+let ctrlMindCsapat = !!store.load('sf_ctrl_mind', false);
 // mind = true: az egész csapat (a Control mindenkinek ugyanazt mutatja); egyébként a rálátási kör
 function ctrlEmberek(mind){
     const cu = window.sfCurrentUser || {}, l = window.sfEmployeesList || [];
-    const mas = l.filter(e => e.uid && e.uid !== cu.uid && (mind || window.sfIsAdmin || (window.sfVisibleUids && window.sfVisibleUids.has(e.uid))))
+    // a fő admin mindenkit lát; más (vezető, csapat-admin) csak a saját csapatát és a beosztottjait – más csapat embereit nem
+    const csapat = new Set((window.sfViewAsEmployees || []).map(x => x.uid));
+    const mas = l.filter(e => e.uid && e.uid !== cu.uid && ((window.sfIsAdmin && ctrlMindCsapat) || (window.sfIsAdmin && csapat.has(e.uid)) || (window.sfVisibleUids && window.sfVisibleUids.has(e.uid)) || (mind && csapat.has(e.uid))))
         .sort((a, b) => String(a.name || a.email).localeCompare(String(b.name || b.email), 'hu'));
     const en = l.find(e => e.uid === cu.uid);
     return [{ uid: cu.uid, name: ((en && en.name) || cu.name || cu.email || 'Saját') + ' (te)', sajat: true }, ...mas.map(e => ({ uid: e.uid, name: e.name || e.email }))].filter(e => e.uid);
@@ -194,7 +206,7 @@ function ctrlLapHtml(emb, la){
 async function renderControl(host){
     const napok = ctrlNapok(), ma = ctrlNapK(new Date());
     const cim = `${napok[0].getFullYear()}. ${napok[0].toLocaleDateString('hu-HU', { month: 'short', day: 'numeric' })} – ${napok[6].toLocaleDateString('hu-HU', { month: 'short', day: 'numeric' })}`;
-    const fej = sfLapFej('Control', 'Ki melyik nap hány percet foglalkozott a 10 perces és a 2 órás füzettel, és mennyit volt az oldalon', `<div class="ctrl-het"><button type="button" class="tt-gomb" data-ctrlhet="-1" aria-label="Előző hét">‹</button><span>${ctrlHet === 0 ? 'Ez a hét' : ctrlHet === -1 ? 'Előző hét' : esc(cim)}</span><button type="button" class="tt-gomb" data-ctrlhet="1" aria-label="Következő hét"${ctrlHet >= 0 ? ' disabled' : ''}>›</button></div>` + statValto());
+    const fej = sfLapFej('Control', 'Ki melyik nap hány percet foglalkozott a 10 perces és a 2 órás füzettel, és mennyit volt az oldalon', `<div class="ctrl-het"><button type="button" class="tt-gomb" data-ctrlhet="-1" aria-label="Előző hét">‹</button><span>${ctrlHet === 0 ? 'Ez a hét' : ctrlHet === -1 ? 'Előző hét' : esc(cim)}</span><button type="button" class="tt-gomb" data-ctrlhet="1" aria-label="Következő hét"${ctrlHet >= 0 ? ' disabled' : ''}>›</button></div>` + (window.sfIsAdmin ? `<label class="sf-kapcs"><input type="checkbox" data-ctrlmind${ctrlMindCsapat ? ' checked' : ''}><i></i><span>Minden csapat</span></label>` : '') + statValto());
     if(typeof window.sfAktivitasOlvas !== 'function'){ host.innerHTML = fej + sfVaz(); return; }
     const emb = ctrlEmberek(true);
     host.innerHTML = fej + sfVaz() + ctrlAlakKartya();
