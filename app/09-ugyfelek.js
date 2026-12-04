@@ -746,6 +746,52 @@ document.addEventListener('click', e => {
 let regDetailTab = 'adatok';
 const RC_DEL_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
 const RC_CHEV_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>';
+// ===== OSZLOPVÁLASZTÓ (10 perces és 2 órás füzet sorai) =====
+// [kulcs, név, rács-szélesség, legkisebb szélesség px, kötelező]
+const OSZL = {
+    reg: { host: 'regRows', cols: [['nev', 'Résztvevő', 'minmax(180px,1fr)', 180, 1], ['kt', 'Kezelő / Tanácsadó', 'minmax(205px,1.15fr)', 205], ['ajanlo', 'Ajánló', 'minmax(105px,.8fr)', 105],
+        ['tel', 'Telefon', '118px', 118], ['hely', 'Település', 'minmax(90px,.75fr)', 90], ['stat', 'Státusz', '150px', 150], ['ajanl', 'Ajánlások száma', '56px', 56],
+        ['lep', 'Lépések (jelölők)', '168px', 168], ['rating', 'Rating', '54px', 54], ['akc', '', '74px', 74, 1]] },
+    ket: { host: 'ketorasList', cols: [['nev', 'Jelölt', '300px', 300, 1], ['tel', 'Telefon', 'minmax(110px,1fr)', 110], ['ajanlo', 'Ajánló', '150px', 150], ['tp', 'TP', '50px', 50],
+        ['hivas', 'Utolsó hívás', 'minmax(110px,1fr)', 110], ['stat', 'Státusz', '168px', 168], ['min', 'Minőség', '92px', 92], ['rating', 'Rating', '112px', 112], ['akc', '', '56px', 56, 1]] }
+};
+const oszlRejtett = lap => { const l = store.load('sf_oszl_' + lap, []); return Array.isArray(l) ? l : []; };
+function oszlAlkalmaz(lap){
+    const d = OSZL[lap], el = d && document.getElementById(d.host); if(!el) return;
+    const rejt = oszlRejtett(lap), lat = d.cols.filter(c => c[4] || !rejt.includes(c[0]));
+    let st = document.getElementById('oszlStilus-' + lap);
+    if(!rejt.length){ el.style.removeProperty('--rc-cols'); el.style.removeProperty('--rc-minw'); el.classList.remove('oszl-szuk'); if(st) st.remove(); return; }
+    el.style.setProperty('--rc-cols', lat.map(c => c[2]).join(' '));
+    el.style.setProperty('--rc-minw', Math.max(560, lat.reduce((a, c) => a + c[3], 0) + 12 * (lat.length - 1) + 32) + 'px');
+    el.classList.add('oszl-szuk');
+    if(!st){ st = document.createElement('style'); st.id = 'oszlStilus-' + lap; document.head.appendChild(st); }
+    st.textContent = `@media (min-width:821px){ ${rejt.map(k => `#${d.host} [data-oszl="${k}"]`).join(',')}{ display:none !important; } }`;
+}
+function oszlPanel(gomb){
+    const lap = gomb.dataset.oszlvalaszt, d = OSZL[lap]; if(!d) return;
+    document.querySelectorAll('.oszl-pop').forEach(p => p.remove());
+    const rejt = oszlRejtett(lap), pop = document.createElement('div');
+    pop.className = 'oszl-pop'; pop.dataset.lap = lap;
+    pop.innerHTML = `<b>Látható oszlopok</b>${d.cols.filter(c => !c[4]).map(([k, n]) => `<label><input type="checkbox" data-oszlk="${k}"${rejt.includes(k) ? '' : ' checked'}> ${esc(n)}</label>`).join('')}
+        <button type="button" class="oszl-alap" data-oszlalap>Mind látszik</button>`;
+    document.body.appendChild(pop);
+    const r = gomb.getBoundingClientRect();
+    pop.style.top = (r.bottom + scrollY + 6) + 'px';
+    pop.style.left = Math.max(8, Math.min(r.right + scrollX - pop.offsetWidth, innerWidth - pop.offsetWidth - 8)) + 'px';
+}
+document.addEventListener('click', e => {
+    const g = e.target.closest('[data-oszlvalaszt]');
+    if(g){ e.preventDefault(); const nyitott = document.querySelector(`.oszl-pop[data-lap="${g.dataset.oszlvalaszt}"]`); if(nyitott) nyitott.remove(); else oszlPanel(g); return; }
+    const pop = e.target.closest('.oszl-pop');
+    if(pop && e.target.closest('[data-oszlalap]')){ store.save('sf_oszl_' + pop.dataset.lap, []); oszlAlkalmaz(pop.dataset.lap); pop.querySelectorAll('input').forEach(i => { i.checked = true; }); return; }
+    if(!pop) document.querySelectorAll('.oszl-pop').forEach(p => p.remove());
+});
+document.addEventListener('change', e => {
+    const i = e.target.closest('.oszl-pop [data-oszlk]'); if(!i) return;
+    const lap = i.closest('.oszl-pop').dataset.lap;
+    const rejt = [...i.closest('.oszl-pop').querySelectorAll('[data-oszlk]')].filter(x => !x.checked).map(x => x.dataset.oszlk);
+    store.save('sf_oszl_' + lap, rejt); oszlAlkalmaz(lap);
+});
 function renderRegTable(matched){
     const host = document.getElementById('regRows');
     if(!host) return;
@@ -777,14 +823,14 @@ function renderRegTable(matched){
                     ${(r.tags||[]).length ? `<div class="reg-tagek">${r.tags.map(t => `<span class="reg-tag" style="--tc:${regTagSzin(t)}">#${esc(t)}</span>`).join('')}</div>` : ''}
                 </div>
             </div>
-            <div class="rc-mezo rc-kt"><small>Kezelő / Tanácsadó</small>${regKtHtml(i, r, open, lk)}</div>
-            <div class="rc-mezo"><small>Ajánló</small><input class="rc-cell" data-ri="${i}" data-rf="ajanlo" value="${esc(r.ajanlo)}" placeholder="—"${lk}></div>
-            <div class="rc-mezo"><small>Telefon</small><input class="rc-cell" data-ri="${i}" data-rf="phone" value="${esc(r.phone)}" placeholder="—"${lk}></div>
-            <div class="rc-mezo"><small>Település</small><input class="rc-cell" data-ri="${i}" data-rf="lakhely" value="${esc(r.lakhely)}" placeholder="—"${lk}></div>
-            <div class="rc-mezo"><small>Státusz</small>${regStatusSelect(i, r.status, false).replace('class="status-sel', 'class="status-sel szabad')}</div>
-            <div class="rc-ajanl" title="Az ügyféltől kapott ajánlások száma"><input class="rc-cell rc-num" type="number" min="0" step="1" data-ri="${i}" data-rf="ajanlasok" value="${esc(r.ajanlasok||'')}" placeholder="0"${lk}><span>ajánlás</span></div>
-            <div class="rc-lepesek">${regLepesek(i, r, false)}</div>
-            <div class="c">${regRatingHtml(r)}</div>
+            <div class="rc-mezo rc-kt" data-oszl="kt"><small>Kezelő / Tanácsadó</small>${regKtHtml(i, r, open, lk)}</div>
+            <div class="rc-mezo" data-oszl="ajanlo"><small>Ajánló</small><input class="rc-cell" data-ri="${i}" data-rf="ajanlo" value="${esc(r.ajanlo)}" placeholder="—"${lk}></div>
+            <div class="rc-mezo" data-oszl="tel"><small>Telefon</small><input class="rc-cell" data-ri="${i}" data-rf="phone" value="${esc(r.phone)}" placeholder="—"${lk}></div>
+            <div class="rc-mezo" data-oszl="hely"><small>Település</small><input class="rc-cell" data-ri="${i}" data-rf="lakhely" value="${esc(r.lakhely)}" placeholder="—"${lk}></div>
+            <div class="rc-mezo" data-oszl="stat"><small>Státusz</small>${regStatusSelect(i, r.status, false).replace('class="status-sel', 'class="status-sel szabad')}</div>
+            <div class="rc-ajanl" data-oszl="ajanl" title="Az ügyféltől kapott ajánlások száma"><input class="rc-cell rc-num" type="number" min="0" step="1" data-ri="${i}" data-rf="ajanlasok" value="${esc(r.ajanlasok||'')}" placeholder="0"${lk}><span>ajánlás</span></div>
+            <div class="rc-lepesek" data-oszl="lep">${regLepesek(i, r, false)}</div>
+            <div class="c" data-oszl="rating">${regRatingHtml(r)}</div>
             <div class="reg-actions"><button class="reg-ico reg-ico-ef${r.elemzofuzet && r.elemzofuzet.kesz ? ' kesz' : r.elemzofuzet ? ' folyamat' : ''}" data-elemzes="${i}" title="${r.elemzofuzet && r.elemzofuzet.kesz ? 'Elemzőfüzet – kész (megnyitás)' : r.elemzofuzet ? 'Elemzőfüzet – folytatás' : 'Elemzés indítása (online elemzőfüzet)'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></svg></button><button class="reg-ico reg-ico-del" data-rdel="${i}" title="Törlés">${RC_DEL_IC}</button><span class="reg-chev">${RC_CHEV_IC}</span></div>
         </div>
         ${open ? regCardDetailHtml(i) : ''}</div>`;
@@ -802,6 +848,7 @@ function renderRegTable(matched){
                     ? `Minden ide illő sor archiválva van (${regArchivedHidden()} db) – a Szűrők panel „Archivált" kapcsolójával megmutathatod őket.`
                     : `Nincs ügyfél. Kattints a „+ Új ügyfél" gombra.${cliEmptyWhy()?`<div style="margin-top:8px;font-size:11.5px;">${cliEmptyWhy()}</div>`:''}`}</div>`;
     host.innerHTML = head + `<div class="rc-body">${rows}</div>`;
+    oszlAlkalmaz('reg');
     const clrEmpty = document.getElementById('regClearFromEmpty');
     if(clrEmpty) clrEmpty.addEventListener('click', regFilterClearAll);
     const foot=document.getElementById('regFoot');
@@ -3517,13 +3564,13 @@ function renderKetorasRows(list){
                         ${ketInfoOk(tob.infoTerv) ? `<div class="reg-terv-sor">${ketInfoBadge(r)}</div>` : ''}
                     </div>
                 </div>
-                <div class="rc-mezo"><small>Telefon</small><div class="kc-txt">${esc(r.phone||'—')}</div></div>
-                <div class="rc-mezo"><small>Ajánló</small><div class="kc-txt">${esc(r.ajanlo||'—')}</div></div>
-                <div class="rc-mezo c"><small>TP</small><div class="flaggroup" title="Felhívandó – bekerül a Saját Karrierem listába">${flagChip(i,'karrierTp','TP',r.karrierTp)}</div></div>
-                <div class="rc-mezo"><small>Utolsó hívás</small><div class="kc-txt">${lastCall ? esc(lastCall.datum || 'dátum nélkül') : '<span class="kc-muted">még nem hívta</span>'}</div></div>
-                <div class="rc-mezo"><small>Státusz</small>${ketStatusSelect(i, tob.status||'')}</div>
-                <div class="rc-mezo"><small>Minőség</small>${ketQualitySelect(i, tob.minoseg||'')}</div>
-                <div class="c kc-rating">${regRatingHtml(r, ketRating(r))}</div>
+                <div class="rc-mezo" data-oszl="tel"><small>Telefon</small><div class="kc-txt">${esc(r.phone||'—')}</div></div>
+                <div class="rc-mezo" data-oszl="ajanlo"><small>Ajánló</small><div class="kc-txt">${esc(r.ajanlo||'—')}</div></div>
+                <div class="rc-mezo c" data-oszl="tp"><small>TP</small><div class="flaggroup" title="Felhívandó – bekerül a Saját Karrierem listába">${flagChip(i,'karrierTp','TP',r.karrierTp)}</div></div>
+                <div class="rc-mezo" data-oszl="hivas"><small>Utolsó hívás</small><div class="kc-txt">${lastCall ? esc(lastCall.datum || 'dátum nélkül') : '<span class="kc-muted">még nem hívta</span>'}</div></div>
+                <div class="rc-mezo" data-oszl="stat"><small>Státusz</small>${ketStatusSelect(i, tob.status||'')}</div>
+                <div class="rc-mezo" data-oszl="min"><small>Minőség</small>${ketQualitySelect(i, tob.minoseg||'')}</div>
+                <div class="c kc-rating" data-oszl="rating">${regRatingHtml(r, ketRating(r))}</div>
                 <div class="reg-actions"><span class="reg-chev">${RC_CHEV_IC}</span></div>
             </div>
             ${open ? ketCardDetailHtml(i) : ''}</div>`;
@@ -3537,6 +3584,7 @@ function renderKetorasRows(list){
         ? groupedRows(list, keyOf, order, ketGroupClosed, ketGroupBy, rowHtml)
         : list.map(rowHtml).join('');
     el.innerHTML = head + `<div class="rc-body">${rows}</div>`;
+    oszlAlkalmaz('ket');
 }
 // A rating-mezők gépelése közben csak a rating-doboz és a sor köre frissül (a fókusz marad).
 function ketRatingFrissit(i){
