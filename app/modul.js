@@ -317,6 +317,8 @@
             rajz(); nyit(false);
             loadAndDistributeClients();
             if (typeof window.sfOnViewSwitch === "function") window.sfOnViewSwitch();
+            if (typeof window.sfMai === "function") window.sfMai();
+            if (typeof window.sfSbFd === "function") window.sfSbFd();
             initCalendar();
         };
         window.sfViewAsSajat = () => { if ((window.sfViewedUid || own) !== own) applyView(''); };
@@ -326,6 +328,8 @@
             window.sfViewedUid = uid || own; rajz(); nyit(false);
             await loadAndDistributeClients();
             if (typeof window.sfOnViewSwitch === "function") window.sfOnViewSwitch();
+            if (typeof window.sfMai === "function") window.sfMai();
+            if (typeof window.sfSbFd === "function") window.sfSbFd();
             initCalendar();
         };
         rajz(); nyit(false);
@@ -6783,8 +6787,13 @@
 
     // Kezdőlap jobb panel: Feladatok doboz (Ma / Lejárt / Később), sorra kattintva a Feladatok oldal nyílik a feladattal
     let sbFdFul = (() => { try { return localStorage.getItem("sf_sbfd") || "ma"; } catch(_){ return "ma"; } })();
+    // Ránézésben (más munkatárs nézete) a Google Tasks nem mutatható: az a te fiókodé, nem az övé.
+    const fdMasNezet = () => !!(window.sfViewedUid && window.sfCurrentUser && window.sfViewedUid !== window.sfCurrentUser.uid);
+    const fdMasNev = () => { const e = (window.sfViewAsMind || window.sfViewAsEmployees || []).find(x => x.uid === window.sfViewedUid); return e ? (e.name || e.email) : "a munkatárs"; };
+    const fdNincsHozzaferes = () => `<div class="hl-kesz fd-nincs-hozz">🔒 Nincs hozzáférésed ${escM(fdMasNev())} feladataihoz – a Google Tasks fiókonként privát.</div>`;
     function renderSbFd(){
         const box = document.getElementById("sbFdLista"); if(!box) return;
+        if(fdMasNezet()){ ["sbFdMa", "sbFdLej", "sbFdKes"].forEach(id => { const e = document.getElementById(id); if(e) e.textContent = ""; }); box.innerHTML = fdNincsHozzaferes(); return; }
         const ma = fdToday(), nyit = gtTasks.filter(t => !taskIsDone(t));
         const lej = nyit.filter(t => { const d = taskDue(t); return d && d.ymd < ma; }), mai = nyit.filter(t => { const d = taskDue(t); return d && d.ymd === ma; });
         const kes = nyit.filter(t => { const d = taskDue(t); return !d || d.ymd > ma; });
@@ -6805,6 +6814,8 @@
     let mtFul = (() => { try { return localStorage.getItem("sf_mtful") || "ma"; } catch(_){ return "ma"; } })();
     function renderMai(){
         const box = document.getElementById("mtBody"); if(!box) return;
+        if(fdMasNezet()){ const o = document.getElementById("mtOssz"); if(o) o.textContent = ""; const mi = document.getElementById("psMiniT"); if(mi) mi.textContent = "";
+            box.innerHTML = fdNincsHozzaferes(); return; }
         const ma = fdToday(), holnap = fdYmdL(fdPlusz(1));
         const mind = mtFul === "mind";
         document.querySelectorAll("[data-mtful]").forEach(b => b.classList.toggle("on", b.dataset.mtful === mtFul));
