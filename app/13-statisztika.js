@@ -303,7 +303,7 @@ function stFej(emb){
     const nez = `<div class="sf-seg">${[['cs', 'Csapat'], ['mt', 'Munkatárs']].map(([k, n]) => `<button type="button" data-stnezet="${k}" class="${stNezet === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
     const valaszt = stNezet === 'mt' ? `<select class="st2-valaszt" data-stember aria-label="Munkatárs">${emb.map(e => `<option value="${esc(e.uid)}"${e.uid === stEmber ? ' selected' : ''}>${esc(e.name)}</option>`).join('')}</select>` : '';
     return sfLapFej('Statisztika', 'A teljes folyamat mérőszámai – a jó tartományhoz és a csapatátlaghoz képest',
-        `<div class="st2-szuro">${per}${ido}${nez}${valaszt}<button type="button" class="st2-gomb" data-stsav title="Beállítások → Statisztikai tartomány">⚙ Jó tartományok</button></div>`);
+        `<div class="st2-szuro">${per}${ido}${nez}${valaszt}</div>`);
 }
 function stTolcser(f){
     const l = [['Kontakt', f.kontakt, `${f.hivott} hívásból`], ['Időpont', f.idopont], ['Elemzés', f.elemzes], ['Tanácsadás', f.ta], ['Kötés', f.kotes]];
@@ -540,7 +540,5 @@ document.addEventListener('click', e => {
     const n = e.target.closest('[data-stnezet]'); if(n){ stNezet = n.dataset.stnezet; store.save('sf_st_nezet', stNezet); statUjra(); return; }
     const m = e.target.closest('[data-stmt]'); if(m){ stEmber = m.dataset.stmt; stNezet = 'mt'; store.save('sf_st_nezet', stNezet); statUjra(); scrollTo({ top: 0 }); return; }
     const u = e.target.closest('[data-stules]'); if(u){ stNyitUles = stNyitUles === u.dataset.stules ? '' : u.dataset.stules; statUjra(); return; }
-    if(e.target.closest('[data-stsav]')){ if(window.sfBeallNyit) window.sfBeallNyit('stattart'); const pg = document.getElementById('page-admin');
-        if(pg && !pg.hidden && window.sfShowBeallitasok) window.sfShowBeallitasok(); else document.getElementById('adminInfoBtn')?.click(); return; }
 });
 document.addEventListener('change', e => { const s = e.target.closest && e.target.closest('.stat-gyoker [data-stember]'); if(!s) return; stEmber = s.value; statUjra(); });
