@@ -51,12 +51,27 @@ let regShowArchived = false;
 // Ügyféllé zárás időpontja. Ebből számolja a Havi terv a "Lezárt ÜF" sort –
 // enélkül nem tudnánk, melyik hétre esett a lezárás. Csak az "Ügyfél" ágat
 // bélyegezzük: a "Nem ügyfél" nem számít teljesítménynek.
+// Lezárás-napló (r.lezarasok): minden „Lezárt – Ügyfél”-be zárás egy bejegyzés { d, honnan, szTol?, es? }.
+// Az utolsó, még lezárt bejegyzés egysége az Egység mező élő értéke; visszanyitáskor (pl. Szervizre)
+// befagy (es), így a következő kötés nyugodtan felülírhatja az Egység mezőt. A Szervizre nyitás ideje
+// (szervizTol → szTol) a „Szerviz után 0 ES, de legalább 2 ajánlás” szabályhoz kell (Havi terv).
+function regLezNaplo(r){ return Array.isArray(r.lezarasok) ? r.lezarasok.slice() : (r.lezartAt && regStatusNorm(r.status) === 'Lezárt – Ügyfél' ? [{ d: r.lezartAt, honnan: '' }] : []); }
 function regSetStatus(r, val){
     if(!r) return;
-    const was = r.status;
+    const was = regStatusNorm(r.status), most = new Date().toISOString();
     r.status = val;
-    if(val === 'Lezárt – Ügyfél'){ if(!r.lezartAt) r.lezartAt = new Date().toISOString(); }
-    else if(was === 'Lezárt – Ügyfél') r.lezartAt = '';
+    if(val === 'Lezárt – Ügyfél'){
+        if(was !== 'Lezárt – Ügyfél'){
+            const n = regLezNaplo(r);
+            n.push(Object.assign({ d: most, honnan: was || '' }, was === 'Szerviz' && r.szervizTol ? { szTol: r.szervizTol } : {}));
+            r.lezarasok = n; delete r.szervizTol; r.lezartAt = most;
+        } else if(!r.lezartAt) r.lezartAt = most;
+    } else if(was === 'Lezárt – Ügyfél'){
+        const n = regLezNaplo(r), u = n[n.length - 1];
+        if(u && u.es == null) u.es = parseFloat(String(r.egyseg || '').replace(',', '.')) || 0;
+        r.lezarasok = n; r.lezartAt = '';
+    }
+    if(val === 'Szerviz' && regIsClosed(was)) r.szervizTol = most;
 }
 function regStatusSelect(i, val, locked){
     const cls = REG_STATUS_COLOR[val] ? ' status-'+REG_STATUS_COLOR[val] : '';

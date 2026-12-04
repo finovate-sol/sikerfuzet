@@ -118,22 +118,6 @@ const HAVI_ICONS = [
     '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3 3-5 6-5"/><path d="M18 8v6M15 11h6"/>'
 ];
 let haviCurWeek = 0;
-// A "Lezárt ÜF" oszlop (HAVI_METRICS 5.) magától számolható: hány ügyfelem
-// került "Lezárt – Ügyfél" státuszba az adott héten. A lezárás dátuma a
-// rekord lezartAt mezője, amit a státuszváltás tesz rá – ezért csak a
-// 2026-09 utáni lezárásokra van adat, a régiekre nincs mihez nyúlni.
-const HAVI_LEZART_IDX = 5;
-function haviLezartCount(weekStart){
-    const from = new Date(weekStart); from.setHours(0,0,0,0);
-    const to = new Date(from); to.setDate(to.getDate()+7);
-    const uid = (window.sfViewedUid) || (window.sfCurrentUser && window.sfCurrentUser.uid) || '';
-    return registry.filter(r => {
-        if(!r || r.status !== 'Lezárt – Ügyfél' || !r.lezartAt) return false;
-        if(uid && r.ownerUid && r.ownerUid !== uid) return false;
-        const d = new Date(r.lezartAt);
-        return !isNaN(d) && d >= from && d < to;
-    }).length;
-}
 // ===== SZÁMOLT VAN-ÉRTÉKEK =====
 // Amit a Sikerfüzet a saját adataiból tud, azt hetente kiszámolja, és az üres Van
 // mezőben javaslatként felkínálja (Enter írja be, a hét „Számok felvitele” gombja pedig a már kitöltötteket is frissíti –
@@ -144,11 +128,12 @@ function haviLezartCount(weekStart){
 //               megvalósulástól függetlenül (a ❌ elmaradt is időpont volt)
 //   Elemzés / Tanácsadás / Szerviz – ezen a héten ✓-val megtörténtnek jelölt E / TA / SZ események
 //               (a jelöletlen és a ❌-os csak időpont)
-//   Lezárt ÜF / ES – az ügyféllistában ezen a héten lezárt ügyfelek száma / egységei
+//   Lezárt ÜF / ES – az ügyfelek lezárás-naplója (09-ugyfelek.js, regSetStatus): kötés → lezárt + ES;
+//               Szerviz után 0 ES → lezárt, ha a Szervizre nyitás óta legalább 2 ajánlás jött
 //   Ajánlások – ezen a héten felvett, ajánlóval rögzített új ügyfelek
 const HAVI_AUTO_FORRAS = ['a hét telefonpartyján elért ügyfelek (✓ lebeszélve + ✕ nem sikerült)', 'a naptár szerint erre a hétre szóló Elemzés-időpontok (az elmaradtak is)', 'a naptár szerint ezen a héten ✓-val megtörténtnek jelölt Elemzések',
     'a naptár szerint erre a hétre szóló Tanácsadás-időpontok (az elmaradtak is)', 'a naptár szerint ezen a héten ✓-val megtörténtnek jelölt Tanácsadások',
-    'az ügyféllistád szerint ezen a héten lezárt ügyfelek', 'az ügyféllistád szerint ezen a héten lezárt ügyfelek egységei',
+    'a héten Lezárt – Ügyfél státuszba tett ügyfelek (kötéssel, vagy Szerviz után legalább 2 ajánlással)', 'a héten lezárt ügyfelek kötött egységei (az Egység mező a lezáráskor)',
     'az ügyféllistád szerint ezen a héten felvett ajánlott ügyfelek', 'a naptár szerint ezen a héten ✓-val megtörténtnek jelölt Szervizek'];
 // A hét telefonpartyjának elért ügyfelei (Pénzem lista). A lezárt ciklusé az elmentett listából, a folyóé az élő
 // jelölésekből. Csak a saját fiókban (a TP-lista a saját privát adatod); ha nincs adat, null.
@@ -195,11 +180,31 @@ function haviForrasok(ho, w){
     const tp = haviTpReszlet(ho, w), EREDM = { ok: '✓ lebeszélve', no: '✕ nem sikerült', pending: '– még nincs eredmény' };
     if(tp) ki[0] = tp.db;
     // Lezárt ÜF / ES / Ajánlás – ügyféllista
-    const lez = registry.filter(r => sajat(r) && regStatusNorm(r.status) === 'Lezárt – Ügyfél' && benne(new Date(r.lezartAt)));
-    ki[5] = haviLezartCount(s);
-    lez.forEach(r => f[5].push({ t: r.name || '(névtelen)', be: true, ok: 'lezárva ' + dt(new Date(r.lezartAt)) }));
-    ki[6] = Math.round(lez.reduce((a, r) => a + ctUfEH(r), 0));
-    lez.forEach(r => f[6].push({ t: r.name || '(névtelen)', be: ctUfEH(r) > 0, ok: `${ctUfEH(r)} ES` }));
+    // Lezárt ÜF / ES – a lezárás-napló (lásd regSetStatus) héten belüli bejegyzései:
+    //   kötés (ES > 0) → lezárt + ES; Szerviz után 0 ES → csak akkor lezárt, ha a Szervizre nyitás óta
+    //   legalább 2 ajánlást vettél fel tőle; egyéb 0 ES-es lezárás nem számít (hiányzó Egység?)
+    const nk = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const ajDb = (r, tol, ig) => registry.filter(a => a && a !== r && nk(a.ajanlo) && nk(a.ajanlo) === nk(r.name) && (!tol || new Date(a.created) >= tol) && new Date(a.created) <= ig).length;
+    registry.forEach(r => {
+        if(!sajat(r)) return;
+        const n = typeof regLezNaplo === 'function' ? regLezNaplo(r) : [], elo = regStatusNorm(r.status) === 'Lezárt – Ügyfél';
+        n.forEach((x, j) => {
+            const d = new Date(x.d); if(!benne(d)) return;
+            const es = j === n.length - 1 && elo && x.es == null ? ctUfEH(r) : (+x.es || 0);
+            const elotte = x.honnan ? ` · előtte: ${x.honnan}` : '', nev = r.name || '(névtelen)';
+            if(es > 0){
+                ki[5]++; ki[6] += es;
+                f[5].push({ t: nev, be: true, ok: `kötés ${es} ES · lezárva ${dt(d)}${elotte}` });
+                f[6].push({ t: nev, be: true, ok: `${es} ES · lezárva ${dt(d)}${elotte}` });
+            } else if(x.honnan === 'Szerviz'){
+                const ig = new Date(d); ig.setDate(ig.getDate() + 7);
+                const db = ajDb(r, x.szTol ? new Date(x.szTol) : null, ig), jo = db >= 2;
+                if(jo) ki[5]++;
+                f[5].push({ t: nev, be: jo, ok: `Szerviz után 0 ES · ${db} ajánlás a Szervizre nyitás óta${jo ? ' (≥ 2)' : ' – kell legalább 2'} · lezárva ${dt(d)}`, figy: !jo });
+            } else f[5].push({ t: nev, be: false, figy: true, ok: `⚠ 0 ES – Lezárt – Ügyfél, de üres az Egység mező · lezárva ${dt(d)}${elotte}` });
+        });
+    });
+    ki[6] = Math.round(ki[6]);
     const aj = registry.filter(r => sajat(r) && String(r.ajanlo || '').trim() && benne(new Date(r.created)));
     // ajánlónként csoportosítva: kitől hány ajánlott került a héten a 10 percesbe
     ki[7] = aj.length;
@@ -831,8 +836,45 @@ function hetNezetGomb(){
 // Havi képlet / Történelmi képlet csempéinek fejléce – az Éves terv tábla oszlopfejeinek stílusában
 function hvKbFej(i){
     const m = HAVI_METRICS[i], nev = ({ 'Egység': 'ES', 'EL időpont': 'EL időp.', 'TA időpont': 'TA időp.', 'Tanácsadás': 'Tanácsad.', 'Lezárt ÜF': 'Lezárt', 'Ajánlások': 'Ajánlás', 'Kontaktus': 'Kontakt' })[m] || m;
-    return `<span class="hv-kb-fej"><span class="hv-kb-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${HAVI_IKON[i]}</svg></span>${esc(nev)}</span>`;
+    return `<span class="hv-kb-fej"><span class="hv-kb-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${HAVI_IKON[i]}</svg></span>${esc(nev)}<button type="button" class="hv-kb-info" data-hvinfo="${i}" aria-label="Mi számít bele?" title="Mi számít bele?">i</button></span>`;
 }
+// Mi számít bele az egyes mutatók Van értékébe (a csempék ⓘ gombja) – ugyanaz a szabály, mint a haviForrasok-ban
+const HAVI_INFO = [
+    ['Kontaktus', 'A hét telefonpartyján <b>elért ügyfelek</b>: a Heti terv Pénzem listájában <b>✓ lebeszélve</b> vagy <b>✕ nem sikerült</b> jelölésű sorok. A „– még nincs eredmény” nem számít.',
+        'A TP-ciklus csütörtök 12:00-tól csütörtök 12:00-ig tart: a hét előtti péntek–szombati hívások ehhez a héthez tartoznak (pl. KW49-hez a 11.27–28-i hívások).',
+        'Ha egy lebeszélt időpont nem található a naptárban, a „Számok felvitele” ⚠-tel jelzi.'],
+    ['EL időpont', '<b>Minden erre a hétre szóló Elemzés (E)</b> esemény a saját naptáradban – a megtörtént (✅), a jelöletlen és az elmaradt (❌) is, hiszen időpont volt.',
+        'A munkatársak megosztott naptárai nem számítanak. Az esemény címében szerepelnie kell az (E) típusnak.'],
+    ['Elemzés', 'Csak a <b>✅-val megtörténtnek jelölt</b>, már elmúlt Elemzés (E) események a héten.',
+        'A jelöletlen és a ❌ elmaradt esemény csak EL időpontnak számít. Utólag pipáltál? Nyomd meg a hét „Számok felvitele” gombját.'],
+    ['TA időpont', '<b>Minden erre a hétre szóló Tanácsadás (TA)</b> esemény a saját naptáradban – a megtörtént, a jelöletlen és az elmaradt is.'],
+    ['Tanácsadás', 'Csak a <b>✅-val megtörténtnek jelölt</b>, már elmúlt Tanácsadás (TA) események a héten. A jelöletlen és a ❌ csak TA időpont.'],
+    ['Lezárt', 'A héten <b>Lezárt – Ügyfél</b> státuszba tett ügyfelek, ha:',
+        '• <b>kötött</b> (az Egység mező nagyobb mint 0) – Elemzés/TA után, vagy Szervizre visszanyitva és újra lezárva;',
+        '• vagy <b>Szerviz után 0 egységgel</b> zártad, de a Szervizre nyitás óta <b>legalább 2 ajánlást</b> vettél fel tőle (Ajánló személy = ő).',
+        'A Lezárt – Nem ügyfél nem számít. Minden lezárás külön számít: ha egy ügyfelet Szervizre nyitsz és újra lezársz, az új lezárás az új hetén jelenik meg, a korábbi a régin marad.'],
+    ['ES', 'A héten lezárt ügyfelek <b>Egység</b> mezője a lezáráskor.',
+        'Szerviz utáni kötésnél írd át az Egység mezőt az új kötés egységére – a korábbi lezárás egysége a visszanyitáskor elmentődik, nem vész el.',
+        'Ha egy lezárt ügyfélnél üres az Egység, a „Számok felvitele” ⚠-tel jelzi.'],
+    ['Ajánlás', 'A héten a 10 percesbe felvett <b>új ügyfelek, akiknél ki van töltve az Ajánló személy</b>. A munkatárs-jelöltek (2 órás füzet) nem számítanak.'],
+];
+function haviInfoNyit(btn){
+    document.querySelectorAll('.hv-info-pop').forEach(x => x.remove());
+    const i = +btn.dataset.hvinfo, inf = HAVI_INFO[i]; if(!inf) return;
+    const pop = document.createElement('div'); pop.className = 'hv-info-pop'; pop.setAttribute('role', 'dialog');
+    pop.innerHTML = `<b class="hv-info-c">${esc(inf[0])} – mi számít bele?</b>${inf.slice(1).map(t => `<p>${t}</p>`).join('')}
+        <p class="hv-info-m">A számokat a heti táblában a hét „Számok felvitele” gombja írja be; ott tételesen látod, mi számított bele és mi nem.</p>`;
+    document.body.appendChild(pop);
+    const r = btn.getBoundingClientRect(), w = pop.offsetWidth;
+    pop.style.top = (r.bottom + window.scrollY + 6) + 'px';
+    pop.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + window.scrollX + 'px';
+}
+document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-hvinfo]');
+    if(b){ e.preventDefault(); e.stopPropagation(); const nyitott = document.querySelector('.hv-info-pop'); if(nyitott && nyitott.dataset.i === b.dataset.hvinfo){ nyitott.remove(); return; } haviInfoNyit(b); const p = document.querySelector('.hv-info-pop'); if(p) p.dataset.i = b.dataset.hvinfo; return; }
+    if(!(e.target.closest && e.target.closest('.hv-info-pop'))) document.querySelectorAll('.hv-info-pop').forEach(x => x.remove());
+}, true);
+document.addEventListener('keydown', e => { if(e.key === 'Escape') document.querySelectorAll('.hv-info-pop').forEach(x => x.remove()); });
 const HAVI_IKON = ['<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1"/>',
     '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>',
     '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/>',
