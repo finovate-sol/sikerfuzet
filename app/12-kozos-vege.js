@@ -54,7 +54,7 @@ function elUgyfelek(){
     const l = [...new Set([...(window.sfAllClients || []), ...registry])].filter(r => r && r.elemzofuzet && typeof r.elemzofuzet === 'object');
     return l.map(r => ({ r, uid: r.ownerUid || cu.uid })).filter(x => uids.has(x.uid));
 }
-function renderElemzesek(host){
+function renderElemzesek(host, beagy){
     const ho = new Date(); ho.setDate(1); ho.setMonth(ho.getMonth() + elHo);
     const hoK = `${ho.getFullYear()}-${String(ho.getMonth() + 1).padStart(2, '0')}`;
     const emb = ctrlEmberek(), l = elUgyfelek();
@@ -77,7 +77,9 @@ function renderElemzesek(host){
     const nev = uid => { const e = emb.find(x => x.uid === uid); return e ? e.name.replace(/ \(te\)$/, '') : ''; };
     const tobb = emb.length > 1;
     const ossz = k => ember.reduce((a, x) => a + x[k], 0);
-    host.innerHTML = sfLapFej('Elemzések', 'Ki hány elemzést kezdett és fejezett be, és hol tudunk még segíteni az ügyfeleknek (a vagyoni piramis alapján)', `<div class="ctrl-het"><button type="button" class="tt-gomb" data-elho="-1" aria-label="Előző hónap">‹</button><span>${ho.getFullYear()}. ${ho.toLocaleDateString('hu-HU', { month: 'long' })}</span><button type="button" class="tt-gomb" data-elho="1" aria-label="Következő hónap"${elHo >= 0 ? ' disabled' : ''}>›</button></div>` + statValto()) + `
+    const lepteto = `<div class="ctrl-het"><button type="button" class="tt-gomb" data-elho="-1" aria-label="Előző hónap">‹</button><span>${ho.getFullYear()}. ${ho.toLocaleDateString('hu-HU', { month: 'long' })}</span><button type="button" class="tt-gomb" data-elho="1" aria-label="Következő hónap"${elHo >= 0 ? ' disabled' : ''}>›</button></div>` ;
+    host.innerHTML = (beagy ? `<div class="el-beagy-fej"><span>A hónap elemzései</span>${lepteto}</div>`
+        : sfLapFej('Elemzések', 'Ki hány elemzést kezdett és fejezett be, és hol tudunk még segíteni az ügyfeleknek (a vagyoni piramis alapján)', lepteto)) + `
         <div class="el-kpi">
             <div class="card"><b>${ossz('indult')}</b><span>elkezdett elemzés</span></div>
             <div class="card"><b>${ossz('kesz')}</b><span>befejezett elemzés</span></div>
