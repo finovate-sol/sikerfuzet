@@ -3453,7 +3453,7 @@ function renderPzFej(){
     { const racs = document.querySelector('#pzTobb .sf-tobb-racs');
       if(racs) hasz.slice().reverse().forEach(k => { const b = racs.querySelector(`[data-pzview="${k}"]`); if(b) racs.prepend(b); }); }
     host.innerHTML = `
-        <h2 class="pz-fej-cim">Pénzügyek</h2>
+        <h2 class="pz-fej-cim">${window.stoaAktiv && window.stoaAktiv() ? esc(pzAloldalNev()) : 'Pénzügyek'}</h2>
         <div class="pz-pill" id="pzTabs" role="tablist">${fulek.map(([k, c, on]) =>
             `<button type="button" role="tab" class="${on ? 'on' : ''}" aria-selected="${on}" data-pzview="${k}">${c}</button>`).join('')}</div>
         <button type="button" class="pz-ter${pzView === 'terv' ? ' on' : ''}" data-pzview="terv" aria-pressed="${pzView === 'terv'}">Tervező</button>
@@ -3470,7 +3470,95 @@ function renderPzFej(){
         ${hoFul && !['naplo', 'attek', 'honap'].includes(pzView) ? pzMobHokHtml('pzFejMhok') : ''}`;
     pzMobHokGorget('pzFejMhok');
     sfMbCim('penzugyek', pzAloldalNev());
+    if(typeof pzSbRajz === 'function') pzSbRajz();
 }
+// ===== Stoa – Tranzakciók: bevételek és kiadások havonta (Spendee-minta) =====
+// A betöltött hónapok tételeiből számol (átutalás és kimutatásból kihagyott tétel nélkül);
+// a hiányzó hónapokat a háttérben betölti, és utána csak a grafikont rajzolja újra.
+let pzEvGrafToltes = '';
+function pzEvGrafAdat(ev){
+    return Array.from({ length: 12 }, (_, i) => { const h = `${ev}-${String(i + 1).padStart(2, '0')}`, l = pzTranz[h];
+        if(!l) return { h, bev: null, ki: null };
+        let bev = 0, ki = 0; for(const t of l){ if(t.t === 'atu' || t.kh) continue; if(t.t === 'bev') bev += t.o || 0; else ki += t.o || 0; }
+        return { h, bev, ki }; });
+}
+function pzEvGrafSvg(ev){
+    const A = pzEvGrafAdat(ev), max = Math.max(1, ...A.map(x => Math.max(x.bev || 0, x.ki || 0)));
+    const W = 760, H = 150, x0 = 46, sz = (W - x0) / 12, y = v => H - 22 - v / max * (H - 36);
+    const ma = pzMaHo(), rov = ['Jan', 'Febr', 'Márc', 'Ápr', 'Máj', 'Jún', 'Júl', 'Aug', 'Szept', 'Okt', 'Nov', 'Dec'];
+    const cimke = v => v >= 1e6 ? (v / 1e6).toFixed(1).replace('.', ',') + 'M' : v >= 1e3 ? Math.round(v / 1e3) + 'e' : '0';
+    let r = [0, .5, 1].map(f => `<path d="M${x0} ${y(max * f)} H${W}" stroke="#e8eef0" stroke-dasharray="3 4"/><text x="${x0 - 8}" y="${y(max * f) + 4}" font-size="10" fill="#8a9ba3" text-anchor="end">${cimke(max * f)}</text>`).join('');
+    A.forEach((m, i) => { const x = x0 + i * sz + sz / 2;
+        if(m.bev != null){ r += `<rect x="${x - 13}" y="${y(m.bev)}" width="12" height="${Math.max(0, H - 22 - y(m.bev))}" rx="4" fill="#2e9e6b"><title>${rov[i]}: +${pzFt(m.bev)} Ft</title></rect>`;
+            r += `<rect x="${x + 1}" y="${y(m.ki)}" width="12" height="${Math.max(0, H - 22 - y(m.ki))}" rx="4" fill="#e0565b" opacity=".85"><title>${rov[i]}: −${pzFt(m.ki)} Ft</title></rect>`; }
+        r += `<text x="${x}" y="${H - 4}" font-size="10.5" text-anchor="middle" fill="${m.h === ma ? '#14222a' : '#8a9ba3'}" font-weight="${m.h === pzTHo ? 800 : 500}">${rov[i]}</text>`; });
+    return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none" role="img" aria-label="Bevételek és kiadások havonta">${r}</svg>`;
+}
+function pzEvGrafHtml(){
+    const ev = pzTHo.slice(0, 4), A = pzEvGrafAdat(ev);
+    const hiany = A.filter(x => x.bev == null && x.h <= pzMaHo()).map(x => x.h);
+    if(hiany.length && pzEvGrafToltes !== ev){ pzEvGrafToltes = ev;
+        Promise.all(hiany.map(h => pzLoadTranz(h).catch(() => null))).then(() => { const g = document.getElementById('pzEvGraf'); if(g) g.innerHTML = pzEvGrafSvg(ev); }); }
+    const bev = A.reduce((s, x) => s + (x.bev || 0), 0), ki = A.reduce((s, x) => s + (x.ki || 0), 0);
+    return `<section class="card pz-evgraf"><div class="pz-evgraf-f"><b>Bevételek és kiadások · ${ev}</b>
+        <span><i style="background:#2e9e6b"></i>Bevétel<i style="background:#e0565b"></i>Kiadás</span></div>
+        <div id="pzEvGraf">${pzEvGrafSvg(ev)}</div></section>`;
+}
+// ===== Stoa: a Pénzügyek almenüje a fő oldalsávban (Spendee-minta) =====
+// Gépen a Pénzügyekre lépve a Stoa főmenüje helyén a Pénzügyek almenüje jelenik meg
+// (Vissza gombbal), alatta a Vagyon: a tárcák egyenleggel. Telefonon marad az alsó fülsáv.
+let pzSbFo = false;            // a Vissza gombbal ideiglenesen a főmenü látszik
+const PZ_SB_SVG = {
+    attek: '<path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/>', naplo: '<path d="M4 7h13M13 3l4 4-4 4M20 17H7M11 13l-4 4 4 4"/>',
+    honap: '<path d="M3 5h18v16H3zM3 9h18M8 3v4M16 3v4"/>', tarca: '<path d="M3 7h18v12H3zM3 11h18M16 15h2"/>',
+    elofiz: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', vagyon: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
+    kint: '<path d="M7 7h10v10M7 17 17 7"/>', cel: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8"/>',
+    kivan: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>', terv: '<path d="M3 3h18v18H3zM3 9h18M9 21V9"/>',
+    beall: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
+    vissza: '<path d="m15 6-6 6 6 6"/>', penz: '<path d="M3 7h18v12H3zM3 11h18M16 15h2"/>', plusz: '<path d="M12 5v14M5 12h14"/>' };
+const pzSbIk = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PZ_SB_SVG[k]}</svg>`;
+function pzSbRajz(){
+    const sb = document.getElementById('sidebar'); if(!sb) return;
+    const pg = document.getElementById('page-penzugyek');
+    const kell = !!(window.stoaAktiv && window.stoaAktiv() && pg && !pg.hidden && !pzSbFo && innerWidth > 760);
+    let m = document.getElementById('pzSbMenu');
+    document.body.classList.toggle('pz-sb-aktiv', kell);
+    if(!kell){ if(m) m.remove(); return; }
+    if(!m){ m = document.createElement('div'); m.id = 'pzSbMenu'; m.className = 'pz-sb'; sb.appendChild(m); }
+    const on = k => pzView === k || (pzView === 'nyilv' && (pzNyilv === k || (k === 'vagyon' && pzNyilv === 'hitel')));
+    const tarcak = pzTorzsData ? (pzTorzsGet().penztarca || []) : [];
+    const elofDb = pzTorzsData ? (pzTorzsGet().elofiz || []).length : 0;
+    const ossz = tarcak.reduce((x, w) => x + (w.o || 0), 0);
+    const pont = (k, c, db) => `<button type="button" class="pz-sb-p${on(k) ? ' on' : ''}" data-pzsb="${k}">${pzSbIk(k)}<span>${c}</span>${db ? `<em>${db}</em>` : ''}</button>`;
+    m.innerHTML = `<div class="pz-sb-fej"><b>Stoa</b></div>
+        <button type="button" class="pz-sb-vissza" data-pzsbvissza>${pzSbIk('vissza')}Vissza a főmenübe</button>
+        <div class="pz-sb-cim"><i>${pzSbIk('penz')}</i>Pénzügyek</div>
+        <nav class="pz-sb-l">${pont('attek', 'Összkép')}${pont('naplo', 'Tranzakciók')}${pont('honap', 'Hónap · keretek')}${pont('tarca', 'Tárcák', tarcak.length)}
+            ${pont('elofiz', 'Előfizetések', elofDb)}${pont('vagyon', 'Nettó vagyon')}${pont('kint', 'Kintlévőségek')}${pont('cel', 'Célok')}${pont('kivan', 'Kívánságlista')}
+            ${pont('terv', 'Tervező')}${pont('beall', 'Beállítások')}</nav>
+        ${tarcak.length ? `<div class="pz-sb-v"><div class="pz-sb-vf"><span>Vagyon</span><b>${pzFt(ossz)} Ft</b></div>
+            ${tarcak.map(w => `<button type="button" class="pz-sb-t${pzView === 'naplo' && pzNTarca === w.id ? ' on' : ''}" data-pzsbtarca="${esc(w.id)}" title="${esc(w.n || '')} – tranzakciói">
+                ${pzTarcaLogo(w, 'pz-sb-tl') || `<i class="pz-sb-ti">${esc(String(w.n || '?').slice(0, 1).toUpperCase())}</i>`}<span>${esc(w.n || '—')}</span><b${(w.o || 0) < 0 ? ' class="neg"' : ''}>${pzFt(w.o || 0)} Ft</b></button>`).join('')}
+            <button type="button" class="pz-sb-uj" data-pzsb="tarca">${pzSbIk('plusz')}Számla hozzáadása</button></div>` : ''}`;
+}
+window.pzSbRajz = pzSbRajz;
+document.addEventListener('click', e => {
+    if(!e.target.closest) return;
+    // a főmenü Pénzügyek pontjára kattintva mindig az almenü jön
+    if(e.target.closest('#sidebar .nav a[data-page="penzugyek"]')){ pzSbFo = false; setTimeout(pzSbRajz, 0); return; }
+    const m = e.target.closest('#pzSbMenu'); if(!m) return;
+    if(e.target.closest('[data-pzsbvissza]')){ pzSbFo = true; pzSbRajz(); return; }
+    const t = e.target.closest('[data-pzsbtarca]');
+    if(t){ pzNTarca = t.dataset.pzsbtarca; pzView = 'naplo'; pzAEdit = false; renderPzView(); return; }
+    const b = e.target.closest('[data-pzsb]'); if(!b) return;
+    const v = b.dataset.pzsb; pzAEdit = false; pzJelol = false; pzJelolt.clear();
+    if(PZ_NYILV.some(x => x[0] === v)){ pzView = 'nyilv'; pzNyilv = v; } else pzView = v;
+    if(v === 'naplo') pzNTarca = '';
+    renderPzView();
+});
+(() => { const pg = document.getElementById('page-penzugyek');
+    if(pg) new MutationObserver(() => { if(pg.hidden) pzSbFo = false; pzSbRajz(); }).observe(pg, { attributes: true, attributeFilter: ['hidden'] }); })();
+addEventListener('resize', () => pzSbRajz());
 const pzAloldalNev = () => (window.stoaAktiv && window.stoaAktiv() && pzView === 'attek') ? 'Összkép' : (window.stoaAktiv && window.stoaAktiv() && pzView === 'nyilv' && (pzNyilv === 'vagyon' || pzNyilv === 'hitel')) ? 'Nettó vagyon' : (window.stoaAktiv && window.stoaAktiv() && pzView === 'nyilv' && pzNyilv === 'tarca') ? 'Tárcák' : pzView === 'beall' ? 'Beállítások' : pzView === 'nyilv' ? (PZ_NYILV.find(([k]) => k === pzNyilv) || [, 'Nyilvántartások'])[1] : (PZ_TABS.find(([k]) => k === pzView) || [, 'Pénzügyek'])[1];
 // Telefonon a felső sáv helyett a lap saját fejlécében van a menügomb; a valódi gombot nyomja meg.
 const pzBurgerHtml = () => `<button type="button" class="pz-fej-burger" data-sfburger aria-label="Menü megnyitása"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>`;
@@ -4750,6 +4838,7 @@ async function renderPzNaplo(){
                 <div class="pz-w pz-bal-kovs">${pzNevLogo(x.n, 'pz-ikon') || pzIk(x.ik, x.c)}<span class="n">${esc(x.n)}<em>${x.kesz ? 'rögzítve' : pzHatraSzo(x.h)}</em></span><b>${pzFt(x.o)}</b></div>`).join('')}</div>` : ''}
         </aside>
         <div class="pz-b-kozep">
+            ${window.stoaAktiv && window.stoaAktiv() ? pzEvGrafHtml() : ''}
             <div class="card pz-kereso${pzSzNyit ? ' nyitva' : ''}">
                 <div class="pz-ker-fo">
                     ${pzBurgerHtml()}
