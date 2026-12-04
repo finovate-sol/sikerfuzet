@@ -170,7 +170,7 @@ const kovFejMob = x => `<div class="kov-csop-mob${x.nincs ? ' nincs' : ''}"><b>$
 const kovMono = n => String(n || '?').trim().split(/\s+/).map(x => x[0] || '').join('').slice(0, 2).toUpperCase() || '?';
 function kovNezetSwRajz(){
     const sw = document.getElementById('kovNezetSw'); if(!sw) return;
-    const l = (incLista || []).slice().sort(incRend);
+    const l = incLathatoLista().sort(incRend);
     sw.innerHTML = `<button type="button" role="tab" data-kovnez="negyed" class="${kovNezet === 'negyed' ? 'on' : ''}">Negyedéves</button>`
         + l.map(x => `<button type="button" role="tab" data-kovnez="inc:${x.id}" class="${kovNezet === 'inc:' + x.id ? 'on' : ''}${incAllapot(x) === 'lezart' ? ' lezart' : ''}" title="${esc(x.nev || '')} · ${incDat(x.tol)} – ${incDat(x.ig)}">${esc(x.ful || x.nev || 'Incentive')}</button>`).join('')
         + (kovIrhat() ? `<button type="button" class="kov-ful-uj" data-incuj title="Új incentive">+ Incentive</button>` : '');
@@ -181,7 +181,7 @@ async function renderKov(){
     const body=document.getElementById('kovBody'); if(!body) return;
     body.innerHTML=sfVaz();
     await incListaBetolt();
-    if(kovNezet.startsWith('inc:') && !incLista.some(x => 'inc:' + x.id === kovNezet)) kovNezet = 'negyed';
+    if(kovNezet.startsWith('inc:') && !incLathatoLista().some(x => 'inc:' + x.id === kovNezet)) kovNezet = 'negyed';
     kovNezetSwRajz();
     if(kovNezet.startsWith('inc:')){ incAktId = kovNezet.slice(4); incData = incNorm(await incOlvas('inc_' + incAktId), incLista.find(x => x.id === incAktId)); incRajz(); return; }
     kovData=await loadKov();
@@ -197,7 +197,7 @@ const incUjId = () => Date.now().toString(36) + Math.random().toString(36).slice
 function incUj(){
     if(!kovIrhat()) return;
     const id = incUjId(), ig = new Date(); ig.setMonth(ig.getMonth() + 1);
-    const fej = { id, nev: 'Új incentive', ful: '', szint: 'csapat', tol: incMa(), ig: ig.toISOString().slice(0, 10) };
+    const fej = { id, tulaj: incEn(), tulajNev: incEnNev(), nev: 'Új incentive', ful: '', szint: 'csapat', tol: incMa(), ig: ig.toISOString().slice(0, 10) };
     incLista.push(fej); incAktId = id; kovNezet = 'inc:' + id; try { localStorage.setItem('sf_kov_nezet', kovNezet); } catch(_){}
     incData = incNorm({ kriteriumok: [{ id: incUjId(), nev: 'Termelés', cel: 500, me: 'EH' }] }, fej); incSzerk = true;
     incMent(); incIr('inc_lista', { lista: incLista }); kovNezetSwRajz(); incRajz();
@@ -213,13 +213,32 @@ function incIr(k, d){
     if(window.sfIsConfigured && typeof window.sfSaveKovQuarter === 'function'){ clearTimeout(incIrT[k]); const snap = JSON.parse(JSON.stringify(d));
         incIrT[k] = setTimeout(() => window.sfSaveKovQuarter(k, snap).catch(e => console.warn('Incentive mentése sikertelen:', e)), 700); }
 }
-async function incListaBetolt(){ const li = await incOlvas('inc_lista'); incLista = (li && Array.isArray(li.lista)) ? li.lista : []; }
+async function incListaBetolt(){ const li = await incOlvas('inc_lista'); incLista = (li && Array.isArray(li.lista)) ? li.lista : [];
+    // a régi (tulajdonos nélküli) incentive-eket a fő admin a magáénak jelöli – addig csak ő látja őket
+    const en = incEn(); if(window.sfIsAdmin && en && incLista.some(x => !x.tulaj)){ incLista.forEach(x => { if(!x.tulaj){ x.tulaj = en; x.tulajNev = incEnNev(); } }); incIr('inc_lista', { lista: incLista }); } }
+// Ki látja: a kiíró, a kiíró felettesei (ők a beosztottjaikét), és szinttől függően:
+// csapat = a kiíró közvetlen (nem vezető) beosztottjai, igazgatói = a kiíró teljes alárendelt fája, országos = mindenki.
+const incEn = () => (window.sfCurrentUser && window.sfCurrentUser.uid) || '';
+const incEnNev = () => { const u = window.sfCurrentUser || {}; return u.displayName || u.email || ''; };
+function incFelettesek(uid){ const m = window.sfAccessMap || {}, l = []; let u = m[uid]; while(u && !l.includes(u) && l.length < 20){ l.push(u); u = m[u]; } return l; }
+function incLathato(x){
+    if(!x) return false; if(!window.sfIsConfigured) return true;
+    const en = incEn(), t = x.tulaj;
+    if(!t) return !!window.sfIsAdmin;
+    if(t === en || (window.sfVisibleUids && window.sfVisibleUids.has(t))) return true;
+    if(x.szint === 'orszagos') return true;
+    const f = incFelettesek(en);
+    // csapat szintnél a kiíró alatti vezetők (akiknek saját csapatuk van) nem látják – az nem az ő csapatuk
+    return x.szint === 'igazgatoi' ? f.includes(t) : (f[0] === t && !window.sfIsLeader);
+}
+const incSajat = x => !window.sfIsConfigured || !!window.sfIsAdmin || (x && x.tulaj === incEn());
+const incLathatoLista = () => (incLista || []).filter(incLathato);
 const incNorm = (d, fej) => ({ nev: '', ful: '', szint: 'csapat', tol: '', ig: '', leiras: '', kriteriumok: [], resztvevok: [], ...(fej || {}), ...(d || {}) });
 const incMa = () => new Date().toISOString().slice(0, 10);
 const incAllapot = x => !x.tol || !x.ig ? 'tervezet' : incMa() < x.tol ? 'kesobb' : incMa() > x.ig ? 'lezart' : 'fut';
 const incRend = (a, b) => ({ fut: 0, kesobb: 1, tervezet: 2, lezart: 3 }[incAllapot(a)] - { fut: 0, kesobb: 1, tervezet: 2, lezart: 3 }[incAllapot(b)]) || String(b.tol).localeCompare(String(a.tol));
 const incDat = d => d ? d.slice(0, 10).replace(/-/g, '.') + '.' : '–';
-const incMent = () => { if(!incData) return; incIr('inc_' + incAktId, incData);
+const incMent = () => { if(!incData || !incSajat(incData)) return; incIr('inc_' + incAktId, incData);
     const f = incLista.find(x => x.id === incAktId); if(f){ Object.assign(f, { nev: incData.nev, ful: incData.ful || '', szint: incData.szint, tol: incData.tol, ig: incData.ig }); incIr('inc_lista', { lista: incLista }); } };
 // egy résztvevő teljesítése: kritériumonként érték / cél
 const incTelj = r => { const k = incData.kriteriumok.filter(c => Number(c.cel) > 0); if(!k.length) return { db: 0, n: 0, pct: 0 };
@@ -228,7 +247,7 @@ const incTelj = r => { const k = incData.kriteriumok.filter(c => Number(c.cel) >
     return { db, n: k.length, pct }; };
 function incRajz(){
     const body = document.getElementById('kovBody'); if(!body) return;
-    const ir = kovIrhat();
+    const ir = kovIrhat() && incSajat(incData);
     const allNev = { fut: ['Fut', 'g'], kesobb: ['Hamarosan', 'k'], tervezet: ['Tervezet', 's'], lezart: ['Lezárult', 'z'] };
     let html = '';
     if(incData){
@@ -278,7 +297,7 @@ function incRajz(){
     const body = document.getElementById('kovBody'); if(!body) return;
     body.addEventListener('click', async e => {
         const cs = e.target.closest('[data-kovcsop]'); if(cs){ kovCsop = cs.dataset.kovcsop; try { localStorage.setItem('sf_kov_csop', kovCsop); } catch(_){} renderKovBody(); return; }
-        if(!kovNezet.startsWith('inc:') || !kovIrhat() || !incData) return;
+        if(!kovNezet.startsWith('inc:') || !kovIrhat() || !incData || !incSajat(incData)) return;
         if(e.target.closest('[data-incszerk]')){ incSzerk = !incSzerk; incRajz(); return; }
         if(e.target.closest('[data-inckuj]')){ incData.kriteriumok.push({ id: incUjId(), nev: '', cel: '', me: 'db' }); incMent(); incRajz(); return; }
         const kx = e.target.closest('[data-inckx]'); if(kx){ incData.kriteriumok.splice(+kx.dataset.inckx, 1); incMent(); incRajz(); return; }
@@ -289,7 +308,7 @@ function incRajz(){
             incAktId = ''; incData = null; incSzerk = false; kovNezet = 'negyed'; try { localStorage.setItem('sf_kov_nezet', kovNezet); } catch(_){} renderKov(); return; }
     });
     body.addEventListener('input', e => {
-        if(!kovNezet.startsWith('inc:') || !incData || !kovIrhat()) return; const t = e.target;
+        if(!kovNezet.startsWith('inc:') || !incData || !kovIrhat() || !incSajat(incData)) return; const t = e.target;
         if(t.dataset.incf){ incData[t.dataset.incf] = t.value; incMent(); if(t.dataset.incf === 'nev' || t.dataset.incf === 'ful') kovNezetSwRajz(); return; }
         if(t.dataset.inck){ const [i, k] = t.dataset.inck.split('|'); incData.kriteriumok[+i][k] = t.value; incMent(); return; }
         if(t.dataset.incr){ const [i, k] = t.dataset.incr.split('|'); incData.resztvevok[+i][k] = t.value; incMent(); return; }
