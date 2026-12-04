@@ -171,10 +171,12 @@ window.sfApplyPageAccess = function(map){
     // A térkép és az admin-jelző két külön betöltésből érkezik, versenyben –
     // ezért megjegyezzük az utoljára kapott térképet, és mindkét ág újra hívja.
     if(map !== undefined) window.sfPageAccessMap = map;
-    const m = window.sfPageAccessMap;
     const own = (window.sfCurrentUser && window.sfCurrentUser.uid) || '';
     const viewed = window.sfViewedUid || own;
     const isOther = !!own && viewed !== own;
+    // ránézésben a munkatárs csapatának térképe (ha más csapatban van, a modul tölti be)
+    const nz = window.sfNezettAccess;
+    const m = isOther && nz && nz.uid === viewed ? nz.map : window.sfPageAccessMap;
     // Saját nézetben az adminra nem vonatkozik a tiltás (különben kizárná
     // magát a beállításból). RÁNÉZÉSBEN viszont azt mutatjuk, amit a
     // munkatárs lát – így ellenőrizhető is, hogy mit kapcsoltál ki nála.
@@ -185,25 +187,39 @@ window.sfApplyPageAccess = function(map){
     const blocked = new Set((applyTo && m && !m[applyTo] && m._ujAlapTiltva ? [...mindenLap, '_privkapcs'] : ((applyTo && m && m[applyTo]) || [])).filter(p => !privLapok.has(p)));
     // a SZEM-oldalak: csak a saját nézetben, és csak akinek van SZEM-hozzáférése
     if(isOther || !window.sfSzemOk()) privLapok.forEach(p => blocked.add(p));
-    window.sfBlockedPages = blocked;
+    // RÁNÉZÉSBEN a menü nem esik szét: az oldalak megmaradnak (amit te magad is láthatsz), és 🔒 jelöli,
+    // amit a munkatárs NEM lát – így az adatai (pl. a vezetője által beállított terv) is megnézhetők.
+    const munkTilt = isOther ? new Set(blocked) : new Set();
+    let hatas = blocked;
+    if(isOther){
+        const om = window.sfPageAccessMap, sajatTilt = window.sfIsAdmin ? [] : (om && om[own]) || (om && om._ujAlapTiltva ? mindenLap : []);
+        hatas = new Set([...privLapok, ...sajatTilt.filter(p => !privLapok.has(p))]);
+    }
+    window.sfMunkTiltott = munkTilt;
+    window.sfBlockedPages = hatas;
     // ha egyetlen oldal sincs bekapcsolva: a kezdőlapon üzenet a bedolgozásról
     const ovbLapok = mindenLap.filter(p => !privLapok.has(p));
     const semmi = !!applyTo && ovbLapok.length > 0 && ovbLapok.every(p => blocked.has(p));
     document.body.classList.toggle('sf-nincs-hozz', semmi);
     let uzi = document.getElementById('sfNincsHozz');
     if(semmi && !uzi){ const h = document.getElementById('page-home');
-        if(h){ uzi = document.createElement('div'); uzi.id = 'sfNincsHozz'; uzi.className = 'card sf-nincs-hozz';
-            uzi.innerHTML = '<i>🔒</i><div><b>Még nincs hozzáférésed a rendszerhez</b><span>A bedolgozás alatt a vezetőd megadja a megfelelő hozzáféréseket a rendszerhez.</span></div>';
-            h.prepend(uzi); } }
-    if(uzi) uzi.hidden = !semmi;
+        if(h){ uzi = document.createElement('div'); uzi.id = 'sfNincsHozz'; uzi.className = 'card sf-nincs-hozz'; h.prepend(uzi); } }
+    if(uzi){ uzi.hidden = !semmi;
+        const nev = isOther ? (((window.sfViewAsMind || window.sfViewAsEmployees || []).find(e => e.uid === viewed) || {}).name || 'A munkatárs') : '';
+        uzi.innerHTML = isOther
+            ? `<i>🔒</i><div><b>${esc(nev)} még egyetlen oldalhoz sem kapott hozzáférést</b><span>Ő most csak ezt az üzenetet látja. Az adatait innen megnézheted – a menüben 🔒 jelöli, amit ő nem lát. Hozzáférést az Admin → Hozzáférés fülön lehet adni.</span></div>`
+            : '<i>🔒</i><div><b>Még nincs hozzáférésed a rendszerhez</b><span>A bedolgozás alatt a vezetőd megadja a megfelelő hozzáféréseket a rendszerhez.</span></div>'; }
     document.querySelectorAll('.nav a[data-page]').forEach(a => {
         const pg = a.dataset.page;
         if(pg === 'home' || pg === 'admin') return;
         // A Kiértékelő telefon saját jogosultságot is néz (navKiertekelo),
         // azt nem írjuk felül – csak tiltani tudjuk.
-        if(blocked.has(pg)) a.hidden = true;
+        if(hatas.has(pg)) a.hidden = true;
         else if(a.id !== 'navKiertekelo') a.hidden = false;
         else a.hidden = !window.sfIsLeader;
+        const tilt = isOther && munkTilt.has(pg) && !a.hidden;
+        a.classList.toggle('nav-mt-tilt', tilt);
+        if(tilt) a.title = 'Ezt az oldalt a munkatárs nem látja'; else if(a.title === 'Ezt az oldalt a munkatárs nem látja') a.removeAttribute('title');
     });
     try { sfBelsoLapokFrissit(); } catch(e){}
     document.querySelectorAll('.nav-grp[data-navcsop]').forEach(g => {
@@ -222,7 +238,7 @@ window.sfApplyPageAccess = function(map){
         if(pg && !pg.hidden && !pziSzerk && typeof renderPrezik === 'function') renderPrezik(); } catch(_){}
     // Ha épp egy most letiltott oldalon állunk, visszaviszünk a kezdőoldalra.
     const cur = document.querySelector('.nav a[data-page].active');
-    if(cur && blocked.has(cur.dataset.page)){
+    if(cur && hatas.has(cur.dataset.page)){
         const home = document.querySelector('.nav a[data-page="home"]');
         if(home) home.click();
     }

@@ -310,6 +310,18 @@
             btn.title = mas ? `${mas.name || mas.email} nézete – kattints a váltáshoz` : "Nézet";
         };
         const nyit = open => { wrap.hidden = !open; btn.setAttribute("aria-expanded", open ? "true" : "false"); };
+        // A hozzáférés (melyik oldalt látja) csapatonként van tárolva: ránézéskor a munkatárs SAJÁT csapatának
+        // beállítását kell alkalmazni (pl. amit a csapatvezetője adott neki), nem a nézőét.
+        const nezettHozz = async uid => {
+            window.sfNezettAccess = null;
+            const e = uid && uid !== own && employees.find(x => x.uid === uid);
+            const t = e && (e.team || "alap");
+            if (e && t !== (window.sfTeam || "alap")){
+                try { const c = await getTeamAppConfig(t); if ((window.sfViewedUid || own) === uid) window.sfNezettAccess = { uid, map: (c && c.pageAccess) || {} }; }
+                catch(err){ console.warn("A munkatárs csapatának hozzáférés-beállítása nem olvasható:", err); }
+            }
+            if (typeof window.sfApplyPageAccess === "function") window.sfApplyPageAccess();
+        };
         const applyView = (uid) => {
             // a SZEM privát: ott nincs ránézés, csak a saját nézet
             if (uid && window.sfTer === 'priv') uid = '';
@@ -317,6 +329,7 @@
             rajz(); nyit(false);
             loadAndDistributeClients();
             if (typeof window.sfOnViewSwitch === "function") window.sfOnViewSwitch();
+            nezettHozz(window.sfViewedUid);
             if (typeof window.sfMai === "function") window.sfMai();
             if (typeof window.sfSbFd === "function") window.sfSbFd();
             initCalendar();
@@ -328,6 +341,7 @@
             window.sfViewedUid = uid || own; rajz(); nyit(false);
             await loadAndDistributeClients();
             if (typeof window.sfOnViewSwitch === "function") window.sfOnViewSwitch();
+            nezettHozz(window.sfViewedUid);
             if (typeof window.sfMai === "function") window.sfMai();
             if (typeof window.sfSbFd === "function") window.sfSbFd();
             initCalendar();
