@@ -326,6 +326,8 @@ function maiHetiCel(){
     const hw = currentHaviWeek(), h = loadHavi(hw.monthDate), w = (h.weeks || [])[hw.weekIdx] || {};
     return HAVI_METRICS.map((n, i) => ({ n, cel: haviNum((w.cel || [])[i]), van: haviNum((w.van || [])[i]) })).filter(x => x.cel > 0);
 }
+// más munkatárs nézetében az eseményekre kattintva ne nyíljon meg a Google Naptár
+const maiMasNezet = () => !!(window.sfViewedUid && window.sfCurrentUser && window.sfViewedUid !== window.sfCurrentUser.uid);
 let maiBed = '';   // a bedolgozás kártyája (csak új munkatársnak, amíg tart)
 function renderMaiNap(){
     const host = document.getElementById('maiNap'); if(!host) return;
@@ -340,7 +342,7 @@ function renderMaiNap(){
         <div class="mn-ossz">${maiEsem ? `<i>${maiEsem.length} időpont</i>` : ''}${maiFel ? `<i class="${lej ? 'p' : ''}">${maiFel.length} feladat${lej ? ` (${lej} lejárt)` : ''}</i>` : ''}<i>${hiv.length} hívandó</i>${osszCel != null ? `<i>Heti cél ${osszCel}%</i>` : ''}</div>`;
     const esem = maiEsem === undefined ? sfVaz(2) : maiEsem === null ? '<div class="mn-kosd"><p class="mn-u">A Google Naptár nincs összekötve – kösd össze, és itt látod a mai időpontjaidat.</p><button type="button" class="mn-tobb mn-kosd-g" data-mnnaptar>Naptár összekötése ›</button></div>'
         : !maiEsem.length ? '<p class="mn-u">Ma nincs időpontod.</p>'
-        : maiEsem.map(e => `<a class="mn-e${!e.egesz && e.ig < most ? ' mult' : ''}${e === kov ? ' kov' : ''}" ${e.link ? `href="${esc(e.link)}" target="_blank" rel="noopener"` : ''}><span class="mn-ido">${e.egesz ? 'egész nap' : ido(e.tol)}</span><span><b>${esc(e.cim)}</b>${e.hely ? `<small>${esc(e.hely)}</small>` : ''}</span></a>`).join('');
+        : maiEsem.map(e => `<a class="mn-e${!e.egesz && e.ig < most ? ' mult' : ''}${e === kov ? ' kov' : ''}" ${e.link && !maiMasNezet() ? `href="${esc(e.link)}" target="_blank" rel="noopener"` : ''}><span class="mn-ido">${e.egesz ? 'egész nap' : ido(e.tol)}</span><span><b>${esc(e.cim)}</b>${e.hely ? `<small>${esc(e.hely)}</small>` : ''}</span></a>`).join('');
     const fel = maiFel === undefined ? sfVaz(2) : maiFel === null ? '<div class="mn-kosd"><p class="mn-u">A Google Feladatok nincs összekötve.</p><button type="button" class="mn-tobb mn-kosd-g" data-mnlap="feladatok">Feladatok összekötése ›</button></div>'
         : !maiFel.length ? '<p class="mn-u">Nincs mára szóló vagy lejárt feladat. 🎉</p>'
         : maiFel.slice(0, 7).map(f => `<button type="button" class="mn-f${f.lejart ? ' lej' : ''}" data-mnfel="${esc(f.id)}"><i></i><span><b>${esc(f.cim)}</b><small>${f.lejart ? 'lejárt' : f.ido ? ido(f.ido) : 'ma'}${f.lista ? ' · ' + esc(f.lista) : ''}</small></span></button>`).join('')

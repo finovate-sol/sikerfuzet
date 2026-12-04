@@ -2655,7 +2655,9 @@
     function kulsoCsakOlvas(id){
         const ev = id && eventsById[id];
         if (!ev || !ev._kulso || ev._iras) return false;
-        if (ev.htmlLink) window.open(ev.htmlLink, "_blank", "noopener");
+        // más munkatárs nézetében nem visszük át a Google Naptárba
+        const masNezet = window.sfViewedUid && window.sfCurrentUser && window.sfViewedUid !== window.sfCurrentUser.uid;
+        if (ev.htmlLink && !masNezet) window.open(ev.htmlLink, "_blank", "noopener");
         return true;
     }
     async function getCalendarEvent(id){
