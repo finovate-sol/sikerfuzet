@@ -7616,61 +7616,108 @@ Vállalkozás nyitásának átbeszélése`, '']
     function bedSablonModal(host){
         const ov = document.createElement('div'); ov.className = host ? 'bed-sab-beagy' : 'modal-overlay';
         const L = bedLepesek();
-        // Menüpontok: munkapéldány (pontonként a szöveg a kulcs, mert a napirend szövege szerkesztés közben változik)
+        // Munkapéldány: a szerkesztő egyszerre egy lépést mutat, ezért az összes lépés állapota itt él (nem a DOM-ban).
+        // A menüpontok pontonként a szöveg szerint vannak kulcsolva, mert a napirend szövege szerkesztés közben változik.
         const nyAlap = [...bedNyitAlap()];
         const nyAll = L.map(l => { const m = {}; bedPontMind(l).forEach(p => { m[p.t] = [...bedPontNyit(p)]; }); return m; });
-        const lapOpc = arr => `<option value="">+ oldal</option>${bedLapok().filter(x => !arr.includes(x[0])).map(([k, n]) => `<option value="${escM(k)}">${escM(n)}</option>`).join('')}`;
-        const nyChips = (arr, attr) => arr.map(k => `<span class="bed-ny-ch">🔓 ${escM(bedLapNev(k))}<button type="button" ${attr} data-bnyk="${escM(k)}" title="Levétel" aria-label="Levétel">×</button></span>`).join('')
-            + `<select class="bed-ny-add" ${attr} aria-label="Oldal hozzáadása">${lapOpc(arr)}</select>`;
-        const nySorok = (i, szoveg) => {
-            const sorok = String(szoveg || '').split('\n').map(x => ({ al: /^\s*[-–•]\s*/.test(x), t: x.replace(/^\s*[-–•]\s*/, '').trim() })).filter(x => x.t);
-            const db = new Set(sorok.flatMap(x => nyAll[i][x.t] || [])).size;
-            return `<div class="bed-ny-fej"><b>Menüpontok</b><span>a pont kipipálása megnyitja a munkatárs menüjében${db ? ` · ${db} oldal` : ''}</span></div>`
-                + sorok.map(x => `<div class="bed-ny-sor${x.al ? ' al' : ''}"><span class="bed-ny-t">${escM(x.t)}</span><div class="bed-ny-chips">${nyChips(nyAll[i][x.t] || [], `data-bnyi="${i}" data-bnyt="${escM(x.t)}"`)}</div></div>`).join('');
-        };
-        const torzs = `<p class="pg-note-txt" style="margin:0 0 10px">Soronként egy napirendi pont; a „- ” kezdetű sor alpont. A „nap” a Starter PG-től számított javasolt nap. A házi feladatok soronként. A „diák” a Bedolgozás 2026 anyag diái (pl. „15-25” vagy „26, 28-30”) – ezt indítja a lépés Prezentáció gombja.</p>
-            <div class="bed-ny-alap"><div class="bed-ny-fej"><b>Bedolgozás alatt mindig látható</b><span>ezek a menüpontok a Starter PG-től elérhetők; a többit a napirendi pontok kipipálása nyitja meg (az Admin → Hozzáférésben megadottakon felül)</span></div>
-                <div class="bed-ny-chips" data-bnyalaphely>${nyChips(nyAlap, 'data-bnyalap')}</div></div>
-            ${L.map((l, i) => `<fieldset class="bed-sab" data-bsi="${i}"><legend><input class="pg-inp" data-bsn value="${escM(l.n)}" maxlength="40"> <label>nap <input class="pg-inp" type="number" min="0" max="120" data-bsnap value="${+l.nap || 0}" style="width:70px"></label> <label>diák <input class="pg-inp" data-bsdiak value="${escM(bedDiakSzoveg(l))}" placeholder="pl. 15-25" style="width:110px"></label></legend>
-                <label class="bed-cimke">Napirend<textarea class="pg-ta" rows="${Math.min(12, bedPontIdk(l).length + 1)}" data-bsp>${escM(bedSorokSzoveg(l.pontok || []))}</textarea></label>
-                <div class="bed-ny" data-bnysor="${i}">${nySorok(i, bedSorokSzoveg(l.pontok || []))}</div>
-                <label class="bed-cimke">Házi feladat<textarea class="pg-ta" rows="2" data-bsh>${escM(bedSorokSzoveg(l.hazi || []))}</textarea></label></fieldset>`).join('')}`;
+        const W = L.map(l => ({ n: l.n, nap: +l.nap || 0, diak: bedDiakSzoveg(l), p: bedSorokSzoveg(l.pontok || []), h: bedSorokSzoveg(l.hazi || []) }));
+        let akt = Math.max(0, Math.min(L.length - 1, +(bedSablonModal.akt || 0))), szoveg = false, pop = null;
+        const sorok = s => String(s || '').split('\n').map(x => ({ al: /^\s*[-–•]\s*/.test(x), t: x.replace(/^\s*[-–•]\s*/, '').trim() })).filter(x => x.t);
+        const lepesLapok = i => [...new Set(sorok(W[i].p).flatMap(x => nyAll[i][x.t] || []))];
+        const torol = (k, attr) => `<button type="button" class="x" ${attr} data-bnyk="${escM(k)}" title="Levétel" aria-label="Levétel">×</button>`;
+        const plusz = (attr, cim) => `<button type="button" class="bsb-plusz" ${attr} title="${cim}" aria-label="${cim}">+</button>`;
+        const tlHtml = () => W.map((w, i) => { const lk = lepesLapok(i);
+            return `<button type="button" class="bsb-s${i === akt ? ' on' : ''}" data-bsblep="${i}"><span class="n">${i + 1}</span><span class="tx"><b>${escM(w.n || 'Névtelen lépés')}</b><small>${w.nap}. nap${lk.length ? ` · ${lk.length} oldal` : ''}</small></span>
+                <span class="db">${lk.slice(0, 5).map(k => `<i class="p-${(BED_LAP_IK[k] || [])[1] || 's'}"></i>`).join('')}</span></button>`; }).join('');
+        const alapHtml = () => `${nyAlap.map(k => bedLapChip(k, torol(k, 'data-bnyalap'))).join('')}${plusz('data-bnyplus="alap"', 'Oldal hozzáadása')}`;
+        const sorokHtml = () => { const s = sorok(W[akt].p);
+            return s.length ? s.map(x => { const a = nyAll[akt][x.t] || [], at = `data-bnyt="${escM(x.t)}"`;
+                return `<div class="bsb-sor${x.al ? ' al' : ''}"><span class="t">${escM(x.t)}</span><span class="ch">${a.map(k => bedLapChip(k, torol(k, at))).join('')}${plusz(`data-bnyplus="pont" ${at}`, 'Megnyitott oldal hozzáadása')}</span></div>`; }).join('')
+                : '<div class="bsb-ures">Még nincs napirendi pont – a „Szöveg szerkesztése” gombbal írhatod be.</div>'; };
+        const osszHtml = () => { const lk = lepesLapok(akt); return lk.length ? lk.map(k => bedLapChip(k)).join('') : '<span class="bsb-semmi">Ebben a lépésben nem nyílik meg új oldal.</span>'; };
+        const beHtml = () => { const w = W[akt];
+            return `<div class="bsb-fej"><span class="bsb-num">${akt + 1}</span><input class="bsb-nev" data-bsn value="${escM(w.n)}" maxlength="40" aria-label="A lépés neve">
+                    <label class="bsb-mp" title="A Starter PG-től számított javasolt nap">📅 <input type="number" min="0" max="120" data-bsnap value="${w.nap}"> . nap</label>
+                    <label class="bsb-mp" title="A Bedolgozás 2026 anyag diái – ezt indítja a lépés Prezentáció gombja">🖼 diák <input data-bsdiak value="${escM(w.diak)}" placeholder="pl. 15-25"></label></div>
+                <div class="bsb-cols">
+                    <div class="bsb-box"><div class="bsb-h"><h4>Napirend → mit nyit meg</h4><button type="button" class="bsb-szg${szoveg ? ' on' : ''}" data-bsbszoveg>${szoveg ? '✓ Kész' : '✎ Szöveg szerkesztése'}</button></div>
+                        ${szoveg ? `<textarea class="pg-ta bsb-ta" rows="${Math.min(14, sorok(w.p).length + 2)}" data-bsp placeholder="Soronként egy pont; a „- ” kezdetű sor alpont">${escM(w.p)}</textarea>` : ''}
+                        <div data-bsbsorok>${sorokHtml()}</div></div>
+                    <div class="bsb-box"><h4>Házi feladat</h4><textarea class="pg-ta bsb-ta" rows="3" data-bsh placeholder="Soronként egy házi feladat (pl. Írj 5 nevet a 2 órás füzetbe)">${escM(w.h)}</textarea>
+                        <h4 class="bsb-h2">Ebben a lépésben megnyílik</h4><div class="bsb-ossz" data-bsbossz>${osszHtml()}</div></div>
+                </div>`; };
+        const torzs = () => `<div class="bsb">
+                <aside class="bsb-tl"><div data-bsbtl>${tlHtml()}</div>
+                    <div class="bsb-alap"><b>🔓 Mindig látható</b><div class="bsb-chips" data-bsbalap>${alapHtml()}</div><small>A bedolgozás alatt végig elérhető. A többi oldalt a napirendi pontok kipipálása nyitja meg – az Admin → Hozzáférésben megadottakon felül.</small></div></aside>
+                <section class="bsb-be" data-bsbbe>${beHtml()}</section></div>`;
         const gombok = `<button class="btn" data-bsalap style="margin-right:auto">Alapértelmezett visszaállítása</button>${host ? '' : '<button class="btn" data-bsx>Mégse</button>'}<button class="btn primary" data-bsment>Mentés</button>`;
-        if(host){ ov.innerHTML = torzs + `<div class="bed-sab-lab">${gombok}<span class="bed-sab-uzi" role="status"></span></div>`; host.innerHTML = ''; host.appendChild(ov); }
+        if(host){ ov.innerHTML = `<div data-bsbtorzs>${torzs()}</div><div class="bed-sab-lab">${gombok}<span class="bed-sab-uzi" role="status"></span></div>`; host.innerHTML = ''; host.appendChild(ov); }
         else {
-            ov.innerHTML = `<div class="modal bed-sab-m"><div class="modal-head"><h3>Bedolgozási program</h3><button class="modal-x" data-bsx aria-label="Bezárás">&times;</button></div>
-                <div class="modal-body">${torzs}</div><div class="modal-foot">${gombok}</div></div>`;
+            ov.innerHTML = `<div class="modal bed-sab-m bsb-m"><div class="modal-head"><h3>Bedolgozási program</h3><button class="modal-x" data-bsx aria-label="Bezárás">&times;</button></div>
+                <div class="modal-body" data-bsbtorzs>${torzs()}</div><div class="modal-foot">${gombok}</div></div>`;
             document.body.appendChild(ov);
         }
-        const kesz = () => { if(host){ const u = ov.querySelector('.bed-sab-uzi'); if(u) u.textContent = '✓ Elmentve'; } else { ov.remove(); renderPG(); } };
-        const nyUjra = i => { const f = ov.querySelector(`[data-bsi="${i}"]`), h = f && f.querySelector('[data-bnysor]'); if(h) h.innerHTML = nySorok(i, f.querySelector('[data-bsp]').value); };
-        const nyAlapUjra = () => { const h = ov.querySelector('[data-bnyalaphely]'); if(h) h.innerHTML = nyChips(nyAlap, 'data-bnyalap'); };
-        ov.addEventListener('input', e => { const t = e.target.closest('[data-bsp]'); if(t) nyUjra(+t.closest('[data-bsi]').dataset.bsi); });
-        ov.addEventListener('change', e => {
-            const s = e.target.closest('select.bed-ny-add'); if(!s || !s.value) return;
-            if(s.hasAttribute('data-bnyalap')){ if(!nyAlap.includes(s.value)) nyAlap.push(s.value); nyAlapUjra(); return; }
-            const i = +s.dataset.bnyi, t = s.dataset.bnyt, a = nyAll[i][t] = nyAll[i][t] || [];
-            if(!a.includes(s.value)) a.push(s.value); nyUjra(i);
-        });
-        ov.addEventListener('click', e => {
-            const b = e.target.closest('[data-bnyk]'); if(!b) return;
-            const k = b.dataset.bnyk;
-            if(b.hasAttribute('data-bnyalap')){ const j = nyAlap.indexOf(k); if(j >= 0) nyAlap.splice(j, 1); nyAlapUjra(); return; }
-            const i = +b.dataset.bnyi, a = nyAll[i][b.dataset.bnyt] || []; const j = a.indexOf(k); if(j >= 0) a.splice(j, 1); nyUjra(i);
+        const $ = s => ov.querySelector(s);
+        const uzi = t => { const u = $('.bed-sab-uzi'); if(u) u.textContent = t; };
+        const frissit = (mit) => {
+            if(mit !== 'sorok-nelkul'){ const s = $('[data-bsbsorok]'); if(s) s.innerHTML = sorokHtml(); }
+            const tl = $('[data-bsbtl]'); if(tl) tl.innerHTML = tlHtml();
+            const o = $('[data-bsbossz]'); if(o) o.innerHTML = osszHtml();
+            const a = $('[data-bsbalap]'); if(a) a.innerHTML = alapHtml();
+            uzi('');
+        };
+        const beUjra = () => { const b = $('[data-bsbbe]'); if(b) b.innerHTML = beHtml(); frissit('sorok-nelkul'); };
+        // Oldalválasztó: kis lebegő menü a + gomb mellett, csoportosítva, pipával
+        const popZar = () => { if(pop){ pop.el.remove(); pop = null; } };
+        const popLista = () => pop.hol === 'alap' ? nyAlap : (nyAll[akt][pop.t] = nyAll[akt][pop.t] || []);
+        const popRajz = () => { const a = popLista(), l = bedLapok();
+            pop.el.innerHTML = [['ovb', 'Sikerfüzet'], ['mind', 'Közös']].map(([t, cim]) => { const x = l.filter(y => y[2] === t); return x.length ? `<div class="s">${cim}</div>${x.map(([k]) => `<button type="button" class="o${a.includes(k) ? ' on' : ''}" data-bnypop="${escM(k)}">${bedLapChip(k)}<span class="k">${a.includes(k) ? '✓' : ''}</span></button>`).join('')}` : ''; }).join(''); };
+        const popNyit = (gomb, hol, t) => { popZar();
+            const el = document.createElement('div'); el.className = 'bsb-pop'; document.body.appendChild(el); pop = { el, hol, t }; popRajz();
+            const r = gomb.getBoundingClientRect(), w = 250, h = Math.min(el.offsetHeight, innerHeight - 24);
+            el.style.left = Math.max(12, Math.min(innerWidth - w - 12, r.right - w)) + 'px';
+            el.style.top = (r.bottom + 6 + h > innerHeight - 12 ? Math.max(12, r.top - 6 - h) : r.bottom + 6) + 'px';
+            el.addEventListener('click', e => { const o = e.target.closest('[data-bnypop]'); if(!o) return; e.stopPropagation();
+                const a = popLista(), k = o.dataset.bnypop, j = a.indexOf(k); if(j >= 0) a.splice(j, 1); else a.push(k); popRajz(); frissit(); });
+        };
+        const kulso = e => { if(!ov.isConnected){ document.removeEventListener('mousedown', kulso, true); popZar(); return; } if(pop && !pop.el.contains(e.target) && !e.target.closest('[data-bnyplus]')) popZar(); };
+        document.addEventListener('mousedown', kulso, true);
+        const gorget = e => { if(!ov.isConnected){ document.removeEventListener('scroll', gorget, true); return; } if(pop && !pop.el.contains(e.target)) popZar(); };
+        document.addEventListener('scroll', gorget, true);
+        ov.addEventListener('keydown', e => { if(e.key === 'Escape' && pop){ e.stopPropagation(); popZar(); } });
+        const kesz = () => { if(host) uzi('✓ Elmentve'); else { popZar(); ov.remove(); renderPG(); } };
+        ov.addEventListener('input', e => { const w = W[akt], t = e.target;
+            if(t.matches('[data-bsp]')){ w.p = t.value; frissit(); }
+            else if(t.matches('[data-bsh]')) w.h = t.value;
+            else if(t.matches('[data-bsn]')){ w.n = t.value; frissit('sorok-nelkul'); }
+            else if(t.matches('[data-bsnap]')){ w.nap = Math.max(0, +t.value || 0); frissit('sorok-nelkul'); }
+            else if(t.matches('[data-bsdiak]')) w.diak = t.value;
         });
         ov.addEventListener('click', async e => {
-            if(!host && (e.target === ov || e.target.closest('[data-bsx]'))) return ov.remove();
+            if(!host && (e.target === ov || e.target.closest('[data-bsx]'))){ popZar(); return ov.remove(); }
+            const lep = e.target.closest('[data-bsblep]'); if(lep){ popZar(); akt = bedSablonModal.akt = +lep.dataset.bsblep; szoveg = false; beUjra(); return; }
+            if(e.target.closest('[data-bsbszoveg]')){ szoveg = !szoveg; beUjra(); if(szoveg){ const t = $('[data-bsp]'); if(t){ t.focus(); t.setSelectionRange(t.value.length, t.value.length); } } return; }
+            const pl = e.target.closest('[data-bnyplus]'); if(pl){ if(pop && pop.gomb === pl){ popZar(); return; } popNyit(pl, pl.dataset.bnyplus, pl.dataset.bnyt); pop.gomb = pl; return; }
+            const tb = e.target.closest('[data-bnyk]'); if(tb){ const k = tb.dataset.bnyk;
+                const a = tb.hasAttribute('data-bnyalap') ? nyAlap : (nyAll[akt][tb.dataset.bnyt] || []); const j = a.indexOf(k); if(j >= 0) a.splice(j, 1);
+                frissit(); if(pop) popRajz(); return; }
             if(e.target.closest('[data-bsalap]')){ if(!confirm('Visszaállítod az alapértelmezett programot? A saját módosításaid elvesznek.')) return;
-                try { await saveBedSablon(bedAlapSablon()); bedSablon = bedAlapSablon(); if(host) bedSablonModal(host); else kesz(); } catch(err){ alert('Nem sikerült menteni: ' + (err.message || err)); } return; }
+                try { await saveBedSablon(bedAlapSablon()); bedSablon = bedAlapSablon(); popZar(); if(host) bedSablonModal(host); else kesz(); } catch(err){ alert('Nem sikerült menteni: ' + (err.message || err)); } return; }
             if(!e.target.closest('[data-bsment]')) return;
-            const uj = { nyitAlap: [...nyAlap], lepesek: L.map((l, i) => { const f = ov.querySelector(`[data-bsi="${i}"]`);
-                const pontok = bedSorokParse(f.querySelector('[data-bsp]').value, l.pontok || [], l.id, true);
+            const uj = { nyitAlap: [...nyAlap], lepesek: L.map((l, i) => { const w = W[i];
+                const pontok = bedSorokParse(w.p, l.pontok || [], l.id, true);
                 pontok.flatMap(p => [p, ...(p.al || [])]).forEach(p => { const a = nyAll[i][p.t] || []; if(a.length) p.nyit = [...a]; else delete p.nyit; });
-                return { ...l, n: f.querySelector('[data-bsn]').value.trim() || l.n, nap: Math.max(0, +f.querySelector('[data-bsnap]').value || 0), diak: f.querySelector('[data-bsdiak]').value.trim(),
-                         pontok, hazi: bedSorokParse(f.querySelector('[data-bsh]').value, l.hazi || [], l.id + '-h', false) }; }) };
+                return { ...l, n: String(w.n || '').trim() || l.n, nap: Math.max(0, +w.nap || 0), diak: String(w.diak || '').trim(),
+                         pontok, hazi: bedSorokParse(w.h, l.hazi || [], l.id + '-h', false) }; }) };
             try { await saveBedSablon(uj); bedSablon = uj; kesz(); } catch(err){ alert('Nem sikerült menteni: ' + (err.message || err)); }
         });
     }
+    // Az oldalak ikonja és színe a bedolgozás szerkesztőjében (s: szürke, z: zöld, k: kék, l: lila, n: narancs, r: piros)
+    const BED_LAP_IK = { feladatok: ['✓', 's'], pg: ['🎓', 's'], tudastar: ['📚', 's'], prezik: ['▶', 's'], sablonok: ['❐', 's'], jegyzetek: ['✎', 's'],
+        ketoras: ['⏱', 'z'], ugyfelek: ['✆', 'z'], telefonparty: ['☎', 'n'], idd: ['✎', 'n'], gst: ['✎', 'n'],
+        havi: ['▦', 'k'], eves: ['▤', 'k'], kovetkezo: ['★', 'k'], tervezet: ['✐', 'k'],
+        struktura: ['◆', 'l'], csapatterv: ['▥', 'l'], csendes: ['◎', 'l'], statisztika: ['▲', 'r'], kiertekelo: ['☏', 'r'] };
+    const bedLapChip = (k, x) => { const [ik, c] = BED_LAP_IK[k] || ['•', 's']; return `<span class="bed-pg p-${c}"><span class="ic">${ik}</span>${escM(bedLapNev(k))}${x || ''}</span>`; };
     function wireBed(m){
         const on = (sel, ev, fn) => m.querySelectorAll(sel).forEach(el => el.addEventListener(ev, fn));
         on('[data-bedopen]', 'click', e => { bedOpen = e.currentTarget.dataset.bedopen; bedNezett = null; renderPG(); window.scrollTo(0, 0); });
