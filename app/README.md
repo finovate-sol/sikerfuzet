@@ -48,6 +48,11 @@ Az `index.html` csak a váz (HTML + pár apró indító szkript). A stílusok é
   (`config/hazifeladat`, csak admin menti). Határidő: `lp.datum` előtti nap. A pillanatkép az ügyfélrekordba kerül
   (`r.hazifeladat`), a kartonon a „Házi feladat” fülön újra letölthető, a beérkezett tételek kipipálhatók.
 
+- **Ajánláskérő** (`ak*`, `09-ugyfelek.js`): a kártya közepén mindig egy kérdés (`akLep`), a válasz a kártya rekeszébe
+  repül (`akValasz`). Rekesz csak a már elhangzott kérdésnek van – előre nem látszik, mennyi kérdés jön még. A rekeszre
+  kattintva a kérdés újra középre kerül. Az alsó „Kész” előbb az összesítő listát mutatja (`akLista`), onnan a „Kész” veszi fel
+  az ajánlottakat a 10 perces füzetbe (`akKesz`).
+
 - A CSS-fájlok sorrendje a kaszkád miatt számít: ugyanaz a szabály a későbbi fájlban felülírja a korábbit.
   Új stílus a témájához illő fájl végére kerüljön.
 

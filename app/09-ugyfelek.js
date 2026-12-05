@@ -1538,9 +1538,11 @@ const AK_KAPCSOLAT = 'Ajánlásból (nem ismeri személyesen)';
 const AK_VALASZT = [['lakhelyzet', 'Lakáshelyzet', RD_LAKHELYZET_OPTS],
     ['legkisebb', 'Legkisebb gyermeke', RD_LEGKISEBB_OPTS], ['vagyon', 'Pénzügyi helyzete (becslés)', RD_VAGYON_OPTS]];
 let akI = null, akMentT = 0, akOldal = 'aj';   // akOldal: 'ert' (értékelés) | 'aj' (ajánlások)
-// Az ajánlások egyenként: középen egy kártya, a kérdések sorban nyílnak (ahogy az előzőbe írnak, jön a következő).
-// akCur: a kártyán lévő ajánlott sorszáma, akNyitDb: hány kérdés látszik, akRepul: a mentés animációja fut.
-let akCur = 1, akNyitDb = 1, akRepul = false, akUjSlot = 0;
+// Az ajánlások egyenként: középen egy kártya, rajta mindig EGY kérdés; a válasz a kártya rekeszébe repül.
+// Rekesz csak a már elhangzott kérdésnek van – előre nem látszik, mennyi kérdés jön még. A végén lista (akLista).
+// akCur: a kártyán lévő ajánlott sorszáma, akLep: a középen lévő kérdés, akRepul: a mentés animációja fut.
+let akCur = 1, akLep = 0, akRepul = false, akUjSlot = 0, akLista = false;
+const AK_CIMKE = ['Név', 'Telefon', 'Település', 'Kor', 'Családi állapot', 'Foglalkozás', 'Lakhelyzet', 'Legkisebb gyermek', 'Pénzügyi helyzet', 'Miért gondolt rá?'];
 const AK_LEPESEK = [['nev', 'Kire gondolt?', 'Vezeték- és keresztnév'], ['tel', 'Mi a telefonszáma?', '+36 …'], ['telepules', 'Hol lakik?', 'Település'],
     ['kor', 'Hány éves körülbelül?', 'pl. 35'], ['lakas', 'Családi állapota?', RD_LAKAS_OPTS], ['fogl', 'Mivel foglalkozik, honnan ismeri?', 'pl. kolléga, ápoló'],
     ['lakhelyzet', 'Hogyan lakik?', RD_LAKHELYZET_OPTS.map(o => o[0])], ['legkisebb', 'Legkisebb gyermeke?', RD_LEGKISEBB_OPTS.map(o => o[0])],
@@ -1591,24 +1593,34 @@ function akErtEredmeny(){
     return '<div class="ak-kvota">Köszönjük a visszajelzését!</div>';
 }
 const akKitoltve = (n, k) => String(akA()[`ak.${n}.${k}`] || '').trim() !== '';
-// hány kérdés látsszon: az első, és mindegyik, amelyik előtt már van válasz
-const akKellNyit = n => { let c = 1; while(c < AK_LEPESEK.length && akKitoltve(n, AK_LEPESEK[c - 1][0])) c++; return c; };
-function akUjKartya(){ akCur = akUtolso() + 1; akNyitDb = 1; }
+// az első még üres kérdés x után (AK_LEPESEK.length: a végére értünk)
+const akKovetkezo = (n, x) => { let c = x + 1; while(c < AK_LEPESEK.length && akKitoltve(n, AK_LEPESEK[c][0])) c++; return c; };
+function akUjKartya(){ akCur = akUtolso() + 1; akLep = 0; akLista = false; }
 const akMono = nev => String(nev || '').trim().split(/\s+/).slice(0, 2).map(x => x[0] || '').join('').toUpperCase();
-function akKerdesHtml(n, x, anim){
+// a rekeszek: csak ami már elhangzott vagy ki van töltve
+const akRekeszLat = (n, x) => x < akLep || akKitoltve(n, AK_LEPESEK[x][0]);
+function akRekeszHtml(n, x, erkez){
+    const v = String(akA()[`ak.${n}.${AK_LEPESEK[x][0]}`] || '').trim();
+    return `<button type="button" class="akx-rek${v ? ' tele' : ''}${x === akLep ? ' most' : ''}${erkez ? ' erkez' : ''}" data-akrek="${x}" title="${esc(AK_LEPESEK[x][1])} – újra kérdezem"><span>${AK_CIMKE[x]}</span><b>${v ? esc(v) : '–'}</b></button>`;
+}
+const akRekeszekHtml = (n, erkez) => AK_LEPESEK.map((_, x) => akRekeszLat(n, x) ? akRekeszHtml(n, x, x === erkez) : '').join('');
+function akKerdesHtml(n, x){
+    if(x >= AK_LEPESEK.length) return `<div class="akx-q akx-q-vege akx-qbe"><h3>Köszönöm, minden megvan!</h3><p>Jöhet a következő ember, akire gondolt?</p>
+        <button type="button" class="akx-ment nagy" data-akxment${akKitoltve(n, 'nev') ? '' : ' disabled'}>Mentés, jöhet a következő ✓</button></div>`;
     const [k, q, opt] = AK_LEPESEK[x], v = akA()[`ak.${n}.${k}`] || '', id = `ak_${n}_${k}`, vl = Array.isArray(opt);
     const mezo = vl ? `<div class="ef-chipek">${opt.map(o => `<button type="button" class="ef-chip${v === o ? ' on' : ''}" data-akopt="ak.${n}.${k}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`
         : `<input id="${id}" class="ef-in akx-in" data-ak="ak.${n}.${k}" data-akx="${x}" value="${esc(v)}" placeholder="${esc(opt)}" autocomplete="off"${k === 'tel' ? ' inputmode="tel"' : k === 'kor' ? ' inputmode="numeric" maxlength="3"' : ''}>`;
-    return `<div class="ef-mezo akx-q${vl ? ' akx-q-ch' : ''}${anim ? ' akx-nyit' : ''}" data-akq="${x}">${vl ? `<span>${q}</span>` : `<label for="${id}">${q}</label>`}${mezo}</div>`;
+    return `<div class="ef-mezo akx-q akx-qbe${vl ? ' akx-q-ch' : ''}" data-akq="${x}">${vl ? `<span class="akx-kerd">${q}</span>` : `<label class="akx-kerd" for="${id}">${q}</label>`}${mezo}
+        <p class="akx-tipp">${vl ? 'Egy koppintás – utána jön a következő.' : 'Enter: tovább'} · Kihagyom: üresen marad</p></div>`;
 }
 // a felső sor: a mentett ajánlottak monogrammal, a kártyán lévő helye kiemelve, a kvótáig üres helyek
 function akSlotokHtml(){
     // sorszám szerinti, állandó sorrend: a megnyitott ajánlott a saját helyén marad kiemelve (nem ugrik a sor végére)
-    const szamok = [...new Set([...akNevek(), akCur])].sort((a, b) => a - b), hely = Math.max(akKvota(), szamok.length, 3);
+    const szamok = [...new Set([...akNevek(), ...(akLista ? [] : [akCur])])].sort((a, b) => a - b), hely = Math.max(akKvota(), szamok.length, 3);
     const konf = () => Array.from({ length: 10 }, (_, i) => `<i class="akx-konf" style="--dx:${Math.round(Math.cos(i / 10 * 6.283) * 44)}px;--dy:${Math.round(Math.sin(i / 10 * 6.283) * 44)}px;background:${['#29b8db', '#e6007e', '#0b3a6e', '#f5b700'][i % 4]}"></i>`).join('');
     return Array.from({ length: hely }, (_, x) => {
         const n = szamok[x];
-        if(n === akCur) return `<span class="akx-slot most" data-akcel title="Most ezt töltjük">${akKitoltve(akCur, 'nev') ? esc(akMono(akA()[`ak.${akCur}.nev`])) : x + 1}</span>`;
+        if(n === akCur && !akLista) return `<span class="akx-slot most" data-akcel title="Most ezt töltjük">${akKitoltve(akCur, 'nev') ? esc(akMono(akA()[`ak.${akCur}.nev`])) : x + 1}</span>`;
         if(n != null){ const nev = akA()[`ak.${n}.nev`] || '';
             return `<button type="button" class="akx-slot tele${n === akUjSlot ? ' ugrik' : ''}" data-akslot="${n}" title="${esc(nev)} – megnyitás, javítás">${esc(akMono(nev))}${n === akUjSlot ? konf() : ''}</button>`; }
         return `<span class="akx-slot">${x + 1}</span>`; }).join('');
@@ -1618,26 +1630,44 @@ function akKvotaSzoveg(){
     if(!k) return db ? `<b>${db}</b> ajánlás – köszönjük!` : 'Család, barátok, kollégák, szomszédok – akikre most gondol.';
     return db >= k ? `<b>Megvan mind a ${k}</b> – köszönjük! Ha eszébe jut még valaki, jöhet.` : `<b>${db} / ${k}</b> · az elégedettsége alapján ${k} ajánlás`;
 }
-const akHalad = () => Math.round(AK_LEPESEK.filter(([k]) => akKitoltve(akCur, k)).length / AK_LEPESEK.length * 100);
 function akKartyaHtml(){
-    const n = akCur, nev = String(akA()[`ak.${n}.nev`] || '').trim();
-    akNyitDb = Math.max(akNyitDb, akKellNyit(n));
+    const n = akCur, nev = String(akA()[`ak.${n}.nev`] || '').trim(), vege = akLep >= AK_LEPESEK.length;
     return `<div class="akx-kartya akx-be" data-akkartya>
         <div class="akx-sav"><img src="${EF_K}cel1.jpg?v=2" alt=""><div class="akx-sav-c"><span>${[...new Set([...akNevek(), n])].sort((a, b) => a - b).indexOf(n) + 1}. ajánlott</span><h2 data-akxnev>${esc(nev || 'Új ajánlott')}</h2></div></div>
-        <div class="akx-mezok">${AK_LEPESEK.slice(0, akNyitDb).map((_, x) => akKerdesHtml(n, x, false)).join('')}</div>
-        <div class="akx-lab"><div class="akx-halad"><i data-akhalad style="width:${akHalad()}%"></i></div>
-            <button type="button" class="akx-kihagy" data-akkihagy${akNyitDb >= AK_LEPESEK.length ? ' hidden' : ''}>Kihagyom</button>
-            <button type="button" class="akx-ment" data-akxment${nev ? '' : ' disabled'}>Mentés ✓</button></div></div>`;
+        <div class="akx-rekeszek" data-akrekeszek>${akRekeszekHtml(n)}</div>
+        <div class="akx-szin" data-akszin>${akKerdesHtml(n, akLep)}</div>
+        <div class="akx-lab"><span class="akx-lab-h"></span>
+            <button type="button" class="akx-kihagy" data-akkihagy${vege ? ' hidden' : ''}>Kihagyom</button>
+            <button type="button" class="akx-ment" data-akxment${nev ? '' : ' disabled'}${vege ? ' hidden' : ''}>Mentés ✓</button></div></div>`;
 }
-// a következő kérdés(ek) megnyitása újrarajzolás nélkül – a fókusz a gépelt mezőben marad
-function akNyitTovabb(min){
-    const host = document.querySelector('.ak .akx-mezok'); if(!host) return;
-    const cel = Math.min(AK_LEPESEK.length, Math.max(akNyitDb, akKellNyit(akCur), min || 0));
-    for(let x = akNyitDb; x < cel; x++) host.insertAdjacentHTML('beforeend', akKerdesHtml(akCur, x, true));
-    if(cel > akNyitDb){ akNyitDb = cel; const ut = host.querySelector(`[data-akq="${cel - 1}"]`); setTimeout(() => ut && ut.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 40); }
-    const kh = document.querySelector('.ak [data-akkihagy]'); if(kh) kh.hidden = akNyitDb >= AK_LEPESEK.length;
+// egy kérdés középre: a rekeszek és a színpad frissül, a kártya többi része marad
+function akKerdesre(x, erkez){
+    akLep = Math.max(0, Math.min(x, AK_LEPESEK.length));
+    const rk = document.querySelector('.ak [data-akrekeszek]'), sz = document.querySelector('.ak [data-akszin]');
+    if(rk) rk.innerHTML = akRekeszekHtml(akCur, erkez);
+    if(sz) sz.innerHTML = akKerdesHtml(akCur, akLep);
+    const vege = akLep >= AK_LEPESEK.length;
+    const kh = document.querySelector('.ak [data-akkihagy]'); if(kh) kh.hidden = vege;
+    const m = document.querySelector('.ak .akx-lab [data-akxment]'); if(m) m.hidden = vege;
+    setTimeout(akFokusz, 30);
 }
-function akFokusz(x){ const el = document.querySelector(`.ak [data-akq="${x}"] input, .ak [data-akq="${x}"] button`); if(el) el.focus(); }
+function akFokusz(){ const el = document.querySelector('.ak [data-akszin] input, .ak [data-akszin] .ef-chip.on, .ak [data-akszin] [data-akxment]'); if(el) el.focus({ preventScroll: true }); }
+// válasz után: a következő kérdés középre, a beírt érték pedig kis címkeként a rekeszébe repül
+function akValasz(x, forras){
+    if(akRepul || x !== akLep) return;
+    const v = String(akA()[`ak.${akCur}.${AK_LEPESEK[x][0]}`] || '').trim();
+    const a = forras && forras.isConnected ? forras.getBoundingClientRect() : null;
+    const mozog = !!(v && a && !matchMedia('(prefers-reduced-motion: reduce)').matches);
+    akKerdesre(akKovetkezo(akCur, x), mozog ? x : -1);
+    const cel = document.querySelector(`.ak [data-akrek="${x}"]`); if(!cel) return;
+    if(!mozog){ cel.classList.add('uj'); return; }
+    const b = cel.getBoundingClientRect(), f = document.createElement('div');
+    f.className = 'akx-repulo'; f.textContent = v;
+    f.style.left = (a.left + a.width / 2) + 'px'; f.style.top = (a.top + a.height / 2) + 'px';
+    document.body.appendChild(f);
+    requestAnimationFrame(() => requestAnimationFrame(() => { f.classList.add('ott'); f.style.left = (b.left + b.width / 2) + 'px'; f.style.top = (b.top + b.height / 2) + 'px'; }));
+    setTimeout(() => { f.remove(); cel.classList.remove('erkez'); cel.classList.add('uj'); }, 520);
+}
 // Mentés: a kártya összemegy és a felső sorban a helyére repül, utána beúszik a következő üres kártya.
 function akXMent(){
     if(akRepul || !akKitoltve(akCur, 'nev')) return;
@@ -1645,7 +1675,7 @@ function akXMent(){
     const k = document.querySelector('.ak [data-akkartya]'), cel = document.querySelector('.ak [data-akcel]');
     const vege = () => { akRepul = false; akUjSlot = akCur; akUjKartya(); akRajz();
         setTimeout(() => { akUjSlot = 0; document.querySelectorAll('.ak .akx-konf').forEach(x => x.remove()); document.querySelector('.ak .akx-slot.ugrik')?.classList.remove('ugrik'); }, 900);
-        setTimeout(() => akFokusz(0), 450); };
+        setTimeout(akFokusz, 450); };
     if(!k || !cel || matchMedia('(prefers-reduced-motion: reduce)').matches){ vege(); return; }
     akRepul = true;
     const a = k.getBoundingClientRect(), b = cel.getBoundingClientRect();
@@ -1670,6 +1700,13 @@ function akRajz(){
                 <button type="button" class="ak-kesz" data-akajra>Tovább az ajánlásokhoz →</button></div></div>`;
         host.scrollTop = 0; return;
     }
+    if(akLista){
+        host.innerHTML = `<div class="akx-lap">
+            <div class="akx-fent"><h1>Köszönjük! Ők azok, akikre gondolt</h1>
+                <div class="akx-slotok">${akSlotokHtml()}</div><p class="akx-kvota">${akKvotaSzoveg()}</p></div>
+            <div class="akx-kozep">${akListaHtml()}</div></div>`;
+        host.scrollTop = 0; return;
+    }
     host.innerHTML = `<div class="akx-lap">
         <div class="akx-fent"><h1>Kit ismer, akinek ugyanígy hasznos lenne egy ilyen beszélgetés?</h1>
             <div class="akx-slotok">${akSlotokHtml()}</div><p class="akx-kvota">${akKvotaSzoveg()}</p></div>
@@ -1678,14 +1715,34 @@ function akRajz(){
             <button type="button" class="ak-kesz" data-akkesz${akNevek().length ? '' : ' disabled'}>Kész ✓</button></div></div>`;
     host.scrollTop = fent;
 }
+// a végén: az összes ajánlott egy listában, átnézésre – a ceruzával bármelyik újra megnyitható
+function akListaHtml(){
+    const a = akA(), v = (n, k) => esc(String(a[`ak.${n}.${k}`] || '').trim()), nevek = akNevek();
+    const sorok = nevek.map(n => `<div class="akl-sor">
+        <span class="akl-mono">${esc(akMono(a[`ak.${n}.nev`]))}</span>
+        <div class="akl-nev"><b>${v(n, 'nev')}</b><span>${v(n, 'tel') || '<i>nincs telefonszám</i>'}</span></div>
+        <div class="akl-hely"><b>${v(n, 'telepules') || '–'}</b><span>${v(n, 'kor') ? v(n, 'kor') + ' éves' : ''}</span></div>
+        <div class="akl-fogl">${v(n, 'fogl') || '–'}</div>
+        <div class="akl-cimkek">${['lakas', 'lakhelyzet', 'legkisebb', 'vagyon'].map(k => v(n, k)).filter(Boolean).map(x => `<span>${x}</span>`).join('')}</div>
+        <div class="akl-miert">${v(n, 'miert') ? `„${v(n, 'miert')}”` : ''}</div>
+        <button type="button" class="akl-szerk" data-akszerk="${n}" title="Megnyitás, javítás" aria-label="${v(n, 'nev')} – javítás">✎</button></div>`).join('');
+    return `<div class="akl"><div class="akl-fej"><h2>Ajánlások · ${nevek.length} fő</h2><p>Nézzük át együtt: minden név, szám rendben van? A ceruzával bármelyik újra megnyitható.</p></div>
+        <div class="akl-lista">${sorok || '<p class="akl-ures">Még nincs ajánlás.</p>'}</div>
+        <div class="akl-lab"><button type="button" class="akl-uj" data-akujember>+ Eszébe jutott még valaki?</button>
+            <button type="button" class="ak-kesz" data-akveg${nevek.length ? '' : ' disabled'}>Kész ✓</button></div></div>`;
+}
 // a kvóta és a „Kész” gomb frissítése újrarajzolás nélkül (gépelés közben)
 function akSavFrissit(){
     const g = document.querySelector('.ak [data-akkesz]'); if(g) g.disabled = !akNevek().length;
     const nev = String(akA()[`ak.${akCur}.nev`] || '').trim();
     const h = document.querySelector('.ak [data-akxnev]'); if(h) h.textContent = nev || 'Új ajánlott';
     const m = document.querySelector('.ak [data-akxment]'); if(m) m.disabled = !nev;
-    const hl = document.querySelector('.ak [data-akhalad]'); if(hl) hl.style.width = akHalad() + '%';
-    akSlotFrissit(); akNyitTovabb();
+    const m2 = document.querySelector('.ak [data-akszin] [data-akxment]'); if(m2) m2.disabled = !nev;
+    // ha egy már kitöltött kérdést kérdezünk újra, a rekesze gépelés közben is frissül
+    const rk = document.querySelector(`.ak [data-akrek="${akLep}"]`);
+    if(rk && akLep < AK_LEPESEK.length){ const ert = String(akA()[`ak.${akCur}.${AK_LEPESEK[akLep][0]}`] || '').trim();
+        rk.classList.toggle('tele', !!ert); rk.querySelector('b').textContent = ert || '–'; }
+    akSlotFrissit();
 }
 // Egy ajánlott felvétele a 10 perces füzetbe (új ügyfélként, a rating adataival), ajánlónak az ügyféllel.
 function akFelvesz(n){
@@ -1762,12 +1819,10 @@ document.addEventListener('input', e => {
     const t = e.target; if(akI == null || !t.closest || !t.closest('.ak') || !t.dataset.ak) return;
     akA()[t.dataset.ak] = t.value; akMent(); akSavFrissit();
 });
-// Enter: a következő kérdés (az utolsónál mentés)
+// Enter: a válasz a helyére kerül, jön a következő kérdés
 document.addEventListener('keydown', e => {
     const t = e.target; if(akI == null || e.key !== 'Enter' || !t.closest || !t.closest('.ak') || t.dataset.akx == null) return;
-    e.preventDefault(); const x = +t.dataset.akx;
-    if(x >= AK_LEPESEK.length - 1){ akXMent(); return; }
-    akNyitTovabb(x + 2); akFokusz(x + 1);
+    e.preventDefault(); akValasz(+t.dataset.akx, t);
 });
 document.addEventListener('click', e => {
     if(akI == null || !e.target.closest || !e.target.closest('.ak')) return;
@@ -1781,13 +1836,18 @@ document.addEventListener('click', e => {
     const op = e.target.closest('[data-akopt]');
     if(op){ const k = op.dataset.akopt, a = akA(), uj = a[k] === op.dataset.v ? '' : op.dataset.v; a[k] = uj; akMent();
         op.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === uj)); akSavFrissit();
-        const x = +op.closest('[data-akq]').dataset.akq; if(uj) setTimeout(() => { akNyitTovabb(x + 2); akFokusz(x + 1); }, 220); return; }
-    if(e.target.closest('[data-akkihagy]')){ akNyitTovabb(akNyitDb + 1); akFokusz(akNyitDb - 1); return; }
+        const x = +op.closest('[data-akq]').dataset.akq; if(uj) setTimeout(() => akValasz(x, op), 200); return; }
+    if(e.target.closest('[data-akkihagy]')){ if(!akRepul) akKerdesre(akKovetkezo(akCur, akLep)); return; }
+    const rek = e.target.closest('[data-akrek]');
+    if(rek && !akRepul){ akKerdesre(+rek.dataset.akrek); return; }
     if(e.target.closest('[data-akxment]')){ akXMent(); return; }
-    const sl = e.target.closest('[data-akslot]');
-    if(sl && !akRepul){ akMent(true); akCur = +sl.dataset.akslot; akNyitDb = AK_LEPESEK.length; akRajz(); return; }
+    // egy ajánlott újra megnyitása (felső sor vagy a lista ceruzája): az első üres kérdésnél folytatjuk
+    const sl = e.target.closest('[data-akslot], [data-akszerk]');
+    if(sl && !akRepul){ akMent(true); akCur = +(sl.dataset.akslot || sl.dataset.akszerk); akLep = akKovetkezo(akCur, -1); akLista = false; akRajz(); setTimeout(akFokusz, 450); return; }
     if(e.target.closest('[data-aknyomtat]')){ akNyomtat(); return; }
-    if(e.target.closest('[data-akkesz]')){ akKesz(); return; }
+    if(e.target.closest('[data-akkesz]')){ akMent(true); akLista = true; akRajz(); return; }
+    if(e.target.closest('[data-akujember]')){ akUjKartya(); akRajz(); setTimeout(akFokusz, 450); return; }
+    if(e.target.closest('[data-akveg]')){ akKesz(); return; }
 });
 // Nyomtatható összesítő: csak a kitöltött mezők, fejezetenként.
 function efNyomtat(){
