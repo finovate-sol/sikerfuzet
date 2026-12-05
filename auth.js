@@ -200,6 +200,12 @@ export async function saveKarrierLetra(uid, data){
     if(!isConfigured || !db) throw new Error("A Firebase nincs beállítva.");
     await setDoc(doc(db, "karrier_letra", uid), data);
 }
+// A létra egyes mezői (done_*, a szintek dátuma, miert.*) a Karrierterv oldalról: csak a megadott kulcsokat írja (merge),
+// így egy sikertelen betöltés után sem írja felül a dokumentum többi részét.
+export async function saveKarrierLetraMezok(uid, mezok){
+    if(!isConfigured || !db) throw new Error("A Firebase nincs beállítva.");
+    await setDoc(doc(db, "karrier_letra", uid), mezok, { merge: true });
+}
 // A Karrierterv (célpozíció, dátumok, mérföldkövek, PG2-lépések) ugyanebben a dokumentumban, a „terv” kulcson.
 // Csak ezt a kulcsot írja (merge), a létra többi adatához nem nyúl.
 export async function saveKarrierTerv(uid, terv){

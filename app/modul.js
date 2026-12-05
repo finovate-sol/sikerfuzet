@@ -1,5 +1,5 @@
 // A Sikerfüzet index.html-jéből kiszervezve – a betöltési sorrend az index.html-ben számít.
-    import { requireAuth, logout, isConfigured, getCalendarToken, silentCalendarToken, hasAutoConnect, reconnectCalendar, reconnectCalendarTartalek, gcalVisszateresFeldolgoz, disconnectCalendar, gcalTorolEmail, connectTasks, connectCalendarList, getBedolgozas, saveBedolgozas, deleteBedolgozas, getBedSablon, saveBedSablon, getBedVezetoi, saveBedVezetoi, saveEmployeeName, getAppConfig, saveInfoDates, saveAppConfig, getConfigDoc, saveConfigDoc, isAdmin, getAllowedUsers, addAllowedUser, removeAllowedUser, getMyTeamInfo, listTeamUsers, setAllowedUser, getTeams, saveTeam, deleteTeam, getTeamAppConfig, getAllEmployees, setEmployeeTorolve, migralCsapat3, csapatIgazitas, setAllowedZarolas, getClientsOf, atadUgyfelek, getStructure, saveStructure, getKarrierLetra, saveKarrierLetra, saveKarrierTerv, getKovQuarter, saveKovQuarter, getClients, addClient, saveClient, deleteClient, addClientVerzio, getClientVerziok, addNaplo, getNaplo, getKuka, getEmployees, saveActivityTimer, addActivityNap, addPreziNap, addLapNap, listActivityByCol, getActivityTimer, getAccessMap, saveAccessMap, isLeaderByAccess, getSubordinateUids, getHaviTerv, saveHaviTerv, getEvesTerv, saveEvesTerv, getPenzugyek, getPenzugyekStrict, savePenzugyek, getPzTranz, getPzTranzStrict, savePzTranz, getEdzesStrict, saveEdzes, stravaHivas, getPGs, addPG, savePG, deletePG, getAkciok, addAkcio, saveAkcio, deleteAkcio, getCelok, saveCelok, getPrivatStrict, savePrivat, deletePrivat, uploadCelKep, deleteCelKep, addCelImage, getCelImage, deleteCelImageDoc, getTaskMeta, saveTaskMeta, getNotes, addNote, saveNote, deleteNote, uploadNoteImage, deleteNoteImage, addNoteImage, getNoteImage, deleteNoteImageDoc, addPzSzamla, getPzSzamla, deletePzSzamla, getOnismeret, deleteOnismeret } from "../auth.js?v=107";
+    import { requireAuth, logout, isConfigured, getCalendarToken, silentCalendarToken, hasAutoConnect, reconnectCalendar, reconnectCalendarTartalek, gcalVisszateresFeldolgoz, disconnectCalendar, gcalTorolEmail, connectTasks, connectCalendarList, getBedolgozas, saveBedolgozas, deleteBedolgozas, getBedSablon, saveBedSablon, getBedVezetoi, saveBedVezetoi, saveEmployeeName, getAppConfig, saveInfoDates, saveAppConfig, getConfigDoc, saveConfigDoc, isAdmin, getAllowedUsers, addAllowedUser, removeAllowedUser, getMyTeamInfo, listTeamUsers, setAllowedUser, getTeams, saveTeam, deleteTeam, getTeamAppConfig, getAllEmployees, setEmployeeTorolve, migralCsapat3, csapatIgazitas, setAllowedZarolas, getClientsOf, atadUgyfelek, getStructure, saveStructure, getKarrierLetra, saveKarrierLetraMezok, saveKarrierTerv, getKovQuarter, saveKovQuarter, getClients, addClient, saveClient, deleteClient, addClientVerzio, getClientVerziok, addNaplo, getNaplo, getKuka, getEmployees, saveActivityTimer, addActivityNap, addPreziNap, addLapNap, listActivityByCol, getActivityTimer, getAccessMap, saveAccessMap, isLeaderByAccess, getSubordinateUids, getHaviTerv, saveHaviTerv, getEvesTerv, saveEvesTerv, getPenzugyek, getPenzugyekStrict, savePenzugyek, getPzTranz, getPzTranzStrict, savePzTranz, getEdzesStrict, saveEdzes, stravaHivas, getPGs, addPG, savePG, deletePG, getAkciok, addAkcio, saveAkcio, deleteAkcio, getCelok, saveCelok, getPrivatStrict, savePrivat, deletePrivat, uploadCelKep, deleteCelKep, addCelImage, getCelImage, deleteCelImageDoc, getTaskMeta, saveTaskMeta, getNotes, addNote, saveNote, deleteNote, uploadNoteImage, deleteNoteImage, addNoteImage, getNoteImage, deleteNoteImageDoc, addPzSzamla, getPzSzamla, deletePzSzamla, getOnismeret, deleteOnismeret } from "../auth.js?v=108";
     const DEFAULT_RANKS = { R1:225, R2:425, R3:675, GST:1012 };
     const RANK_ORDER = ["R1","R2","R3","GST"];
 
@@ -5117,16 +5117,18 @@
         return tree.children.reduce((s,c) => s + (PG_STR_POINTS[c.role] || 0), 0);
     }
     function pgStrCount(tree){ return tree && tree.children ? tree.children.length : 0; }
-    // A karrier-létra szintjeit és kritériumait a Struktúra oldal markupjából
-    // olvassuk ki, hogy ne kelljen két helyen karbantartani ugyanazt a szöveget.
-    function pgKarrierTiers(){
-        return [...document.querySelectorAll('#karrierPanel .karrier-tier')].map(el => {
-            const chk = el.querySelector('.karrier-check');
-            const title = el.querySelector('.karrier-tier-title');
-            const reqs = [...el.querySelectorAll('.karrier-req-wrap li, .karrier-req-wrap .karrier-tier-req')].map(x => x.textContent.trim());
-            return { tier: chk ? chk.dataset.tier : '', title: title ? title.textContent.trim() : '', reqs };
-        }).filter(t => t.tier);
-    }
+    // A karrier-létra szintjei és kritériumai (korábban a Struktúra oldal paneljéből; a Karrierterv is ezt használja).
+    const KARRIER_TIERS = [
+        { tier:'base', title:'Tevékenység megkezdéséhez szükséges', reqs:['Pénzügyi tanácsadási alapoktatás',
+            'Komplett munkatársi anyag alapján OVB és MNB regisztráció, biztosításközvetítői igazolvány kiállítása',
+            'Vállalkozás (számlaképesség)', 'Felügyeleti hatósági vizsga vagy egyéb jogszabályi előírásnak megfelelő végzettség'] },
+        { tier:'rep1', title:'Reprezentáns I', reqs:['Tevékenység kezdete'] },
+        { tier:'rep2', title:'Reprezentáns II', reqs:['500 ES saját termelés'] },
+        { tier:'rep3', title:'Reprezentáns III', reqs:['2 000 ES saját termelés'] },
+        { tier:'fiok', title:'Fiókvezető', reqs:['1 600 ES saját termelés, 3 Reprezentáns II (negyedéven át aktív)'] },
+        { tier:'bl', title:'Területi vezető (BL)', reqs:['2 400 ES egyéni termelés', 'Mérés: 6 000 ES/negyedév, két negyedéven át', 'Aktív státusz: 3 000 ES/negyedév'] },
+    ];
+    function pgKarrierTiers(){ return KARRIER_TIERS; }
     function pgNextTier(karrier){
         const tiers = pgKarrierTiers();
         return tiers.find(t => !karrier['done_' + t.tier]) || null;
@@ -12045,108 +12047,7 @@ Vállalkozás nyitásának átbeszélése`, '']
         ov.querySelector('#strNameInp').addEventListener('keydown', e=>{ if(e.key==='Enter') ov.querySelector('#strSave').click(); });
     }
 
-    // ===== Karrier-létra (kinyitható panel a Struktúra rajz alatt) =====
-    // Személyes adat, munkatársanként – karrier_letra/{uid} (Firestore),
-    // localStorage csak gyors induláshoz/tartaléknak (mint a Struktúra-rajznál).
-    // Korábban EGY közös (nem munkatárs-specifikus) localStorage kulcs alatt élt,
-    // ami megosztott gépen/böngészőben munkatársak között összekeveredett –
-    // most a megtekintett munkatárs (vagy vezetői "ránézés" esetén a megtekintett
-    // beosztott) uid-ja szerint kulcsolva töltődik be, minden lapváltáskor újra.
-    let reloadKarrierLetra = function(){};
-    (function(){
-        const panel = document.getElementById('karrierPanel');
-        const toggle = document.getElementById('karrierToggle');
-        if(!panel || !toggle) return;
-        const dateInputs = {
-            rep1: document.getElementById('karrierDateRep1'),
-            rep2: document.getElementById('karrierDateRep2'),
-            rep3: document.getElementById('karrierDateRep3'),
-            fiok: document.getElementById('karrierDateFiok'),
-            bl: document.getElementById('karrierDateBl'),
-        };
-        function karrierUid(){ return window.sfViewedUid || (window.sfCurrentUser && window.sfCurrentUser.uid) || 'local'; }
-        function karrierKey(){ return 'sf_karrier_letra_' + karrierUid(); }
-
-        let dates = {};
-        function applyDates(){
-            Object.keys(dateInputs).forEach(k => { if(dateInputs[k]) dateInputs[k].value = dates[k] || ''; });
-            panel.querySelectorAll('.karrier-check').forEach(el => {
-                el.classList.toggle('done', !!dates['done_' + el.dataset.tier]);
-            });
-            // A "Miért akarom?" válaszok ugyanebben a dokumentumban élnek
-            // (dates.miert). Épp gépelt mezőt nem írunk felül a felhőből érkező
-            // értékkel, mert az a kurzort a szöveg végére dobná.
-            const miert = dates.miert || {};
-            panel.querySelectorAll('[data-miert]').forEach(ta => {
-                if(document.activeElement !== ta) ta.value = miert[ta.dataset.miert] || '';
-            });
-        }
-        // Ugyanaz a védelem, mint a Struktúránál: ha az olvasás elhasalt, nem
-        // tudjuk, mi van a felhőben, ezért nem írunk fölé (a mentés teljes
-        // dokumentumot ír).
-        let karrierLoadFailed = false;
-        function persist(){
-            store.save(karrierKey(), dates);
-            if(karrierLoadFailed){
-                console.warn("Karrier-létra mentése kihagyva: a betöltés korábban nem sikerült.");
-                return;
-            }
-            if(window.sfKtTerv && window.sfKtTerv(karrierUid())) dates.terv = window.sfKtTerv(karrierUid());
-            if(isConfigured) saveKarrierLetra(karrierUid(), dates).catch(e => console.warn("Karrier-létra mentése a felhőbe sikertelen:", e));
-        }
-        reloadKarrierLetra = function(){
-            dates = store.load(karrierKey(), {});
-            karrierLoadFailed = false;
-            applyDates();
-            if(isConfigured){
-                const uidAtRequest = karrierUid();
-                getKarrierLetra(uidAtRequest).then(remote => {
-                    if(karrierUid() !== uidAtRequest) return; // közben tovább váltottak
-                    if(remote){ dates = remote; store.save(karrierKey(), dates); applyDates(); }
-                }).catch(e => {
-                    if(karrierUid() !== uidAtRequest) return;
-                    console.warn("Karrier-létra betöltése a felhőből sikertelen:", e);
-                    karrierLoadFailed = true;
-                });
-            }
-        };
-        reloadKarrierLetra();
-
-        Object.keys(dateInputs).forEach(k => {
-            if(!dateInputs[k]) return;
-            dateInputs[k].addEventListener('change', () => { dates[k] = dateInputs[k].value; persist(); });
-        });
-        // A "Miért akarom?" mezőket a PG modul sablonjából építjük, hogy a
-        // kérdések egy helyen legyenek definiálva (PG_MIERT_FIELDS).
-        const miertWrap = document.getElementById('karrierMiert');
-        if(miertWrap){
-            miertWrap.innerHTML = PG_MIERT_FIELDS.map(([k, label]) =>
-                `<label>${escM(label)}<textarea data-miert="${k}" rows="3" placeholder="…"></textarea></label>`).join('');
-            miertWrap.querySelectorAll('[data-miert]').forEach(ta => {
-                ta.addEventListener('input', () => {
-                    clearTimeout(ta._t);
-                    ta._t = setTimeout(() => {
-                        dates.miert = Object.assign({}, dates.miert || {}, { [ta.dataset.miert]: ta.value });
-                        persist();
-                    }, 600);
-                });
-            });
-            applyDates();
-        }
-        toggle.addEventListener('click', () => panel.classList.toggle('open'));
-        // Szintenkénti kritérium ki-be nyitása (nem mentjük – csak megjelenítés).
-        panel.querySelectorAll('.karrier-req-toggle').forEach(btn => {
-            btn.addEventListener('click', () => btn.closest('.karrier-tier').classList.toggle('req-open'));
-        });
-        panel.querySelectorAll('.karrier-check').forEach(el => {
-            el.addEventListener('click', () => {
-                const k = 'done_' + el.dataset.tier;
-                dates[k] = !dates[k];
-                persist();
-                el.classList.toggle('done', dates[k]);
-            });
-        });
-    })();
+    // A Karrier-létra (pipák, a váltások dátuma, „Miért akarom?”) a Karrierterv oldalon szerkeszthető (kt*), karrier_letra/{uid}.
 
     // A Struktúra és a Karrierterv egy oldal két füle; a Struktúra az alap.
     let strFul = localStorage.getItem('sf_str_ful') === 'kt' ? 'kt' : 'str';
@@ -12167,7 +12068,7 @@ Vállalkozás nyitásának átbeszélése`, '']
     window.sfShowStruktura = function(){
         strFulAllit();
         if(strFul === 'kt'){ if(typeof window.sfShowKarrierterv === 'function') window.sfShowKarrierterv(); }
-        else { loadAndRenderStruktura(); reloadKarrierLetra(); }
+        else loadAndRenderStruktura();
     };
     // Bárhonnan a Struktúra oldal adott fülére (pl. „Karrierterv megnyitása →” linkek).
     window.sfStrFulNyit = function(ful){
@@ -12182,7 +12083,7 @@ Vállalkozás nyitásának átbeszélése`, '']
     });
 
     // ===================== KARRIERTERV =====================
-    // Hol tartasz, mikor éred el a következő szintet, és mi kell hozzá. A PG2-n a vezető állítja be
+    // Hol tartasz, mikor éred el a következő szintet, és mi kell hozzá. A PG-ken közösen állítják be
     // a célpozíciót, a dátumot és a mérföldköveket (karrier_letra/{uid}.terv); a saját termelés az
     // Éves tervből jön, de a hivatalos portál szerinti értékkel felülírható (korrekció).
     const KT_LETRA = [
@@ -12326,7 +12227,7 @@ Vállalkozás nyitásának átbeszélése`, '']
     function ktSajatHtml(a){
         const t = a.terv, { es, korr, korrHo } = ktSajatES(a), jel = ktJelenlegi(a, es), cel = ktSzint(t.cel) && ktRang(t.cel) > ktRang(jel) ? t.cel : ktAlapCel(jel);
         const celSz = ktSzint(cel), ut = ktUt(jel, cel), kov = ut[0] || celSz, tempo = ktTempo(a), tok = ktTempok(a), r2 = ktR2db(a.direkt || []);
-        const elerve = ktRang(jel) >= ktRang(cel);
+        const elerve = ktRang(jel) >= ktRang(cel), celDatum = ktCelDatum(a, cel);
         // a következő szint haladása és a becsült elérése
         const felt = ktFeltetelek(a, kov, es, r2), mert = felt.filter(f => f.v != null && f.kell);
         const pct = mert.length ? Math.round(mert.reduce((s, f) => s + Math.min(1, f.v / f.kell), 0) / mert.length * 100) : 100;
@@ -12344,18 +12245,18 @@ Vállalkozás nyitásának átbeszélése`, '']
                 <h2>${cim}</h2>
                 <p>Egyéni termelés összesen: <b>${ktFt(es)} ES</b>${korr ? ` <span class="kt2-korr" title="A hivatalos portál szerinti érték (${escM(ktHoNev(korrHo))}), utána az Éves terv elért adatai">· portál szerint korrigálva</span>` : ' <span class="kt2-korr">· az Éves terv elért adataiból</span>'}${tempo.v > 0 ? `. Tempó: <b>${ktFt(tempo.v)} ES/hó</b> (${tempoSzo})` : '. Még nincs havi termelési adat az Éves tervben'}${esHiany > 0 && honap ? ` – ezzel kb. <b>${honap} hónap</b>` : ''}.${kov.vez && esHiany <= 0 && !elerve ? ' A többi feltétel lent látszik.' : ''}</p></div>
             <div class="kt2-becs"><small>${elerve ? 'Célpozíció' : 'Becsült elérés'}</small><b>${elerve ? escM(celSz.r) : esHiany <= 0 ? (kov.vez ? 'Feltételek szerint' : 'Most') : becsK ? escM(ktHoNev(becsK)) : '—'}</b>
-                <span>${t.celDatum ? `célod: ${escM(celSz.n)} – ${escM(String(t.celDatum).replace(/-/g, '.'))}.` : 'a célnapot a vezetőd állítja be a PG2-n'}</span>
+                <span>${celDatum ? `célod: ${escM(celSz.n)} – ${escM(String(celDatum).replace(/-/g, '.'))}.` : 'a célnap lent, a Karrierlétrán adható meg'}</span>
                 <div class="kt2-tempo">${[['most', 'Mostani tempó', tok.most], ['terv', 'Éves terv szerint', tok.terv], ['sajat', 'Megbeszélt', tok.sajat]].filter(x => x[2] > 0).map(([k, n]) => `<button type="button" class="${tempo.mod === k ? 'on' : ''}" data-kttempo="${k}">${n}</button>`).join('')}</div></div>
         </section>`;
         // idővonal
         const ma = ktHoIdx(ktHoK(new Date()));
-        const celI = t.celDatum ? ktHoIdx(String(t.celDatum).slice(0, 7)) : null;
+        const celI = celDatum ? ktHoIdx(String(celDatum).slice(0, 7)) : null;
         const tetelek = [];
         (t.esemenyek || []).forEach(x => { if(!/^\d{4}-\d{2}$/.test(x.ho || '')) return; tetelek.push({ i: ktHoIdx(x.ho), sav: x.tip === 'merfoldko' ? 'le' : 'fel', cls: x.tip === 'merfoldko' ? 'es' : 'esem', ok: !!x.kesz, cim: x.cim || '' }); });
         // a hátralévő szintek ES-küszöbe a tempó szerint becsülve; az elért szintek a váltás dátumán
         let kum = es; ut.forEach(sz => { if(!sz.es || sz.es <= es) return; const h = tempo.v > 0 ? Math.ceil((sz.es - es) / tempo.v) : null; if(h != null) tetelek.push({ i: ma + h, sav: 'le', cls: 'es becs', cim: `${sz.r} · ${ktFt(sz.es)} ES` }); });
-        KT_LETRA.forEach(sz => { const dk = { rep1:'rep1', rep2:'rep2', rep3:'rep3', fiok:'fiok', bl:'bl' }[sz.k]; const d = dk && a.doc[dk]; if(d && /^\d{4}-\d{2}/.test(d) && a.doc['done_' + sz.k]) tetelek.push({ i: ktHoIdx(d.slice(0, 7)), sav: 'le', cls: 'es ok', cim: `${sz.r} ✓` }); });
-        if(celI != null) tetelek.push({ i: celI, sav: 'fel', cls: 'cel', cim: `${celSz.n}<br>${escM(String(t.celDatum).replace(/-/g, '.'))}.`, html: true });
+        KT_LETRA.forEach(sz => { const d = a.doc[sz.k]; if(typeof d === 'string' && /^\d{4}-\d{2}/.test(d) && a.doc['done_' + sz.k]) tetelek.push({ i: ktHoIdx(d.slice(0, 7)), sav: 'le', cls: 'es ok', cim: `${sz.r} ✓` }); });
+        if(celI != null) tetelek.push({ i: celI, sav: 'fel', cls: 'cel', cim: `${celSz.n}<br>${escM(String(celDatum).replace(/-/g, '.'))}.`, html: true });
         const tol = Math.min(ma - 2, ...tetelek.filter(x => x.i >= ma - 6).map(x => x.i)), ig = Math.min(tol + 20, Math.max(ma + 8, ...tetelek.map(x => x.i).filter(i => i <= ma + 24)));
         const n = Math.max(1, ig - tol), poz = i => ((i - tol) / n * 100);
         const latszik = tetelek.filter(x => x.i >= tol && x.i <= ig).sort((x, y) => x.i - y.i);
@@ -12364,14 +12265,14 @@ Vállalkozás nyitásának átbeszélése`, '']
         const honapok = []; for(let i = tol; i <= ig; i++) honapok.push(`<div class="ho${i === ma ? ' ma' : ''}${i < ma ? ' mult' : ''}" style="left:${poz(i)}%"><i></i><span>${KT_HO[i % 12]}${i === ma ? ' · ma' : ''}</span></div>`);
         const evek = []; for(let i = tol; i <= ig; i++) if(i === tol || i % 12 === 0) evek.push(`<span class="kt2-ev" style="left:${poz(i)}%">${Math.floor(i / 12)}</span>`);
         const idovonal = `<section class="card kt2-kart">
-            <div class="kt2-fej2"><h3>Az út a célig – ${escM(celSz.n)}</h3><span class="al">${t.pg2 ? `· a PG2-n közösen beállított terv` : '· a terv a PG2-n áll össze a vezetőddel'}</span>${t.pg2 ? `<span class="jel">PG2: ${escM(String(t.pg2).replace(/-/g, '.'))}.</span>` : ''}${ktSzerk() ? '<button type="button" class="kt2-gomb kis" data-ktszerk>Terv szerkesztése</button>' : ''}</div>
+            <div class="kt2-fej2"><h3>Az út a célig – ${escM(celSz.n)}</h3><span class="al">· minden PG-n közösen átbeszélve${ktMas() ? ' a munkatárssal' : ' a vezetőddel'}</span>${ktSzerk() ? '<button type="button" class="kt2-gomb kis" data-ktszerk>Terv szerkesztése</button>' : ''}</div>
             <div class="kt2-tlw"><div class="kt2-tl" style="--n:${n}">
                 <div class="vonal"></div><div class="kesz" style="width:${Math.max(0, Math.min(100, poz(ma)))}%"></div>
                 ${evek.join('')}${honapok.join('')}
                 ${latszik.map(x => `<div class="kt2-m ${x.cls}${x.ok ? ' ok' : ''} ${x.sav} lv${x.lv}" style="left:${poz(x.i)}%"><div class="dob">${x.html ? x.cim : escM(x.cim)}</div><div class="sz"></div></div>`).join('')}
             </div></div>
             <div class="kt2-leg"><span><i style="background:#14a38b"></i>Képzés, szeminárium</span><span><i style="background:#fff;border:2px solid #e8892a"></i>Mérföldkő</span><span><i style="background:#fff;border:2px dashed #e8892a"></i>Becslés a tempó alapján</span><span><i style="background:#e8892a"></i>Célpozíció</span></div>
-            ${!(t.esemenyek || []).length && !t.celDatum ? `<p class="kt2-ures">Még nincs beállítva célnap és mérföldkő. ${ktSzerk() ? 'A „Terv szerkesztése” gombbal add meg (pl. MNB vizsga, Előkészítő szeminárium, 500 ES).' : 'A vezetőd állítja be a PG2-n.'}</p>` : ''}
+            ${!(t.esemenyek || []).length && !celDatum ? `<p class="kt2-ures">Még nincs beállítva célnap és mérföldkő. ${ktSzerk() ? 'A „Terv szerkesztése” gombbal add meg (pl. MNB vizsga, Előkészítő szeminárium, 500 ES).' : 'A PG-n a vezetőddel közösen állítjátok be.'}</p>` : ''}
         </section>`;
         // a célszint feltételei
         const cf = ktFeltetelek(a, celSz, es, r2);
@@ -12389,21 +12290,44 @@ Vállalkozás nyitásának átbeszélése`, '']
             <div class="kt2-fej2"><h3>Mi kell a ${escM(celSz.n)} szinthez?</h3><span class="al">· a feltételek és ahol most tartasz</span></div>
             <div class="kt2-krit">${kritHtml}${kepz.map(x => `<div class="kt2-k${x.kesz ? ' ok' : ''}"><span class="ik">${x.kesz ? '✓' : '🎓'}</span><div><b>${escM(x.cim)}</b></div><em>${x.kesz ? 'Kész' : '—'}<small>${escM(ktHoNev(x.ho))}</small></em></div>`).join('')}</div>
         </section>`;
-        // PG2
+        // karrier-beszélgetés (minden PG-n átbeszélik)
         const miert = (a.doc && a.doc.miert) || {}, mv = PG_MIERT_FIELDS.map(([k, l]) => [l, String(miert[k] || '').trim()]).filter(x => x[1]);
         const lep = (t.lepesek || []).filter(Boolean);
         const pg2 = `<section class="card kt2-kart kt2-pg">
-            <div class="kt2-fej2"><h3>PG2 – karrier-beszélgetés</h3><span class="al">· ${ktMas() ? 'a munkatárssal' : 'a vezetőddel'}</span></div>
-            ${mv.length ? `<div class="kt2-miert"><b>Miért akarom?</b> ${mv.slice(0, 2).map(([l, v]) => `<span title="${escM(l)}">„${escM(v)}”</span>`).join(' ')}</div>` : `<div class="kt2-miert ures">A „Miért akarom a következő pozíciót?” válaszok a Struktúra oldal Karrier-létra részén írhatók meg.</div>`}
+            <div class="kt2-fej2"><h3>Karrier-beszélgetés</h3><span class="al">· minden PG-n, ${ktMas() ? 'a munkatárssal' : 'a vezetőddel'}</span></div>
+            ${mv.length ? `<div class="kt2-miert"><b>Miért akarom?</b> ${mv.slice(0, 2).map(([l, v]) => `<span title="${escM(l)}">„${escM(v)}”</span>`).join(' ')}</div>` : `<div class="kt2-miert ures">A „Miért akarom a következő pozíciót?” válaszok lent írhatók meg.</div>`}
             ${lep.length ? `<ul>${lep.map(x => `<li>${escM(x)}</li>`).join('')}</ul>` : `<p class="kt2-ures">Még nincsenek megbeszélt következő lépések.</p>`}
             <div class="kt2-gombok">${ktSzerk() ? '<button type="button" class="kt2-gomb" data-ktszerk>Célpozíció, dátum, lépések</button>' : ''}<button type="button" class="kt2-gomb" data-ktkorr>Portál szerinti ES megadása</button>${!ktMas() && lep.length ? '<button type="button" class="kt2-gomb fo" data-ktfeladat>Feladat a lépésekből</button>' : ''}</div>
         </section>`;
-        // létra
-        const letra = KT_LETRA.filter(x => !(celSz.vez && x.senior) || ktRang(x.k) <= ktRang(jel));
-        const letraHtml = `<section class="card kt2-kart"><div class="kt2-fej2"><h3>Karrierlétra</h3><span class="al">· előléptetési kritériumok (egyéni termelés · csapat mérés)</span></div>
-            <div class="kt2-letra">${letra.map((x, i) => { const cls = x.k === jel ? 'most' : ktRang(x.k) < ktRang(jel) && !(ktSzint(jel).vez && x.senior) ? 'volt' : x.k === cel ? 'cel' : x.k === kov.k ? 'kov' : '';
-                return `<div class="kt2-fok ${cls}" style="height:${70 + i * 11}px"><b>${escM(x.vez ? x.n : x.r + (x.senior ? ' · ' + x.n.replace('Senior tanácsadó', 'Senior') : ''))}</b><small>${x.es ? ktFt(x.es) + ' ES' : 'Kezdés'}${x.r2 ? ` + ${x.r2} × R2` : ''}${x.csapat ? `<br>${ktFt(x.csapat)} ES/negyedév` : ''}</small></div>`; }).join('')}</div></section>`;
-        return `${hero}${idovonal}<div class="kt2-racs">${krit}${pg2}</div>${letraHtml}`;
+        // létra: a pipával jelölöd, amit elértél, a dátum a váltás napja (a célszintnél a célnap)
+        const letra = [{ k:'base', n:'Indulás', r:'Indulás', es:0, base:true }, ...KT_LETRA.filter(x => !(celSz.vez && x.senior) || ktRang(x.k) <= ktRang(jel))];
+        const letraHtml = `<section class="card kt2-kart"><div class="kt2-fej2"><h3>Karrierlétra</h3><span class="al">· pipáld ki, amit elértél, és add meg a váltás dátumát – a célszintnél a célnapot</span></div>
+            <div class="kt2-letra">${letra.map((x, i) => {
+                const kesz = !!a.doc['done_' + x.k], celFok = x.k === cel && !kesz;
+                const cls = x.base ? (kesz ? 'volt' : '') : x.k === jel ? 'most' : ktRang(x.k) < ktRang(jel) && !(ktSzint(jel).vez && x.senior) ? 'volt' : x.k === cel ? 'cel' : x.k === kov.k ? 'kov' : '';
+                const datum = celFok ? celDatum : (typeof a.doc[x.k] === 'string' ? a.doc[x.k] : '');
+                const kfelt = (KARRIER_TIERS.find(z => z.tier === x.k) || {}).reqs;
+                const sz = x.base ? 'Alapfeltételek' : `${x.es ? ktFt(x.es) + ' ES' : 'Kezdés'}${x.r2 ? ` + ${x.r2} × R2` : ''}${x.csapat ? `<br>${ktFt(x.csapat)} ES/negyedév` : ''}`;
+                return `<div class="kt2-fok ${cls}${kesz ? ' kesz' : ''}" style="height:${112 + i * 9}px"${kfelt ? ` title="${escM(kfelt.join('\n'))}"` : ''}>
+                    <button type="button" class="kt2-lpipa${kesz ? ' on' : ''}" data-ktpipa="${x.k}" aria-pressed="${kesz}" title="${kesz ? 'Elértem – kattints a visszavonáshoz' : 'Elértem ezt a szintet'}">✓</button>
+                    <b>${escM(x.base ? x.n : x.vez ? x.n : x.r + (x.senior ? ' · ' + x.n.replace('Senior tanácsadó', 'Senior') : ''))}</b><small>${sz}</small>
+                    ${x.base ? '' : `<input type="date" class="kt2-fdatum" data-ktfdatum="${x.k}"${celFok ? ' data-ktcelnap="1"' : ''} value="${escM(datum)}" title="${kesz ? 'Váltásom időpontja' : celFok ? 'Célnap' : 'Tervezett időpont'}" aria-label="${escM(x.n)} – ${kesz ? 'váltásom időpontja' : celFok ? 'célnap' : 'tervezett időpont'}">`}</div>`; }).join('')}</div></section>`;
+        // Miért akarom a következő pozíciót? (a Csendes PG emlékeztetőként mutatja)
+        const miertHtml = `<section class="card kt2-kart"><div class="kt2-fej2"><h3>Miért akarom a következő pozíciót?</h3><span class="al">· egyszer írod meg a célpozícióhoz – a Csendes PG-ben emlékeztetőül látod</span></div>
+            <div class="karrier-miert-grid kt2-miert-racs">${PG_MIERT_FIELDS.map(([k, l]) => `<label>${escM(l)}<textarea data-ktmiert="${k}" rows="3" placeholder="…">${escM(miert[k] || '')}</textarea></label>`).join('')}</div></section>`;
+        return `${hero}${idovonal}<div class="kt2-racs">${krit}${pg2}</div>${letraHtml}${miertHtml}`;
+    }
+    // a célszint dátuma: a terv célnapja, ha nincs, a létrán a szinthez írt (még el nem ért) dátum – egy dátum, két helyen látszik
+    function ktCelDatum(a, cel){
+        const t = a.terv || {}, d = a.doc || {};
+        return t.celDatum || (typeof d[cel] === 'string' && !d['done_' + cel] ? d[cel] : '');
+    }
+    // a létra mezői (done_*, a szint dátuma, miert.*) – csak a megadott kulcsok íródnak (merge)
+    async function ktLetraMent(uid, mezok){
+        const bele = (d, k, v) => { if(k === 'miert') d.miert = Object.assign({}, d.miert || {}, v); else d[k] = v; };
+        if(ktAdat && ktAdat.uid === uid) Object.entries(mezok).forEach(([k, v]) => bele(ktAdat.doc, k, v));
+        const l = store.load('sf_karrier_letra_' + uid, {}); Object.entries(mezok).forEach(([k, v]) => bele(l, k, v)); store.save('sf_karrier_letra_' + uid, l);
+        if(isConfigured) await saveKarrierLetraMezok(uid, mezok);
     }
     async function ktTervMent(uid, terv){
         ktTervCache[uid] = terv;
@@ -12414,10 +12338,32 @@ Vállalkozás nyitásának átbeszélése`, '']
         body.querySelectorAll('[data-kttempo]').forEach(b => b.addEventListener('click', () => { ktTempoMod = b.dataset.kttempo; ktRajz(); }));
         body.querySelectorAll('[data-ktszerk]').forEach(b => b.addEventListener('click', () => ktSzerkAblak()));
         body.querySelector('[data-ktkorr]')?.addEventListener('click', () => ktKorrAblak());
+        // létra: pipa (elértem) – ha még nincs dátuma, a mai nap lesz a váltás dátuma (átírható)
+        body.querySelectorAll('[data-ktpipa]').forEach(b => b.addEventListener('click', async () => {
+            const k = b.dataset.ktpipa, uid = ktAdat.uid, uj = !ktAdat.doc['done_' + k], mezok = { ['done_' + k]: uj };
+            if(uj && k !== 'base' && !ktAdat.doc[k]) mezok[k] = new Date().toISOString().slice(0, 10);
+            b.disabled = true;
+            try { await ktLetraMent(uid, mezok); } catch(err){ alert('Nem sikerült menteni: ' + (err.message || err)); }
+            if(ktAdat && ktAdat.uid === uid) ktRajz();
+        }));
+        // létra: dátum – a célszintnél ez a célnap is
+        body.querySelectorAll('[data-ktfdatum]').forEach(inp => inp.addEventListener('change', async () => {
+            const k = inp.dataset.ktfdatum, uid = ktAdat.uid, v = inp.value || '';
+            try {
+                await ktLetraMent(uid, { [k]: v });
+                if(inp.dataset.ktcelnap){ const terv = Object.assign({}, ktAdat.terv, { celDatum: v }); if(!ktSzint(terv.cel)) terv.cel = k; await ktTervMent(uid, terv); ktAdat.terv = terv; }
+            } catch(err){ alert('Nem sikerült menteni: ' + (err.message || err)); }
+            if(ktAdat && ktAdat.uid === uid) ktRajz();
+        }));
+        // Miért akarom? – gépelés közben, kis késleltetéssel mentve (nem rajzolunk újra, a kurzor marad)
+        body.querySelectorAll('[data-ktmiert]').forEach(ta => ta.addEventListener('input', () => {
+            clearTimeout(ta._t); const uid = ktAdat.uid;
+            ta._t = setTimeout(() => ktLetraMent(uid, { miert: { [ta.dataset.ktmiert]: ta.value } }).catch(e => console.warn('A „Miért akarom?” mentése sikertelen:', e)), 600);
+        }));
         body.querySelector('[data-ktfeladat]')?.addEventListener('click', async e => { const b = e.currentTarget, lep = (ktAdat.terv.lepesek || []).filter(Boolean);
             if(typeof window.sfCreateTask !== 'function' || !confirm(`${lep.length} feladat jön létre a Google Tasksban a megbeszélt lépésekből. Mehet?`)) return;
             b.disabled = true; b.textContent = 'Létrehozás…';
-            try { for(const x of lep) await window.sfCreateTask(x, 'Karrierterv – PG2', '', ''); b.textContent = 'Kész ✓'; }
+            try { for(const x of lep) await window.sfCreateTask(x, 'Karrierterv', '', ''); b.textContent = 'Kész ✓'; }
             catch(err){ alert('Nem sikerült létrehozni: ' + (err.message || err)); b.disabled = false; b.textContent = 'Feladat a lépésekből'; } });
     }
     // a hivatalos portál szerinti egyéni ES (a portál a mérvadó) – ettől a hónaptól az Éves terv adatai adódnak hozzá
@@ -12441,21 +12387,21 @@ Vállalkozás nyitásának átbeszélése`, '']
         });
         ov.querySelector('#ktKorrEs').focus();
     }
-    // célpozíció, célnap, PG2 dátuma, megbeszélt tempó, mérföldkövek és következő lépések
+    // célpozíció, célnap, megbeszélt tempó, mérföldkövek és következő lépések (minden PG-n átbeszélve)
     function ktSzerkAblak(){
         const t = JSON.parse(JSON.stringify(ktAdat.terv || {})); t.esemenyek = t.esemenyek || []; t.lepesek = t.lepesek || [];
         const { es } = ktSajatES(ktAdat), jel = ktJelenlegi(ktAdat, es);
+        const cel0 = ktSzint(t.cel) && ktRang(t.cel) > ktRang(jel) ? t.cel : ktAlapCel(jel), celNap0 = ktCelDatum(ktAdat, cel0);
         const ov = document.createElement('div'); ov.className = 'modal-overlay';
         const sor = (x, i) => `<div class="kt2-esor" data-i="${i}"><input type="month" class="kt-eho" value="${escM(x.ho || '')}" aria-label="Hónap"><input type="text" class="kt-ecim" value="${escM(x.cim || '')}" placeholder="pl. Előkészítő szeminárium / 500 ES" aria-label="Megnevezés">
             <select class="kt-etip" aria-label="Típus"><option value="kepzes"${x.tip !== 'merfoldko' ? ' selected' : ''}>Képzés</option><option value="merfoldko"${x.tip === 'merfoldko' ? ' selected' : ''}>Mérföldkő</option></select>
             <label class="kt2-pipa" title="Teljesítve"><input type="checkbox" class="kt-ekesz"${x.kesz ? ' checked' : ''}> kész</label><button type="button" class="kt2-x" data-ktetor="${i}" aria-label="Törlés">×</button></div>`;
         const rajz = () => { ov.querySelector('.kt2-elista').innerHTML = t.esemenyek.map(sor).join('') || '<p class="kt2-ures">Még nincs mérföldkő.</p>'; };
         const olvas = () => { ov.querySelectorAll('.kt2-esor').forEach(r => { const x = t.esemenyek[+r.dataset.i]; x.ho = r.querySelector('.kt-eho').value; x.cim = r.querySelector('.kt-ecim').value.trim(); x.tip = r.querySelector('.kt-etip').value; x.kesz = r.querySelector('.kt-ekesz').checked; }); };
-        ov.innerHTML = `<div class="modal kt2-modal szeles" role="dialog" aria-modal="true"><div class="modal-head">Karrierterv – a PG2-n megbeszélt terv</div>
+        ov.innerHTML = `<div class="modal kt2-modal szeles" role="dialog" aria-modal="true"><div class="modal-head">Karrierterv – a megbeszélt terv</div>
             <div class="modal-body">
-                <div class="kt2-mezok"><label>Célpozíció<select id="ktCel">${KT_LETRA.filter(x => ktRang(x.k) > ktRang(jel)).map(x => `<option value="${x.k}"${x.k === (t.cel || ktAlapCel(jel)) ? ' selected' : ''}>${escM(x.n)} (${x.r})</option>`).join('')}</select></label>
-                    <label>Célnap<input type="date" id="ktCelDatum" value="${escM(t.celDatum || '')}"></label>
-                    <label>PG2 időpontja<input type="date" id="ktPg2" value="${escM(t.pg2 || '')}"></label>
+                <div class="kt2-mezok"><label>Célpozíció<select id="ktCel">${KT_LETRA.filter(x => ktRang(x.k) > ktRang(jel)).map(x => `<option value="${x.k}"${x.k === cel0 ? ' selected' : ''}>${escM(x.n)} (${x.r})</option>`).join('')}</select></label>
+                    <label>Célnap<input type="date" id="ktCelDatum" value="${escM(celNap0)}"></label>
                     <label>Megbeszélt tempó (ES/hó)<input type="number" min="0" id="ktTempoBe" value="${escM(t.tempo || '')}" placeholder="pl. 250"></label></div>
                 <div class="kt2-mcim">Mérföldkövek és képzések <button type="button" class="btn" data-ktuj>+ Új</button></div>
                 <div class="kt2-elista"></div>
@@ -12472,11 +12418,14 @@ Vállalkozás nyitásának átbeszélése`, '']
             if(e.target.closest('[data-ktment]')){
                 olvas();
                 t.esemenyek = t.esemenyek.filter(x => x.cim && /^\d{4}-\d{2}$/.test(x.ho || '')).sort((x, y) => x.ho.localeCompare(y.ho));
-                t.cel = ov.querySelector('#ktCel').value; t.celDatum = ov.querySelector('#ktCelDatum').value; t.pg2 = ov.querySelector('#ktPg2').value;
+                t.cel = ov.querySelector('#ktCel').value; t.celDatum = ov.querySelector('#ktCelDatum').value;
                 t.tempo = ov.querySelector('#ktTempoBe').value ? ktNum(ov.querySelector('#ktTempoBe').value) : '';
                 t.lepesek = ov.querySelector('#ktLep').value.split('\n').map(x => x.trim()).filter(Boolean);
                 const b = e.target.closest('[data-ktment]'); b.disabled = true;
-                try { await ktTervMent(ktAdat.uid, t); ktAdat.terv = t; if(t.tempo) ktTempoMod = 'sajat'; zar(); ktRajz(); }
+                try { await ktTervMent(ktAdat.uid, t); ktAdat.terv = t;
+                    // a célnap a létrán is a célszint dátuma (ha az még nincs elérve)
+                    if(t.cel && !ktAdat.doc['done_' + t.cel] && (ktAdat.doc[t.cel] || '') !== t.celDatum) await ktLetraMent(ktAdat.uid, { [t.cel]: t.celDatum });
+                    if(t.tempo) ktTempoMod = 'sajat'; zar(); ktRajz(); }
                 catch(err){ b.disabled = false; ov.querySelector('.kt2-hiba').textContent = 'Nem sikerült menteni: ' + (err.message || err); }
             }
         });
