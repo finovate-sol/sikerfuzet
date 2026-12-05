@@ -611,6 +611,57 @@ document.addEventListener('keydown', e => {
     else if(e.key === 'Enter'){ e.preventDefault(); const v = document.querySelectorAll('#hlKartya [data-hlujvalaszt]')[hlUjAkt]; if(v) hlUjValaszt(v.dataset.hlujvalaszt); }
     else if(e.key === 'Escape'){ hlUjNyit = null; hlUjKer = ''; hlRender(); }
 });
+// ===== Csengő: ha a Hívólistán egy ember ? → ✓ (lebeszélve) lesz – hang + rövid üzenet; a fejléc 🔔 gombjával ki-be =====
+// A hangot a böngésző állítja elő (Web Audio), nincs hangfájl. Beállítás eszközönként: sf_csengo = { be, hang }.
+const HL_HANGOK = [['csengo', 'Csengő'], ['gong', 'Gong'], ['taps', 'Taps']];
+function hlCsengoAll(){ const d = store.load('sf_csengo', null) || {}; return { be: d.be !== false, hang: HL_HANGOK.some(h => h[0] === d.hang) ? d.hang : 'csengo' }; }
+let hlAudio = null;
+function hlHang(fajta){
+    try {
+        hlAudio = hlAudio || new (window.AudioContext || window.webkitAudioContext)();
+        const ac = hlAudio; if(ac.state === 'suspended') ac.resume();
+        const t0 = ac.currentTime + .02, ki = ac.createGain(); ki.gain.value = .5; ki.connect(ac.destination);
+        const hang = (f, ido, hossz, hangero, tipus) => { const o = ac.createOscillator(), g = ac.createGain();
+            o.type = tipus || 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, ido); g.gain.linearRampToValueAtTime(hangero, ido + .01);
+            g.gain.exponentialRampToValueAtTime(.0001, ido + hossz); o.connect(g); g.connect(ki); o.start(ido); o.stop(ido + hossz + .05); };
+        if(fajta === 'gong') [[110, 1], [220, .6], [331, .35], [445, .2], [662, .1]].forEach(([f, h]) => hang(f, t0, 3.2, .5 * h));
+        else if(fajta === 'taps'){ const zaj = ac.createBuffer(1, ac.sampleRate * .06, ac.sampleRate), d = zaj.getChannelData(0);
+            for(let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (d.length / 5));
+            for(let k = 0; k < 14; k++){ const s = ac.createBufferSource(), g = ac.createGain(), sz = ac.createBiquadFilter();
+                sz.type = 'bandpass'; sz.frequency.value = 1200 + Math.random() * 1500; s.buffer = zaj; g.gain.value = .5 + Math.random() * .5;
+                s.connect(sz); sz.connect(g); g.connect(ki); s.start(t0 + k * .085 + Math.random() * .04); } }
+        else [[0, 1318.5], [.16, 1046.5]].forEach(([d, f]) => { [1, 2.76, 5.4].forEach((m, i) => hang(f * m, t0 + d, 1.6 - i * .4, [.45, .12, .05][i])); });
+    } catch(_){}
+}
+function hlCsengo(r){
+    if(!hlCsengoAll().be) return;
+    hlHang(hlCsengoAll().hang);
+    document.querySelectorAll('.hl-ding').forEach(x => x.remove());
+    const d = document.createElement('div'); d.className = 'hl-ding'; d.setAttribute('role', 'status');
+    d.innerHTML = `<span class="hl-ding-ik">🔔</span><div><b>Ding! Időpont lebeszélve</b><small>${esc((r && r.name) || '')} – szép volt!</small></div>`;
+    document.body.appendChild(d); setTimeout(() => d.classList.add('el'), 3200); setTimeout(() => d.remove(), 3700);
+}
+function hlCsengoBeall(gomb){
+    const reg = document.querySelector('.hl-csb'); if(reg){ reg.remove(); return; }
+    const rajz = () => { const a = hlCsengoAll();
+        return `<div class="hl-csb-f"><b>🔔 Csengő hang</b><button type="button" class="hl-csb-x" data-csbx aria-label="Bezárás">✕</button></div>
+            <label class="sf-kapcs"><input type="checkbox" data-csbbe${a.be ? ' checked' : ''}><i></i><span>Szóljon, ha a Hívólistán ✓ lebeszélve lesz valaki</span></label>
+            <div class="hl-csb-c">Hang</div><div class="hl-csb-h">${HL_HANGOK.map(([k, n]) => `<button type="button" class="${a.hang === k ? 'on' : ''}" data-csbhang="${k}">${n}</button>`).join('')}<button type="button" data-csbproba>▶ Meghallgat</button></div>`; };
+    const p = document.createElement('div'); p.className = 'hl-csb'; p.innerHTML = rajz();
+    const b = gomb.getBoundingClientRect(); p.style.top = (b.bottom + 8) + 'px'; p.style.right = Math.max(8, innerWidth - b.right) + 'px';
+    document.body.appendChild(p);
+    const ment = v => { store.save('sf_csengo', Object.assign(hlCsengoAll(), v)); p.innerHTML = rajz(); hlCsengoGomb(); };
+    p.addEventListener('change', e => { if(e.target.matches('[data-csbbe]')) ment({ be: e.target.checked }); });
+    p.addEventListener('click', e => {
+        if(e.target.closest('[data-csbx]')){ p.remove(); return; }
+        const h = e.target.closest('[data-csbhang]'); if(h){ ment({ hang: h.dataset.csbhang }); hlHang(h.dataset.csbhang); return; }
+        if(e.target.closest('[data-csbproba]')) hlHang(hlCsengoAll().hang);
+    });
+    setTimeout(() => document.addEventListener('click', function ki(e){ if(!p.isConnected){ document.removeEventListener('click', ki); return; }
+        if(!p.contains(e.target) && !e.target.closest('[data-hlcsengo]')){ p.remove(); document.removeEventListener('click', ki); } }), 0);
+}
+function hlCsengoGomb(){ const g = document.querySelector('[data-hlcsengo]'); if(g){ const be = hlCsengoAll().be; g.classList.toggle('ki', !be); g.title = `Csengő lebeszélt időpontnál: ${be ? 'bekapcsolva' : 'kikapcsolva'} – beállítás`; } }
+document.addEventListener('DOMContentLoaded', hlCsengoGomb); if(document.readyState !== 'loading') setTimeout(hlCsengoGomb, 0);
 function hlKesobb(){ return store.load('sf_hl_kesobb', {}); }
 function hlMono(n){ return String(n || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase() || '?'; }
 function hlRender(){
@@ -621,8 +672,10 @@ function hlRender(){
     const nyitDb = l => hetSorok(l).filter(x => (x.r[HET_MEZO[l].e] || 'pending') === 'pending').length;
     const dP = document.getElementById('hlDbP'), dK = document.getElementById('hlDbK'); if(dP) dP.textContent = nyitDb('penz') || ''; if(dK) dK.textContent = nyitDb('karr') || '';
     const sor = hetSorok(hlFul).map(x => ({ ...x, l: hlFul }));
-    const nyit = sor.filter(x => e(x) === 'pending').sort((a, b) => (kes[a.gi] || 0) - (kes[b.gi] || 0));
-    const kov = nyit[0], tobbi = nyit.slice(1).concat(sor.filter(x => e(x) !== 'pending'));
+    // állandó sorrend: az eredmény (? → ✓ / ✕) változásától nem ugrik a sor; csak a „Később” tesz a végére
+    const rend = [...sor].sort((a, b) => (kes[a.gi] || 0) - (kes[b.gi] || 0));
+    const nyit = rend.filter(x => e(x) === 'pending');
+    const kov = nyit[0];
     const mh = document.getElementById('psMiniH'); if(mh) mh.textContent = (nyitDb('penz') + nyitDb('karr')) || '';
     const ossz = document.getElementById('hlOssz'); if(ossz) ossz.textContent = `${hetSorok(hlFul).length} / ${HET_SOR[hlFul]}`;
     const tip = x => x.r[HET_MEZO[x.l].c] || '';
@@ -635,7 +688,7 @@ function hlRender(){
     const jegy = x => x.r[HET_MEZO[x.l].j] || '';
     const tel = x => x.r.phone ? String(x.r.phone).replace(/\s/g, '') : '';
     // a kiemelt kártyán van minden teendő (jegyzet, eredmény); a listában is szerepel, jelölve
-    const lista = [...nyit, ...sor.filter(x => e(x) !== 'pending')];
+    const lista = rend;
     // avatar a 10 perces füzet soraihoz hasonlóan: monogram, a névből számolt pasztell színnel
     const av = x => { const n = x.r.name || ''; let c = null; try { c = n.trim() ? avatarColor(n) : null; } catch(_){}   // induláskor a paletta még nem kész
         return `<span class="hl-av"${c ? ` style="background:${c.bg};color:${c.fg}"` : ''}>${esc(regInitials(n))}</span>`; };
@@ -695,7 +748,9 @@ document.addEventListener('click', e => {
         const kj = document.querySelector(`#hlKartya .hl-ka [data-hljegy="${l}:${gi}"]`); if(kj && kj.value.trim() !== (r[HET_MEZO[l].j] || '')) hlJegyMent(l, gi, kj.value);
         const nyj = document.querySelector(`#hlKartya .hl-li-ny [data-hljegy="${l}:${gi}"]`); if(nyj && nyj.value.trim() !== (r[HET_MEZO[l].j] || '')) hlJegyMent(l, gi, nyj.value);
         if(b.closest('.hl-li-ny')) hlJNyit = null;
+        if(v === 'ok' && (r[HET_MEZO[l].e] || 'pending') !== 'ok') hlCsengo(r);
         r[HET_MEZO[l].e] = v; store.save('sf_registry', registry); persistReg(+gi); renderMoney(); renderCareer(); return; }
+    if(e.target.closest('[data-hlcsengo]')){ hlCsengoBeall(e.target.closest('[data-hlcsengo]')); return; }
     const hf = e.target.closest('[data-hlful]');
     if(hf){ try { localStorage.setItem('sf_hlful', hf.dataset.hlful); } catch(_){} hlRender(); return; }
     const kb = e.target.closest('[data-hlk]');
