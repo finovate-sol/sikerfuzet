@@ -31,7 +31,7 @@
 const SF_PAGES = [
     ['feladatok','Feladatok'], ['havi','Havi Terv'], ['eves','Éves Terv'], ['kovetkezo','Negyedéves / Incentive'],
     ['ugyfelek','10 perces füzet'], ['ketoras','2 órás füzet'], ['pg','Bedolgozás'], ['csendes','Csendes PG'], ['sablonok','Sablonok'], ['prezik','Prezentációk'], ['idd','IDD vizsgák'], ['gst','GST vizsga'], ['tudastar','Tudásbázis'], ['statisztika','Statisztika'],
-    ['csapatterv','Csapatterv'], ['karrierterv','Karrierterv'], ['struktura','Struktúra'], ['onismeret','Önismeret'], ['penzugyek','Pénzügyek'], ['celok','Célok'], ['edzes','Edzés'],
+    ['csapatterv','Csapatterv'], ['struktura','Struktúra / Karrierterv'], ['onismeret','Önismeret'], ['penzugyek','Pénzügyek'], ['celok','Célok'], ['edzes','Edzés'],
 ];
 // A hozzáférés-beállítás oldallistája MINDIG a menüből épül (Sikerfüzet, SZEM, közös), így egy új
 // menüpont sem maradhat ki belőle. Az SF_PAGES csak tartalék, ha a menü még nem áll.

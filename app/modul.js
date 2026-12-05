@@ -352,7 +352,6 @@
             nezettHozz(window.sfViewedUid);
             if (typeof window.sfMai === "function") window.sfMai();
             if (typeof window.sfSbFd === "function") window.sfSbFd();
-            { const kt = document.getElementById("page-karrierterv"); if (kt && !kt.hidden && typeof window.sfShowKarrierterv === "function") window.sfShowKarrierterv(); }
             initCalendar();
         };
         window.sfViewAsSajat = () => { if ((window.sfViewedUid || own) !== own) applyView(''); };
@@ -365,7 +364,6 @@
             nezettHozz(window.sfViewedUid);
             if (typeof window.sfMai === "function") window.sfMai();
             if (typeof window.sfSbFd === "function") window.sfSbFd();
-            { const kt = document.getElementById("page-karrierterv"); if (kt && !kt.hidden && typeof window.sfShowKarrierterv === "function") window.sfShowKarrierterv(); }
             initCalendar();
         };
         rajz(); nyit(false);
@@ -5473,6 +5471,7 @@
         q('[data-pgtab]').forEach(el => el.addEventListener('click', e => { e.preventDefault(); pgSetTab(el.dataset.pgtab); }));
         q('[data-pggo]').forEach(el => el.addEventListener('click', e => {
             e.preventDefault();
+            if(el.dataset.pggo === 'karrierterv'){ window.sfStrFulNyit('kt'); return; }
             const l = document.querySelector(`.nav a[data-page="${el.dataset.pggo}"]`); if(l) l.click();
         }));
         q('[data-akfilter]').forEach(b => b.addEventListener('click', () => { pgAkcioFilter = b.dataset.akfilter; renderPG(); }));
@@ -11904,7 +11903,33 @@ Vállalkozás nyitásának átbeszélése`, '']
         });
     })();
 
-    window.sfShowStruktura = function(){ loadAndRenderStruktura(); reloadKarrierLetra(); };
+    // A Struktúra és a Karrierterv egy oldal két füle; a Struktúra az alap.
+    let strFul = localStorage.getItem('sf_str_ful') === 'kt' ? 'kt' : 'str';
+    const strKtTiltva = () => !!(window.sfBlockedPages && window.sfBlockedPages.has('karrierterv'));
+    function strFulAllit(){
+        if(strFul === 'kt' && strKtTiltva()) strFul = 'str';
+        const fs = document.getElementById('strFul'), kt = document.getElementById('karriertervBody'), st = document.getElementById('strFulStr');
+        if(fs){ fs.hidden = strKtTiltva(); fs.querySelectorAll('[data-strful]').forEach(b => b.classList.toggle('on', b.dataset.strful === strFul)); }
+        if(kt) kt.hidden = strFul !== 'kt';
+        if(st) st.hidden = strFul === 'kt';
+    }
+    window.sfStrKtLathato = () => { const p = document.getElementById('page-struktura'); return !!(p && !p.hidden && strFul === 'kt'); };
+    window.sfShowStruktura = function(){
+        strFulAllit();
+        if(strFul === 'kt'){ if(typeof window.sfShowKarrierterv === 'function') window.sfShowKarrierterv(); }
+        else { loadAndRenderStruktura(); reloadKarrierLetra(); }
+    };
+    // Bárhonnan a Struktúra oldal adott fülére (pl. „Karrierterv megnyitása →” linkek).
+    window.sfStrFulNyit = function(ful){
+        strFul = ful === 'kt' ? 'kt' : 'str'; try { localStorage.setItem('sf_str_ful', strFul); } catch(_){}
+        const l = document.querySelector('.nav a[data-page="struktura"]'), p = document.getElementById('page-struktura');
+        if(p && !p.hidden) window.sfShowStruktura(); else if(l) l.click();
+    };
+    document.addEventListener('click', e => {
+        const b = e.target.closest('[data-strful]'); if(!b) return;
+        if(b.dataset.strful === strFul) return;
+        window.sfStrFulNyit(b.dataset.strful);
+    });
 
     // ===================== KARRIERTERV =====================
     // Hol tartasz, mikor éred el a következő szintet, és mi kell hozzá. A PG2-n a vezető állítja be
