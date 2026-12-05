@@ -7454,15 +7454,28 @@ Vállalkozás nyitásának átbeszélése`, '']
     // Az üdvözlő képernyő adatai: hol tart a bedolgozás, ki a vezető, mikor a következő alkalom.
     window.sfBedUdv = () => {
         const d = bedSajat; if(!d || !bedSablon || d.lepes === 'kesz') return null;
-        const L = bedLepesek(), l = L[Math.min(bedIdx(d), L.length - 1)];
-        return { vezeto: d.leaderName || '', lepes: l ? l.n : '', datum: l ? pgDateLabel(bedDatum(d, l)) : '', lepcso: bedLepcso(d, false) };
+        const L = bedLepesek(), ai = Math.min(bedIdx(d), L.length - 1), l = L[ai]; if(!l) return null;
+        const nyitva = bedNyitottLapok(d) || new Set();
+        const lapjai = x => [...new Set(bedPontMind(x).flatMap(bedPontNyit))].filter(k => !nyitva.has(k));
+        return {
+            vezeto: d.leaderName || '', lepes: l.n, datum: pgDateLabel(bedDatum(d, l)), ymd: bedDatum(d, l), lepcso: bedLepcso(d, false),
+            // a következő alkalom napirendje (tájékoztatásul) és az, ami ezen nyílik meg
+            pontok: (l.pontok || []).map(p => ({ t: p.t, al: (p.al || []).map(a => a.t) })),
+            nyit: lapjai(l).map(k => bedLapChip(k)),
+            kesobb: L.slice(ai + 1).map(x => ({ n: x.n, l: lapjai(x).map(bedLapNev) })).filter(x => x.l.length),
+            // a már kiadott házik (a lépés sorrendjében); done: null = más adta ki, az állapota nem látszik
+            hazi: L.slice(0, ai + 1).flatMap(x => bedHazik(d, x).filter(h => h.a).map(h => ({ id: h.a, t: h.t, done: h.done, lepes: x.n })))
+        };
     };
+    window.sfBedHaziPipa = async (akcioId, done) => { await pgToggleAkcio(akcioId, done); };
     // Belépéskor: a saját bedolgozás betöltése, hogy a menü a megnyitott oldalakat mutassa.
     window.sfBedMenuBetolt = async function(){
         if(!isConfigured) return;
         try { if(!bedSablon) bedSablon = (await getBedSablon().catch(() => null)) || null; } catch(e){}
         if(!bedSablon || !Array.isArray(bedSablon.lepesek) || !bedSablon.lepesek.length) bedSablon = bedAlapSablon();
         try { bedSajat = await getBedolgozas(pgOwnUid()); } catch(e){ bedSajat = null; }
+        // a házi feladatok állapota (az üdvözlő képernyőn kipipálhatók)
+        if(bedSajat && bedSajat.lepes !== 'kesz'){ try { pgAkciok = (await getAkciok(pgOwnUid())) || pgAkciok; } catch(e){} }
         if(typeof window.sfApplyPageAccess === 'function') window.sfApplyPageAccess();
     };
     const bedAlapSablon = () => ({ nyitAlap: [...BED_ALAP_LAPOK], lepesek: BED_ALAP_SZOVEG.map(([id, n, nap, pont, hazi]) =>

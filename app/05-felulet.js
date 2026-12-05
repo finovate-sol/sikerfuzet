@@ -176,16 +176,46 @@ function sfUdvRajz(be, tiltott){
     el.hidden = false;
     const u = window.sfCurrentUser || {}, nev = String(u.displayName || '').trim();
     const b = typeof window.sfBedUdv === 'function' ? window.sfBedUdv() : null;
-    const bedLap = !(tiltott && tiltott.has('pg'));
+    // a következő alkalom napja: nagy szám + hónap, alatta a hét napja
+    let nap = '', ho = '', hetnap = '';
+    if(b && b.ymd){ const x = new Date(b.ymd + 'T12:00:00'); if(!isNaN(x)){ nap = x.getDate(); ho = x.toLocaleDateString('hu-HU', { month: 'short' }); hetnap = x.toLocaleDateString('hu-HU', { weekday: 'long' }); } }
+    const kesz = b ? b.hazi.filter(x => x.done).length : 0;
     el.innerHTML = `<div class="sf-udv-ik" aria-hidden="true">👋</div>
         <h1>Üdv a Sikerfüzetben${nev ? `, ${esc(nev)}` : ''}!</h1>
-        <p class="sf-udv-lead">Örülünk, hogy csatlakoztál. Itt fogod vezetni a munkádat – de nem egyszerre kapsz meg mindent: a vezetőddel közös első beszélgetéseken lépésről lépésre nyílnak meg az eszközeid, mindig akkor, amikor már tudod, mire valók.</p>
+        <p class="sf-udv-lead">Örülünk, hogy csatlakoztál. A vezetőddel közös első beszélgetéseken lépésről lépésre nyílnak meg az eszközeid – mindig akkor, amikor már tudod, mire valók.</p>
         ${b ? `<div class="sf-udv-bed">${b.lepcso}
-                <div class="sf-udv-kov"><span>Következő alkalom</span><b>${esc(b.lepes)}${b.datum ? ` · ${esc(b.datum)}` : ''}</b>${b.vezeto ? `<small>a vezetőddel, ${esc(b.vezeto)}</small>` : ''}</div>
-                ${bedLap ? '<button type="button" class="btn primary sf-udv-g" data-udvbed>Bedolgozásom ›</button>' : ''}</div>`
+            <div class="sf-udv-racs">
+                <div>
+                    <div class="sf-udv-kov">${nap ? `<div class="dt">${nap}<small>${esc(ho)}</small></div>` : ''}<div><b>Következő alkalom: ${esc(b.lepes)}</b><span>${[hetnap, b.vezeto ? `a vezetőddel, ${esc(b.vezeto)}` : ''].filter(Boolean).join(' · ')}</span></div></div>
+                    ${b.pontok.length ? `<h4>Miről lesz szó</h4><ul class="sf-udv-np">${b.pontok.map(p => `<li>${esc(p.t)}${p.al.length ? `<ul>${p.al.map(a => `<li>${esc(a)}</li>`).join('')}</ul>` : ''}</li>`).join('')}</ul>` : ''}
+                    ${b.nyit.length ? `<div class="sf-udv-nyit"><span>Ezen az alkalmon megnyílik:</span>${b.nyit.join('')}</div>` : ''}
+                    ${b.kesobb.length ? `<div class="sf-udv-kesobb">🔒 Utána: ${b.kesobb.slice(0, 3).map(x => `<b>${esc(x.n)}:</b> ${esc(x.l.join(', '))}`).join(' · ')}</div>` : ''}
+                </div>
+                <div>
+                    <h4>Házi feladatom${b.hazi.length ? ` · ${kesz}/${b.hazi.length}` : ''}</h4>
+                    ${b.hazi.length ? b.hazi.map(x => `<label class="sf-udv-hz${x.done ? ' kesz' : ''}"><input type="checkbox" data-udvhazi="${esc(x.id)}"${x.done ? ' checked' : ''}${x.done === null ? ' disabled' : ''}><span class="t">${esc(x.t)}</span><small>${esc(x.lepes)}</small></label>`).join('')
+                        : '<p class="sf-udv-ures">Még nincs házi feladatod – ha a vezetőd kiad egyet, itt látod, és itt pipálhatod ki.</p>'}
+                </div>
+            </div></div>`
             : '<div class="sf-udv-bed ures"><b>A vezetőd hamarosan elindítja a bedolgozásodat.</b><span>Addig itt nincs teendőd – az első beszélgetésen mindent megmutat.</span></div>'}`;
-    const g = el.querySelector('[data-udvbed]'); if(g) g.onclick = () => { if(typeof window.sfBedMutat === 'function') window.sfBedMutat(); };
+    el.querySelectorAll('[data-udvhazi]').forEach(cb => cb.addEventListener('change', async () => {
+        cb.disabled = true;
+        try { if(typeof window.sfBedHaziPipa === 'function') await window.sfBedHaziPipa(cb.dataset.udvhazi, cb.checked); } catch(e){ alert('Nem sikerült menteni: ' + (e.message || e)); }
+        sfUdvRajz(true, window.sfBlockedPages);
+    }));
+    // a menü „Bedolgozás” pontja ilyenkor ide mutat – jelöljük aktívnak, ha épp ezt látja
+    const h2 = document.getElementById('page-home'), pgA = document.querySelector('.nav a[data-page="pg"]');
+    if(h2 && !h2.hidden && pgA && !pgA.hidden){ document.querySelectorAll('.nav a[data-page]').forEach(a => a.classList.toggle('active', a === pgA)); }
 }
+// Amíg az üdvözlő képernyő látszik (zárt Sikerfüzet), a menü „Bedolgozás” pontja is ide visz – a kettő egy és ugyanaz.
+document.addEventListener('click', e => {
+    const a = e.target.closest('.nav a[data-page="pg"]'); if(!a || !document.body.classList.contains('sf-udv')) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const h = document.getElementById('page-home');
+    if(h && h.hidden){ const home = document.querySelector('.nav a[data-page="home"]'); if(home){ home.classList.remove('active'); home.click(); } }
+    document.querySelectorAll('.nav a[data-page]').forEach(x => x.classList.toggle('active', x === a));
+    const sb = document.getElementById('sidebar'); if(sb && window.innerWidth <= 1000) sb.classList.remove('open');
+}, true);
 window.sfApplyPageAccess = function(map){
     // A térkép és az admin-jelző két külön betöltésből érkezik, versenyben –
     // ezért megjegyezzük az utoljára kapott térképet, és mindkét ág újra hívja.
