@@ -5125,8 +5125,8 @@
         { tier:'rep1', title:'Reprezentáns I', reqs:['Tevékenység kezdete'] },
         { tier:'rep2', title:'Reprezentáns II', reqs:['500 ES saját termelés'] },
         { tier:'rep3', title:'Reprezentáns III', reqs:['2 000 ES saját termelés'] },
-        { tier:'fiok', title:'Fiókvezető', reqs:['1 600 ES saját termelés, 3 Reprezentáns II (negyedéven át aktív)'] },
-        { tier:'bl', title:'Területi vezető (BL)', reqs:['2 400 ES egyéni termelés', 'Mérés: 6 000 ES/negyedév, két negyedéven át', 'Aktív státusz: 3 000 ES/negyedév'] },
+        { tier:'fiok', title:'Fiókvezető', reqs:['1 600 ES saját termelés, 3 Reprezentáns II (negyedéven át aktív)', 'Mérés: 3 000 ES/negyedév – a kinevezés előtti 3 hónap', 'A mérés kezdetéig meg kell lennie a többi feltételnek'] },
+        { tier:'bl', title:'Területi vezető (BL)', reqs:['2 400 ES egyéni termelés', 'Mérés: 5 000 ES/negyedév, két negyedéven át – a kinevezés előtti 6 hónap', 'A mérés kezdetéig meg kell lennie a többi feltételnek', 'Aktív státusz: 3 000 ES/negyedév'] },
     ];
     function pgKarrierTiers(){ return KARRIER_TIERS; }
     function pgNextTier(karrier){
@@ -12199,11 +12199,18 @@ Vállalkozás nyitásának átbeszélése`, '']
     }
     function ktAlapCel(jel){ const s = ktSzint(jel); return s.vez ? (KT_LETRA[ktRang(jel) + 1] || s).k : ktRang(jel) < ktRang('fiok') ? 'fiok' : jel; }
     // egy szint feltételei: [név, jelenlegi, kell, egység, megjegyzés]
-    function ktFeltetelek(a, sz, es, r2db){
-        const l = [];
-        if(sz.es) l.push({ ik:'📈', n:`${ktFt(sz.es)} ES saját termelés`, v:es, kell:sz.es, u:'ES' });
-        if(sz.r2) l.push({ ik:'👥', n:`${sz.r2} direkt Reprezentáns 2 (negyedéven át aktív)`, v:r2db.db, kell:sz.r2, u:'fő', r2:true });
-        if(sz.csapat) l.push({ ik:'📊', n:`Mérés: ${ktFt(sz.csapat)} ES / negyedév${sz.negyed ? `, ${sz.negyed} negyedéven át` : ''}`, v:ktNegyedCsapat(a), kell:sz.csapat, u:'ES', al:'ez a negyedév (csapat)' });
+    // m: a mérési időszak (ktMeres) – a többi feltételnek a mérés kezdetéig kell meglennie
+    function ktFeltetelek(a, sz, es, r2db, m){
+        const l = [], ma = ktHoIdx(ktHoK(new Date())), hatSzo = m ? `${ktDatumSzo(m.kezd)}-ig` : '';
+        if(sz.es){ let al = '';
+            if(m && es >= sz.es) al = `${hatSzo} kell – megvan`;
+            else if(m){ const tv = ktTempo(a).v, varh = es + tv * Math.max(0, m.kezd - ma);
+                al = `${hatSzo} kell` + (tv > 0 ? (varh >= sz.es ? ' · a tempóddal meglesz' : ` · a tempóddal ${ktFt(sz.es - varh)} ES hiányozna`) : ''); }
+            l.push({ ik:'📈', n:`${ktFt(sz.es)} ES saját termelés`, v:es, kell:sz.es, u:'ES', al }); }
+        if(sz.r2) l.push({ ik:'👥', n:`${sz.r2} direkt Reprezentáns 2 (negyedéven át aktív)`, v:r2db.db, kell:sz.r2, u:'fő', r2:true, al: m ? `${hatSzo} kell` : '' });
+        if(sz.csapat){ const h = ktMeresHo(sz);
+            const al = !m ? 'ez a negyedév (csapat)' : ma < m.kezd ? `ez a negyedév · a mérés ${ktIdoszakSzo(m)}` : ma <= m.veg ? 'ez a negyedév (a mérés alatt)' : 'ez a negyedév';
+            l.push({ ik:'📊', n:`Mérés: ${ktFt(sz.csapat)} ES / negyedév${sz.negyed ? `, ${sz.negyed} negyedéven át` : ''} – a kinevezés előtti ${h} hónap`, v:ktNegyedCsapat(a), kell:sz.csapat, u:'ES', al }); }
         if(sz.vedes) l.push({ ik:'🛡️', n:`Védés: ${ktFt(sz.vedes)} ES / negyedév`, v:null, kell:sz.vedes, u:'ES', al:'a kinevezés után' });
         // a Struktúra első szintjéből: a vezetők (GST) és a Reprezentáns 2-k száma, és melyik összetételhez van a legközelebb
         if(sz.str){ const g = r2db.gst || 0, r = r2db.r2str || 0, alap = { ik:'🧩', n:`Struktúra: ${sz.str}`, str:true, gst:g, r2s:r };
@@ -12212,6 +12219,7 @@ Vállalkozás nyitásának átbeszélése`, '']
                 const kesz = !legj.hg && !legj.hr;
                 l.push(Object.assign(alap, { ok: kesz, al: kesz ? `teljesül: ${legj.gk} GST${legj.rk ? ` + ${legj.rk} R2` : ''}` : `még ${[legj.hg ? `${legj.hg} GST` : '', legj.hr ? `${legj.hr} R2` : ''].filter(Boolean).join(' + ')} (${legj.gk} GST${legj.rk ? ` + ${legj.rk} R2` : ''} felé)` }));
             } else l.push(Object.assign(alap, { al: 'a karriertervi táblázat szerint' }));
+            if(m) l[l.length - 1].al += ` · ${hatSzo} kell`;
         }
         return l;
     }
@@ -12258,7 +12266,9 @@ Vállalkozás nyitásának átbeszélése`, '']
         const pct = mert.length ? Math.round(mert.reduce((s, f) => s + Math.min(1, f.v / f.kell), 0) / mert.length * 100) : 100;
         const esHiany = Math.max(0, (kov.es || 0) - es);
         const honap = esHiany > 0 ? (tempo.v > 0 ? Math.ceil(esHiany / tempo.v) : null) : 0;
-        const becsK = honap == null ? '' : ktIdxHo(ktHoIdx(ktHoK(new Date())) + honap);
+        // vezetői szintnél a termelés teljesülése után indulhat a mérés (a következő hónap elejétől), a kinevezés a mérés végén
+        const meresKov = ktMeresHo(kov), m = ktMeres(celSz, celDatum);
+        const becsK = honap == null ? '' : ktIdxHo(ktHoIdx(ktHoK(new Date())) + honap + (meresKov ? meresKov + 1 : 0));
         const fo = kov.vez ? `${pct}%` : `${Math.min(100, Math.round(es / (kov.es || 1) * 100))}%`;
         const foAl = kov.vez ? 'a feltételekből' : `${ktFt(Math.min(es, kov.es))} / ${ktFt(kov.es)} ES`;
         const szog = parseFloat(fo);
@@ -12269,8 +12279,8 @@ Vállalkozás nyitásának átbeszélése`, '']
             <div><div class="kt2-szint"><span class="chip">${escM(ktSzint(jel).n)} · ${ktSzint(jel).r}</span>${elerve ? '' : `→<span class="chip kov">${escM(kov.n)} · ${kov.r}</span>`}</div>
                 <h2>${cim}</h2>
                 <p>Egyéni termelés összesen: <b>${ktFt(es)} ES</b>${korr ? ` <span class="kt2-korr" title="A hivatalos portál szerinti érték (${escM(ktHoNev(korrHo))}), utána az Éves terv elért adatai">· portál szerint korrigálva</span>` : ' <span class="kt2-korr">· az Éves terv elért adataiból</span>'}${tempo.v > 0 ? `. Tempó: <b>${ktFt(tempo.v)} ES/hó</b> (${tempoSzo})` : '. Még nincs havi termelési adat az Éves tervben'}${esHiany > 0 && honap ? ` – ezzel kb. <b>${honap} hónap</b>` : ''}.${kov.vez && esHiany <= 0 && !elerve ? ' A többi feltétel lent látszik.' : ''}</p></div>
-            <div class="kt2-becs"><small>${elerve ? 'Célpozíció' : 'Becsült elérés'}</small><b>${elerve ? escM(celSz.r) : esHiany <= 0 ? (kov.vez ? 'Feltételek szerint' : 'Most') : becsK ? escM(ktHoNev(becsK)) : '—'}</b>
-                <span>${celDatum ? `célod: ${escM(celSz.n)} – ${escM(String(celDatum).replace(/-/g, '.'))}.` : 'a célnap lent, a Karrierlétrán adható meg'}</span>
+            <div class="kt2-becs"><small>${elerve ? 'Célpozíció' : meresKov ? 'Legkorábbi kinevezés' : 'Becsült elérés'}</small><b>${elerve ? escM(celSz.r) : esHiany <= 0 ? (meresKov ? escM(ktHoNev(ktIdxHo(ktHoIdx(ktHoK(new Date())) + 1 + meresKov))) : 'Most') : becsK ? escM(ktHoNev(becsK)) : '—'}</b>
+                <span>${celDatum ? `célod: ${escM(celSz.n)} – ${escM(String(celDatum).replace(/-/g, '.'))}.` : 'a célnap lent, a Karrierlétrán adható meg'}${!elerve && meresKov ? `<br>${m && kov === celSz ? `mérés: ${escM(ktIdoszakSzo(m))}` : `${meresKov} hónap mérés után, ha a többi feltétel is megvan`}` : ''}</span>
                 <div class="kt2-tempo">${[['most', 'Mostani tempó', tok.most], ['terv', 'Éves terv szerint', tok.terv], ['sajat', 'Megbeszélt', tok.sajat]].filter(x => x[2] > 0).map(([k, n]) => `<button type="button" class="${tempo.mod === k ? 'on' : ''}" data-kttempo="${k}">${n}</button>`).join('')}</div></div>
         </section>`;
         // idővonal
@@ -12282,6 +12292,7 @@ Vállalkozás nyitásának átbeszélése`, '']
         let kum = es; ut.forEach(sz => { if(!sz.es || sz.es <= es) return; const h = tempo.v > 0 ? Math.ceil((sz.es - es) / tempo.v) : null; if(h != null) tetelek.push({ i: ma + h, sav: 'le', cls: 'es becs', cim: `${sz.r} · ${ktFt(sz.es)} ES` }); });
         KT_LETRA.forEach(sz => { const d = a.doc[sz.k]; if(typeof d === 'string' && /^\d{4}-\d{2}/.test(d) && a.doc['done_' + sz.k]) tetelek.push({ i: ktHoIdx(d.slice(0, 7)), sav: 'le', cls: 'es ok', cim: `${sz.r} ✓` }); });
         if(celI != null) tetelek.push({ i: celI, sav: 'fel', cls: 'cel', cim: `${celSz.n}<br>${escM(String(celDatum).replace(/-/g, '.'))}.`, html: true });
+        if(m) tetelek.push({ i: m.kezd, sav: 'fel', cls: 'meres', cim: `Mérés kezdete<br>${escM(ktDatumSzo(m.kezd))} – a feltételek határideje`, html: true });
         const tol = Math.min(ma - 2, ...tetelek.filter(x => x.i >= ma - 6).map(x => x.i)), ig = Math.min(tol + 20, Math.max(ma + 8, ...tetelek.map(x => x.i).filter(i => i <= ma + 24)));
         const n = Math.max(1, ig - tol), poz = i => ((i - tol) / n * 100);
         const latszik = tetelek.filter(x => x.i >= tol && x.i <= ig).sort((x, y) => x.i - y.i);
@@ -12300,7 +12311,11 @@ Vállalkozás nyitásának átbeszélése`, '']
             ${!(t.esemenyek || []).length && !celDatum ? `<p class="kt2-ures">Még nincs beállítva célnap és mérföldkő. ${ktSzerk() ? 'A „Terv szerkesztése” gombbal add meg (pl. MNB vizsga, Előkészítő szeminárium, 500 ES).' : 'A PG-n a vezetőddel közösen állítjátok be.'}</p>` : ''}
         </section>`;
         // a célszint feltételei
-        const cf = ktFeltetelek(a, celSz, es, r2);
+        const cf = ktFeltetelek(a, celSz, es, r2, m);
+        const celMeres = ktMeresHo(celSz);
+        const meresSor = !celMeres || elerve ? '' : m
+            ? `<p class="kt2-meres">Kinevezés: <b>${escM(String(celDatum).replace(/-/g, '.'))}.</b> · Mérési időszak: <b>${escM(ktIdoszakSzo(m))}</b> (${m.h} hónap) · A többi feltételnek <b>${escM(ktDatumSzo(m.kezd))}-ig</b> meg kell lennie.</p>`
+            : `<p class="kt2-meres">A mérési időszak a kinevezéstől visszaszámolva ${celMeres} hónap, és a többi feltételnek a mérés kezdetéig meg kell lennie. Add meg a célnapot a Karrierlétrán, és kiszámoljuk a határidőket.</p>`;
         const kritHtml = cf.map(f => { const ok = f.ok != null ? f.ok : f.v != null && f.kell && f.v >= f.kell, p = f.v != null && f.kell ? Math.min(100, f.v / f.kell * 100) : 0;
             if(f.str) return `<div class="kt2-k${ok ? ' ok' : ''}"><span class="ik">${ok ? '✓' : f.ik}</span><div><b>${escM(f.n)}</b>
                 <div class="kt2-avs">${r2.l.length ? r2.l.map(x => { const t = ktGst(x) ? 'GST' : x.szint ? ktSzint(x.szint).r : '?';
@@ -12312,7 +12327,7 @@ Vállalkozás nyitásának átbeszélése`, '']
                 <em>${f.v != null ? `${ktFt(f.v)}<small>/ ${ktFt(f.kell)} ${f.u}${f.al ? ' · ' + escM(f.al) : ''}</small>` : `—<small>${escM(f.al || '')}</small>`}</em></div>`; }).join('');
         const kepz = (t.esemenyek || []).filter(x => x.tip !== 'merfoldko');
         const krit = `<section class="card kt2-kart">
-            <div class="kt2-fej2"><h3>Mi kell a ${escM(celSz.n)} szinthez?</h3><span class="al">· a feltételek és ahol most tartasz</span></div>
+            <div class="kt2-fej2"><h3>Mi kell a ${escM(celSz.n)} szinthez?</h3><span class="al">· a feltételek és ahol most tartasz</span></div>${meresSor}
             <div class="kt2-krit">${kritHtml}${kepz.map(x => `<div class="kt2-k${x.kesz ? ' ok' : ''}"><span class="ik">${x.kesz ? '✓' : '🎓'}</span><div><b>${escM(x.cim)}</b></div><em>${x.kesz ? 'Kész' : '—'}<small>${escM(ktHoNev(x.ho))}</small></em></div>`).join('')}</div>
         </section>`;
         // karrier-beszélgetés (minden PG-n átbeszélik)
@@ -12339,6 +12354,16 @@ Vállalkozás nyitásának átbeszélése`, '']
                     ${x.base ? '' : `<input type="date" class="kt2-fdatum" data-ktfdatum="${x.k}"${celFok ? ' data-ktcelnap="1"' : ''} value="${escM(datum)}" title="${kesz ? 'Váltásom időpontja' : celFok ? 'Célnap' : 'Tervezett időpont'}" aria-label="${escM(x.n)} – ${kesz ? 'váltásom időpontja' : celFok ? 'célnap' : 'tervezett időpont'}">`}</div>`; }).join('')}</div></section>`;
         return `${hero}${idovonal}<div class="kt2-racs">${krit}${pg2}</div>${letraHtml}`;
     }
+    // Mérési időszak: a kinevezéstől (a célnap hónapja) visszaszámolva – GST: 3 hónap, BL és felette: 6 hónap.
+    // A többi feltételnek (saját termelés, struktúra) a mérés kezdetéig kell meglennie.
+    const ktMeresHo = sz => sz && sz.vez && sz.csapat ? (sz.negyed || 1) * 3 : 0;
+    function ktMeres(sz, celDatum){
+        const h = ktMeresHo(sz); if(!h || !/^\d{4}-\d{2}/.test(celDatum || '')) return null;
+        const kin = ktHoIdx(String(celDatum).slice(0, 7)); return { h, kezd: kin - h, veg: kin - 1, kin };
+    }
+    const ktDatumSzo = i => `${Math.floor(i / 12)}.${String(i % 12 + 1).padStart(2, '0')}.01.`;
+    const ktIdoszakSzo = m => { const ev = i => Math.floor(i / 12);
+        return `${ev(m.kezd)}. ${KT_HO_HOSSZU[m.kezd % 12]} – ${ev(m.veg) !== ev(m.kezd) ? ev(m.veg) + '. ' : ''}${KT_HO_HOSSZU[m.veg % 12]}`; };
     // a célszint dátuma: a terv célnapja, ha nincs, a létrán a szinthez írt (még el nem ért) dátum – egy dátum, két helyen látszik
     function ktCelDatum(a, cel){
         const t = a.terv || {}, d = a.doc || {};
