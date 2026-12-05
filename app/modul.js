@@ -11920,6 +11920,7 @@ Vállalkozás nyitásának átbeszélése`, '']
                 <button class="str-zoom-btn str-zoom-reset" data-str-zoom="reset" title="Alaphelyzet (100%)">↺</button>
             </div>
             <button class="btn primary" id="strAddBtn" style="background:var(--blue);color:#fff;border-color:var(--blue);white-space:nowrap;">+ Új munkatárs</button>
+            ${strFulHtml()}
         </div>
         <div class="card"><div class="card-body" style="padding:0;"><div class="org-wrap"><div class="str-zoom-sizer" id="strZoomSizer"><div class="str-canvas" id="strCanvas"><svg class="str-connectors" id="strSvg"></svg><div class="str-tree">${treeHtml}</div></div></div></div></div></div>`;
         requestAnimationFrame(() => {
@@ -12152,10 +12153,15 @@ Vállalkozás nyitásának átbeszélése`, '']
     const strKtTiltva = () => !!(window.sfBlockedPages && window.sfBlockedPages.has('karrierterv'));
     function strFulAllit(){
         if(strFul === 'kt' && strKtTiltva()) strFul = 'str';
-        const fs = document.getElementById('strFul'), kt = document.getElementById('karriertervBody'), st = document.getElementById('strFulStr');
-        if(fs){ fs.hidden = strKtTiltva(); fs.querySelectorAll('[data-strful]').forEach(b => b.classList.toggle('on', b.dataset.strful === strFul)); }
+        const kt = document.getElementById('karriertervBody'), st = document.getElementById('strFulStr');
+        document.querySelectorAll('.str-ful-m').forEach(f => { f.hidden = strKtTiltva(); });
+        document.querySelectorAll('[data-strful]').forEach(b => b.classList.toggle('on', b.dataset.strful === strFul));
         if(kt) kt.hidden = strFul !== 'kt';
         if(st) st.hidden = strFul === 'kt';
+    }
+    // a Struktúra / Karrierterv váltó: mindkét fül fejlécének jobb szélén (mint a többi oldalon)
+    function strFulHtml(){
+        return `<div class="sf-seg str-ful-m" role="tablist"${strKtTiltva() ? ' hidden' : ''}><button type="button" class="${strFul === 'str' ? 'on' : ''}" data-strful="str">Struktúra</button><button type="button" class="${strFul === 'kt' ? 'on' : ''}" data-strful="kt">Karrierterv</button></div>`;
     }
     window.sfStrKtLathato = () => { const p = document.getElementById('page-struktura'); return !!(p && !p.hidden && strFul === 'kt'); };
     window.sfShowStruktura = function(){
@@ -12195,7 +12201,7 @@ Vállalkozás nyitásának átbeszélése`, '']
     const KT_HO_HOSSZU = ['január','február','március','április','május','június','július','augusztus','szeptember','október','november','december'];
     const ktTervCache = {};            // uid → terv (a Karrier-létra panel mentése is ezt viszi tovább)
     window.sfKtTerv = uid => ktTervCache[uid] || null;
-    let ktAdat = null, ktNezet = store.load('sf_kt_nezet', 'sajat'), ktTempoMod = 'most', ktCsapat = null;
+    let ktAdat = null, ktTempoMod = 'most', ktCsapat = null;
     const ktUid = () => window.sfViewedUid || (window.sfCurrentUser && window.sfCurrentUser.uid) || '';
     const ktMas = () => !!(window.sfCurrentUser && ktUid() !== window.sfCurrentUser.uid);
     const ktSzerk = () => ktMas() || !!window.sfIsAdmin || !!window.sfIsLeader;
@@ -12299,12 +12305,12 @@ Vállalkozás nyitásának átbeszélése`, '']
     };
     function ktRajz(){
         const body = document.getElementById('karriertervBody'); if(!body || !ktAdat) return;
-        const a = ktAdat, t = a.terv, vanCsapat = (a.direkt || []).length > 0;
-        if(!vanCsapat && ktNezet === 'csapat') ktNezet = 'sajat';
+        // csak a saját (vagy a megnézett munkatárs) terve: a csapattagok adatai az ő saját karriertervükben vannak
+        const a = ktAdat;
         const emp = (window.sfViewAsMind || window.sfViewAsEmployees || []).find(e => e.uid === a.uid);
         const fej = sfLapFej('Karrierterv', ktMas() ? `${escM(emp ? (emp.name || emp.email) : 'A munkatárs')} – hol tart, mikor éri el a következő szintet, és mi kell hozzá` : 'Hol tartasz, mikor éred el a következő szintet – és mi kell hozzá',
-            vanCsapat ? `<div class="sf-seg" role="tablist"><button type="button" class="${ktNezet === 'sajat' ? 'on' : ''}" data-ktnezet="sajat">${ktMas() ? 'Karrierterv' : 'Saját'}</button><button type="button" class="${ktNezet === 'csapat' ? 'on' : ''}" data-ktnezet="csapat">Csapat</button></div>` : '');
-        body.innerHTML = `<div class="kt2">${fej}${ktNezet === 'csapat' ? ktCsapatHtml(a) : ktSajatHtml(a)}</div>`;
+            strFulHtml());
+        body.innerHTML = `<div class="kt2">${fej}${ktSajatHtml(a)}</div>`;
         ktBekot(body);
     }
     function ktSajatHtml(a){
@@ -12385,26 +12391,12 @@ Vállalkozás nyitásának átbeszélése`, '']
                 return `<div class="kt2-fok ${cls}" style="height:${70 + i * 11}px"><b>${escM(x.vez ? x.n : x.r + (x.senior ? ' · ' + x.n.replace('Senior tanácsadó', 'Senior') : ''))}</b><small>${x.es ? ktFt(x.es) + ' ES' : 'Kezdés'}${x.r2 ? ` + ${x.r2} × R2` : ''}${x.csapat ? `<br>${ktFt(x.csapat)} ES/negyedév` : ''}</small></div>`; }).join('')}</div></section>`;
         return `${hero}${idovonal}<div class="kt2-racs">${krit}${pg2}</div>${letraHtml}`;
     }
-    // ---- Csapat nézet: hónapok × direkt munkatársak (a régi táblázat), cellánként a mérföldkövek ----
-    function ktCsapatHtml(a){
-        const l = a.direkt || [], ma = ktHoIdx(ktHoK(new Date()));
-        const tol = ma - 3, ig = ma + 14, szin = ['#f3d6d6', '#d6e3f5', '#dcebd5', '#f7e2c8', '#e5dcf3', '#d4ece9'];
-        const cella = (x, i) => { const k = ktIdxHo(i), t = x.terv || {};
-            const ev = (t.esemenyek || []).filter(e => e.ho === k).map(e => `<span class="${e.tip === 'merfoldko' ? 'mf' : 'kp'}${e.kesz ? ' ok' : ''}">${escM(e.cim)}${e.kesz ? ' ✓' : ''}</span>`);
-            if(t.celDatum && String(t.celDatum).slice(0, 7) === k && ktSzint(t.cel)) ev.push(`<span class="cel">🎯 ${escM(ktSzint(t.cel).n)}</span>`);
-            return `<td style="--c:${szin[l.indexOf(x) % szin.length]}"${x.uid && ktSzerk() ? ` data-ktcella="${escM(x.uid)}|${k}" title="Kattints: mérföldkő ebben a hónapban"` : ''}>${ev.join('')}</td>`; };
-        const sorok = []; for(let i = tol; i <= ig; i++) sorok.push(`<tr class="${i < ma ? 'mult' : ''}${i === ma ? ' ma' : ''}${i % 3 === 0 ? ' negyed' : ''}"><th>${i % 12 === 0 || i === tol ? Math.floor(i / 12) : ''}</th><th>${KT_HO_HOSSZU[i % 12].replace(/^./, c => c.toUpperCase())}${i === ma ? ' · ma' : ''}</th>${l.map(x => cella(x, i)).join('')}</tr>`);
-        return `<section class="card kt2-kart kt2-csapat"><div class="kt2-fej2"><h3>Csapat karrierterve</h3><span class="al">· a direkt munkatársak mérföldkövei hónapról hónapra (a Struktúra első szintje)</span></div>
-            <div class="kt2-mx-w"><table class="kt2-mx"><thead><tr><th>Év</th><th>Hónap</th>${l.map(x => `<th>${escM(x.nev)}${x.szint ? ` <small>(${ktSzint(x.szint).r})</small>` : ''}${x.uid ? '' : '<small class="nincs" title="Nincs a névvel egyező fiók az appban – az ő terve nem látszik"> · nincs fiókja</small>'}</th>`).join('')}</tr></thead><tbody>${sorok.join('')}</tbody></table></div>
-            <p class="kt2-ures">${ktSzerk() ? 'Egy cellára kattintva mérföldkövet adhatsz a munkatársnak abban a hónapban (pl. „MNB vizsga”, „500 ES”, „Előkészítő szeminárium”). Részletesen a munkatárs nézetében, a Karrierterv oldalon szerkesztheted.' : ''} A munkatársat a Struktúra oldalon felvett neve alapján párosítjuk a fiókjával.</p></section>`;
-    }
     async function ktTervMent(uid, terv){
         ktTervCache[uid] = terv;
         if(!isConfigured){ const d = store.load('sf_karrier_letra_' + uid, {}); d.terv = terv; store.save('sf_karrier_letra_' + uid, d); return; }
         await saveKarrierTerv(uid, terv);
     }
     function ktBekot(body){
-        body.querySelectorAll('[data-ktnezet]').forEach(b => b.addEventListener('click', () => { ktNezet = b.dataset.ktnezet; store.save('sf_kt_nezet', ktNezet); ktRajz(); }));
         body.querySelectorAll('[data-kttempo]').forEach(b => b.addEventListener('click', () => { ktTempoMod = b.dataset.kttempo; ktRajz(); }));
         body.querySelectorAll('[data-ktszerk]').forEach(b => b.addEventListener('click', () => ktSzerkAblak()));
         body.querySelector('[data-ktkorr]')?.addEventListener('click', () => ktKorrAblak());
@@ -12413,12 +12405,6 @@ Vállalkozás nyitásának átbeszélése`, '']
             b.disabled = true; b.textContent = 'Létrehozás…';
             try { for(const x of lep) await window.sfCreateTask(x, 'Karrierterv – PG2', '', ''); b.textContent = 'Kész ✓'; }
             catch(err){ alert('Nem sikerült létrehozni: ' + (err.message || err)); b.disabled = false; b.textContent = 'Feladat a lépésekből'; } });
-        body.querySelectorAll('[data-ktcella]').forEach(td => td.addEventListener('click', async () => {
-            const [uid, ho] = td.dataset.ktcella.split('|'), x = (ktAdat.direkt || []).find(d => d.uid === uid); if(!x) return;
-            const cim = (prompt(`${x.nev} – ${ktHoNev(ho)}\nMi legyen ebben a hónapban? (pl. MNB vizsga, 500 ES, Esély szeminárium)`) || '').trim(); if(!cim) return;
-            const mf = /\d\s*(es|eh)\b|r\d|gst|fiók|vezető/i.test(cim);
-            const terv = Object.assign({ esemenyek: [], lepesek: [] }, x.terv); terv.esemenyek = (terv.esemenyek || []).concat([{ id: Date.now().toString(36), ho, cim, tip: mf ? 'merfoldko' : 'kepzes', kesz: false }]);
-            try { await ktTervMent(uid, terv); x.terv = terv; ktRajz(); } catch(err){ alert('Nem sikerült menteni: ' + (err.message || err)); } }));
     }
     // a hivatalos portál szerinti egyéni ES (a portál a mérvadó) – ettől a hónaptól az Éves terv adatai adódnak hozzá
     function ktKorrAblak(){
