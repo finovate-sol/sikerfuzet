@@ -167,6 +167,25 @@ function linkKezelo(){
 }
 window.sfLinkekBetolt = linkekBetolt;
 linkekRajz();
+function sfUdvRajz(be, tiltott){
+    document.body.classList.toggle('sf-udv', be);
+    let el = document.getElementById('sfUdv');
+    if(!be){ if(el) el.hidden = true; return; }
+    const h = document.getElementById('page-home'); if(!h) return;
+    if(!el){ el = document.createElement('section'); el.id = 'sfUdv'; el.className = 'sf-udv-k'; h.prepend(el); }
+    el.hidden = false;
+    const u = window.sfCurrentUser || {}, nev = String(u.displayName || '').trim();
+    const b = typeof window.sfBedUdv === 'function' ? window.sfBedUdv() : null;
+    const bedLap = !(tiltott && tiltott.has('pg'));
+    el.innerHTML = `<div class="sf-udv-ik" aria-hidden="true">👋</div>
+        <h1>Üdv a Sikerfüzetben${nev ? `, ${esc(nev)}` : ''}!</h1>
+        <p class="sf-udv-lead">Örülünk, hogy csatlakoztál. Itt fogod vezetni a munkádat – de nem egyszerre kapsz meg mindent: a vezetőddel közös első beszélgetéseken lépésről lépésre nyílnak meg az eszközeid, mindig akkor, amikor már tudod, mire valók.</p>
+        ${b ? `<div class="sf-udv-bed">${b.lepcso}
+                <div class="sf-udv-kov"><span>Következő alkalom</span><b>${esc(b.lepes)}${b.datum ? ` · ${esc(b.datum)}` : ''}</b>${b.vezeto ? `<small>a vezetőddel, ${esc(b.vezeto)}</small>` : ''}</div>
+                ${bedLap ? '<button type="button" class="btn primary sf-udv-g" data-udvbed>Bedolgozásom ›</button>' : ''}</div>`
+            : '<div class="sf-udv-bed ures"><b>A vezetőd hamarosan elindítja a bedolgozásodat.</b><span>Addig itt nincs teendőd – az első beszélgetésen mindent megmutat.</span></div>'}`;
+    const g = el.querySelector('[data-udvbed]'); if(g) g.onclick = () => { if(typeof window.sfBedMutat === 'function') window.sfBedMutat(); };
+}
 window.sfApplyPageAccess = function(map){
     // A térkép és az admin-jelző két külön betöltésből érkezik, versenyben –
     // ezért megjegyezzük az utoljára kapott térképet, és mindkét ág újra hívja.
@@ -211,9 +230,14 @@ window.sfApplyPageAccess = function(map){
         uzi.innerHTML = isOther
             ? `<i>🔒</i><div><b>${esc(nev)} még egyetlen oldalhoz sem kapott hozzáférést</b><span>Ő most csak ezt az üzenetet látja. Az adatait innen megnézheted – a menüben 🔒 jelöli, amit ő nem lát. Hozzáférést az Admin → Hozzáférés fülön lehet adni.</span></div>`
             : '<i>🔒</i><div><b>Még nincs hozzáférésed a rendszerhez</b><span>A bedolgozás alatt a vezetőd megadja a megfelelő hozzáféréseket a rendszerhez.</span></div>'; }
+    // Üdvözlő képernyő a Sikerfüzet helyett: teljesen új munkatársnál (még semmihez nincs hozzáférése),
+    // vagy amíg a bedolgozásban a Sikerfüzet nem nyílt meg (a program egy napirendi ponthoz rendeli).
+    const homeZar = !isOther && !!applyTo && (semmi || !!(window.sfBedHomeZart && window.sfBedHomeZart()));
+    sfUdvRajz(homeZar, hatas);
     document.querySelectorAll('.nav a[data-page]').forEach(a => {
         const pg = a.dataset.page;
-        if(pg === 'home' || pg === 'admin') return;
+        if(pg === 'home'){ a.hidden = homeZar; return; }
+        if(pg === 'admin') return;
         // A Kiértékelő telefon saját jogosultságot is néz (navKiertekelo),
         // azt nem írjuk felül – csak tiltani tudjuk.
         if(hatas.has(pg)) a.hidden = true;
@@ -563,10 +587,11 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
     // [cím, pontok, melyik részhez tartozik ('ovb' / 'priv' / üres = közös), csak adminnak]
     const BL_SZEK = [
         ['Közös', [['megj', 'Megjelenés és ikonok', '#6366f1'], ['kapcs', 'Kapcsolatok', '#0ea5e9']]],
-        ['Sikerfüzet', [['fh', 'Felhasználók és hozzáférés', '#2563eb'], ['bed', 'Bedolgozási program', '#f59e0b'], ['rang', 'Rangok', '#ef4444'],
+        ['Sikerfüzet', [['fh', 'Felhasználók és hozzáférés', '#2563eb'], ['rang', 'Rangok', '#ef4444'],
             ['info', 'INFO és szeminárium', '#14b8a6'], ['fontos', 'Fontos infók', '#64748b'], ['naptar', 'Naptár', '#0f2a52'], ['linkek', 'Linkek', '#0ea5e9'], ['import', 'Import (Notion)', '#0f2a52']], 'ovb', 1],
-        // a vezetők (és a fejlesztő) statisztikája: ki mennyit használja az appot, hol tartanak az elemzések
-        ['Vezetői', [['stattart', 'Statisztikai tartomány', '#7c3aed']], 'ovb', 0, 'vez']
+        // a vezetők (és a fejlesztő) statisztikája: ki mennyit használja az appot, hol tartanak az elemzések;
+        // a Bedolgozási programot (config/bedolgozas) csak az admin mentheti – másnak nem látszik
+        ['Vezetői', [['bed', 'Bedolgozási program', '#f59e0b'], ['stattart', 'Statisztikai tartomány', '#7c3aed']], 'ovb', 0, 'vez']
     ];
     let blSzek = null;
     const blMobil = () => window.matchMedia('(max-width:760px)').matches;
@@ -647,7 +672,8 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
         const priv = document.body.classList.contains('sf-privat'), sajat = priv ? 'priv' : 'ovb';
         // a csapat-admin (nem fő admin) a Sikerfüzet-csoportból a Felhasználók, Linkek és Fontos infók pontot látja
         const csapAdm = !adm && !!window.sfIsTeamAdmin;
-        const csop = BL_SZEK.map(c => c[3] && !adm && csapAdm ? [c[0], c[1].filter(x => ['fh', 'linkek', 'fontos'].includes(x[0])), c[2], c[3]] : c).filter(c => c[4] === 'vez' ? (adm || csapAdm || !!window.sfIsLeader) : (!c[3] || adm || csapAdm)).slice().sort((a, b) => (b[2] === sajat) - (a[2] === sajat)), mind = csop.flatMap(c => c[1].map(x => x[0]));
+        const csop = BL_SZEK.map(c => c[3] && !adm && csapAdm ? [c[0], c[1].filter(x => ['fh', 'linkek', 'fontos'].includes(x[0])), c[2], c[3]] : c)
+            .map(c => c[4] === 'vez' && !adm ? [c[0], c[1].filter(x => x[0] !== 'bed'), c[2], c[3], c[4]] : c).filter(c => c[4] === 'vez' ? (adm || csapAdm || !!window.sfIsLeader) : (!c[3] || adm || csapAdm)).slice().sort((a, b) => (b[2] === sajat) - (a[2] === sajat)), mind = csop.flatMap(c => c[1].map(x => x[0]));
         if(blSzek === 'ikonok') blSzek = 'megj';
         if(blSzek && !mind.includes(blSzek)) blSzek = null;
         const mob = blMobil(), akt = blSzek || (mob ? null : 'megj');

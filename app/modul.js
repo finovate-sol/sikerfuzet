@@ -7361,13 +7361,43 @@ Vállalkozás nyitásának átbeszélése`, '']
     // A lépések alapértelmezett diái a „Bedolgozás 2026” anyagból (lásd BED_DIAK); a sablonban átírhatók.
     const BED_ALAP_DIAK = { starter: '15-25', pg1: '26-27', pg2: '28-36', pg3: '37-42', pg4: '43-46', lezaras: '' };
     const bedDiakSzoveg = l => l.diak != null ? String(l.diak) : (BED_ALAP_DIAK[l.id] || '');
-    const bedDiakLista = l => { const ki = [];
-        bedDiakSzoveg(l).split(/[,;]/).forEach(r => { const m = r.trim().match(/^(\d+)\s*(?:[-–]\s*(\d+))?$/); if(!m) return;
-            const a = +m[1], b = m[2] ? +m[2] : a; for(let i = Math.min(a, b); i <= Math.max(a, b); i++) if(i >= 1 && i <= BED_DIAK.length && !ki.includes(i)) ki.push(i); });
-        return ki; };
+    // „1-3, 5” ↔ [1,2,3,5]
+    const bedSzamok = (s, max) => { const ki = [];
+        String(s || '').split(/[,;]/).forEach(r => { const m = r.trim().match(/^(\d+)\s*(?:[-–]\s*(\d+))?$/); if(!m) return;
+            const a = +m[1], b = m[2] ? +m[2] : a; for(let i = Math.min(a, b); i <= Math.max(a, b); i++) if(i >= 1 && i <= max && !ki.includes(i)) ki.push(i); });
+        return ki.sort((x, y) => x - y); };
+    const bedSzamSzoveg = l => { const r = []; l.forEach(i => { const u = r[r.length - 1]; if(u && i === u[1] + 1) u[1] = i; else r.push([i, i]); });
+        return r.map(([a, b]) => a === b ? String(a) : `${a}-${b}`).join(', '); };
+    // A lépés prezentációja: a Prezentációk oldal egyik (a közösen szerkesztett változatában) prezentációja, és benne a választott diák.
+    // A régi beállítás a teljes „Bedolgozás 2026” anyagra számozta a diákat – ezt a szétszedett fejezet-prezentációra fordítjuk.
+    const bedPrezik = () => { try {
+        if(typeof pziSablonokMind !== 'function') return [];
+        const k = (typeof pziKozos !== 'undefined' && pziKozos) || store.load('sf_kozos_prezi_sablonok', null) || {};
+        return pziSablonokMind({ sablonok: k.sablonok || {}, rejtettSablonok: k.rejtettSablonok || [] }).filter(p => (p.diak || []).length);
+    } catch(_){ return []; } };
+    function bedPreziOf(l){
+        if(l.prezi) return { id: l.prezi, diak: String(l.diak || '') };
+        const glob = typeof BED_DIAK !== 'undefined' ? bedSzamok(bedDiakSzoveg(l), BED_DIAK.length) : [];
+        const f = glob.length && typeof BED_FEJEZET !== 'undefined' ? BED_FEJEZET.find(([, , a, b]) => glob[0] >= a && glob[0] <= b) : null;
+        if(!f) return { id: '', diak: '' };
+        const lok = glob.filter(i => i >= f[2] && i <= f[3]).map(i => i - f[2] + 1);
+        return { id: 'tpl-bed-' + f[0], diak: lok.length === f[3] - f[2] + 1 ? '' : bedSzamSzoveg(lok) };
+    }
+    // { p: prezentáció, idx: [1-től számozott diák] } – üres diák-lista = a prezentáció összes diája
+    function bedPreziDiak(l){
+        const { id, diak } = bedPreziOf(l), p = id ? bedPrezik().find(x => x.id === id) : null; if(!p) return null;
+        const n = p.diak.length, idx = bedSzamok(diak, n);
+        return { p, idx: idx.length ? idx : Array.from({ length: n }, (_, i) => i + 1) };
+    }
+    const bedPreziNev = p => String(p.n || 'Névtelen').replace(/^Bedolgozás 2026 · /, '');
+    // A dia címe a listában: a szerkezetes diáknál a cím, a HTML-diáknál a szövegének eleje.
+    const bedDiaCim = d => { if(!d) return '';
+        if(d.c) return String(d.c);
+        const t = String(d.h || '').replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+        return t ? (t.length > 70 ? t.slice(0, 68) + '…' : t) : String(d.j || '').split('\n')[0].slice(0, 70); };
     function bedPrezi(l){
-        const d = bedDiakLista(l); if(!d.length) return;
-        pziVetit({ id: 'bed-lepes', sablon: 1, tema: 'vilagos', n: `Bedolgozás – ${l.n}`, diak: d.map(i => BED_DIAK[i - 1]) }, {}, {});
+        const x = bedPreziDiak(l); if(!x) return;
+        pziVetit({ ...x.p, id: 'bed-lepes', n: `Bedolgozás – ${l.n} · ${bedPreziNev(x.p)}`, diak: x.idx.map(i => x.p.diak[i - 1]) }, {}, {});
     }
     const bedUjId = () => 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     // Soronként egy pont, „- ” kezdetű sor = alpont. A már meglévő pontok id-ja
@@ -7391,13 +7421,13 @@ Vállalkozás nyitásának átbeszélése`, '']
     // A megnyitás ADOTT hozzáférés: az Admin → Hozzáférés tiltásán felül nyitja meg az oldalt, amíg a pont ki van pipálva.
     const BED_ALAP_NYIT = {
         'PG 2 beszélgetés – Karrierbeszélgetés': ['struktura'], '2 órás füzet': ['ketoras'],
-        '10 perces füzet': ['ugyfelek'], 'Heti terv – Teamup': ['havi'], 'Telefonparty meghívás': ['telefonparty'],
+        'PG 3 beszélgetés': ['home'], '10 perces füzet': ['ugyfelek'], 'Heti terv – Teamup': ['havi'], 'Telefonparty meghívás': ['telefonparty'],
         'Havi terv + heti terv': ['havi', 'eves'],
     };
     const BED_ALAP_LAPOK = ['feladatok', 'pg', 'tudastar', 'prezik'];
     const bedNyitAlap = () => Array.isArray(bedSablon && bedSablon.nyitAlap) ? bedSablon.nyitAlap : BED_ALAP_LAPOK;
     // a bedolgozásban kiosztható oldalak: a Sikerfüzet és a közös menüpontok (a Stoa és a linkek nem)
-    const bedLapok = () => (typeof window.sfLapLista === 'function' ? window.sfLapLista() : []).filter(([k, , t]) => t !== 'priv' && !String(k).startsWith('lk_') && k !== 'admin');
+    const bedLapok = () => [['home', 'Sikerfüzet', 'ovb'], ...(typeof window.sfLapLista === 'function' ? window.sfLapLista() : []).filter(([k, , t]) => t !== 'priv' && !String(k).startsWith('lk_') && k !== 'admin' && k !== 'home')];
     const bedLapNev = k => ((bedLapok().find(x => x[0] === k) || [])[1]) || k;
     const bedPontMind = l => (l.pontok || []).flatMap(p => [p, ...(p.al || [])]);
     // a még az új beállítás előtt mentett programban az alapértelmezés (szöveg szerint) érvényes
@@ -7413,6 +7443,19 @@ Vállalkozás nyitásának átbeszélése`, '']
         const own = pgOwnUid();
         const d = uid === own ? bedSajat : bedDocs[uid];
         return bedNyitottLapok(d);
+    };
+    // A Sikerfüzet (kezdőlap) a bedolgozás alatt zárva, ha a program valahol megnyitandó oldalként szerepelteti, és még nem nyílt meg.
+    window.sfBedHomeZart = () => {
+        const d = bedSajat; if(!d || d.lepes === 'kesz' || !bedSablon) return false;
+        const hasznalt = bedNyitAlap().includes('home') || (bedSablon.lepesek || []).some(l => bedPontMind(l).some(p => bedPontNyit(p).includes('home')));
+        if(!hasznalt) return false;
+        const ny = bedNyitottLapok(d); return !(ny && ny.has('home'));
+    };
+    // Az üdvözlő képernyő adatai: hol tart a bedolgozás, ki a vezető, mikor a következő alkalom.
+    window.sfBedUdv = () => {
+        const d = bedSajat; if(!d || !bedSablon || d.lepes === 'kesz') return null;
+        const L = bedLepesek(), l = L[Math.min(bedIdx(d), L.length - 1)];
+        return { vezeto: d.leaderName || '', lepes: l ? l.n : '', datum: l ? pgDateLabel(bedDatum(d, l)) : '', lepcso: bedLepcso(d, false) };
     };
     // Belépéskor: a saját bedolgozás betöltése, hogy a menü a megnyitott oldalakat mutassa.
     window.sfBedMenuBetolt = async function(){
@@ -7555,8 +7598,8 @@ Vállalkozás nyitásának átbeszélése`, '']
                 <div class="bed-racs">
                     <div><h4 class="bed-h">Napirend <small>${bedPontDb(d, l)}/${bedPontIdk(l).length}</small></h4>${bedPontokHtml(d, l, true)}</div>
                     <div>
-                        <h4 class="bed-h">Prezentáció</h4>${(() => { const dk = bedDiakLista(l);
-                            return dk.length ? `<button type="button" class="bed-prezi-g" data-bedprezi><span>▶</span><b>Prezentáció indítása</b><small>Bedolgozás 2026 · ${dk.length} dia (${escM(bedDiakSzoveg(l))})</small></button>`
+                        <h4 class="bed-h">Prezentáció</h4>${(() => { const x = bedPreziDiak(l);
+                            return x ? `<button type="button" class="bed-prezi-g" data-bedprezi><span>▶</span><b>Prezentáció indítása</b><small>${escM(x.p.n)} · ${x.idx.length === x.p.diak.length ? `mind a ${x.idx.length} dia` : `${x.idx.length} dia (${escM(bedSzamSzoveg(x.idx))})`}</small></button>`
                                 : '<div class="bed-prezi">Ehhez a lépéshez nincs prezentáció.</div>'; })()}
                         <h4 class="bed-h">Házi feladat</h4>${bedHaziHtml(d, l, true)}
                         <h4 class="bed-h">Jegyzet <small>csak a vezetők látják</small></h4>
@@ -7620,8 +7663,22 @@ Vállalkozás nyitásának átbeszélése`, '']
         // A menüpontok pontonként a szöveg szerint vannak kulcsolva, mert a napirend szövege szerkesztés közben változik.
         const nyAlap = [...bedNyitAlap()];
         const nyAll = L.map(l => { const m = {}; bedPontMind(l).forEach(p => { m[p.t] = [...bedPontNyit(p)]; }); return m; });
-        const W = L.map(l => ({ n: l.n, nap: +l.nap || 0, diak: bedDiakSzoveg(l), p: bedSorokSzoveg(l.pontok || []), h: bedSorokSzoveg(l.hazi || []) }));
-        let akt = Math.max(0, Math.min(L.length - 1, +(bedSablonModal.akt || 0))), szoveg = false, pop = null;
+        const W = L.map(l => { const pr = bedPreziOf(l); return { n: l.n, nap: +l.nap || 0, prezi: pr.id, diak: pr.diak, p: bedSorokSzoveg(l.pontok || []), h: bedSorokSzoveg(l.hazi || []) }; });
+        let akt = Math.max(0, Math.min(L.length - 1, +(bedSablonModal.akt || 0))), szoveg = false, pop = null, preziNyit = false;
+        const PREZIK = bedPrezik();
+        const wPrezi = w => PREZIK.find(x => x.id === w.prezi) || null;
+        const wIdx = w => { const p = wPrezi(w); if(!p) return []; const i = bedSzamok(w.diak, p.diak.length); return i.length ? i : p.diak.map((_, j) => j + 1); };
+        const preziGomb = () => { const w = W[akt], p = wPrezi(w), i = wIdx(w);
+            return `<button type="button" class="bsb-mp bsb-pzg${preziNyit ? ' on' : ''}" data-bsbprezi title="A lépés Prezentáció gombja ezt indítja">▶ ${p ? `${escM(bedPreziNev(p))} · ${i.length === p.diak.length ? 'mind a ' : ''}${i.length} dia` : (w.prezi ? 'A prezentáció már nem létezik' : 'Prezentáció kiválasztása')} <span class="nyil">${preziNyit ? '▴' : '▾'}</span></button>`; };
+        const preziPanel = () => { if(!preziNyit) return ''; const w = W[akt], p = wPrezi(w), i = wIdx(w);
+            const bed = PREZIK.filter(x => /^tpl-bed-/.test(x.id)), tobbi = PREZIK.filter(x => !/^tpl-bed-/.test(x.id));
+            const opc = l => l.map(x => `<option value="${escM(x.id)}"${x.id === w.prezi ? ' selected' : ''}>${escM(x.n)} (${x.diak.length} dia)</option>`).join('');
+            return `<div class="bsb-pz">
+                <div class="bsb-pz-fej"><select class="pg-inp" data-bsbprezisel aria-label="Prezentáció"><option value="">— nincs prezentáció —</option>
+                    ${bed.length ? `<optgroup label="Bedolgozás 2026">${opc(bed)}</optgroup>` : ''}${tobbi.length ? `<optgroup label="Többi prezentáció">${opc(tobbi)}</optgroup>` : ''}</select>
+                    ${p ? `<span class="bsb-pz-db">${i.length}/${p.diak.length} dia</span><button type="button" class="bsb-szg" data-bsbdiamind="1">Mind</button><button type="button" class="bsb-szg" data-bsbdiamind="0">Egyik sem</button>` : ''}</div>
+                ${p ? `<div class="bsb-pz-l">${p.diak.map((d, j) => `<label class="bsb-dia${i.includes(j + 1) ? ' on' : ''}"><input type="checkbox" data-bsbdia="${j + 1}"${i.includes(j + 1) ? ' checked' : ''}><span class="sz">${j + 1}.</span><span class="c">${escM(bedDiaCim(d) || 'dia')}</span></label>`).join('')}</div>`
+                    : '<div class="bsb-ures">Válassz prezentációt a Prezentációk oldalról – a lépésnél a vezető ezt vetíti.</div>'}</div>`; };
         const sorok = s => String(s || '').split('\n').map(x => ({ al: /^\s*[-–•]\s*/.test(x), t: x.replace(/^\s*[-–•]\s*/, '').trim() })).filter(x => x.t);
         const lepesLapok = i => [...new Set(sorok(W[i].p).flatMap(x => nyAll[i][x.t] || []))];
         const torol = (k, attr) => `<button type="button" class="x" ${attr} data-bnyk="${escM(k)}" title="Levétel" aria-label="Levétel">×</button>`;
@@ -7638,7 +7695,8 @@ Vállalkozás nyitásának átbeszélése`, '']
         const beHtml = () => { const w = W[akt];
             return `<div class="bsb-fej"><span class="bsb-num">${akt + 1}</span><input class="bsb-nev" data-bsn value="${escM(w.n)}" maxlength="40" aria-label="A lépés neve">
                     <label class="bsb-mp" title="A Starter PG-től számított javasolt nap">📅 <input type="number" min="0" max="120" data-bsnap value="${w.nap}"> . nap</label>
-                    <label class="bsb-mp" title="A Bedolgozás 2026 anyag diái – ezt indítja a lépés Prezentáció gombja">🖼 diák <input data-bsdiak value="${escM(w.diak)}" placeholder="pl. 15-25"></label></div>
+                    ${preziGomb()}</div>
+                ${preziPanel()}
                 <div class="bsb-cols">
                     <div class="bsb-box"><div class="bsb-h"><h4>Napirend → mit nyit meg</h4><button type="button" class="bsb-szg${szoveg ? ' on' : ''}" data-bsbszoveg>${szoveg ? '✓ Kész' : '✎ Szöveg szerkesztése'}</button></div>
                         ${szoveg ? `<textarea class="pg-ta bsb-ta" rows="${Math.min(14, sorok(w.p).length + 2)}" data-bsp placeholder="Soronként egy pont; a „- ” kezdetű sor alpont">${escM(w.p)}</textarea>` : ''}
@@ -7691,11 +7749,20 @@ Vállalkozás nyitásának átbeszélése`, '']
             else if(t.matches('[data-bsh]')) w.h = t.value;
             else if(t.matches('[data-bsn]')){ w.n = t.value; frissit('sorok-nelkul'); }
             else if(t.matches('[data-bsnap]')){ w.nap = Math.max(0, +t.value || 0); frissit('sorok-nelkul'); }
-            else if(t.matches('[data-bsdiak]')) w.diak = t.value;
+        });
+        ov.addEventListener('change', e => { const w = W[akt], t = e.target;
+            if(t.matches('[data-bsbprezisel]')){ w.prezi = t.value; w.diak = ''; beUjra(); return; }
+            if(t.matches('[data-bsbdia]')){ const p = wPrezi(w); if(!p) return;
+                const i = new Set(wIdx(w)), j = +t.dataset.bsbdia; if(t.checked) i.add(j); else i.delete(j);
+                const l = [...i].sort((a, b) => a - b);
+                if(!l.length){ w.prezi = ''; w.diak = ''; } else w.diak = l.length === p.diak.length ? '' : bedSzamSzoveg(l);
+                beUjra(); }
         });
         ov.addEventListener('click', async e => {
             if(!host && (e.target === ov || e.target.closest('[data-bsx]'))){ popZar(); return ov.remove(); }
             const lep = e.target.closest('[data-bsblep]'); if(lep){ popZar(); akt = bedSablonModal.akt = +lep.dataset.bsblep; szoveg = false; beUjra(); return; }
+            if(e.target.closest('[data-bsbprezi]')){ preziNyit = !preziNyit; beUjra(); return; }
+            const dm = e.target.closest('[data-bsbdiamind]'); if(dm){ const w = W[akt]; if(dm.dataset.bsbdiamind === '1') w.diak = ''; else { w.prezi = ''; w.diak = ''; } beUjra(); return; }
             if(e.target.closest('[data-bsbszoveg]')){ szoveg = !szoveg; beUjra(); if(szoveg){ const t = $('[data-bsp]'); if(t){ t.focus(); t.setSelectionRange(t.value.length, t.value.length); } } return; }
             const pl = e.target.closest('[data-bnyplus]'); if(pl){ if(pop && pop.gomb === pl){ popZar(); return; } popNyit(pl, pl.dataset.bnyplus, pl.dataset.bnyt); pop.gomb = pl; return; }
             const tb = e.target.closest('[data-bnyk]'); if(tb){ const k = tb.dataset.bnyk;
@@ -7707,13 +7774,13 @@ Vállalkozás nyitásának átbeszélése`, '']
             const uj = { nyitAlap: [...nyAlap], lepesek: L.map((l, i) => { const w = W[i];
                 const pontok = bedSorokParse(w.p, l.pontok || [], l.id, true);
                 pontok.flatMap(p => [p, ...(p.al || [])]).forEach(p => { const a = nyAll[i][p.t] || []; if(a.length) p.nyit = [...a]; else delete p.nyit; });
-                return { ...l, n: String(w.n || '').trim() || l.n, nap: Math.max(0, +w.nap || 0), diak: String(w.diak || '').trim(),
+                return { ...l, n: String(w.n || '').trim() || l.n, nap: Math.max(0, +w.nap || 0), prezi: w.prezi || '', diak: w.prezi ? String(w.diak || '').trim() : '',
                          pontok, hazi: bedSorokParse(w.h, l.hazi || [], l.id + '-h', false) }; }) };
             try { await saveBedSablon(uj); bedSablon = uj; kesz(); } catch(err){ alert('Nem sikerült menteni: ' + (err.message || err)); }
         });
     }
     // Az oldalak ikonja és színe a bedolgozás szerkesztőjében (s: szürke, z: zöld, k: kék, l: lila, n: narancs, r: piros)
-    const BED_LAP_IK = { feladatok: ['✓', 's'], pg: ['🎓', 's'], tudastar: ['📚', 's'], prezik: ['▶', 's'], sablonok: ['❐', 's'], jegyzetek: ['✎', 's'],
+    const BED_LAP_IK = { home: ['⌂', 'k'], feladatok: ['✓', 's'], pg: ['🎓', 's'], tudastar: ['📚', 's'], prezik: ['▶', 's'], sablonok: ['❐', 's'], jegyzetek: ['✎', 's'],
         ketoras: ['⏱', 'z'], ugyfelek: ['✆', 'z'], telefonparty: ['☎', 'n'], idd: ['✎', 'n'], gst: ['✎', 'n'],
         havi: ['▦', 'k'], eves: ['▤', 'k'], kovetkezo: ['★', 'k'], tervezet: ['✐', 'k'],
         struktura: ['◆', 'l'], csapatterv: ['▥', 'l'], csendes: ['◎', 'l'], statisztika: ['▲', 'r'], kiertekelo: ['☏', 'r'] };
