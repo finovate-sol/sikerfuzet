@@ -88,6 +88,7 @@
             renderCalPicker();
             if (calOwnId) initCalendar();
             if (typeof window.sfApplyPageAccess === "function") window.sfApplyPageAccess(cfg && cfg.pageAccess);
+            if (typeof window.sfBedMenuBetolt === "function") window.sfBedMenuBetolt();
             if (typeof window.sfLinkekBetolt === "function") window.sfLinkekBetolt();
             if (typeof window.sfSzemCfgBetolt === "function") window.sfSzemCfgBetolt();
             window.sfRankRates = (cfg && cfg.ranks) || DEFAULT_RANKS;
@@ -7374,16 +7375,54 @@ Vállalkozás nyitásának átbeszélése`, '']
     function bedSorokParse(szoveg, regi, alapId, alpontos){
         const regiek = []; (regi || []).forEach(p => { regiek.push(p); (p.al || []).forEach(a => regiek.push(a)); });
         const hasznalt = new Set();
-        const idFor = (t, alap) => { const r = regiek.find(x => x.t === t && !hasznalt.has(x.id)); const id = r ? r.id : (regi ? bedUjId() : alap); hasznalt.add(id); return id; };
+        // a pont által megnyitott menüpontok (nyit) a szöveggel együtt öröklődnek
+        let utolso = null;
+        const idFor = (t, alap) => { const r = regiek.find(x => x.t === t && !hasznalt.has(x.id)); utolso = r; const id = r ? r.id : (regi ? bedUjId() : alap); hasznalt.add(id); return id; };
+        const pont = (id, t) => { const p = { id, t }; const ny = utolso ? utolso.nyit : (regi ? null : BED_ALAP_NYIT[t]); if(ny && ny.length) p.nyit = [...ny]; return p; };
         const ki = [];
         String(szoveg || '').split('\n').forEach(sor => {
             const al = alpontos && /^\s*[-–•]\s*/.test(sor), t = sor.replace(/^\s*[-–•]\s*/, '').trim(); if(!t) return;
-            if(al && ki.length){ const p = ki[ki.length - 1]; (p.al = p.al || []).push({ id: idFor(t, `${p.id}-${p.al.length}`), t }); }
-            else ki.push({ id: idFor(t, `${alapId}-${ki.length}`), t });
+            if(al && ki.length){ const p = ki[ki.length - 1]; (p.al = p.al || []).push(pont(idFor(t, `${p.id}-${p.al.length}`), t)); }
+            else ki.push(pont(idFor(t, `${alapId}-${ki.length}`), t));
         });
         return ki;
     }
-    const bedAlapSablon = () => ({ lepesek: BED_ALAP_SZOVEG.map(([id, n, nap, pont, hazi]) =>
+    // Menüpontok a bedolgozás alatt: ami mindig látszik (nyitAlap), és amit egy napirendi pont kipipálása megnyit (pont.nyit).
+    // A megnyitás ADOTT hozzáférés: az Admin → Hozzáférés tiltásán felül nyitja meg az oldalt, amíg a pont ki van pipálva.
+    const BED_ALAP_NYIT = {
+        'PG 2 beszélgetés – Karrierbeszélgetés': ['struktura'], '2 órás füzet': ['ketoras'],
+        '10 perces füzet': ['ugyfelek'], 'Heti terv – Teamup': ['havi'], 'Telefonparty meghívás': ['telefonparty'],
+        'Havi terv + heti terv': ['havi', 'eves'],
+    };
+    const BED_ALAP_LAPOK = ['feladatok', 'pg', 'tudastar', 'prezik'];
+    const bedNyitAlap = () => Array.isArray(bedSablon && bedSablon.nyitAlap) ? bedSablon.nyitAlap : BED_ALAP_LAPOK;
+    // a bedolgozásban kiosztható oldalak: a Sikerfüzet és a közös menüpontok (a Stoa és a linkek nem)
+    const bedLapok = () => (typeof window.sfLapLista === 'function' ? window.sfLapLista() : []).filter(([k, , t]) => t !== 'priv' && !String(k).startsWith('lk_') && k !== 'admin');
+    const bedLapNev = k => ((bedLapok().find(x => x[0] === k) || [])[1]) || k;
+    const bedPontMind = l => (l.pontok || []).flatMap(p => [p, ...(p.al || [])]);
+    // a még az új beállítás előtt mentett programban az alapértelmezés (szöveg szerint) érvényes
+    const bedPontNyit = p => p.nyit || (bedSablon && bedSablon.nyitAlap == null ? BED_ALAP_NYIT[p.t] || [] : []);
+    // Egy bedolgozás által megnyitott oldalak (null, ha nincs folyamatban lévő / lezárt bedolgozás).
+    function bedNyitottLapok(d){
+        if(!d || !bedSablon) return null;
+        const ki = new Set(bedNyitAlap()), pipa = d.pipa || {};
+        (bedSablon.lepesek || []).forEach(l => bedPontMind(l).forEach(p => { if(pipa[p.id]) bedPontNyit(p).forEach(k => ki.add(k)); }));
+        return ki;
+    }
+    window.sfBedNyitott = uid => {
+        const own = pgOwnUid();
+        const d = uid === own ? bedSajat : bedDocs[uid];
+        return bedNyitottLapok(d);
+    };
+    // Belépéskor: a saját bedolgozás betöltése, hogy a menü a megnyitott oldalakat mutassa.
+    window.sfBedMenuBetolt = async function(){
+        if(!isConfigured) return;
+        try { if(!bedSablon) bedSablon = (await getBedSablon().catch(() => null)) || null; } catch(e){}
+        if(!bedSablon || !Array.isArray(bedSablon.lepesek) || !bedSablon.lepesek.length) bedSablon = bedAlapSablon();
+        try { bedSajat = await getBedolgozas(pgOwnUid()); } catch(e){ bedSajat = null; }
+        if(typeof window.sfApplyPageAccess === 'function') window.sfApplyPageAccess();
+    };
+    const bedAlapSablon = () => ({ nyitAlap: [...BED_ALAP_LAPOK], lepesek: BED_ALAP_SZOVEG.map(([id, n, nap, pont, hazi]) =>
         ({ id, n, nap, diak: BED_ALAP_DIAK[id] || '', pontok: bedSorokParse(pont, null, id, true), hazi: bedSorokParse(hazi, null, id + '-h', false) })) });
     const bedSorokSzoveg = l => l.map(p => [p.t, ...(p.al || []).map(a => '- ' + a.t)].join('\n')).join('\n');
 
@@ -7403,6 +7442,7 @@ Vállalkozás nyitásának átbeszélése`, '']
             try { await saveBedVezetoi(uid, bedVez[uid]); delete d.jegyzet; await bedMent(d); } catch(e){ console.warn('A bedolgozás jegyzetének átköltöztetése nem sikerült:', e); }
         }
         try { bedSajat = await getBedolgozas(pgOwnUid()); } catch(e){ bedSajat = null; }
+        if(typeof window.sfApplyPageAccess === 'function') window.sfApplyPageAccess();
     }
     const bedLepesek = () => bedSablon.lepesek;
     const bedPlusz = (ds, n) => { const x = new Date((ds || pgToday()) + 'T12:00:00'); x.setDate(x.getDate() + (+n || 0)); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
@@ -7432,6 +7472,11 @@ Vállalkozás nyitásának átbeszélése`, '']
         }
     }
     const bedIc = d => pgIc(d);
+    function bedToast(html, jo){
+        document.querySelectorAll('.bed-toast').forEach(x => x.remove());
+        const t = document.createElement('div'); t.className = 'bed-toast' + (jo ? '' : ' zar'); t.setAttribute('role', 'status'); t.innerHTML = html;
+        document.body.appendChild(t); setTimeout(() => t.classList.add('el'), 3200); setTimeout(() => t.remove(), 3700);
+    }
     function bedLepcso(d, kattinthato){
         const L = bedLepesek(), ai = bedIdx(d), nez = bedNezett || (L[Math.min(ai, L.length - 1)] || {}).id;
         return `<div class="bed-lepcso">${L.map((l, i) => {
@@ -7475,7 +7520,10 @@ Vállalkozás nyitásának átbeszélése`, '']
     }
     function bedPontokHtml(d, l, szerk){
         const pipa = d.pipa || {};
-        const cb = (p, al) => `<label class="pg-ag-item${al ? ' bed-al' : ''}"><input type="checkbox"${szerk ? ` data-bedpipa="${escM(p.id)}"` : ' disabled'}${pipa[p.id] ? ' checked' : ''}><span>${escM(p.t)}</span>${pipa[p.id] ? `<small class="bed-mikor">${escM(pgDateLabel(pipa[p.id]))}</small>` : ''}</label>`;
+        const nyit = p => { const ny = szerk ? bedPontNyit(p) : []; if(!ny.length) return '';
+            const n = ny.map(bedLapNev).join(', ');
+            return pipa[p.id] ? `<span class="bed-ny-jel nyit" title="A munkatárs menüjében megnyílt">🔓 ${escM(n)} megnyílt</span>` : `<span class="bed-ny-jel" title="Kipipálva megnyílik a munkatárs menüjében">🔒 ${escM(n)} – pipálásra nyílik</span>`; };
+        const cb = (p, al) => `<label class="pg-ag-item${al ? ' bed-al' : ''}"><input type="checkbox"${szerk ? ` data-bedpipa="${escM(p.id)}"` : ' disabled'}${pipa[p.id] ? ' checked' : ''}><span>${escM(p.t)}</span>${nyit(p)}${pipa[p.id] ? `<small class="bed-mikor">${escM(pgDateLabel(pipa[p.id]))}</small>` : ''}</label>`;
         return `<div class="bed-pontok">${(l.pontok || []).map(p => cb(p) + (p.al || []).map(a => cb(a, true)).join('')).join('')}</div>`;
     }
     function bedHaziHtml(d, l, szerk){
@@ -7568,9 +7616,24 @@ Vállalkozás nyitásának átbeszélése`, '']
     function bedSablonModal(host){
         const ov = document.createElement('div'); ov.className = host ? 'bed-sab-beagy' : 'modal-overlay';
         const L = bedLepesek();
+        // Menüpontok: munkapéldány (pontonként a szöveg a kulcs, mert a napirend szövege szerkesztés közben változik)
+        const nyAlap = [...bedNyitAlap()];
+        const nyAll = L.map(l => { const m = {}; bedPontMind(l).forEach(p => { m[p.t] = [...bedPontNyit(p)]; }); return m; });
+        const lapOpc = arr => `<option value="">+ oldal</option>${bedLapok().filter(x => !arr.includes(x[0])).map(([k, n]) => `<option value="${escM(k)}">${escM(n)}</option>`).join('')}`;
+        const nyChips = (arr, attr) => arr.map(k => `<span class="bed-ny-ch">🔓 ${escM(bedLapNev(k))}<button type="button" ${attr} data-bnyk="${escM(k)}" title="Levétel" aria-label="Levétel">×</button></span>`).join('')
+            + `<select class="bed-ny-add" ${attr} aria-label="Oldal hozzáadása">${lapOpc(arr)}</select>`;
+        const nySorok = (i, szoveg) => {
+            const sorok = String(szoveg || '').split('\n').map(x => ({ al: /^\s*[-–•]\s*/.test(x), t: x.replace(/^\s*[-–•]\s*/, '').trim() })).filter(x => x.t);
+            const db = new Set(sorok.flatMap(x => nyAll[i][x.t] || [])).size;
+            return `<div class="bed-ny-fej"><b>Menüpontok</b><span>a pont kipipálása megnyitja a munkatárs menüjében${db ? ` · ${db} oldal` : ''}</span></div>`
+                + sorok.map(x => `<div class="bed-ny-sor${x.al ? ' al' : ''}"><span class="bed-ny-t">${escM(x.t)}</span><div class="bed-ny-chips">${nyChips(nyAll[i][x.t] || [], `data-bnyi="${i}" data-bnyt="${escM(x.t)}"`)}</div></div>`).join('');
+        };
         const torzs = `<p class="pg-note-txt" style="margin:0 0 10px">Soronként egy napirendi pont; a „- ” kezdetű sor alpont. A „nap” a Starter PG-től számított javasolt nap. A házi feladatok soronként. A „diák” a Bedolgozás 2026 anyag diái (pl. „15-25” vagy „26, 28-30”) – ezt indítja a lépés Prezentáció gombja.</p>
+            <div class="bed-ny-alap"><div class="bed-ny-fej"><b>Bedolgozás alatt mindig látható</b><span>ezek a menüpontok a Starter PG-től elérhetők; a többit a napirendi pontok kipipálása nyitja meg (az Admin → Hozzáférésben megadottakon felül)</span></div>
+                <div class="bed-ny-chips" data-bnyalaphely>${nyChips(nyAlap, 'data-bnyalap')}</div></div>
             ${L.map((l, i) => `<fieldset class="bed-sab" data-bsi="${i}"><legend><input class="pg-inp" data-bsn value="${escM(l.n)}" maxlength="40"> <label>nap <input class="pg-inp" type="number" min="0" max="120" data-bsnap value="${+l.nap || 0}" style="width:70px"></label> <label>diák <input class="pg-inp" data-bsdiak value="${escM(bedDiakSzoveg(l))}" placeholder="pl. 15-25" style="width:110px"></label></legend>
                 <label class="bed-cimke">Napirend<textarea class="pg-ta" rows="${Math.min(12, bedPontIdk(l).length + 1)}" data-bsp>${escM(bedSorokSzoveg(l.pontok || []))}</textarea></label>
+                <div class="bed-ny" data-bnysor="${i}">${nySorok(i, bedSorokSzoveg(l.pontok || []))}</div>
                 <label class="bed-cimke">Házi feladat<textarea class="pg-ta" rows="2" data-bsh>${escM(bedSorokSzoveg(l.hazi || []))}</textarea></label></fieldset>`).join('')}`;
         const gombok = `<button class="btn" data-bsalap style="margin-right:auto">Alapértelmezett visszaállítása</button>${host ? '' : '<button class="btn" data-bsx>Mégse</button>'}<button class="btn primary" data-bsment>Mentés</button>`;
         if(host){ ov.innerHTML = torzs + `<div class="bed-sab-lab">${gombok}<span class="bed-sab-uzi" role="status"></span></div>`; host.innerHTML = ''; host.appendChild(ov); }
@@ -7580,14 +7643,31 @@ Vállalkozás nyitásának átbeszélése`, '']
             document.body.appendChild(ov);
         }
         const kesz = () => { if(host){ const u = ov.querySelector('.bed-sab-uzi'); if(u) u.textContent = '✓ Elmentve'; } else { ov.remove(); renderPG(); } };
+        const nyUjra = i => { const f = ov.querySelector(`[data-bsi="${i}"]`), h = f && f.querySelector('[data-bnysor]'); if(h) h.innerHTML = nySorok(i, f.querySelector('[data-bsp]').value); };
+        const nyAlapUjra = () => { const h = ov.querySelector('[data-bnyalaphely]'); if(h) h.innerHTML = nyChips(nyAlap, 'data-bnyalap'); };
+        ov.addEventListener('input', e => { const t = e.target.closest('[data-bsp]'); if(t) nyUjra(+t.closest('[data-bsi]').dataset.bsi); });
+        ov.addEventListener('change', e => {
+            const s = e.target.closest('select.bed-ny-add'); if(!s || !s.value) return;
+            if(s.hasAttribute('data-bnyalap')){ if(!nyAlap.includes(s.value)) nyAlap.push(s.value); nyAlapUjra(); return; }
+            const i = +s.dataset.bnyi, t = s.dataset.bnyt, a = nyAll[i][t] = nyAll[i][t] || [];
+            if(!a.includes(s.value)) a.push(s.value); nyUjra(i);
+        });
+        ov.addEventListener('click', e => {
+            const b = e.target.closest('[data-bnyk]'); if(!b) return;
+            const k = b.dataset.bnyk;
+            if(b.hasAttribute('data-bnyalap')){ const j = nyAlap.indexOf(k); if(j >= 0) nyAlap.splice(j, 1); nyAlapUjra(); return; }
+            const i = +b.dataset.bnyi, a = nyAll[i][b.dataset.bnyt] || []; const j = a.indexOf(k); if(j >= 0) a.splice(j, 1); nyUjra(i);
+        });
         ov.addEventListener('click', async e => {
             if(!host && (e.target === ov || e.target.closest('[data-bsx]'))) return ov.remove();
             if(e.target.closest('[data-bsalap]')){ if(!confirm('Visszaállítod az alapértelmezett programot? A saját módosításaid elvesznek.')) return;
                 try { await saveBedSablon(bedAlapSablon()); bedSablon = bedAlapSablon(); if(host) bedSablonModal(host); else kesz(); } catch(err){ alert('Nem sikerült menteni: ' + (err.message || err)); } return; }
             if(!e.target.closest('[data-bsment]')) return;
-            const uj = { lepesek: L.map((l, i) => { const f = ov.querySelector(`[data-bsi="${i}"]`);
+            const uj = { nyitAlap: [...nyAlap], lepesek: L.map((l, i) => { const f = ov.querySelector(`[data-bsi="${i}"]`);
+                const pontok = bedSorokParse(f.querySelector('[data-bsp]').value, l.pontok || [], l.id, true);
+                pontok.flatMap(p => [p, ...(p.al || [])]).forEach(p => { const a = nyAll[i][p.t] || []; if(a.length) p.nyit = [...a]; else delete p.nyit; });
                 return { ...l, n: f.querySelector('[data-bsn]').value.trim() || l.n, nap: Math.max(0, +f.querySelector('[data-bsnap]').value || 0), diak: f.querySelector('[data-bsdiak]').value.trim(),
-                         pontok: bedSorokParse(f.querySelector('[data-bsp]').value, l.pontok || [], l.id, true), hazi: bedSorokParse(f.querySelector('[data-bsh]').value, l.hazi || [], l.id + '-h', false) }; }) };
+                         pontok, hazi: bedSorokParse(f.querySelector('[data-bsh]').value, l.hazi || [], l.id + '-h', false) }; }) };
             try { await saveBedSablon(uj); bedSablon = uj; kesz(); } catch(err){ alert('Nem sikerült menteni: ' + (err.message || err)); }
         });
     }
@@ -7602,7 +7682,12 @@ Vállalkozás nyitásának átbeszélése`, '']
         on('[data-bedlep]', 'click', e => { bedNezett = e.currentTarget.dataset.bedlep; renderPG(); });
         on('[data-bedprezi]', 'click', () => bedPrezi(l()));
         on('[data-bedpipa]', 'change', async e => { const id = e.target.dataset.bedpipa; d.pipa = d.pipa || {};
-            if(e.target.checked) d.pipa[id] = pgToday(); else delete d.pipa[id]; await bedMent(d); renderPG(); });
+            const elotte = bedNyitottLapok(d) || new Set(), be = e.target.checked;
+            if(be) d.pipa[id] = pgToday(); else delete d.pipa[id];
+            const ok = await bedMent(d); renderPG();
+            const utana = bedNyitottLapok(d) || new Set();
+            const valt = be ? [...utana].filter(k => !elotte.has(k)) : [...elotte].filter(k => !utana.has(k));
+            if(ok && valt.length) bedToast(`${be ? '✓' : '🔒'} ${escM((d.mtName || 'A munkatárs').trim().split(/\s+/).slice(-1)[0])} menüjében ${be ? 'megnyílt' : 'újra zárva'}: ${escM(valt.map(bedLapNev).join(', '))}`, be); });
         on('[data-beddat]', 'change', async e => { d.datum = d.datum || {}; d.datum[e.target.dataset.beddat] = e.target.value; await bedMent(d); renderPG(); });
         on('[data-bedjegyz]', 'change', async e => { const vz = bedVez[d.mtUid] = bedVez[d.mtUid] || { jegyzet: {} }; vz.jegyzet = vz.jegyzet || {};
             const v = e.target.value.trim(), k = e.target.dataset.bedjegyz;

@@ -186,6 +186,8 @@ window.sfApplyPageAccess = function(map){
     const privLapok = new Set([...document.querySelectorAll('.nav a[data-ter="priv"][data-page]')].map(a => a.dataset.page));
     const blocked = new Set((applyTo && m && !m[applyTo] && m._ujAlapTiltva ? [...mindenLap, '_privkapcs'] : ((applyTo && m && m[applyTo]) || [])).filter(p => !privLapok.has(p)));
     // a SZEM-oldalak: csak a saját nézetben, és csak akinek van SZEM-hozzáférése
+    // Bedolgozás: ami a programban mindig látható, vagy amit egy kipipált napirendi pont megnyitott – azt a tiltás ellenére is látja.
+    if(applyTo && typeof window.sfBedNyitott === 'function'){ const ny = window.sfBedNyitott(applyTo); if(ny) ny.forEach(p => { if(!privLapok.has(p)) blocked.delete(p); }); }
     if(isOther || !window.sfSzemOk()) privLapok.forEach(p => blocked.add(p));
     // RÁNÉZÉSBEN a menü nem esik szét: az oldalak megmaradnak (amit te magad is láthatsz), és 🔒 jelöli,
     // amit a munkatárs NEM lát – így az adatai (pl. a vezetője által beállított terv) is megnézhetők.
