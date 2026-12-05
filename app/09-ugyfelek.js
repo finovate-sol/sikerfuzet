@@ -878,7 +878,7 @@ const EF_CELOK = [
 ];
 const EF_K = 'elemzo/';
 // fejezetnyitó sáv a füzetből: bal oldalt ciánkék ferde mező a címmel, jobbra a fotó
-const efSav = (cim, kep) => `<div class="ef-sav"><img src="${EF_K}${kep}.jpg" alt=""><div class="ef-sav-c"><h2>${cim}</h2></div></div>`;
+const efSav = (cim, kep) => `<div class="ef-sav"><img src="${EF_K}${kep}.jpg?v=2" alt=""><div class="ef-sav-c"><h2>${cim}</h2></div></div>`;
 // A füzet nyugdíj-ábrája: munkabér-vonal, a nyugdíjba vonuláskor leeső állami nyugdíj, és a kívánt szint
 // közötti rés (öngondoskodás). A nyugdíjkorhatár és a kívánt % a beírt adatokból jön.
 function efNyugdijAbra(a){
@@ -1101,7 +1101,7 @@ function efFejHtml(f){
             <b>2.</b> Utána kérdezd meg, melyik a <b>két legfontosabb</b> – kattints a képére vagy a kártyájára. Ezekhez tartozó fejezetek kitöltése kötelező, a bal oldali listában ★ jelzi őket.
             <span class="ef-kiv-db">Kiválasztva: <b>${efKivCelok(a).length}/2</b></span></p>
         ${efKot(`<div class="ef-celok">${EF_CELOK.map(([k, n, al], j) => { const v = String(a['cel.' + k] ?? ''), ki = efKivCelok(a).indexOf(k);
-            return `<div class="ef-cel${ki >= 0 ? ' fontos kiv' : ''}" data-efkiv="${k}" title="${ki >= 0 ? 'Kiválasztva – kattintásra visszavonod' : 'Kattints, ha ez az egyik legfontosabb cél'}"><div class="ef-cel-fej">${ki >= 0 ? `<span class="ef-kiv-jel">★ ${ki + 1}.</span>` : ''}<img src="${EF_K}cel${j + 1}.jpg" alt="">
+            return `<div class="ef-cel${ki >= 0 ? ' fontos kiv' : ''}" data-efkiv="${k}" title="${ki >= 0 ? 'Kiválasztva – kattintásra visszavonod' : 'Kattints, ha ez az egyik legfontosabb cél'}"><div class="ef-cel-fej">${ki >= 0 ? `<span class="ef-kiv-jel">★ ${ki + 1}.</span>` : ''}<img src="${EF_K}cel${j + 1}.jpg?v=2" alt="">
             <div class="ef-cel-szov"><b>${esc(n)}</b><em>${esc(al)}</em></div>
             <div class="ef-pont">${[3, 2, 1, 0].map(p => `<button type="button" class="${v === String(p) ? 'on' : ''}" data-efcel="${k}" data-efp="${p}"><i>${p}</i><s></s></button>`).join('')}</div></div></div>`; }).join('')}</div>
             <div class="ef-racs2">${efInp('cel.havi_tol', 'Céljai elérése érdekében havonta mennyit kész öngondoskodásra költeni? – tól', { szam: 1, me: 'Ft' })}${efInp('cel.havi_ig', '– ig', { szam: 1, me: 'Ft' })}</div>
@@ -1278,7 +1278,7 @@ function efFejHtml(f){
         <div class="ef-ossz-fej"><div><h2 class="ef-h" style="margin:0 0 4px !important">Pénzügyi elemzés – összefoglaló</h2><span>${esc(r.name || '')} · ${new Date().toLocaleDateString('hu-HU')}</span></div>
             <button type="button" class="btn primary" data-efosszprint>Nyomtatás / PDF</button></div>
         <h3>Az Ön legfontosabb céljai</h3>
-        ${celok.length ? `<div class="ef-ossz-celok">${celok.map(c => `<div><img src="${EF_K}cel${c.j + 1}.jpg" alt=""><b>${esc(c.n)}</b><span>${'★'.repeat(c.p)}${'☆'.repeat(3 - c.p)}</span></div>`).join('')}</div>` : '<p class="ef-tipp">A célok pontozása után itt jelennek meg.</p>'}
+        ${celok.length ? `<div class="ef-ossz-celok">${celok.map(c => `<div><img src="${EF_K}cel${c.j + 1}.jpg?v=2" alt=""><b>${esc(c.n)}</b><span>${'★'.repeat(c.p)}${'☆'.repeat(3 - c.p)}</span></div>`).join('')}</div>` : '<p class="ef-tipp">A célok pontozása után itt jelennek meg.</p>'}
         <h3>Vagyoni piramis</h3>${efPiramisHtml(true)}
         <h3>Havi pénzügyi mérleg</h3>${efKvAbraHtml(a)}
         ${nym || celossz ? `<h3>Nyugdíj</h3>${nym ? `<p class="ef-mondat">${nym}</p>` : ''}${celossz ? `<p class="ef-mondat">Öngondoskodás célösszege: <b>${esc(efTagol(celossz))} millió Ft</b>${a['ny.u.ido'] ? `, erre ${esc(a['ny.u.ido'])} év áll rendelkezésre` : ''}.</p>` : ''}` : ''}
@@ -1621,7 +1621,7 @@ function akKartyaHtml(){
     const n = akCur, nev = String(akA()[`ak.${n}.nev`] || '').trim();
     akNyitDb = Math.max(akNyitDb, akKellNyit(n));
     return `<div class="akx-kartya akx-be" data-akkartya>
-        <div class="akx-sav"><img src="${EF_K}cel1.jpg" alt=""><div class="akx-sav-c"><span>${akNevek().filter(x => x !== n).length + 1}. ajánlott</span><h2 data-akxnev>${esc(nev || 'Új ajánlott')}</h2></div></div>
+        <div class="akx-sav"><img src="${EF_K}cel1.jpg?v=2" alt=""><div class="akx-sav-c"><span>${akNevek().filter(x => x !== n).length + 1}. ajánlott</span><h2 data-akxnev>${esc(nev || 'Új ajánlott')}</h2></div></div>
         <div class="akx-mezok">${AK_LEPESEK.slice(0, akNyitDb).map((_, x) => akKerdesHtml(n, x, false)).join('')}</div>
         <div class="akx-lab"><div class="akx-halad"><i data-akhalad style="width:${akHalad()}%"></i></div>
             <button type="button" class="akx-kihagy" data-akkihagy${akNyitDb >= AK_LEPESEK.length ? ' hidden' : ''}>Kihagyom</button>
