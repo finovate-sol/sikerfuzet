@@ -1412,7 +1412,7 @@ function efNyit(i){
     ov.innerHTML = `<div class="ef-fej"><div class="ef-logo">Pénzügyi elemzés</div>${talLepesHtml(talI === i ? 'el' : '')}<span class="ef-fej-nev"></span><span class="ef-mentve">✓ Automatikusan mentve</span>
             <button type="button" class="ef-mod" data-efmod="egyes" title="Egyszerre egy kérdés, nagyban">Kérdésenként</button>
             <button type="button" class="ef-mod" data-efmod="ugyfel" title="Ügyfél előtt: elrejti a tanácsadói jelöléseket, nagyobb betűk">Ügyfél-mód</button>
-            <button type="button" class="btn ef-nyomtat-g" data-efnyomtat title="Összesítő nyomtatása vagy mentése PDF-be">Nyomtatás / PDF</button><button type="button" class="ef-x" data-efbezar title="Bezárás">✕</button></div>
+            <button type="button" class="btn ef-nyomtat-g" data-efpdf title="A szabványos, kitölthető „Pénzügyi elemzés” PDF – a beírt adatokkal kitöltve, utána is szerkeszthető">Elemzőfüzet PDF</button><button type="button" class="btn ef-nyomtat-g" data-efnyomtat title="Összesítő nyomtatása vagy mentése PDF-be">Nyomtatás / PDF</button><button type="button" class="ef-x" data-efbezar title="Bezárás">✕</button></div>
         <div class="ef-test"><nav class="ef-nav"></nav><div class="ef-jobb"><div class="ef-tart"></div>
             <div class="ef-lab"><button type="button" class="btn" data-efelo>← Előző</button><span class="ef-lab-k"><button type="button" class="ef-lapkesz" data-eflapkesz title="Megjelöli, hogy ez a témakör megvan"></button><button type="button" class="ef-kihagy" data-efkihagy title="Ezt a témakört most nem töltjük ki"></button></span><button type="button" class="btn primary" data-efkov></button></div></div></div>`;
     document.body.appendChild(ov); document.body.classList.add('ef-nyitva');
@@ -1772,6 +1772,7 @@ document.addEventListener('click', e => {
         if(l.includes(efFej)){ r.elemzofuzet.kihagyott = l.filter(x => x !== efFej); efMent(); efRajz(false); return; }
         l.push(efFej); efMent(); const L = efLapok(), j = L.findIndex(x => x[0] === efFej); if(j < L.length - 1){ efFej = L[j + 1][0]; efQ = 0; } efRajz(true); return; }
     if(e.target.closest('[data-efnyomtat]')){ efNyomtat(); return; }
+    if(e.target.closest('[data-efpdf]')){ efPdfKitolt(efI); return; }
     if(e.target.closest('[data-efelo]')){ if(efEgyes && efQ > 0){ efQ--; efEgyesAlkalmaz(); return; }
         const L = efLapok(), j = L.findIndex(x => x[0] === efFej); if(j > 0){ efFej = L[j - 1][0]; efQ = efEgyes ? 9999 : 0; efRajz(true); } return; }
     const lapJel = (k, on) => { const r = registry[efI], l = r.elemzofuzet.keszLapok = r.elemzofuzet.keszLapok || [];
@@ -3248,6 +3249,134 @@ async function efPdfImport(file){
         if(typeof sfToast === 'function') sfToast(`Elemzőfüzet beolvasva – ${r.name}: ${irt} mező${mtDb ? `, ${mtDb} munkatárs-jelölt a 2 órás füzetbe` : ''}.`);
         if(confirm(`${irt} mező került ${r.name} elemzőfüzetébe. Megnyitod az online elemzőfüzetet?`) && typeof efNyit === 'function') efNyit(registry.indexOf(r));
     });
+}
+// ===== ELEMZŐFÜZET → A HIVATALOS, KITÖLTHETŐ PDF =====
+// Nem új PDF-et rajzolunk: a szabványos OVB „Pénzügyi elemzés” űrlap (elemzo/penzugyi-elemzes.pdf) mezőibe
+// írjuk be az online füzet adatait, ugyanazzal a megfeleltetéssel, amellyel a beolvasás (efPdfOlvas) dolgozik,
+// így a letöltött PDF visszaolvasható, és utána is kitölthető / javítható marad.
+const EFP_SABLON = 'elemzo/penzugyi-elemzes.pdf', EFP_BETU = 'fonts/LiberationSans-Bold.ttf';
+let efpFontkitP = null;
+const efpFontkit = () => window.fontkit ? Promise.resolve(window.fontkit) : (efpFontkitP || (efpFontkitP = new Promise((ok, hiba) => {
+    const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/@pdf-lib/fontkit@1.1.1/dist/fontkit.umd.min.js';
+    s.onload = () => ok(window.fontkit); s.onerror = () => { efpFontkitP = null; hiba(new Error('A betűkészlet-kezelő nem töltődött be (nincs internet?).')); }; document.head.appendChild(s); })));
+// a füzet kulcsai → { 'Text Field N': szöveg } és a bepipálandó 'Igen N' mezők
+function efPdfMezok(r){
+    const a = (r.elemzofuzet && r.elemzofuzet.a) || {}, tx = {}, be = new Set(), jegyzet = [];
+    const sz = v => Array.isArray(v) ? v.join(', ') : String(v ?? '').trim();
+    const t = (n, v) => { v = sz(v); if(v) tx[n] = v; };
+    const szamE = v => /^-?[\d\s]+([.,]\d+)?$/.test(sz(v)) ? efTagol(v) : sz(v);   // ezres tagolás, ha szám
+    const datum = v => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(sz(v)); return m ? `${m[1]}.${m[2]}.${m[3]}.` : sz(v); };
+    const owner = (typeof window.sfCurrentUser === 'object' && window.sfCurrentUser) || {};
+    const tanacsado = a['sz.tanacsado'] || a.tanacsado || r.munkatars || owner.name || '';
+    // egyszerű mezők (a beolvasó táblája visszafelé)
+    const OSSZEG = /^(cel\.havi_(tol|ig)|ot\.(oner|szukseges|hitel|hitelosszeg|torleszto)|gy\.havi|ny\.(egyeb|munkaber|[up]\.havi)|fe\.osszeg|va\.(egyossz|havi)|kv\..*|lp\.\d\.osszeg)$/;
+    for(const n in EFP_TX){ const k = EFP_TX[n]; if(/^va\.rang/.test(k) || k === 'sz.tanacsado' || k === 'sz.datum') continue; t(n, OSSZEG.test(k) ? szamE(a[k]) : a[k]); }
+    t(2, a.ugyfel || r.name); t(3, a.ajanlo || r.ajanlo); t(4, tanacsado); t(237, tanacsado);
+    t(241, datum(a['sz.datum']) || datum(new Date().toISOString().slice(0, 10)));
+    if(!tx[209]) t(209, r.name);
+    // több soros szövegek: a mezők szélességéhez tördelve (kb. karakterszámra)
+    const tordel = (szoveg, hossz) => { const sorok = []; String(szoveg || '').split(/\n/).forEach(bek => { let s = '';
+        bek.split(/\s+/).filter(Boolean).forEach(w => { if(s && (s + ' ' + w).length > hossz){ sorok.push(s); s = w; } else s = s ? s + ' ' + w : w; }); if(s) sorok.push(s); }); return sorok; };
+    const tobbSor = (szoveg, mezok, hossz) => { const s = tordel(szoveg, hossz); mezok.forEach((n, i) => { const v = i === mezok.length - 1 ? s.slice(i).join(' ') : s[i]; if(v) tx[n] = v; }); };
+    tobbSor(a.tajekoztatas, [5, 6], 110);
+    tobbSor(a['ot.alom'], [96, 97, 98], 66);
+    // jelölők (egy- és többválasztósak)
+    for(const n in EFP_JEL){ const [k, v] = EFP_JEL[n], x = a[k]; if(Array.isArray(x) ? x.includes(v) : sz(x) === v) be.add(+n); }
+    if(a['lp.helyszin'] === 'Online'){ be.add(10161); t(189, 'Online'); }
+    const helyzet = sz(a['ot.helyzet']);
+    if(/^Saját/.test(helyzet)){ be.add(10125); be.add(/terhelt/.test(helyzet) ? 10127 : 10126); }
+    t(94, a['ot.alberlet_dij'] ? szamE(a['ot.alberlet_dij']) : helyzet === 'Albérlet' ? a['ot.helyzet_megj'] : '');
+    t(95, a['ot.szulo_dij'] ? szamE(a['ot.szulo_dij']) : helyzet === 'Szülőknél' ? a['ot.helyzet_megj'] : '');
+    // célok: a pontszám a jelölőkkel, a két kiválasztott cél sorszáma a kép melletti négyzetben
+    const kiv = efKivCelok(a);
+    for(const n in EFP_CEL_SZAM){ const i = kiv.indexOf(EFP_CEL_SZAM[n]); if(i >= 0) t(n, String(i + 1)); }
+    // befektetés: tulajdonságok sorrendje, időtáv „-tól – -ig” párokban
+    for(const n in EFP_TX) if(/^va\.rang/.test(EFP_TX[n])) t(n, a[EFP_TX[n]]);
+    const tav = (k, x, y) => { const v = sz(a[k]); if(!v) return false; const m = v.match(/\d+(?:[.,]\d+)?/g) || [];
+        if(m.length){ t(x, m[0]); if(m[1]) t(y, m[1]); } else t(x, v); return true; };
+    [['rovid', 10148, [127, 128], null], ['kozep', 10149, [129, 130], [133, 134]], ['hosszu', 10150, [131, 132], [135, 136]]].forEach(([k, jel, e, rr]) => {
+        const v1 = tav(`va.${k}.e`, ...e), v2 = rr ? tav(`va.${k}.r`, ...rr) : false;
+        if(v1 || v2 || sz(a[`va.${k}.r`])) be.add(jel);
+        if(!rr && sz(a[`va.${k}.r`])) jegyzet.push(`Rövid távú rendszeres megtakarítás: ${sz(a[`va.${k}.r`])}`); });
+    // gyermekek: a „Gyermekeink jövője” és a személyes adatok oldalon is
+    [[107, 108, 231], [109, 1010, 232], [1011, 1012, 233], [1013, 1014, 234]].forEach(([nv, szu, sze], i) => { t(nv, a[`gy.${i + 1}.nev`]); t(szu, datum(a[`gy.${i + 1}.szul`])); t(sze, a[`gy.${i + 1}.nev`]); });
+    // banki, biztosítói kapcsolatok: a beolvasó előtagjait („Biz. össz.: ”) leválasztjuk, mert a füzetben előre nyomtatva vannak
+    const sor = k => { const v = {}; ['szerzodo', 'tarsasag', 'dij', 'evf', 'info', 'megj', 'kezdet', 'lejarat', 'cel', 'osszeg', 'idotav', 'tulaj', 'tartozas', 'torl', 'kamat'].forEach(o => { const x = sz(a[`${k}.${o}`]); if(x) v[o] = x; }); return v; };
+    const regexEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    for(const [k, jel, oszl] of EFP_TABLA){
+        const v = sor(k);
+        if(k === 'kb.kgfb'){ const c = sor('kb.casco'); for(const o in c) v[o] = v[o] ? `${v[o]} / ${c[o]}` : c[o]; if(a['kb.casco.van']) v._van = 1; }
+        if(!a[`${k}.van`] && !v._van && !Object.keys(v).filter(o => o !== '_van').length) continue;
+        t(jel, 'X');
+        const marad = { ...v };
+        oszl.filter(([, , elo]) => elo).forEach(([o, n, elo, uto]) => { if(!marad[o]) return;
+            const m = new RegExp(regexEsc(elo.trim()) + '\\s*([^,]*?)' + (uto ? regexEsc(uto.trim()) : '') + '\\s*(?:,|$)').exec(marad[o]);
+            if(m){ t(n, m[1].trim()); marad[o] = (marad[o].slice(0, m.index) + marad[o].slice(m.index + m[0].length)).replace(/^[\s,]+|[\s,]+$/g, ''); } });
+        oszl.forEach(([o, n, elo]) => { if(!marad[o]) return;
+            const sima = oszl.filter(x => x[0] === o && !x[2]).pop(), utolso = oszl.filter(x => x[0] === o).pop();
+            if(!elo || (!sima && n === utolso[1])){ t(n, tx[n] ? `${tx[n]}, ${marad[o]}` : (/^(dij|osszeg|tartozas|torl)$/.test(o) ? szamE(marad[o]) : marad[o])); marad[o] = ''; } });
+    }
+    // amit a rövidített füzet táblázata nem tartalmaz, a Feljegyzések oldalra kerül
+    const nevek = { 'kb.kritikus': 'Kritikus betegségek biztosítása', 'kb.felelos': 'Felelősségbiztosítás', 'kb.jogvedelem': 'Jogvédelem', 'kb.tarsashaz': 'Épület / társasház biztosítás', 'kb.ingosag': 'Ingóság biztosítás',
+        'mt.onkentes': 'Önkéntes nyugdíjpénztár', 'mt.nyesz': 'Nyugdíj-előtakarékossági számla', 'mt.egeszsegp': 'Egészségpénztár', 'mt.onseg': 'Önsegélyező pénztár',
+        'bf.tbsz': 'Tartós befektetési számla', 'bf.ertekpapir': 'Értékpapírszámla / befektetési alap', 'fsz.fsz2': 'Folyószámla 2.', 'fsz.fsz3': 'Folyószámla 3.', 'hit.h3': '3. hitel', 'hit.h4': '4. hitel / személyi kölcsön' };
+    for(const k in nevek){ const v = sor(k); const r2 = Object.entries(v).map(([o, x]) => x).join(', '); if(a[`${k}.van`] || r2) jegyzet.push(`${nevek[k]}: ${r2 || 'van'}`); }
+    // költségvetés: összesítők, a hitel részletei, mérleg eFt-ban
+    const bev = p => ['netto', 'egyeb', 'csaladi'].reduce((s, k) => s + efSzam(a[`kv.${p}.${k}`]), 0);
+    const kiad = EF_KIADASOK.reduce((s, _, i) => s + efSzam(a['kv.k' + i]), 0), bevO = bev('u') + bev('p');
+    if(bev('u')) t(147, efFt(bev('u'))); if(bev('p')) t(148, efFt(bev('p'))); if(kiad) t(178, efFt(kiad));
+    const eFt = n => efFt(Math.round(n / 1000));
+    if(bevO) t(179, eFt(bevO)); if(kiad) t(180, eFt(kiad)); if(bevO || kiad) t(181, eFt(bevO - kiad));
+    const hitel = sz(a['kv.hitelek']), hitM = [[177, 'Aktuális egyenleg'], [176, 'Futamidő kezdete'], [175, 'Vége'], [173, 'Típusa'], [174, 'Havi törlesztő']];
+    let hitTalalt = false;
+    hitM.forEach(([n, c]) => { const m = new RegExp(c + ':\\s*([^,]+)').exec(hitel); if(m){ t(n, m[1].trim()); hitTalalt = true; } });
+    if(hitel && !hitTalalt) jegyzet.push('Hitelek részletei: ' + hitel);
+    // következő lépések
+    t(188, a['lp.resztvevo'] || (a['lp.ki'] === 'Egyedül' ? 'Egyedül' : ''));
+    const ido = []; EF_SAVOK.forEach((sv, si) => EF_NAPOK.forEach((nap, ni) => { if(a[`lp.ido.${ni}.${si}`]) ido.push(`${nap} ${sv}`); }));
+    t(190, a['lp.datum'] ? efTaSzoveg(a) : ido.join(', '));
+    // karrier / tanácsadó ajánlás: az első két személy
+    let ajVan = false;
+    [[193, 195, 197, 199, 203, 201, 205], [194, 196, 198, 200, 204, 202, 206]].forEach(([nev, tel, miert, , fogl, , megj], i) => { const n = i + 1, g = k => sz(a[`aj.${n}.${k}`]);
+        if(!g('nev') && !g('tel')) return; ajVan = true;
+        t(nev, [g('nev'), g('kor') && g('kor') + ' év'].filter(Boolean).join(' / ')); t(tel, [g('telepules'), g('tel')].filter(Boolean).join(' / '));
+        t(miert, g('miert')); t(fogl, g('fogl')); t(megj, [g('elerheto') && 'Elérhető: ' + g('elerheto'), g('megj')].filter(Boolean).join(' · ')); });
+    if(ajVan){ t(207, datum(new Date().toISOString().slice(0, 10))); t(208, a['sz.u.nev'] || r.name); }
+    [3, 4, 5, 6].forEach(n => { const g = k => sz(a[`aj.${n}.${k}`]); if(g('nev') || g('tel')) jegyzet.push(`Ajánlott (${n}.): ` + [g('nev'), g('kor') && g('kor') + ' év', g('telepules'), g('tel'), g('fogl'), g('miert'), g('megj')].filter(Boolean).join(', ')); });
+    // Feljegyzések oldal: a füzet jegyzete, utána a máshová nem férő adatok
+    tobbSor([sz(a.jegyzet), ...jegyzet].filter(Boolean).join('\n'), Array.from({ length: 16 }, (_, i) => 260 + i), 120);
+    return { tx, be };
+}
+async function efPdfKitolt(i){
+    const r = registry[i]; if(!r) return;
+    const gomb = document.querySelector('.ef [data-efpdf]'), felirat = gomb && gomb.textContent;
+    if(gomb){ gomb.disabled = true; gomb.textContent = 'PDF készül…'; }
+    try {
+        const [PDFLib, fontkit, sablon, betu] = await Promise.all([tvPdfLib(), efpFontkit(),
+            fetch(EFP_SABLON).then(x => { if(!x.ok) throw new Error('A PDF-sablon nem érhető el.'); return x.arrayBuffer(); }),
+            fetch(EFP_BETU).then(x => { if(!x.ok) throw new Error('A betűkészlet nem érhető el.'); return x.arrayBuffer(); })]);
+        const doc = await PDFLib.PDFDocument.load(sablon); doc.registerFontkit(fontkit);
+        const font = await doc.embedFont(betu, { subset: true });
+        const form = doc.getForm(), { tx, be } = efPdfMezok(r);
+        let db = 0;
+        for(const n in tx){
+            let f; try { f = form.getTextField('Text Field ' + n); } catch(e){ continue; }
+            const v = tx[n].replace(/\s+/g, ' '), w = f.acroField.getWidgets()[0], sz = w ? w.getRectangle().width - 4 : 100;
+            // a füzet kerete: keretszín nélkül nincs keret (a pdf-lib különben feketét rajzolna), a jelölőnégyzet-mezők vékony kerete megmarad
+            f.acroField.getWidgets().forEach(wd => { const bc = wd.getAppearanceCharacteristics()?.getBorderColor(), bs = wd.getOrCreateBorderStyle();
+                bs.setWidth(bc && bc.length ? Math.max(0.5, bs.getWidth() || 0) : 0); });
+            if(sz < 14) f.setAlignment(PDFLib.TextAlignment.Center);
+            f.setText(v); f.setFontSize(Math.max(5, Math.min(8, sz / Math.max(1, font.widthOfTextAtSize(v, 1))))); db++;
+        }
+        for(const n of be){ try { form.getCheckBox('Igen ' + n).check(); db++; } catch(e){} }
+        form.updateFieldAppearances(font);
+        doc.setTitle('Pénzügyi elemzés – ' + (r.name || ''));
+        const blob = new Blob([await doc.save()], { type: 'application/pdf' }), url = URL.createObjectURL(blob);
+        const l = document.createElement('a'); l.href = url; l.download = `Pénzügyi elemzés – ${(r.name || 'ügyfél').replace(/[\\/:*?"<>|]/g, '')}.pdf`;
+        document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+        if(typeof sfToast === 'function') sfToast(`Elemzőfüzet PDF kész – ${db} mező kitöltve.`);
+    } catch(e){ alert('A PDF-et nem sikerült elkészíteni: ' + (e && e.message || e)); }
+    finally { if(gomb){ gomb.disabled = false; gomb.textContent = felirat; } }
 }
 // Feltöltéskor először megkérdezzük: ajánlólap vagy elemzőfüzet?
 function regPdfTipusKerdes(kesz){

@@ -33,6 +33,11 @@ Az `index.html` csak a váz (HTML + pár apró indító szkript). A stílusok é
   - be/ki kapcsoló: `<label class="sf-kapcs"><input type="checkbox"><i></i><span>Felirat</span></label>`.
   Átállítva eddig: a Vezetői rész (IDD, GST, Tudásbázis/Bedolgozás, Telefonparty, Kiértékelő telefon) és a Control/Elemzések.
 
+- **Elemzőfüzet PDF** (`efPdfKitolt`, `09-ugyfelek.js`): nem új PDF-et rajzol, hanem a szabványos, kitölthető
+  OVB „Pénzügyi elemzés” űrlap (`elemzo/penzugyi-elemzes.pdf`) mezőibe írja az online füzet adatait, ugyanazzal a
+  megfeleltetéssel (`EFP_TX`, `EFP_TABLA`, `EFP_JEL`), amellyel a PDF beolvasása dolgozik. Ha a sablon mezői változnak,
+  ott kell javítani. Az ékezetek (ő, ű) miatt a `fonts/LiberationSans-Bold.ttf` (Arial-kompatibilis, OFL) van beágyazva.
+
 - A CSS-fájlok sorrendje a kaszkád miatt számít: ugyanaz a szabály a későbbi fájlban felülírja a korábbit.
   Új stílus a témájához illő fájl végére kerüljön.
 

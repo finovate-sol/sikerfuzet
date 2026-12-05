@@ -4,7 +4,7 @@
 // - Statikus fájlok (js, képek, ikonok, betűk, CDN-könyvtárak): gyorsítótárból azonnal, háttérben frissítve.
 // - Firebase / Google API hívásokat nem érinti.
 const VER = 'sf-v3';
-const STATIKUS = /\.(?:js|css|png|jpe?g|webp|svg|gif|ico|woff2?|ttf|json)$/i;
+const STATIKUS = /\.(?:js|css|png|jpe?g|webp|svg|gif|ico|woff2?|ttf|json|pdf)$/i;
 const CDN = /^https:\/\/(?:cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|fonts\.googleapis\.com|fonts\.gstatic\.com|unpkg\.com|www\.gstatic\.com\/firebasejs)\//;
 
 self.addEventListener('install', e => { self.skipWaiting(); });
