@@ -1594,7 +1594,13 @@
             // (csak időpontos, egynapos, szerkeszthető eseménynél).
             if (!t.folyt && t.ev.start && t.ev.start.dateTime && evNapok(t.ev).length <= 1 && !(t.ev._kulso && !t.ev._iras))
                 div.insertAdjacentHTML("beforeend", '<span class="wk-ev-rs fel" title="Húzd: kezdés"></span><span class="wk-ev-rs le" title="Húzd: vége"></span>');
-            div.title = (t.clean || "") + " — " + hh + (t.ev.location ? " @ " + t.ev.location : "")
+            // Meghívott esemény (más szervezte) a saját nézetben: a szervező monogramja a jobb felső sarokban.
+            const szervMono = !isTask && evSzervMono(t.ev);
+            if (szervMono){
+                div.classList.add("wk-meghivott");
+                div.insertAdjacentHTML("beforeend", `<span class="wk-ev-szerv" style="background:${t.hex}" title="Meghívó: ${escM(szervMono.nev)}">${escM(szervMono.m)}</span>`);
+            }
+            div.title = (t.clean || "") + " — " + hh + (szervMono ? "\nMeghívó: " + szervMono.nev : "") + (t.ev.location ? " @ " + t.ev.location : "")
                 + (wkMeetUrl ? "\nGoogle Meet: " + wkMeetUrl : "");
             // Utazási idő: nem külön esemény, hanem az esemény fölé rajzolt szürke
             // sáv – ugyanolyan széles, mint maga az esemény, és ugyanarra kattint.
@@ -2874,6 +2880,15 @@
     }
     // a saját válaszom egy meghívásra (nem én szerveztem)
     function evMeghivo(ev){ if (!ev || !ev.attendees || (ev.organizer && ev.organizer.self)) return null; return ev.attendees.find(a => a.self) || null; }
+    // Csak a saját nézetben: ha más szervezte és meghívtak (nem utasítottad el), a szervező neve és monogramja.
+    function evSzervMono(ev){
+        if (window.sfViewedUid && window.sfCurrentUser && window.sfViewedUid !== window.sfCurrentUser.uid) return null;
+        const me = evMeghivo(ev); if (!me || me.responseStatus === "declined") return null;
+        const o = ev.organizer || {}, nev = (o.displayName || "").trim();
+        const lok = String(o.email || "").split("@")[0].replace(/[._-]+/g, " ").trim();
+        const m = initials(nev || lok || "?").slice(0, 2);
+        return { m, nev: nev || o.email || "ismeretlen" };
+    }
     const RSVP = [["accepted", "✓ Elfogadom"], ["tentative", "Talán"], ["declined", "✕ Nem megyek"]];
     function evbAblak(o){
         const szerk = o.mod === "szerk", ev = o.ev || null, id = o.id || (ev && ev.id) || "";
