@@ -37,6 +37,11 @@ Az `index.html` csak a váz (HTML + pár apró indító szkript). A stílusok é
   OVB „Pénzügyi elemzés” űrlap (`elemzo/penzugyi-elemzes.pdf`) mezőibe írja az online füzet adatait, ugyanazzal a
   megfeleltetéssel (`EFP_TX`, `EFP_TABLA`, `EFP_JEL`), amellyel a PDF beolvasása dolgozik. Ha a sablon mezői változnak,
   ott kell javítani. Az ékezetek (ő, ű) miatt a `fonts/LiberationSans-Bold.ttf` (Arial-kompatibilis, OFL) van beágyazva.
+- **Házi feladat PDF** (`hfKeszit` / `hfPdf`, `09-ugyfelek.js`): „Termék-felülvizsgálathoz szükséges adatok,
+  dokumentumok” – a Tervezet-készítő oldalstílusával (`.tvp.hf`, html2canvas + pdf-lib), a jelölt meglévő szerződések
+  témaköreiből (`HF_TEMAK`). A tételek a Beállítások → Vezetői → „Házi feladat – bekérendő adatok” pontban
+  (`config/hazifeladat`, csak admin menti). Határidő: `lp.datum` előtti nap. A pillanatkép az ügyfélrekordba kerül
+  (`r.hazifeladat`), a kartonon a „Házi feladat” fülön újra letölthető, a beérkezett tételek kipipálhatók.
 
 - A CSS-fájlok sorrendje a kaszkád miatt számít: ugyanaz a szabály a későbbi fájlban felülírja a korábbit.
   Új stílus a témájához illő fájl végére kerüljön.

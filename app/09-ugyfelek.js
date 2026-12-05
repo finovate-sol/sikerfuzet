@@ -1248,6 +1248,8 @@ function efFejHtml(f){
             <label class="ef-mezo"><span>Időtartam</span><span class="ef-in-k"><select class="ef-in" data-ef="lp.hossz">${[[30, '30 perc'], [45, '45 perc'], [60, '1 óra'], [90, '1,5 óra'], [120, '2 óra']].map(([v, n]) => `<option value="${v}"${String(a['lp.hossz'] || 60) === String(v) ? ' selected' : ''}>${n}</option>`).join('')}</select></span></label></div>
         <div class="ef-mezo"><span>Helyszín</span>${efJel('lp.helyszin', ['OVB iroda', 'Önnél', 'Online', 'Egyéb'], { egy: 1 })}</div>
         <div class="ef-ta-all" data-eftaall>${efTaAllHtml(registry[efI])}</div></div>
+        <div class="ef-hf"><div><b>Házi feladat az ügyfélnek</b><small>A meglévő szerződései felülvizsgálatához szükséges adatok, dokumentumok listája PDF-ben – határidő: a tanácsadás előtti nap. Az ügyfél kartonjára is elmentődik.</small></div>
+            <button type="button" class="btn primary" data-efhf>Házi feladat PDF</button></div>
         ${efInp('lp.nemer', 'Van esetleg olyan időszak, amikor egyáltalán nem ér rá (például külföldön tartózkodik)?', { szeles: 1 })}
         <div class="ef-racs2"><div class="ef-mezo"><span>Ki vesz részt majd a tanácsadáson, hogy döntését elősegítse?</span>${efJel('lp.ki', ['Egyedül', 'Más is jelen lesz'], { egy: 1 })}</div>${efInp('lp.resztvevo', 'Aki(k) jelen lesz(nek)')}</div>
         ${efInp('lp.elvaras', 'Milyen elvárásai vannak a következő megbeszéléssel kapcsolatban?', { szeles: 1 })}
@@ -2054,6 +2056,7 @@ function regCardDetailHtml(i){
         ['jegyzetek', 'Jegyzetek', noteN ? String(noteN) : '', cliHasUnread(r)],
         ['feladatok', 'Feladatok', regUfFdDb(r)],
         ['kiertekelo', 'Kiértékelő', ktDone ? '1' : ''],
+        ['hazi', 'Házi feladat', r.hazifeladat ? '1' : ''],
         ['elozmenyek', 'Előzmények', histN ? String(histN) : ''],
     ];
     let pane;
@@ -2063,6 +2066,7 @@ function regCardDetailHtml(i){
     else if(regDetailTab === 'feladatok') pane = regUfFdHtml(r, i);
     else if(regDetailTab === 'kiertekelo') pane = kiertekeloSummaryHtml(r.kiertekelo, i) || '<div class="rc-pane-empty">Még nincs kiértékelő telefon rögzítve.</div>';
     else if(regDetailTab === 'elozmenyek') pane = kezeloHistoryHtml(r.kezeloHistory) || '<div class="rc-pane-empty">Még nincs kezelő-váltás.</div>';
+    else if(regDetailTab === 'hazi') pane = hfKartonHtml(r, i);
     else pane = rdAdatokFields(r, i);
     if(regDetailTab !== 'adatok') pane = `<div class="rd-doboz">${pane}</div>`;
     const kv = (label, val) => `<div class="rc-kv"><span>${label}</span><b>${esc(val || '—')}</b></div>`;
@@ -2156,6 +2160,7 @@ function regCardDetailMobil(i){
             { k: 'jegyzetek', ik: 'uzenet', szin: 'kek', cim: 'Jegyzetek', al: noteN ? String(noteN) : '—', pont: cliHasUnread(r), pane: () => cliNotesHtml(i, 'reg') },
             { k: 'feladatok', ik: 'pipadoboz', szin: 'indigo', cim: 'Feladatok', al: regUfFdDb(r) || '—', pane: () => regUfFdHtml(r, i) },
             { k: 'kiertekelo', ik: 'pipadoboz', szin: 'zold', cim: 'Kiértékelő', al: ktDone ? 'kész' : '—', pane: () => kiertekeloSummaryHtml(r.kiertekelo, i) || '<div class="rc-pane-empty">Még nincs kiértékelő telefon rögzítve.</div>' },
+            { k: 'hazi', ik: 'lista', szin: 'teal', cim: 'Házi feladat', al: r.hazifeladat ? 'határidő ' + hfDatSzo(r.hazifeladat.hatarido).split(',')[0] : '—', pane: () => hfKartonHtml(r, i) },
             { k: 'elozmenyek', ik: 'ora', szin: 'acel', cim: 'Előzmények', al: histN ? String(histN) : '—', pane: () => kezeloHistoryHtml(r.kezeloHistory) || '<div class="rc-pane-empty">Még nincs kezelő-váltás.</div>' },
         ],
         lab: `<button type="button" data-ath2="${i}">Áthelyezés a 2 órás füzetbe →</button><button type="button" class="del" data-rdel="${i}">Törlés</button>` });
@@ -4950,3 +4955,204 @@ function ezaMetr(x){
         ...(futo && km.length >= 2 ? [['Leggyorsabb km', ezOraPerc(Math.min(...km))]] : [])].filter(v => v[1]);
     return c.length ? `<div class="eza-szamok">${c.map(([n, v]) => `<span><em>${n}</em><b>${esc(v)}</b></span>`).join('')}</div>` : '';
 }
+
+// ===== HÁZI FELADAT: termék-felülvizsgálathoz szükséges adatok, dokumentumok (PDF az ügyfélnek) =====
+// Az elemzés végén készül: a „Jelenlegi banki, biztosítói kapcsolatok” oldalon jelölt szerződésekhez
+// témakörönként felsorolja, mit hozzon / küldjön el az ügyfél. A tételeket a Beállítások → Vezetői →
+// „Házi feladat – bekérendő adatok” adja (config/hazifeladat, csak az admin menti; amíg nincs, az alap lista).
+// Határidő: a tanácsadás előtti nap. A PDF a Tervezet-készítő oldalaival azonos stílusú (.tvp + html2canvas + pdf-lib).
+// Az elkészült lista az ügyfélrekordba kerül (r.hazifeladat) – a kartonon onnan újra letölthető, a beérkezett tételek kipipálhatók.
+const HF_TEMAK = [
+    ['kockelet', 'Kockázati életbiztosítás', ['kb.elet'], ['Kötvény (a szerződés első oldala)', 'Legutóbbi díjértesítő']],
+    ['baleset', 'Balesetbiztosítás', ['kb.baleset'], ['Kötvény', 'Legutóbbi díjértesítő']],
+    ['kritikus', 'Kritikus betegség biztosítás', ['kb.kritikus'], ['Kötvény', 'Legutóbbi díjértesítő']],
+    ['auto', 'KGFB / Casco', ['kb.kgfb', 'kb.casco'], ['Kötvény vagy díjértesítő', 'Forgalmi engedély (mindkét oldal)']],
+    ['lakas', 'Lakásbiztosítás', ['kb.lakas', 'kb.ingosag', 'kb.tarsashaz'], ['Kötvény', 'Lakás alapterülete, építés éve (ha tudja)']],
+    ['felelos', 'Felelősségbiztosítás, jogvédelem', ['kb.felelos', 'kb.jogvedelem'], ['Kötvény']],
+    ['eletmt', 'Életbiztosítás (megtakarítás)', ['mt.elet'], ['Kötvény', 'Legutóbbi éves egyenlegértesítő', 'Kik a kedvezményezettek?']],
+    ['ul', 'Megtakarítás (UL)', ['mt.ul'], ['Kötvény', 'Legutóbbi éves egyenlegértesítő', 'Kik a kedvezményezettek?']],
+    ['ltp', 'Lakástakarék', ['mt.lakast'], ['Szerződés első oldala', 'Legutóbbi egyenlegértesítő']],
+    ['nyugdij', 'Nyugdíjcélú megtakarítás', ['mt.nyugdij', 'mt.onkentes', 'mt.nyesz'], ['Legutóbbi éves egyenlegértesítő', 'Kik a kedvezményezettek?']],
+    ['penztar', 'Egészség- / önsegélyező pénztár', ['mt.egeszsegp', 'mt.onseg'], ['Legutóbbi egyenlegértesítő']],
+    ['befektetes', 'Befektetés (betét, TBSZ, értékpapír)', ['bf.betet', 'bf.tbsz', 'bf.ertekpapir'], ['Legutóbbi számlakivonat vagy portfólió-kimutatás']],
+    ['folyoszamla', 'Folyószámla', ['fsz.fsz', 'fsz.fsz2', 'fsz.fsz3'], ['Legutóbbi havi számlakivonat']],
+    ['hitel', 'Hitel, lízing', ['hit.h1', 'hit.h2', 'hit.h3', 'hit.h4'], ['Hitelszerződés első oldala', 'Legutóbbi törlesztési értesítő']],
+    ['hozza', 'A tanácsadásra hozza magával', null, ['Személyi igazolvány, lakcímkártya', 'Bankszámlaszám']]
+];
+const HF_MEZOK = ['szerzodo', 'tarsasag', 'dij', 'evf', 'info', 'megj', 'kezdet', 'lejarat', 'cel', 'osszeg', 'idotav', 'tulaj', 'tartozas', 'torl', 'kamat'];
+let hfBeall = store.load('sf_hf_beall', null), hfBeallP = null;
+// a beállított tételek (témakör → [tétel]); ami nincs beállítva, az alap listából jön
+const hfTetelek = k => { const t = hfBeall && hfBeall.temak && hfBeall.temak[k]; return Array.isArray(t) ? t : (HF_TEMAK.find(x => x[0] === k) || [])[3] || []; };
+function hfBeallBetolt(){
+    if(hfBeallP) return hfBeallP;
+    return hfBeallP = (typeof window.sfGetConfigDoc === 'function' ? window.sfGetConfigDoc('hazifeladat') : Promise.resolve(null))
+        .then(d => { if(d && d.temak){ hfBeall = d; store.save('sf_hf_beall', d); } return hfBeall; })
+        .catch(() => hfBeall).finally(() => { setTimeout(() => { hfBeallP = null; }, 60000); });
+}
+// a jelölt / kitöltött szerződések témakörönként, a társaságokkal
+function hfCsoportok(a){
+    const sz = v => String(v == null ? '' : v).trim();
+    const van = k => !!a[`${k}.van`] || HF_MEZOK.some(o => sz(a[`${k}.${o}`]));
+    const out = [];
+    HF_TEMAK.forEach(([k, cim, kulcsok]) => {
+        const tet = hfTetelek(k).map(sz).filter(Boolean);
+        if(!kulcsok){ if(tet.length) out.push({ k, cim, ceg: '', tetelek: tet, kiemelt: 1 }); return; }
+        const jelolt = kulcsok.filter(van); if(!jelolt.length || !tet.length) return;
+        const cegek = [...new Set(jelolt.map(x => sz(a[`${x}.tarsasag`])).filter(Boolean))];
+        out.push({ k, cim, ceg: cegek.join(' / '), tetelek: tet });
+    });
+    // a „hozza magával” a végére
+    return out.sort((x, y) => (x.kiemelt || 0) - (y.kiemelt || 0));
+}
+const hfIsoNap = (iso, d) => { const t = new Date(iso + 'T12:00:00'); if(isNaN(t)) return ''; t.setDate(t.getDate() + d); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
+const hfDatSzo = iso => { const t = new Date(iso + 'T12:00:00'); if(isNaN(t)) return iso || '';
+    return `${t.toLocaleDateString('hu-HU', { month: 'long' })} ${t.getDate()}., ${t.toLocaleDateString('hu-HU', { weekday: 'long' })}`; };
+const hfKereszt = nev => { const w = String(nev || '').trim().split(/\s+/).filter(x => x && !/^(dr|ifj|id|özv)\.?$/i.test(x)); return w.length > 1 ? w[w.length - 1] : (w[0] || ''); };
+// a rekordba kerülő pillanatkép – ebből készül újra a PDF a kartonon
+function hfOsszeallit(r, hatarido){
+    const a = (r.elemzofuzet && r.elemzofuzet.a) || {};
+    const t = (typeof tvAlap !== 'undefined' && tvAlap && tvAlap.tan) || {};
+    const en = (window.sfCurrentUser && (window.sfCurrentUser.name || window.sfCurrentUser.displayName)) || '';
+    return { keszult: new Date().toISOString(), hatarido, ta: { datum: a['lp.datum'] || '', kezd: a['lp.kezd'] || '', hely: a['lp.helyszin'] || '' },
+        ugyfel: r.name || a['ugyfel'] || '', tan: { nev: t.nev || a['sz.tanacsado'] || en || r.munkatars || '', tel: t.tel || '', email: t.email || '' },
+        csoportok: hfCsoportok(a), megvan: (r.hazifeladat && r.hazifeladat.megvan) || {} };
+}
+const HF_KEP = 'prezi/tervezet/cel-csalad.jpg';
+function hfLapHtml(h, cs, elso, utolso, oldal, osszes){
+    const db = h.csoportok.reduce((s, c) => s + c.tetelek.length, 0);
+    const fej = `<div class="sav"></div><div class="skor" style="background-image:url('${HF_KEP}')"></div>
+        <div class="sfej"><h2>${elso ? 'Termék-felülvizsgálathoz szükséges adatok, dokumentumok' : 'Termék-felülvizsgálat – folytatás'}</h2><div class="v"></div></div>`;
+    const be = elso ? `<p class="hf-be">Kedves <b>${esc(hfKereszt(h.ugyfel))}</b>! Hogy a következő találkozón alaposan át tudjuk nézni meglévő szerződéseit, kérem, gyűjtse össze az alábbiakat. <b>Nem baj, ha nem találja meg mindet</b> – ami megvan, az is sokat segít.</p>
+        <div class="hf-ido"><div><small>Határidő</small><b>${esc(hfDatSzo(h.hatarido))}</b><em>a tanácsadás előtti nap</em></div>
+            <div><small>Tanácsadás</small><b>${h.ta.datum ? esc(hfDatSzo(h.ta.datum) + (h.ta.kezd ? ', ' + h.ta.kezd : '')) : 'egyeztetés szerint'}</b><em>${esc(h.ta.hely || ' ')}</em></div></div>` : '';
+    const racs = `<div class="hf-racs">${cs.map(c => `<div class="hf-cs${c.kiemelt ? ' hf-kiem' : ''}"><h3>${esc(c.cim)}${c.ceg ? ` <span>· ${esc(c.ceg)}</span>` : ''}</h3>${c.tetelek.map(t => `<div class="hf-t"><i></i><span>${esc(t)}</span></div>`).join('')}</div>`).join('')}</div>`;
+    const meg = utolso ? `<p class="hf-meg">${db} tétel · pipálja ki, ami megvan.</p>` : '';
+    const kuld = utolso ? `<div class="hf-kuld"><div><small>ÍGY KÜLDHETI EL</small>
+            <div class="hf-l"><i>1</i>Fotózza le a telefonjával – elég, ha olvasható.</div>
+            <div class="hf-l"><i>2</i>Küldje el e-mailben vagy üzenetben.</div>
+            <div class="hf-l"><i>3</i>Vagy hozza magával a találkozóra.</div></div>
+        <div><small>TANÁCSADÓJA</small><b>${esc(h.tan.nev || '')}</b>${h.tan.tel ? `<span>${esc(h.tan.tel)}</span>` : ''}${h.tan.email ? `<span>${esc(h.tan.email)}</span>` : ''}</div></div>` : '';
+    const d = new Date(h.keszult), dat = isNaN(d) ? '' : `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getFullYear()).slice(2)}`;
+    const logo = typeof tvOvb === 'function' ? tvOvb('#003366') : '';
+    return `<div class="tvp hf">${fej}${be}${racs}${meg}${kuld}<div class="lab"><span>${esc(h.ugyfel)} részére&nbsp;&nbsp;&nbsp;${dat}${osszes > 1 ? `&nbsp;&nbsp;&nbsp;${oldal} / ${osszes}` : ''}</span>${logo}</div></div>`;
+}
+// oldalakra bontás: ami nem fér az első oldalra, a másodikra (harmadikra…) kerül; az „Így küldheti el” az utolsó oldal alján
+function hfLapok(h, munka){
+    const fer = html => { munka.innerHTML = html; const el = munka.firstElementChild; el.style.height = 'auto'; const ok = el.scrollHeight <= 842; el.style.height = ''; return ok; };
+    const lapok = []; let marad = h.csoportok.slice(), elso = true;
+    for(;;){
+        let n = marad.length;
+        while(n > 0 && !fer(hfLapHtml(h, marad.slice(0, n), elso, n === marad.length, 1, 1))) n--;
+        if(n === 0 && marad.length){ if(elso){ lapok.push({ cs: [], elso, utolso: false }); elso = false; continue; } n = 1; }   // egy túl hosszú csoport is kerüljön ki
+        const ut = n === marad.length;
+        lapok.push({ cs: marad.slice(0, n), elso, utolso: ut }); marad = marad.slice(n); elso = false;
+        if(ut) break;
+    }
+    return lapok.map((l, i) => hfLapHtml(h, l.cs, l.elso, l.utolso, i + 1, lapok.length));
+}
+async function hfPdf(h){
+    const tolt = document.createElement('div'); tolt.className = 'modal-overlay tv-tolt';
+    tolt.innerHTML = '<div class="tv-tolt-d"><div class="tv-spin"></div><b>A házi feladat PDF készül…</b><span class="tv-tolt-sz">Előkészítés</span></div>';
+    document.body.appendChild(tolt);
+    const munka = document.createElement('div'); munka.style.cssText = 'position:fixed;left:-10000px;top:0;width:595px;z-index:-1';
+    try {
+        if(typeof tvPdfLib !== 'function') throw new Error('A PDF-készítő még nem töltődött be – próbáld újra pár másodperc múlva.');
+        if(!document.getElementById('tvBetu')){ const l = document.createElement('link'); l.id = 'tvBetu'; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Fira+Sans:wght@400;500;600;700;800;900&display=swap'; document.head.appendChild(l); }
+        const [PDFLib, h2c] = await Promise.all([tvPdfLib(), window.sfH2C()]);
+        try { await Promise.all(['400', '500', '700', '800'].map(w => document.fonts.load(`${w} 12px "Fira Sans"`))); await document.fonts.ready; } catch(e){}
+        await new Promise(ok => { const im = new Image(); im.onload = im.onerror = ok; im.src = HF_KEP; });   // a körkép legyen kész, mire a html2canvas lefényképezi
+        document.body.appendChild(munka);
+        const lapok = hfLapok(h, munka), doc = await PDFLib.PDFDocument.create();
+        for(const html of lapok){
+            munka.innerHTML = html; const el = munka.firstElementChild;
+            const pr = el.getBoundingClientRect(), ovbk = [...el.querySelectorAll('[data-ovb]')].map(e => { const r = e.getBoundingClientRect(); return { c: e.dataset.ovb, x: r.left - pr.left, y: r.top - pr.top, w: r.width, h: r.height }; });
+            el.querySelectorAll('[data-ovb]').forEach(e => e.style.visibility = 'hidden');
+            const cv = await h2c(el, { scale: 3, backgroundColor: '#ffffff', useCORS: true, logging: false });
+            const kep = await doc.embedJpg(cv.toDataURL('image/jpeg', .95));
+            const p = doc.addPage([595.28, 841.89]); p.drawImage(kep, { x: 0, y: 0, width: 595.28, height: 841.89 });
+            for(const o of ovbk) await tvOvbRajz(PDFLib, doc, p, o);
+        }
+        doc.setTitle('Termék-felülvizsgálathoz szükséges adatok, dokumentumok');
+        const nev = (h.ugyfel || 'Ugyfel').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w]+/g, '_');
+        const blob = new Blob([await doc.save()], { type: 'application/pdf' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${nev}_Hazi_feladat.pdf`; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    } catch(e){ alert('Nem sikerült a PDF: ' + (e.message || e)); }
+    finally { munka.remove(); tolt.remove(); }
+}
+// az elemzőfüzetből (vagy a kartonról) – összeállítja, elmenti az ügyfélhez, letölti
+async function hfKeszit(i){
+    const r = registry[i]; if(!r) return;
+    const a = (r.elemzofuzet && r.elemzofuzet.a) || {};
+    await hfBeallBetolt();
+    let hat = a['lp.datum'] ? hfIsoNap(a['lp.datum'], -1) : '';
+    if(!hat){
+        const v = prompt('Még nincs megadva a tanácsadás időpontja.\nMi legyen a határidő? (pl. 2026-12-11)', hfIsoNap(new Date().toISOString().slice(0, 10), 7));
+        if(v == null) return;
+        const m = String(v).trim().replace(/[./]/g, '-').match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+        if(!m){ alert('A dátumot így add meg: 2026-12-11'); return; }
+        hat = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+    }
+    const h = hfOsszeallit(r, hat);
+    if(h.csoportok.every(c => c.kiemelt) && !confirm('Az elemzőfüzetben nincs jelölt meglévő szerződés („Jelenlegi banki, biztosítói kapcsolatok”), így csak az „A tanácsadásra hozza magával” lista kerül a PDF-be. Így is elkészítsem?')) return;
+    // a már kipipált tételek megmaradnak, ha a csoport és a tétel ugyanaz
+    const regi = r.hazifeladat, megvan = {};
+    if(regi && regi.megvan) h.csoportok.forEach(c => c.tetelek.forEach(t => { const kulcs = `${c.k}|${t}`; if(regi.megvan[kulcs]) megvan[kulcs] = 1; }));
+    h.megvan = megvan;
+    r.hazifeladat = h; store.save('sf_registry', registry); persistReg(i);
+    await hfPdf(h);
+    if(regExpandedIdx === i && regDetailTab === 'hazi') renderRegistry();
+}
+// a karton „Házi feladat” része
+function hfKartonHtml(r, i){
+    const h = r.hazifeladat;
+    if(!h || !Array.isArray(h.csoportok)) return `<div class="rc-pane-empty">Még nem készült házi feladat. Az elemzőfüzet „Következő lépések” oldalán vagy innen készíthető – a jelölt meglévő szerződésekből.</div>
+        ${r.elemzofuzet ? `<div class="hf-k-gombok"><button type="button" class="btn primary" data-hfkeszit="${i}">Házi feladat készítése</button></div>` : ''}`;
+    const m = h.megvan || {}, db = h.csoportok.reduce((s, c) => s + c.tetelek.length, 0), kesz = h.csoportok.reduce((s, c) => s + c.tetelek.filter(t => m[`${c.k}|${t}`]).length, 0);
+    const k = new Date(h.keszult);
+    return `<div class="hf-k">
+        <div class="hf-k-fej"><div><b>Termék-felülvizsgálathoz szükséges adatok, dokumentumok</b>
+            <small>Határidő: <strong>${esc(hfDatSzo(h.hatarido))}</strong>${isNaN(k) ? '' : ` · készült: ${k.toLocaleDateString('hu-HU')}`}</small></div>
+            <span class="hf-k-db${kesz === db ? ' kesz' : ''}">${kesz} / ${db} megvan</span></div>
+        <div class="hf-k-racs">${h.csoportok.map(c => `<div class="hf-k-cs${c.kiemelt ? ' kiem' : ''}"><h4>${esc(c.cim)}${c.ceg ? ` <span>· ${esc(c.ceg)}</span>` : ''}</h4>
+            ${c.tetelek.map(t => { const kulcs = `${c.k}|${t}`; return `<label class="hf-k-t"><input type="checkbox" data-hfmegvan="${i}" data-hfk="${esc(kulcs)}"${m[kulcs] ? ' checked' : ''}><span>${esc(t)}</span></label>`; }).join('')}</div>`).join('')}</div>
+        <div class="hf-k-gombok"><button type="button" class="btn primary" data-hfletolt="${i}">PDF letöltése</button>
+            ${r.elemzofuzet ? `<button type="button" class="btn" data-hfkeszit="${i}" title="Az elemzőfüzet mostani adataiból és a mostani beállításokból">Újragenerálás</button>` : ''}</div></div>`;
+}
+document.addEventListener('click', e => {
+    const t = e.target.closest && e.target.closest('[data-efhf], [data-hfkeszit], [data-hfletolt]'); if(!t) return;
+    if(t.hasAttribute('data-efhf')){ if(efI != null){ efMent(true); hfKeszit(efI); } return; }
+    if(t.hasAttribute('data-hfkeszit')){ hfKeszit(+t.dataset.hfkeszit); return; }
+    const r = registry[+t.dataset.hfletolt]; if(r && r.hazifeladat) hfPdf(r.hazifeladat);
+});
+document.addEventListener('change', e => {
+    const c = e.target.closest && e.target.closest('[data-hfmegvan]'); if(!c) return;
+    const i = +c.dataset.hfmegvan, r = registry[i]; if(!r || !r.hazifeladat) return;
+    const m = r.hazifeladat.megvan = r.hazifeladat.megvan || {};
+    if(c.checked) m[c.dataset.hfk] = 1; else delete m[c.dataset.hfk];
+    store.save('sf_registry', registry); persistReg(i);
+    const h = r.hazifeladat, db = h.csoportok.reduce((s, x) => s + x.tetelek.length, 0), kesz = h.csoportok.reduce((s, x) => s + x.tetelek.filter(t => m[`${x.k}|${t}`]).length, 0);
+    const el = c.closest('.hf-k') && c.closest('.hf-k').querySelector('.hf-k-db'); if(el){ el.textContent = `${kesz} / ${db} megvan`; el.classList.toggle('kesz', kesz === db); }
+});
+// Beállítások → Vezetői → „Házi feladat – bekérendő adatok”: témakörönként egy-egy lista (soronként egy tétel)
+window.sfHfBeallit = async host => {
+    host.innerHTML = '<div class="card bl-k">' + (window.sfVaz ? window.sfVaz(2) : '') + '</div>';
+    hfBeallP = null; await hfBeallBetolt();
+    const adm = window.sfVanAdmin && window.sfVanAdmin();
+    host.innerHTML = `<section class="card bl-k hf-bl"><h3>Házi feladat – bekérendő adatok</h3>
+        <p class="bl-megj">Az elemzés végén készülő „Termék-felülvizsgálathoz szükséges adatok, dokumentumok” PDF tételei. Csak azok a témakörök kerülnek a PDF-be, amelyekhez az elemzőfüzetben van jelölt szerződés; az utolsó lista mindig rákerül. Soronként egy tétel – üresen hagyva a témakör kimarad.${adm ? '' : ' <b>Módosítani csak az admin tud.</b>'}</p>
+        <div class="hf-bl-racs">${HF_TEMAK.map(([k, cim]) => `<label class="hf-bl-t${k === 'hozza' ? ' kiem' : ''}"><span>${esc(cim)}</span><textarea data-hfbl="${k}" rows="3"${adm ? '' : ' disabled'}>${esc(hfTetelek(k).join('\n'))}</textarea></label>`).join('')}</div>
+        ${adm ? '<div class="bl-ej-g"><button type="button" class="btn primary" data-hfblment>Mentés</button><button type="button" class="btn" data-hfblalap>Alap lista</button><span class="bl-ej-uzi" id="hfBlUzi" role="status"></span></div>' : ''}</section>`;
+};
+document.addEventListener('click', async e => {
+    if(e.target.closest('[data-hfblalap]')){ HF_TEMAK.forEach(([k, , , alap]) => { const t = document.querySelector(`[data-hfbl="${k}"]`); if(t) t.value = alap.join('\n'); });
+        const u = document.getElementById('hfBlUzi'); if(u) u.textContent = 'Visszaállítva – a „Mentés” rögzíti.'; return; }
+    const g = e.target.closest('[data-hfblment]'); if(!g) return;
+    const temak = {}; document.querySelectorAll('[data-hfbl]').forEach(t => { temak[t.dataset.hfbl] = t.value.split('\n').map(x => x.trim()).filter(Boolean); });
+    const d = { temak, frissitve: new Date().toISOString() }, u = document.getElementById('hfBlUzi');
+    g.disabled = true;
+    try { if(typeof window.sfSaveConfigDoc !== 'function') throw new Error('Nincs kapcsolat.'); await window.sfSaveConfigDoc('hazifeladat', d);
+        hfBeall = d; store.save('sf_hf_beall', d); if(u) u.textContent = 'Mentve ✓'; }
+    catch(err){ if(u) u.textContent = 'Nem sikerült menteni: ' + (err.message || err); }
+    finally { g.disabled = false; }
+});
