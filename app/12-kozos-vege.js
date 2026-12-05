@@ -488,3 +488,143 @@ function sfToast(szoveg, ms){
     setTimeout(() => { t.classList.add('el'); setTimeout(() => t.remove(), 300); }, ms || 4200);
 }
 window.sfToast = sfToast;
+
+// ===== Új oldal: pozitív üdvözlés + gyors bemutató =====
+// Ha a munkatárs új oldalt kap (pl. a bedolgozásban megnyílik), a menüben ÚJ jelölést kap; első megnyitáskor
+// rövid, biztató üdvözlő három ponttal, és a „Mutasd meg →” lépésről lépésre végigvezet az oldal fő részein.
+// Az első futáskor minden már látható oldalt csendben ismertnek veszünk (a régi felhasználók nem kapnak tömeges üdvözlést).
+const OB = {
+    home: ['📒', 'A napod, a heted és a hívólistád egy helyen.', ['A naptárban látod a mai és a heti időpontjaidat.', 'A Hívólistán jelölheted, kivel sikerült időpontot egyeztetni.', 'Innen indul minden: ha elakadsz, ide gyere vissza.'],
+        [['#calMNezet', 'Nézetváltó', 'Napi, heti vagy havi nézet – ahogy épp átlátod.'], ['#hlKartya', 'Hívólista', 'A ? után pipára nyomva csengővel ünnepeljük a lebeszélt időpontot.'], ['#calAddEvent', 'Új esemény', 'Időpontot itt vehetsz fel.']]],
+    feladatok: ['✅', 'A teendőid és határidőid rendben tartva.', ['Vedd fel, amit meg kell csinálnod – határidővel.', 'Pipáld ki, amit elvégeztél: jó érzés látni a haladást.', 'A vezetőd által adott feladatok is itt jelennek meg.'], []],
+    havi: ['📅', 'A hónapod számai és heti bontása.', ['Itt követed a havi célodat és a heti számaidat.', 'Hétről hétre látod, hol tartasz a célhoz képest.', 'Az Éves terv és a Havi terv között fent válthatsz.'],
+        [['#hcelBar, #haviCelInline', 'Havi cél', 'Ez a csík mutatja, hány százaléknál jársz.'], ['#haviNezetSeg', 'Éves / havi', 'Itt váltasz a két nézet között.'], ['#haviPrev', 'Lapozás', 'Előző és következő hónap.']]],
+    eves: ['🗓️', 'Az év célszámai egy pillantással.', ['Az éves célod hónapokra bontva.', 'Látod, mely hónapok húzták a legtöbbet.', 'Évet a nyilakkal válthatsz.'], [['#evesPrev', 'Lapozás', 'Előző és következő év.']]],
+    pg: ['🌱', 'Új munkatársak bedolgozása lépésről lépésre.', ['Minden alkalom napirendje, házi feladata és jegyzete itt van.', 'Ahogy halad a bedolgozás, úgy nyílnak meg az oldalak.', 'A következő alkalom időpontja is itt látszik.'], [['#pgNewBtn', 'Új bedolgozás', 'Itt indíthatsz új bedolgozást.']]],
+    csendes: ['🕊️', 'Heti önreflexió és akcióterv – a nyugodt fél óra.', ['Nézd át, mi ment jól a héten, és mi nem.', 'Írj belőle konkrét akciótervet a következő hétre.', 'A vezetőddel közösen is átbeszélhetitek.'], []],
+    ugyfelek: ['👥', 'A 10 perces füzet: ügyfeleid és ajánlásaid.', ['Minden ügyfél egy helyen, státusszal és következő lépéssel.', 'Az ajánláskérővel könnyen gyűjthetsz új neveket.', 'Szűrhetsz, csoportosíthatsz, és PDF-ből is beolvashatsz.'],
+        [['#regAdd', 'Új ügyfél', 'Itt veszel fel új nevet.'], ['#regSearch', 'Keresés', 'Gyorsan megtalálsz bárkit.'], ['#regFToggle', 'Szűrők', 'Státusz, csoport és egyéb szűrők.']]],
+    ketoras: ['🚀', 'A 2 órás füzet: karrier-jelöltjeid.', ['Itt követed a toborzási beszélgetéseidet.', 'Minden jelöltnél látod, hol tart a folyamatban.', 'Elemzőfüzet PDF-ből is beolvashatsz.'], [['#ketorasAdd', 'Új jelölt', 'Itt veszel fel új jelöltet.'], ['#ketorasSearch', 'Keresés', 'Gyorsan megtalálsz bárkit.']]],
+    csapatterv: ['🤝', 'A csapat havi terve együtt.', ['Látod, ki mennyit tervez és hol tart.', 'Segít, hogy a csapat céljai is meglegyenek.', 'A vezetői megbeszélések alapja.'], []],
+    kovetkezo: ['🎯', 'Negyedéves számok és incentive.', ['Itt követed a negyedéves célt és az incentive-et.', 'Látod, mennyi hiányzik még.', 'Negyedévet a nyilakkal válthatsz.'], [['#kovNezetSw', 'Nézetváltó', 'Váltás a nézetek között.'], ['#kovPrev', 'Lapozás', 'Előző és következő negyedév.']]],
+    struktura: ['🏗️', 'A csapatod felépítése és a karriertervek.', ['A Struktúrában látod, ki kinek a csapatában van.', 'A Karriertervben követed a következő szinted feltételeit.', 'Jobb felül válthatsz a kettő között.'], [['#strAddBtn', 'Új tag', 'Itt adhatsz hozzá új csapattagot.']]],
+    jegyzetek: ['📝', 'Jegyzetek és ötletek – minden, ami eszedbe jut.', ['Írd le gyorsan, mielőtt elfelejted.', 'Rendezheted, kereshetsz bennük.', 'Bárhonnan elérhetők.'], []],
+    sablonok: ['✉️', 'Üzenet- és e-mail-sablonok.', ['Bevált szövegek egy kattintásra.', 'Másold és küldd – nem kell mindig újraírni.', 'Saját sablont is felvehetsz.'], []],
+    prezik: ['🖥️', 'Bemutatók ügyfél- és csapattalálkozókra.', ['Itt találod a prezentációkat.', 'Teljes képernyőn vetítheted őket.', 'Saját bemutatót is összeállíthatsz.'], [['[data-pziuj]', 'Új prezentáció', 'Itt kezdhetsz újat.']]],
+    tervezet: ['📄', 'Ajánlati tervezet PDF-ben, pár perc alatt.', ['Add meg az adatokat lépésről lépésre.', 'A végén szép, kész PDF-et kapsz.', 'Az ügyfélnek azonnal elküldheted.'], []],
+    idd: ['📚', 'Felkészülés az IDD vizsgákra.', ['Tananyag és gyakorlókérdések egy helyen.', 'Látod, hol tartasz a felkészülésben.', 'Kis lépésekben, minden nap egy kicsit.'], []],
+    gst: ['🏅', 'Felkészülés a GST vizsgára.', ['Tananyag és gyakorlás egy helyen.', 'Követheted a haladásodat.', 'Ha megvan a vizsga, a vezetőd megünnepel. 🎉'], []],
+    tudastar: ['💡', 'Tudásbázis: válaszok, anyagok, control.', ['Keress rá bármire, amit tudni szeretnél.', 'Bevált anyagok és útmutatók.', 'Ha valami hiányzik, szólj a vezetődnek.'], []],
+    statisztika: ['📈', 'A számaid és trendjeid.', ['Látod, hogyan alakulnak a számaid időben.', 'Összehasonlíthatod a hónapokat.', 'Segít észrevenni, min érdemes dolgozni.'], []],
+    kiertekelo: ['☎️', 'Kiértékelő telefon a munkatársaiddal.', ['Rövid, rendszeres visszajelző hívás.', 'A kérdések vezetnek végig a beszélgetésen.', 'A válaszok elmentődnek, később is visszanézheted.'], []],
+    telefonparty: ['📞', 'Telefonparty: közös hívás-session.', ['A csapat együtt telefonál – nagyobb lendülettel.', 'Látod, ki hány hívásnál és időpontnál tart.', 'Az eredmény a végén mindenkinek látszik.'], []],
+    privma: ['☀️', 'A mai nap egy helyen.', ['Teendők, szokások és események mára.', 'Reggel egy pillantás, és tudod, mi a dolgod.', 'Este kipipálhatod, mi sikerült.'], []],
+    penzugyek: ['💰', 'Költések, keretek és számlák.', ['Rögzítsd a kiadásaidat és bevételeidet.', 'Havi keretekkel tartod kézben a költéseket.', 'Az áttekintésben látod a teljes képet.'], [['#pzFab', 'Új tétel', 'Itt rögzítesz gyorsan egy költést.']]],
+    celok: ['🎯', 'Célok, vízió és haladás.', ['Írd le, mit szeretnél elérni.', 'Bontsd lépésekre, és kövesd a haladást.', 'Időnként nézz rá: motivál.'], []],
+    szokasok: ['🔁', 'Napi és heti szokások, sorozatokkal.', ['Vedd fel, amit rendszeresen szeretnél csinálni.', 'Minden nap pipáld ki – nő a sorozatod.', 'A kis lépések adják a nagy eredményt.'], []],
+    onismeret: ['🧭', 'Életkerék, szabályaim, értékek.', ['Nézd meg, hol tartasz az élet különböző területein.', 'Írd le a saját szabályaidat és értékeidet.', 'Segít jobb döntéseket hozni.'], []],
+    edzes: ['💪', 'Edzésterv, Strava és csúcsok.', ['Tervezd meg az edzéseidet.', 'A Stravát is összekötheted.', 'Látod a fejlődésedet és a csúcsaidat.'], []],
+    egeszseg: ['❤️', 'Testsúly, alvás és mérések.', ['Rögzítsd a méréseidet.', 'Grafikonon látod a változást.', 'Figyelj magadra – ez is a siker része.'], []],
+    enaplo: ['📔', 'Napi bejegyzések és hangulat.', ['Írd le, mi történt ma.', 'Jelöld a hangulatodat.', 'Később jó visszaolvasni.'], []],
+    konyvek: ['📖', 'Amit olvasol, és amit szeretnél.', ['Vezesd, mit olvasol épp.', 'Gyűjtsd az olvasási listádat.', 'Jegyzetelj a könyvekhez.'], []],
+    mentesek: ['🔖', 'Elmentett cikkek és linkek.', ['Mentsd el, amit később elolvasnál.', 'Címkékkel rendben tarthatod.', 'Bármikor visszakeresheted.'], []],
+    teendok: ['✅', 'Teendők – írd vagy mondd.', ['Vedd fel gyorsan, ami eszedbe jut.', 'Diktálhatod is.', 'Pipáld ki, ha megvan.'], []],
+    kiszemelt: ['🛍️', 'Amit szeretnél megvenni.', ['Gyűjtsd össze a vágyaidat.', 'Árral és linkkel együtt.', 'Tervezd be a pénzügyeidbe.'], []],
+    gardrob: ['👕', 'Cipők, ruhák – mi hol van.', ['Vedd fel a ruhadarabjaidat.', 'Mindig tudod, mi hol van.', 'Könnyebb összeállítani, mit veszel fel.'], []],
+    emberek: ['🎂', 'Születésnapok és programok.', ['Ne felejts el egy fontos napot sem.', 'Programokat is tervezhetsz.', 'Időben szól, ha közeleg valami.'], []]
+};
+const obKulcs = n => { const u = window.sfCurrentUser && window.sfCurrentUser.uid; return u ? `sf_${n}_${u}` : ''; };
+const obOlv = n => { try { const k = obKulcs(n); const v = k && localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch(_){ return null; } };
+const obIr = (n, v) => { try { const k = obKulcs(n); if(k) localStorage.setItem(k, JSON.stringify(v)); } catch(_){} };
+const obLapNev = lap => { const a = document.querySelector(`.nav a[data-page="${lap}"]`); return a ? ((a.querySelector('.nav-label') || a).textContent.trim() || a.title || lap) : lap; };
+function obJelvenyek(){
+    const uj = new Set(obOlv('lapuj') || []);
+    document.querySelectorAll('.nav a[data-page]').forEach(a => {
+        let j = a.querySelector('.sf-uj-cimke'); const kell = uj.has(a.dataset.page);
+        if(kell && !j){ j = document.createElement('span'); j.className = 'sf-uj-cimke'; j.textContent = 'ÚJ'; a.appendChild(j); }
+        else if(!kell && j) j.remove();
+    });
+}
+function obFigyel(){
+    const me = window.sfCurrentUser; if(!me || !me.uid) return;
+    if(window.sfViewedUid && window.sfViewedUid !== me.uid) return;              // ránézésben nem
+    if(window.sfPageAccessMap == null && !window.sfIsAdmin) return;             // még nincs meg a hozzáférés-térkép
+    const tilt = window.sfBlockedPages || new Set(), lathato = new Set();
+    document.querySelectorAll('.nav a[data-page]').forEach(a => { const p = a.dataset.page; if(OB[p] && !a.hidden && !tilt.has(p)) lathato.add(p); });
+    const ismert = obOlv('lapismert');
+    if(!ismert){ obIr('lapismert', [...lathato]); return; }
+    const ismS = new Set(ismert), ujak = [...lathato].filter(p => !ismS.has(p));
+    if(!ujak.length){ obJelvenyek(); return; }
+    obIr('lapismert', [...ismS, ...ujak]);
+    obIr('lapuj', [...new Set([...(obOlv('lapuj') || []), ...ujak])]);
+    obJelvenyek();
+    sfToast(ujak.length === 1 ? `🎉 Új oldal nyílt meg neked: ${obLapNev(ujak[0])}! Nézz be, megmutatjuk, mire jó.` : `🎉 ${ujak.length} új oldal nyílt meg neked: ${ujak.map(obLapNev).join(', ')}.`, 6500);
+}
+let obIdo = null;
+const obUtemez = () => { clearTimeout(obIdo); obIdo = setTimeout(obFigyel, 2500); };
+if(typeof window.sfApplyPageAccess === 'function'){
+    const eredeti = window.sfApplyPageAccess;
+    window.sfApplyPageAccess = function(){ const r = eredeti.apply(this, arguments); obUtemez(); return r; };
+}
+// első megnyitáskor: üdvözlő
+document.addEventListener('click', e => {
+    const a = e.target.closest('.nav a[data-page]'); if(!a) return;
+    const lap = a.dataset.page, uj = obOlv('lapuj') || [];
+    if(!uj.includes(lap)) return;
+    obIr('lapuj', uj.filter(x => x !== lap)); obJelvenyek();
+    setTimeout(() => sfLapBemutato(lap), 500);
+});
+function sfLapBemutato(lap){
+    const o = OB[lap]; if(!o) return;
+    document.querySelectorAll('.ob-hatter').forEach(x => x.remove());
+    const nev = obLapNev(lap), hat = document.createElement('div'); hat.className = 'ob-hatter';
+    hat.innerHTML = `<div class="ob-kartya" role="dialog" aria-modal="true" aria-label="${esc(nev)}">
+        <div class="ob-fej"><span class="ob-ik">${o[0]}</span><div><small>ÚJ OLDAL NYÍLT MEG NEKED</small><h3>${esc(nev)}</h3></div></div>
+        <p class="ob-lead">Szuper, hogy idáig eljutottál! 🎉 ${esc(o[1])} Használd bátran – minél többet, annál jobban segít.</p>
+        <ul class="ob-pontok">${o[2].map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+        <div class="ob-g"><button type="button" class="ob-m" data-obzar>Majd felfedezem</button><button type="button" class="ob-fo" data-obtura>Mutasd meg →</button></div></div>`;
+    document.body.appendChild(hat);
+    const zar = () => hat.remove();
+    hat.addEventListener('click', e => { if(e.target === hat || e.target.closest('[data-obzar]')) zar(); else if(e.target.closest('[data-obtura]')){ zar(); obTura(lap); } });
+    hat.addEventListener('keydown', e => { if(e.key === 'Escape') zar(); });
+    setTimeout(() => hat.querySelector('[data-obtura]')?.focus(), 50);
+}
+window.sfLapBemutato = sfLapBemutato;
+function obTura(lap){
+    const o = OB[lap], nev = obLapNev(lap);
+    const lathato = el => { if(!el) return false; const r = el.getBoundingClientRect(); return r.width > 4 && r.height > 4 && getComputedStyle(el).visibility !== 'hidden'; };
+    const keres = sel => [...document.querySelectorAll(sel.split(',').map(s => `#page-${lap} ${s.trim()}`).join(','))].find(lathato);
+    const lepes = [];
+    const fo = keres('h1, h2, .card'); if(fo) lepes.push([fo, nev, o[1]]);
+    (o[3] || []).forEach(([s, c, x]) => { const el = keres(s); if(el && !lepes.some(l => l[0] === el)) lepes.push([el, c, x]); });
+    const nav = document.querySelector(`.nav a[data-page="${lap}"]`);
+    if(lathato(nav)) lepes.push([nav, 'Itt találod', `A menüben mindig itt éred el a(z) ${nev} oldalt.`]);
+    if(!lepes.length) return;
+    let i = 0;
+    const fedo = document.createElement('div'); fedo.className = 'ob-tura';
+    fedo.innerHTML = '<div class="ob-folt"></div><div class="ob-bub" role="dialog" aria-live="polite"></div>';
+    document.body.appendChild(fedo);
+    const folt = fedo.querySelector('.ob-folt'), bub = fedo.querySelector('.ob-bub');
+    const vege = () => { fedo.remove(); window.removeEventListener('resize', mutat); };
+    function mutat(){
+        const [el, c, x] = lepes[i];
+        el.scrollIntoView({ block: 'center', behavior: 'instant' });
+        const r = el.getBoundingClientRect(), p = 6;
+        Object.assign(folt.style, { left: (r.left - p) + 'px', top: (r.top - p) + 'px', width: (r.width + 2 * p) + 'px', height: Math.min(r.height + 2 * p, innerHeight * .6) + 'px' });
+        bub.innerHTML = `<small>${i + 1} / ${lepes.length}</small><b>${esc(c)}</b><p>${esc(x)}</p>
+            <div class="ob-g">${i ? '<button type="button" class="ob-m" data-obvissza>← Vissza</button>' : '<button type="button" class="ob-m" data-obkihagy>Kihagyom</button>'}<button type="button" class="ob-fo" data-obtovabb>${i === lepes.length - 1 ? 'Kész, értem! ✓' : 'Tovább →'}</button></div>`;
+        const bw = Math.min(320, innerWidth - 24), alatta = r.top + Math.min(r.height, innerHeight * .6) + 16 + 170 < innerHeight;
+        bub.style.width = bw + 'px';
+        bub.style.left = Math.max(12, Math.min(r.left, innerWidth - bw - 12)) + 'px';
+        bub.style.top = (alatta ? r.top + Math.min(r.height, innerHeight * .6) + 14 : Math.max(12, r.top - 14 - bub.offsetHeight)) + 'px';
+        bub.querySelector('[data-obtovabb]').focus();
+    }
+    fedo.addEventListener('click', e => {
+        if(e.target.closest('[data-obtovabb]')){ if(++i >= lepes.length) vege(); else mutat(); }
+        else if(e.target.closest('[data-obvissza]')){ i = Math.max(0, i - 1); mutat(); }
+        else if(e.target.closest('[data-obkihagy]')) vege();
+    });
+    fedo.addEventListener('keydown', e => { if(e.key === 'Escape') vege(); });
+    window.addEventListener('resize', mutat);
+    mutat();
+}
