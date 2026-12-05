@@ -1599,7 +1599,7 @@ function akKerdesHtml(n, x, anim){
     const [k, q, opt] = AK_LEPESEK[x], v = akA()[`ak.${n}.${k}`] || '', id = `ak_${n}_${k}`, vl = Array.isArray(opt);
     const mezo = vl ? `<div class="ef-chipek">${opt.map(o => `<button type="button" class="ef-chip${v === o ? ' on' : ''}" data-akopt="ak.${n}.${k}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`
         : `<input id="${id}" class="ef-in akx-in" data-ak="ak.${n}.${k}" data-akx="${x}" value="${esc(v)}" placeholder="${esc(opt)}" autocomplete="off"${k === 'tel' ? ' inputmode="tel"' : k === 'kor' ? ' inputmode="numeric" maxlength="3"' : ''}>`;
-    return `<div class="ef-mezo akx-q${anim ? ' akx-nyit' : ''}" data-akq="${x}">${vl ? `<span>${q}</span>` : `<label for="${id}">${q}</label>`}${mezo}</div>`;
+    return `<div class="ef-mezo akx-q${vl ? ' akx-q-ch' : ''}${anim ? ' akx-nyit' : ''}" data-akq="${x}">${vl ? `<span>${q}</span>` : `<label for="${id}">${q}</label>`}${mezo}</div>`;
 }
 // a felső sor: a mentett ajánlottak monogrammal, a kártyán lévő helye kiemelve, a kvótáig üres helyek
 function akSlotokHtml(){
@@ -5179,7 +5179,7 @@ const vdSima = v => v && typeof v === 'object' && !Array.isArray(v);
 const vdUres = v => v == null || v === '' || (Array.isArray(v) && !v.length) || (vdSima(v) && !Object.keys(v).length);
 function vdLapos(o, el, ki){ ki = ki || {}; for(const k in o){ const v = o[k], p = el ? el + '.' + k : k; if(vdSima(v) && Object.keys(v).length) vdLapos(v, p, ki); else ki[p] = v; } return ki; }
 function vdOsszefesul(a, b){ const ki = vdKlon(a); (function m(c, d){ for(const k in d){ if(vdSima(d[k]) && vdSima(c[k])) m(c[k], d[k]); else c[k] = vdKlon({ x: d[k] }).x; } })(ki, b); return ki; }
-const vdTiszta = o => { const c = vdKlon(o); delete c.id; delete c._localKey; return c; };
+const vdTiszta = o => { const c = regTisztit(vdKlon(o)); delete c.id; delete c._localKey; delete c._prevSeen; return c; };
 const vdEn = () => { const u = window.sfCurrentUser || {}; return { uid: u.uid || '', nev: u.name || u.displayName || u.email || '' }; };
 const vdNap = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const vdRegRec = id => (typeof registry !== 'undefined' && registry.find(r => r.id === id)) || (window.sfAllClients || []).find(r => r.id === id) || null;

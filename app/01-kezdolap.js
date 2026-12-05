@@ -374,10 +374,18 @@ function cliNevSzinkron(i, src){
     document.querySelectorAll('.drawer .sv-dnm').forEach(x => { if(x.closest('.drawer').querySelector(`[data-tobdetail="${i}"], [data-regdetail="${i}"]`)) x.textContent = van ? nev : 'Nincs név megadva'; });
 }
 // A Firestore az undefined mezőt nem fogadja el – egy ilyen az egész mentést elbuktatná.
-function regTisztit(v){
-    if(Array.isArray(v)) return v.map(x => x === undefined ? null : regTisztit(x));
+// Tömbben lévő tömböt sem fogad el („Nested arrays are not supported”) – azt számkulcsos objektummá alakítjuk,
+// különben az ügyfél MINDEN változása elveszne; a mező útvonala a konzolba kerül, hogy a forrása megtalálható legyen.
+function regTisztit(v, ut){
+    ut = ut || '';
+    if(Array.isArray(v)) return v.map((x, i) => {
+        if(x === undefined) return null;
+        if(Array.isArray(x)){ console.warn('Tömbben lévő tömb a mentésben, objektummá alakítva:', `${ut}[${i}]`, x);
+            (window.sfBeagyazottTomb = window.sfBeagyazottTomb || []).push(`${ut}[${i}]`);
+            const o = {}; x.forEach((y, j) => { o[String(j)] = regTisztit(y === undefined ? null : y, `${ut}[${i}][${j}]`); }); return o; }
+        return regTisztit(x, `${ut}[${i}]`); });
     if(v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype){
-        const o = {}; for(const [k, x] of Object.entries(v)) if(x !== undefined) o[k] = regTisztit(x); return o;
+        const o = {}; for(const [k, x] of Object.entries(v)) if(x !== undefined) o[k] = regTisztit(x, ut ? ut + '.' + k : k); return o;
     }
     return v;
 }
