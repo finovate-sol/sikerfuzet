@@ -12192,7 +12192,7 @@ Vállalkozás nyitásának átbeszélése`, '']
         { k:'r4',   n:'Senior tanácsadó 1', r:'R4', es:8000, senior:true },
         { k:'r5',   n:'Senior tanácsadó 2', r:'R5', es:16000, senior:true },
         { k:'fiok', n:'Fiókvezető', r:'GST', es:1600, csapat:3000, vedes:3000, r2:3, vez:true },
-        { k:'bl',   n:'Területi vezető', r:'BL', es:2400, csapat:5000, negyed:2, str:'pl. 1 GST + 4 R2, vagy 2 GST + 2 R2, vagy 3 GST', vez:true },
+        { k:'bl',   n:'Területi vezető', r:'BL', es:2400, csapat:5000, negyed:2, str:'1 GST + 4 R2, vagy 2 GST + 2 R2, vagy 3 GST', strOpc:[[1, 4], [2, 2], [3, 0]], vez:true },
         { k:'bd',   n:'Területi igazgató', r:'BD', es:3600, csapat:10000, negyed:2, str:'GST-kből és R2-kből álló struktúra (a karriertervi táblázat szerint)', vez:true },
         { k:'rd',   n:'Régióigazgató', r:'RD', es:3600, csapat:36000, negyed:2, str:'BL-ekből / GST-kből álló struktúra (a karriertervi táblázat szerint)', vez:true },
         { k:'ld',   n:'Országos igazgató', r:'LD', es:3600, csapat:84400, negyed:2, str:'BD-kből / BL-ekből álló struktúra (a karriertervi táblázat szerint)', vez:true },
@@ -12279,7 +12279,14 @@ Vállalkozás nyitásának átbeszélése`, '']
         if(sz.r2) l.push({ ik:'👥', n:`${sz.r2} direkt Reprezentáns 2 (negyedéven át aktív)`, v:r2db.db, kell:sz.r2, u:'fő', r2:true });
         if(sz.csapat) l.push({ ik:'📊', n:`Mérés: ${ktFt(sz.csapat)} ES / negyedév${sz.negyed ? `, ${sz.negyed} negyedéven át` : ''}`, v:ktNegyedCsapat(a), kell:sz.csapat, u:'ES', al:'ez a negyedév (csapat)' });
         if(sz.vedes) l.push({ ik:'🛡️', n:`Védés: ${ktFt(sz.vedes)} ES / negyedév`, v:null, kell:sz.vedes, u:'ES', al:'a kinevezés után' });
-        if(sz.str) l.push({ ik:'🧩', n:`Struktúra: ${sz.str}`, v:null, al:'a vezetőddel nézd át' });
+        // a Struktúra első szintjéből: a vezetők (GST) és a Reprezentáns 2-k száma, és melyik összetételhez van a legközelebb
+        if(sz.str){ const g = r2db.gst || 0, r = r2db.r2str || 0, alap = { ik:'🧩', n:`Struktúra: ${sz.str}`, str:true, gst:g, r2s:r };
+            if(sz.strOpc){
+                const legj = sz.strOpc.map(([gk, rk]) => ({ gk, rk, hg: Math.max(0, gk - g), hr: Math.max(0, rk - r) })).sort((x, y) => (x.hg + x.hr) - (y.hg + y.hr))[0];
+                const kesz = !legj.hg && !legj.hr;
+                l.push(Object.assign(alap, { ok: kesz, al: kesz ? `teljesül: ${legj.gk} GST${legj.rk ? ` + ${legj.rk} R2` : ''}` : `még ${[legj.hg ? `${legj.hg} GST` : '', legj.hr ? `${legj.hr} R2` : ''].filter(Boolean).join(' + ')} (${legj.gk} GST${legj.rk ? ` + ${legj.rk} R2` : ''} felé)` }));
+            } else l.push(Object.assign(alap, { al: 'a karriertervi táblázat szerint' }));
+        }
         return l;
     }
     // a direkt munkatársak (a Struktúra első szintje) és az ő szintjük (ha van fiókjuk az appban)
@@ -12290,9 +12297,12 @@ Vállalkozás nyitásának átbeszélése`, '']
         return Promise.all(gy.map(async c => { const e = emp.find(x => nev(x.name) && nev(x.name) === nev(c.name));
             let doc = null; if(e && isConfigured){ try { doc = await getKarrierLetra(e.uid); } catch(_){} }
             const d = doc || {}, pip = KT_LETRA.filter(x => d['done_' + x.k]).map(x => x.k).sort((x, y) => ktRang(y) - ktRang(x))[0];
-            return { id: c.id, nev: c.name || 'Névtelen', uid: e ? e.uid : '', szint: pip || '', terv: (d.terv || {}), doc: d }; }));
+            return { id: c.id, nev: c.name || 'Névtelen', uid: e ? e.uid : '', szint: pip || '', role: c.role || '', terv: (d.terv || {}), doc: d }; }));
     }
-    const ktR2db = l => { const ok = l.filter(x => x.szint && ktRang(x.szint) >= ktRang('rep2')); return { db: ok.length, l }; };
+    // GST: a Struktúrában „Vezető” szerepű direkt (vagy a Karrier-létrán Fiókvezetőt pipált); R2: a többi, legalább Reprezentáns 2
+    const ktGst = x => x.role === 'leader' || !!(x.szint && ktRang(x.szint) >= ktRang('fiok'));
+    const ktR2db = l => { const ok = l.filter(x => x.szint && ktRang(x.szint) >= ktRang('rep2')), gst = l.filter(ktGst);
+        return { db: ok.length, l, gst: gst.length, r2str: ok.filter(x => !ktGst(x)).length }; };
 
     window.sfShowKarrierterv = async function(){
         const body = document.getElementById('karriertervBody'); if(!body) return;
@@ -12365,7 +12375,11 @@ Vállalkozás nyitásának átbeszélése`, '']
         </section>`;
         // a célszint feltételei
         const cf = ktFeltetelek(a, celSz, es, r2);
-        const kritHtml = cf.map(f => { const ok = f.v != null && f.kell && f.v >= f.kell, p = f.v != null && f.kell ? Math.min(100, f.v / f.kell * 100) : 0;
+        const kritHtml = cf.map(f => { const ok = f.ok != null ? f.ok : f.v != null && f.kell && f.v >= f.kell, p = f.v != null && f.kell ? Math.min(100, f.v / f.kell * 100) : 0;
+            if(f.str) return `<div class="kt2-k${ok ? ' ok' : ''}"><span class="ik">${ok ? '✓' : f.ik}</span><div><b>${escM(f.n)}</b>
+                <div class="kt2-avs">${r2.l.length ? r2.l.map(x => { const t = ktGst(x) ? 'GST' : x.szint ? ktSzint(x.szint).r : '?';
+                    return `<span title="${escM(ktGst(x) ? 'Vezető a Struktúrában' : x.szint ? ktSzint(x.szint).n : 'Nincs megadva a szintje (nincs fiókja vagy nem pipálta a Karrier-létrán)')}"><i>${escM(strInitials(x.nev))}</i>${escM(x.nev)} · ${t}</span>`; }).join('') : '<span class="ures">Még nincs direkt munkatárs a Struktúrában</span>'}</div></div>
+                <em>${f.gst} GST + ${f.r2s} R2<small>${escM(f.al || '')}</small></em></div>`;
             return `<div class="kt2-k${ok ? ' ok' : ''}"><span class="ik">${ok ? '✓' : f.ik}</span><div><b>${escM(f.n)}</b>
                 ${f.r2 ? `<div class="kt2-avs">${r2.l.map(x => `<span title="${escM(x.szint ? ktSzint(x.szint).n : 'Nincs megadva a szintje (nincs fiókja vagy nem pipálta a Karrier-létrán)')}"><i>${escM(strInitials(x.nev))}</i>${escM(x.nev)} · ${x.szint ? ktSzint(x.szint).r : '?'}</span>`).join('')}${r2.db < (f.kell || 0) ? `<span class="ures">+ ${f.kell - r2.db} hely</span>` : ''}</div>`
                     : f.v != null ? `<div class="sav"><i style="width:${p.toFixed(1)}%"></i></div>` : ''}</div>
