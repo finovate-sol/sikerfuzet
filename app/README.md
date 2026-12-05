@@ -37,6 +37,11 @@ Az `index.html` csak a váz (HTML + pár apró indító szkript). A stílusok é
   OVB „Pénzügyi elemzés” űrlap (`elemzo/penzugyi-elemzes.pdf`) mezőibe írja az online füzet adatait, ugyanazzal a
   megfeleltetéssel (`EFP_TX`, `EFP_TABLA`, `EFP_JEL`), amellyel a PDF beolvasása dolgozik. Ha a sablon mezői változnak,
   ott kell javítani. Az ékezetek (ő, ű) miatt a `fonts/LiberationSans-Bold.ttf` (Arial-kompatibilis, OFL) van beágyazva.
+- **Ügyféladat-védelem** (`09-ugyfelek.js` vége, `vd*`): a „Törlés” csak Kukába tesz (`clients.torolve`);
+  visszaállítani a vezető / csapat-admin / admin, véglegesen törölni csak az admin tud (firestore.rules). Mentés előtt
+  (`sfVedelemMentes`, a modul.js `sfSaveClient`-jéből) az előző állapot a `client_verziok`-ba kerül, ha mező ürül,
+  lista rövidül, státusz / kezelő változik – egyébként szerkesztésenként legfeljebb 30 percenként. A fontos műveletek a
+  `naplo`-ba. Felület: Beállítások → Vezetői → Kuka / Napló, a kartonon „Verziók” fül. A szabályokat kézzel kell élesíteni.
 - **Házi feladat PDF** (`hfKeszit` / `hfPdf`, `09-ugyfelek.js`): „Termék-felülvizsgálathoz szükséges adatok,
   dokumentumok” – a Tervezet-készítő oldalstílusával (`.tvp.hf`, html2canvas + pdf-lib), a jelölt meglévő szerződések
   témaköreiből (`HF_TEMAK`). A tételek a Beállítások → Vezetői → „Házi feladat – bekérendő adatok” pontban

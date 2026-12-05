@@ -2058,6 +2058,7 @@ function regCardDetailHtml(i){
         ['kiertekelo', 'Kiértékelő', ktDone ? '1' : ''],
         ['hazi', 'Házi feladat', r.hazifeladat ? '1' : ''],
         ['elozmenyek', 'Előzmények', histN ? String(histN) : ''],
+        ...(vdKartonLathat(r) ? [['verziok', 'Verziók', '']] : []),
     ];
     let pane;
     if(regDetailTab === 'celok') pane = rdCelokFields(r);
@@ -2067,6 +2068,7 @@ function regCardDetailHtml(i){
     else if(regDetailTab === 'kiertekelo') pane = kiertekeloSummaryHtml(r.kiertekelo, i) || '<div class="rc-pane-empty">Még nincs kiértékelő telefon rögzítve.</div>';
     else if(regDetailTab === 'elozmenyek') pane = kezeloHistoryHtml(r.kezeloHistory) || '<div class="rc-pane-empty">Még nincs kezelő-váltás.</div>';
     else if(regDetailTab === 'hazi') pane = hfKartonHtml(r, i);
+    else if(regDetailTab === 'verziok' && vdKartonLathat(r)) pane = vdVerzioHtml(r, i);
     else pane = rdAdatokFields(r, i);
     if(regDetailTab !== 'adatok') pane = `<div class="rd-doboz">${pane}</div>`;
     const kv = (label, val) => `<div class="rc-kv"><span>${label}</span><b>${esc(val || '—')}</b></div>`;
@@ -2162,6 +2164,7 @@ function regCardDetailMobil(i){
             { k: 'kiertekelo', ik: 'pipadoboz', szin: 'zold', cim: 'Kiértékelő', al: ktDone ? 'kész' : '—', pane: () => kiertekeloSummaryHtml(r.kiertekelo, i) || '<div class="rc-pane-empty">Még nincs kiértékelő telefon rögzítve.</div>' },
             { k: 'hazi', ik: 'lista', szin: 'teal', cim: 'Házi feladat', al: r.hazifeladat ? 'határidő ' + hfDatSzo(r.hazifeladat.hatarido).split(',')[0] : '—', pane: () => hfKartonHtml(r, i) },
             { k: 'elozmenyek', ik: 'ora', szin: 'acel', cim: 'Előzmények', al: histN ? String(histN) : '—', pane: () => kezeloHistoryHtml(r.kezeloHistory) || '<div class="rc-pane-empty">Még nincs kezelő-váltás.</div>' },
+            ...(vdKartonLathat(r) ? [{ k: 'verziok', ik: 'ora', szin: 'indigo', cim: 'Verziók', al: 'korábbi állapotok', pane: () => vdVerzioHtml(r, i) }] : []),
         ],
         lab: `<button type="button" data-ath2="${i}">Áthelyezés a 2 órás füzetbe →</button><button type="button" class="del" data-rdel="${i}">Törlés</button>` });
 }
@@ -2721,6 +2724,7 @@ function openRegAddModal(){
         const d=e.target.closest('[data-rdel]');
         if(d){
             const idx=+d.dataset.rdel, r=registry[idx];
+            if(r && !confirm(`Törlöd${r.name ? ' „' + r.name + '”' : ' ezt a sort'}? A Kukába kerül – a vezetőd vissza tudja állítani.`)) return;
             if(r && r.id && typeof window.sfDeleteClient === 'function') window.sfDeleteClient(r.id);
             registry.splice(idx,1); store.save('sf_registry', registry); renderRegistry(); refreshMoneyCareer(); return;
         }
@@ -3821,6 +3825,7 @@ function ketCardDetailMobil(i){
             { k: 'hivasok', ik: 'telefon', szin: 'zold', cim: 'Telefonálás', al: nHiv ? nHiv + ' kísérlet' : '—', pane: () => ketLogFields(tob, 'hivasok') },
             { k: 'idopontok', ik: 'naptar', szin: 'kek', cim: 'Időpontok', al: nIdo ? String(nIdo) : '—', pane: () => ketLogFields(tob, 'idopontok') },
             { k: 'jegyzetek', ik: 'uzenet', szin: 'cian', cim: 'Jegyzetek', al: noteN ? String(noteN) : '—', pont: cliHasUnread(r), pane: () => cliNotesHtml(i, 'ket') },
+            ...(vdKartonLathat(r) ? [{ k: 'verziok', ik: 'ora', szin: 'indigo', cim: 'Verziók', al: 'korábbi állapotok', pane: () => vdVerzioHtml(r, i) }] : []),
         ],
         lab: `<button type="button" id="tobUnflag">← Vissza a 10 perces füzetbe</button><button type="button" class="del" id="tobDelete">Törlés</button>` });
 }
@@ -3839,9 +3844,11 @@ function ketCardDetailHtml(i){
         ['hivasok', 'Telefonálás', nHiv ? String(nHiv) : ''],
         ['idopontok', 'Időpontok', nIdo ? String(nIdo) : ''],
         ['jegyzetek', 'Jegyzetek', noteN ? String(noteN) : '', cliHasUnread(r)],
+        ...(vdKartonLathat(r) ? [['verziok', 'Verziók', '']] : []),
     ];
     let pane;
-    if(ketDetailTab === 'hivasok') pane = ketLogFields(tob, 'hivasok');
+    if(ketDetailTab === 'verziok' && vdKartonLathat(r)) pane = vdVerzioHtml(r, i);
+    else if(ketDetailTab === 'hivasok') pane = ketLogFields(tob, 'hivasok');
     else if(ketDetailTab === 'idopontok') pane = ketLogFields(tob, 'idopontok');
     else if(ketDetailTab === 'jegyzetek') pane = cliNotesHtml(i, 'ket');
     else pane = ketAdatokFields(r, tob);
@@ -3965,7 +3972,7 @@ function ketCardDetailHtml(i){
         }
         if(e.target.closest('#tobDelete') && i!=null){
             const r = registry[i]; if(!r) return;
-            if(!confirm(`Biztosan törlöd${r.name ? ' „' + r.name + '”' : ' ezt a jelöltet'}? Ez nem vonható vissza.`)) return;
+            if(!confirm(`Törlöd${r.name ? ' „' + r.name + '”' : ' ezt a jelöltet'}? A Kukába kerül – a vezetőd vissza tudja állítani.`)) return;
             if(r.id && typeof window.sfDeleteClient === 'function') window.sfDeleteClient(r.id);
             registry.splice(i, 1); ketorasExpandedIdx = null;
             store.save('sf_registry', registry); renderRegistry(); renderKetorasList(); refreshMoneyCareer(); return;
@@ -5155,4 +5162,202 @@ document.addEventListener('click', async e => {
         hfBeall = d; store.save('sf_hf_beall', d); if(u) u.textContent = 'Mentve ✓'; }
     catch(err){ if(u) u.textContent = 'Nem sikerült menteni: ' + (err.message || err); }
     finally { g.disabled = false; }
+});
+
+// ===== ÜGYFÉLADAT-VÉDELEM: Kuka, verziók, napló =====
+// Hogy egy (pl. kilépni készülő) munkatárs ne tudjon nyomtalanul adatot eltüntetni a 10 perces és a 2 órás füzetből:
+// - „Törlés” = Kukába tétel (clients.torolve): az adat megmarad; visszaállítani csak a vezető / csapat-admin / admin tud,
+//   véglegesen törölni csak az admin (firestore.rules).
+// - Verziók (client_verziok): mentés előtt az előző állapot elmentődik, ha mező ürül ki, lista rövidül, státusz vagy kezelő
+//   változik, Kukába kerül – egyébként szerkesztésenként legfeljebb félóránként egyszer. A karton „Verziók” fülén visszaállítható.
+// - Napló (naplo): Kuka, visszaállítás, végleges törlés, átadás, státuszváltás, mezők ürítése, verzió-visszaállítás.
+// - Riasztás: ha egy munkatárs egy nap alatt legalább VD_RIASZT_DB ügyfelet tesz a Kukába / ürít ki, a vezetője figyelmeztetést kap.
+const VD_RIASZT_DB = 5, VD_VERZIO_PERC = 30;
+const vdCache = {}, vdUtolso = {}, vdUritDb = {};
+const vdKlon = o => { try { return JSON.parse(JSON.stringify(o || {})); } catch(e){ return {}; } };
+const vdSima = v => v && typeof v === 'object' && !Array.isArray(v);
+const vdUres = v => v == null || v === '' || (Array.isArray(v) && !v.length) || (vdSima(v) && !Object.keys(v).length);
+function vdLapos(o, el, ki){ ki = ki || {}; for(const k in o){ const v = o[k], p = el ? el + '.' + k : k; if(vdSima(v) && Object.keys(v).length) vdLapos(v, p, ki); else ki[p] = v; } return ki; }
+function vdOsszefesul(a, b){ const ki = vdKlon(a); (function m(c, d){ for(const k in d){ if(vdSima(d[k]) && vdSima(c[k])) m(c[k], d[k]); else c[k] = vdKlon({ x: d[k] }).x; } })(ki, b); return ki; }
+const vdTiszta = o => { const c = vdKlon(o); delete c.id; delete c._localKey; return c; };
+const vdEn = () => { const u = window.sfCurrentUser || {}; return { uid: u.uid || '', nev: u.name || u.displayName || u.email || '' }; };
+const vdNap = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const vdRegRec = id => (typeof registry !== 'undefined' && registry.find(r => r.id === id)) || (window.sfAllClients || []).find(r => r.id === id) || null;
+// a vezetői lánc a hozzáférés-térképből (ugyanaz, mint a firestore.rules isManagerOf-ja)
+function vdVezetoje(owner){
+    if(window.sfIsAdmin || window.sfIsTeamAdmin) return true;
+    const m = window.sfAccessMap || {}, en = vdEn().uid; let x = owner;
+    for(let i = 0; i < 5 && x; i++){ x = m[x] || ''; if(x && x === en) return true; }
+    return false;
+}
+const vdVezeto = () => !!(window.sfIsAdmin || window.sfIsTeamAdmin || window.sfIsLeader);
+const VD_CIMKE = { name: 'Név', phone: 'Telefon', ajanlo: 'Ajánló', lakhely: 'Település', status: 'Státusz', munkatars: 'Tanácsadó', ownerUid: 'Kezelő', ownerName: 'Kezelő',
+    details: 'Adatok', celok: 'Célok', elemzofuzet: 'Elemzőfüzet', ugyletek: 'Ügyletek', kiertekelo: 'Kiértékelő', notes: 'Jegyzetek', cliNotes: 'Jegyzetek', toborzas: '2 órás füzet',
+    hazifeladat: 'Házi feladat', tags: 'Címkék', tervHo: 'Tervezett hónap', egyseg: 'Egység', ajanlasok: 'Ajánlások' };
+const vdCimke = p => VD_CIMKE[p.split('.')[0]] || p.split('.')[0];
+const vdCimkek = l => [...new Set(l.map(vdCimke))].join(', ');
+function vdNaplo(muvelet, id, r, reszlet){
+    const u = vdEn(); if(!u.uid || typeof window.sfAddNaplo !== 'function') return;
+    window.sfAddNaplo({ nap: vdNap(), ido: Date.now(), uid: u.uid, nev: u.nev, muvelet, clientId: id || '', ugyfel: (r && r.name) || '', mt: !!(r && r.mt),
+        ownerUid: (r && r.ownerUid) || '', ownerNev: (r && r.ownerName) || '', reszlet: reszlet || '', team: (r && r.team) || window.sfTeam || 'alap' })
+        .catch(e => console.warn('Naplóbejegyzés kimaradt:', e));
+}
+function vdVerzio(id, elo, ok, valt){
+    const u = vdEn(); if(!u.uid || !elo || typeof window.sfAddClientVerzio !== 'function') return Promise.resolve();
+    vdUtolso[id] = Date.now();
+    return window.sfAddClientVerzio({ clientId: id, team: elo.team || window.sfTeam || 'alap', ownerUid: elo.ownerUid || '', ugyfel: elo.name || '', ido: Date.now(),
+        uid: u.uid, nev: u.nev, ok, valtozott: (valt || []).slice(0, 60), adat: vdTiszta(elo) }).catch(e => console.warn('Verzió mentése kimaradt:', e));
+}
+// a betöltött (mentett) állapot – ehhez hasonlít a következő módosítás
+window.sfVedelemAlap = lista => { (lista || []).forEach(c => { if(c && c.id) vdCache[c.id] = vdTiszta(c); }); vdRiasztas(); };
+// minden ügyfélmentés előtt (modul.js: sfSaveClient)
+window.sfVedelemMentes = (id, data) => {
+    if(!id || !data) return;
+    const elo = vdCache[id];
+    if(!elo){ vdCache[id] = vdTiszta(data); return; }
+    const A = vdLapos(elo), B = vdLapos(data), valt = [], urit = [];
+    for(const k in B){ const a = A[k], b = B[k];
+        if(JSON.stringify(a) === JSON.stringify(b === undefined ? null : b) || (a === undefined && vdUres(b))) continue;
+        valt.push(k);
+        if(Array.isArray(a) && a.length && (!Array.isArray(b) || b.length < a.length)) urit.push(k);
+        else if(!vdUres(a) && typeof a !== 'boolean' && vdUres(b)) urit.push(k); }
+    if(!valt.length) return;
+    const st = 'status' in data && (elo.status || '') !== (data.status || ''), ow = 'ownerUid' in data && (elo.ownerUid || '') !== (data.ownerUid || '');
+    const most = Date.now(), regi = !vdUtolso[id] || most - vdUtolso[id] > VD_VERZIO_PERC * 60000;
+    const ok = ow ? 'Átadás előtt' : st ? 'Státuszváltás előtt' : urit.length ? `Kiürült: ${vdCimkek(urit)}` : 'Szerkesztés előtt';
+    if(ow || st || regi || (urit.length && most - vdUtolso[id] > 2 * 60000)) vdVerzio(id, elo, ok, valt);
+    const r = Object.assign({}, elo, data);
+    if(st) vdNaplo('statusz', id, r, `${elo.status || '—'} → ${data.status || '—'}`);
+    if(ow) vdNaplo('atadas', id, Object.assign({}, r, { ownerUid: elo.ownerUid, ownerName: elo.ownerName }), `${elo.ownerName || '—'} → ${data.ownerName || '—'}`);
+    if(urit.length){
+        const fontos = urit.some(p => p === 'name' || p === 'phone');
+        vdUritDb[id] = (vdUritDb[id] || []).concat(urit);
+        if(fontos || vdUritDb[id].length >= 3){ vdNaplo('urites', id, r, `${vdUritDb[id].length} mező: ${vdCimkek(vdUritDb[id])}`); vdUritDb[id] = []; }
+    }
+    vdCache[id] = vdOsszefesul(elo, data);
+};
+// „Törlés” → Kuka (modul.js: sfDeleteClient)
+window.sfKukaba = async id => {
+    const elo = vdCache[id] || vdTiszta(vdRegRec(id)), u = vdEn();
+    await vdVerzio(id, elo, 'Kukába tétel előtt', []);
+    try { await window.sfSaveClientNyers(id, { torolve: { ido: Date.now(), uid: u.uid, nev: u.nev } }); }
+    catch(e){ alert('Nem sikerült a Kukába tenni: ' + ((e && e.message) || e)); return; }
+    vdNaplo('kuka', id, elo, '');
+    elo.torolve = { ido: Date.now(), uid: u.uid, nev: u.nev }; vdCache[id] = elo;
+    (window.sfKukaLista = window.sfKukaLista || []).push(Object.assign({ id }, elo));
+    if(window.sfAllClients) window.sfAllClients = window.sfAllClients.filter(c => c.id !== id);
+};
+const VD_MUV = { kuka: ['Kukába tette', '#e11d48'], vissza: ['Visszaállította a Kukából', '#16a34a'], vegleges: ['Véglegesen törölte', '#7f1d1d'], atadas: ['Átadta', '#2563eb'],
+    statusz: ['Státuszt váltott', '#64748b'], urites: ['Mezőket ürített ki', '#d97706'], verzio: ['Korábbi verziót állított vissza', '#7c3aed'] };
+const vdIdo = t => { const d = new Date(t); return isNaN(d) ? '' : d.toLocaleString('hu-HU', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+const vdFuzet = c => c.mt ? '2 órás' : '10 perces';
+// ---- Beállítások → Vezetői → Kuka ----
+window.sfKukaPanel = async host => {
+    host.innerHTML = '<div class="card bl-k">' + (window.sfVaz ? window.sfVaz(2) : 'Betöltés…') + '</div>';
+    let lista = [];
+    try { lista = (await window.sfGetKuka()).filter(c => vdVezetoje(c.ownerUid)); }
+    catch(e){ host.innerHTML = `<div class="card bl-k">Nem sikerült betölteni: ${esc(e.message || e)}</div>`; return; }
+    lista.sort((a, b) => ((b.torolve && b.torolve.ido) || 0) - ((a.torolve && a.torolve.ido) || 0));
+    const adm = window.sfIsAdmin || window.sfIsTeamAdmin;
+    host.innerHTML = `<section class="card bl-k vd-k"><h3>Kuka – törölt ügyfelek és jelöltek</h3>
+        <p class="bl-megj">A 10 perces és a 2 órás füzetből „törölt” bejegyzések ide kerülnek – az adatuk megmaradt. Visszaállítás után a kezelőjénél újra ott vannak.${adm ? ' A végleges törlés nem vonható vissza.' : ' Véglegesen csak az admin törölhet.'}</p>
+        ${lista.length ? `<div class="vd-lista">${lista.map(c => `<div class="vd-sor" data-vdid="${esc(c.id)}"><div class="vd-sor-t"><b>${esc(c.name || '(név nélkül)')}</b>
+            <small>${vdFuzet(c)} · kezelő: ${esc(c.ownerName || '—')} · Kukába tette: ${esc((c.torolve && c.torolve.nev) || '—')}, ${vdIdo(c.torolve && c.torolve.ido)}</small></div>
+            <button type="button" class="btn" data-vdvissza="${esc(c.id)}">Visszaállítás</button>${adm ? `<button type="button" class="btn vd-del" data-vdvegleg="${esc(c.id)}">Végleges törlés</button>` : ''}</div>`).join('')}</div>`
+            : '<p class="vd-ures">A Kuka üres.</p>'}</section>`;
+    host._vdKuka = lista;
+};
+document.addEventListener('click', async e => {
+    const v = e.target.closest('[data-vdvissza]'), t = e.target.closest('[data-vdvegleg]'); if(!v && !t) return;
+    const host = (v || t).closest('.vd-k').parentElement, id = (v || t).dataset[v ? 'vdvissza' : 'vdvegleg'], c = (host._vdKuka || []).find(x => x.id === id) || { id };
+    if(v){ v.disabled = true;
+        try { await window.sfSaveClientNyers(id, { torolve: null }); vdNaplo('vissza', id, c, ''); delete (vdCache[id] || {}).torolve;
+            window.sfKukaLista = (window.sfKukaLista || []).filter(x => x.id !== id);
+            if(typeof window.sfShowUgyfelek === 'function') window.sfShowUgyfelek(); }
+        catch(err){ alert('Nem sikerült visszaállítani: ' + ((err && err.message) || err)); v.disabled = false; return; }
+    } else {
+        if(!confirm(`„${c.name || 'Ez a bejegyzés'}” véglegesen törlődik, minden adatával együtt. Ez NEM vonható vissza. Biztosan?`)) return;
+        t.disabled = true;
+        try { await window.sfVeglegesTorles(id); vdNaplo('vegleges', id, c, ''); }
+        catch(err){ alert('Nem sikerült törölni: ' + ((err && err.message) || err)); t.disabled = false; return; }
+    }
+    window.sfKukaPanel(host);
+});
+// ---- Beállítások → Vezetői → Napló ----
+let vdNaploNap = 7, vdNaploKi = '';
+window.sfNaploPanel = async host => {
+    host.innerHTML = '<div class="card bl-k">' + (window.sfVaz ? window.sfVaz(2) : 'Betöltés…') + '</div>';
+    const napok = Array.from({ length: vdNaploNap }, (_, i) => vdNap(new Date(Date.now() - i * 86400000)));
+    let lista = [];
+    try { lista = (await window.sfGetNaplo(napok)).filter(x => x.uid === vdEn().uid || vdVezetoje(x.uid)); }
+    catch(e){ host.innerHTML = `<div class="card bl-k">Nem sikerült betölteni: ${esc(e.message || e)}</div>`; return; }
+    const kik = [...new Map(lista.map(x => [x.uid, x.nev])).entries()].sort((a, b) => String(a[1]).localeCompare(String(b[1]), 'hu'));
+    const lat = vdNaploKi ? lista.filter(x => x.uid === vdNaploKi) : lista;
+    host.innerHTML = `<section class="card bl-k vd-n"><h3>Napló</h3>
+        <p class="bl-megj">A 10 perces és a 2 órás füzet fontos műveletei: Kukába tétel, visszaállítás, átadás, státuszváltás, mezők ürítése. A korábbi adatok az ügyfél kartonján, a „Verziók” fülön állíthatók vissza.</p>
+        <div class="vd-szuro"><select data-vdnap>${[[1, 'Ma'], [7, 'Elmúlt 7 nap'], [30, 'Elmúlt 30 nap']].map(([n, c]) => `<option value="${n}"${n === vdNaploNap ? ' selected' : ''}>${c}</option>`).join('')}</select>
+            <select data-vdki><option value="">Mindenki</option>${kik.map(([u, n]) => `<option value="${esc(u)}"${u === vdNaploKi ? ' selected' : ''}>${esc(n || u)}</option>`).join('')}</select>
+            <span>${lat.length} bejegyzés</span></div>
+        ${lat.length ? `<div class="vd-lista">${lat.map(x => { const [m, sz] = VD_MUV[x.muvelet] || [x.muvelet, '#64748b'];
+            return `<div class="vd-sor"><i class="vd-pont" style="background:${sz}"></i><div class="vd-sor-t"><b>${esc(x.nev || '—')} <span style="color:${sz}">${m}</span> ${esc(x.ugyfel || '')}</b>
+                <small>${vdIdo(x.ido)} · ${vdFuzet(x)}${x.ownerNev && x.ownerUid !== x.uid ? ' · kezelő: ' + esc(x.ownerNev) : ''}${x.reszlet ? ' · ' + esc(x.reszlet) : ''}</small></div></div>`; }).join('')}</div>`
+            : '<p class="vd-ures">Ebben az időszakban nincs bejegyzés.</p>'}</section>`;
+};
+document.addEventListener('change', e => {
+    const n = e.target.closest && e.target.closest('[data-vdnap], [data-vdki]'); if(!n) return;
+    if(n.hasAttribute('data-vdnap')) vdNaploNap = +n.value; else vdNaploKi = n.value;
+    window.sfNaploPanel(n.closest('.vd-n').parentElement);
+});
+// ---- Riasztás a vezetőnek: ma valaki sok ügyfelet tett a Kukába / ürített ki ----
+let vdRiasztKesz = false;
+async function vdRiasztas(){
+    if(vdRiasztKesz || !vdVezeto() || typeof window.sfGetNaplo !== 'function') return; vdRiasztKesz = true;
+    let l = []; try { l = await window.sfGetNaplo([vdNap()]); } catch(e){ return; }
+    const en = vdEn().uid, db = {};
+    l.filter(x => x.uid !== en && (x.muvelet === 'kuka' || x.muvelet === 'urites') && vdVezetoje(x.uid)).forEach(x => { (db[x.uid] = db[x.uid] || { nev: x.nev, k: 0, u: 0 })[x.muvelet === 'kuka' ? 'k' : 'u']++; });
+    const kik = Object.entries(db).filter(([u, x]) => x.k + x.u >= VD_RIASZT_DB && !store.load(`sf_vd_riaszt_${vdNap()}_${u}`, false));
+    if(!kik.length) return;
+    kik.forEach(([u]) => store.save(`sf_vd_riaszt_${vdNap()}_${u}`, true));
+    const ov = document.createElement('div'); ov.className = 'modal-overlay vd-riaszt';
+    ov.innerHTML = `<div class="modal vd-riaszt-d" role="alertdialog"><h3>⚠ Figyelem – sok törlés ma</h3>
+        ${kik.map(([, x]) => `<p><b>${esc(x.nev || 'Egy munkatárs')}</b> ma ${x.k ? `<b>${x.k}</b> ügyfelet tett a Kukába` : ''}${x.k && x.u ? ' és ' : ''}${x.u ? `<b>${x.u}</b> ügyfélnél ürített ki mezőket` : ''}.</p>`).join('')}
+        <p class="vd-riaszt-m">Az adatok nem vesztek el: a Kukából és a karton „Verziók” fülén visszaállíthatók.</p>
+        <div class="vd-riaszt-g"><button type="button" class="btn" data-vdrzar>Később</button><button type="button" class="btn primary" data-vdrnyit>Napló megnyitása</button></div></div>`;
+    document.body.appendChild(ov);
+    ov.addEventListener('click', e => {
+        if(e.target.closest('[data-vdrnyit]')){ ov.remove(); if(window.sfBeallNyit) window.sfBeallNyit('naplo'); document.getElementById('adminInfoBtn')?.click(); return; }
+        if(e.target === ov || e.target.closest('[data-vdrzar]')) ov.remove(); });
+}
+// ---- Karton → Verziók (vezetőnek / adminnak) ----
+const vdKartonLathat = r => !!(r && r.id && vdVezeto() && vdVezetoje(r.ownerUid));
+const vdVerzTar = {};
+function vdVerzioHtml(r, i){
+    setTimeout(() => vdVerzioTolt(r, i), 0);
+    return `<div class="vd-v" data-vdverz="${i}"><p class="vd-ures">Verziók betöltése…</p></div>`;
+}
+async function vdVerzioTolt(r, i){
+    const el = document.querySelector(`[data-vdverz="${i}"]`); if(!el) return;
+    let l = [];
+    try { l = await window.sfGetClientVerziok(r.id, r.team); } catch(e){ el.innerHTML = `<p class="vd-ures">Nem sikerült betölteni: ${esc(e.message || e)}</p>`; return; }
+    vdVerzTar[r.id] = l;
+    const mezo = (a, k) => esc(String((a || {})[k] || '—'));
+    el.innerHTML = `<p class="vd-megj">Az ügyfél korábbi, elmentett állapotai. Visszaállításkor a mostani állapot is verzióként megmarad, így az is visszahozható.</p>
+        ${l.length ? `<div class="vd-lista">${l.map((v, x) => { const a = v.adat || {}, ef = a.elemzofuzet && a.elemzofuzet.a ? Object.keys(a.elemzofuzet.a).filter(k => !vdUres(a.elemzofuzet.a[k])).length : 0;
+            return `<details class="vd-ver"><summary><b>${vdIdo(v.ido)}</b> · ${esc(v.nev || '—')} · <span>${esc(v.ok || '')}</span></summary>
+                <div class="vd-ver-b"><div class="vd-ver-m"><span>Név: <b>${mezo(a, 'name')}</b></span><span>Telefon: <b>${mezo(a, 'phone')}</b></span><span>Státusz: <b>${mezo(a, 'status')}</b></span>
+                    <span>Kezelő: <b>${mezo(a, 'ownerName')}</b></span><span>Elemzőfüzet: <b>${ef} kitöltött mező</b></span><span>Ügyletek: <b>${(a.ugyletek || []).length}</b></span></div>
+                ${v.valtozott && v.valtozott.length ? `<small>Utána változott: ${esc(vdCimkek(v.valtozott))}</small>` : ''}
+                <button type="button" class="btn" data-vdverv="${i}" data-vdx="${x}">Visszaállítás erre</button></div></details>`; }).join('')}</div>`
+            : '<p class="vd-ures">Még nincs mentett korábbi verzió – az első módosításkor készül.</p>'}`;
+}
+document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-vdverv]'); if(!b) return;
+    const i = +b.dataset.vdverv, r = registry[i], v = r && (vdVerzTar[r.id] || [])[+b.dataset.vdx]; if(!v) return;
+    if(!confirm(`Visszaállítod „${r.name || 'az ügyfél'}” ${vdIdo(v.ido)}-i állapotát? A mostani állapot verzióként megmarad.`)) return;
+    const adat = vdTiszta(v.adat); ['ownerUid', 'ownerName', 'ownerEmail', 'team', 'torolve'].forEach(k => delete adat[k]);
+    const elo = vdCache[r.id]; if(elo) await vdVerzio(r.id, elo, 'Verzió-visszaállítás előtt', Object.keys(adat));
+    Object.assign(r, adat); store.save('sf_registry', registry);
+    try { await window.sfSaveClientNyers(r.id, adat); vdCache[r.id] = vdOsszefesul(vdCache[r.id] || {}, adat); vdNaplo('verzio', r.id, r, vdIdo(v.ido) + '-i állapot'); }
+    catch(err){ alert('Nem sikerült visszaállítani: ' + ((err && err.message) || err)); return; }
+    renderRegistry(); if(typeof renderKetorasList === 'function') renderKetorasList();
 });

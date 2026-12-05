@@ -263,11 +263,32 @@ service cloud.firestore {
       allow create: if canAccess(request.resource.data.ownerUid)
                     && (isAdmin() || request.resource.data.team == myTeam());
       // a kezelő felettese – vagy a csapat-admin a csapatán belül (pl. kilépett munkatárs átadása) – írhatja
+      // Kuka: a „Törlés” csak megjelöli (torolve); a Kukában lévőhöz – visszaállítás is – csak a vezető / csapat-admin / admin nyúlhat.
       allow update: if ((canAccess(resource.data.ownerUid) && canAccess(request.resource.data.ownerUid)) || isTeamAdmin())
                     && (isAdmin() || (resource.data.get('team', 'alap') == myTeam()
-                                      && request.resource.data.get('team', 'alap') == myTeam()));
-      allow delete: if canAccess(resource.data.ownerUid)
-                    && (isAdmin() || resource.data.get('team', 'alap') == myTeam());
+                                      && request.resource.data.get('team', 'alap') == myTeam()))
+                    && (resource.data.get('torolve', null) == null || ugyfelVezeto(resource.data.ownerUid));
+      // végleges törlés: csak a fő admin vagy a csapat-admin (a csapatán belül)
+      allow delete: if isAdmin() || (isTeamAdmin() && resource.data.get('team', 'alap') == myTeam());
+    }
+    function ugyfelVezeto(owner) { return isAdmin() || isTeamAdmin() || isManagerOf(owner); }
+
+    // Ügyféladat-védelem: verziók (egy ügyfél korábbi állapotai) és napló (fontos műveletek).
+    // Bárki hozzáírhat a saját nevében, a csapatába; átírni, törölni nem lehet (csak a fő admin törölhet).
+    // Olvasni a vezetők, a csapat-admin és az admin tudja.
+    match /client_verziok/{vId} {
+      allow create: if isUser() && request.resource.data.uid == uid()
+                    && (isAdmin() || request.resource.data.team == myTeam());
+      allow read:   if isUser() && (isAdmin() || (resource.data.team == myTeam() && (isTeamAdmin() || isLeader())));
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+    match /naplo/{nId} {
+      allow create: if isUser() && request.resource.data.uid == uid()
+                    && (isAdmin() || request.resource.data.team == myTeam());
+      allow read:   if isUser() && (isAdmin() || (resource.data.team == myTeam() && (isTeamAdmin() || isLeader())));
+      allow update: if false;
+      allow delete: if isAdmin();
     }
 
     // "Ki lesz a következő" – negyedéves, közös csapatoldal. Mindenki látja,

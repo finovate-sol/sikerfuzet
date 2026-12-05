@@ -1,5 +1,5 @@
 // A Sikerfüzet index.html-jéből kiszervezve – a betöltési sorrend az index.html-ben számít.
-    import { requireAuth, logout, isConfigured, getCalendarToken, silentCalendarToken, hasAutoConnect, reconnectCalendar, reconnectCalendarTartalek, gcalVisszateresFeldolgoz, disconnectCalendar, gcalTorolEmail, connectTasks, connectCalendarList, getBedolgozas, saveBedolgozas, deleteBedolgozas, getBedSablon, saveBedSablon, getBedVezetoi, saveBedVezetoi, saveEmployeeName, getAppConfig, saveInfoDates, saveAppConfig, getConfigDoc, saveConfigDoc, isAdmin, getAllowedUsers, addAllowedUser, removeAllowedUser, getMyTeamInfo, listTeamUsers, setAllowedUser, getTeams, saveTeam, deleteTeam, getTeamAppConfig, getAllEmployees, setEmployeeTorolve, migralCsapat3, csapatIgazitas, setAllowedZarolas, getClientsOf, atadUgyfelek, getStructure, saveStructure, getKarrierLetra, saveKarrierLetra, saveKarrierTerv, getKovQuarter, saveKovQuarter, getClients, addClient, saveClient, deleteClient, getEmployees, saveActivityTimer, addActivityNap, addPreziNap, addLapNap, listActivityByCol, getActivityTimer, getAccessMap, saveAccessMap, isLeaderByAccess, getSubordinateUids, getHaviTerv, saveHaviTerv, getEvesTerv, saveEvesTerv, getPenzugyek, getPenzugyekStrict, savePenzugyek, getPzTranz, getPzTranzStrict, savePzTranz, getEdzesStrict, saveEdzes, stravaHivas, getPGs, addPG, savePG, deletePG, getAkciok, addAkcio, saveAkcio, deleteAkcio, getCelok, saveCelok, getPrivatStrict, savePrivat, deletePrivat, uploadCelKep, deleteCelKep, addCelImage, getCelImage, deleteCelImageDoc, getTaskMeta, saveTaskMeta, getNotes, addNote, saveNote, deleteNote, uploadNoteImage, deleteNoteImage, addNoteImage, getNoteImage, deleteNoteImageDoc, addPzSzamla, getPzSzamla, deletePzSzamla, getOnismeret, deleteOnismeret } from "../auth.js?v=106";
+    import { requireAuth, logout, isConfigured, getCalendarToken, silentCalendarToken, hasAutoConnect, reconnectCalendar, reconnectCalendarTartalek, gcalVisszateresFeldolgoz, disconnectCalendar, gcalTorolEmail, connectTasks, connectCalendarList, getBedolgozas, saveBedolgozas, deleteBedolgozas, getBedSablon, saveBedSablon, getBedVezetoi, saveBedVezetoi, saveEmployeeName, getAppConfig, saveInfoDates, saveAppConfig, getConfigDoc, saveConfigDoc, isAdmin, getAllowedUsers, addAllowedUser, removeAllowedUser, getMyTeamInfo, listTeamUsers, setAllowedUser, getTeams, saveTeam, deleteTeam, getTeamAppConfig, getAllEmployees, setEmployeeTorolve, migralCsapat3, csapatIgazitas, setAllowedZarolas, getClientsOf, atadUgyfelek, getStructure, saveStructure, getKarrierLetra, saveKarrierLetra, saveKarrierTerv, getKovQuarter, saveKovQuarter, getClients, addClient, saveClient, deleteClient, addClientVerzio, getClientVerziok, addNaplo, getNaplo, getKuka, getEmployees, saveActivityTimer, addActivityNap, addPreziNap, addLapNap, listActivityByCol, getActivityTimer, getAccessMap, saveAccessMap, isLeaderByAccess, getSubordinateUids, getHaviTerv, saveHaviTerv, getEvesTerv, saveEvesTerv, getPenzugyek, getPenzugyekStrict, savePenzugyek, getPzTranz, getPzTranzStrict, savePzTranz, getEdzesStrict, saveEdzes, stravaHivas, getPGs, addPG, savePG, deletePG, getAkciok, addAkcio, saveAkcio, deleteAkcio, getCelok, saveCelok, getPrivatStrict, savePrivat, deletePrivat, uploadCelKep, deleteCelKep, addCelImage, getCelImage, deleteCelImageDoc, getTaskMeta, saveTaskMeta, getNotes, addNote, saveNote, deleteNote, uploadNoteImage, deleteNoteImage, addNoteImage, getNoteImage, deleteNoteImageDoc, addPzSzamla, getPzSzamla, deletePzSzamla, getOnismeret, deleteOnismeret } from "../auth.js?v=107";
     const DEFAULT_RANKS = { R1:225, R2:425, R3:675, GST:1012 };
     const RANK_ORDER = ["R1","R2","R3","GST"];
 
@@ -197,7 +197,9 @@
         const viewedUid = window.sfViewedUid || cu.uid;
         let visible = list.filter(c => c.ownerUid === viewedUid);
         const vCs = sfNezettCsapat();
-        if (isConfigured && vCs !== (window.sfTeam || "alap")){ try { visible = await getClientsOf(viewedUid, vCs); } catch(e){ console.warn("A ránézett munkatárs ügyfelei:", e); } }
+        if (isConfigured && vCs !== (window.sfTeam || "alap")){ try { visible = (await getClientsOf(viewedUid, vCs)).filter(c => !c.torolve); } catch(e){ console.warn("A ránézett munkatárs ügyfelei:", e); } }
+        // a mostani (mentett) állapot a verziózás alapja: a következő módosításnál ehhez hasonlítunk
+        if (typeof window.sfVedelemAlap === "function") window.sfVedelemAlap(list.concat(visible));
         if (typeof window.sfSetRegistry === "function") window.sfSetRegistry(visible);
         // A bal menü "új jegyzet" számlálói a teljes (látható) listából dolgoznak,
         // nem csak a most megnyitott munkatárséból.
@@ -217,16 +219,29 @@
         if (data && !data.team && sfNezettCsapat() !== (window.sfTeam || "alap")) data = Object.assign({}, data, { team: sfNezettCsapat() });
         return addClient(data).catch(e => { console.warn("Ügyfél mentése sikertelen:", e); return null; });
     };
+    // Mentés előtt az adatvédelem (09-ugyfelek.js: sfVedelemMentes) eldönti, kell-e verziót és naplóbejegyzést írni.
     window.sfSaveClient = function(id, data){
         if (!isConfigured) return;
+        try { if (typeof window.sfVedelemMentes === "function") window.sfVedelemMentes(id, data); } catch(e){ console.warn("Verziózás kimaradt:", e); }
         saveClient(id, data).catch(e => { console.warn("Ügyfél mentése sikertelen:", e); sfMentHiba("Az ügyfél mentése nem sikerült: " + ((e && e.message) || e)); });
     };
     // megvárható változat (az importnál kell, hogy tudjuk, sikerült-e)
-    window.sfSaveClientAsync = (id, data) => isConfigured ? saveClient(id, data) : Promise.resolve();
+    window.sfSaveClientAsync = (id, data) => { if (!isConfigured) return Promise.resolve();
+        try { if (typeof window.sfVedelemMentes === "function") window.sfVedelemMentes(id, data); } catch(e){}
+        return saveClient(id, data); };
+    // „Törlés” = Kukába tétel: az adat megmarad, a vezető visszaállíthatja; véglegesen csak az admin törölhet (sfVeglegesTorles)
     window.sfDeleteClient = function(id){
         if (!isConfigured) return;
-        deleteClient(id).catch(e => { console.warn("Ügyfél törlése sikertelen:", e); sfMentHiba("A törlés nem sikerült: " + ((e && e.message) || e)); });
+        if (typeof window.sfKukaba === "function") return window.sfKukaba(id);
+        sfMentHiba("A törlés most nem érhető el – frissítsd az oldalt.");
     };
+    window.sfVeglegesTorles = id => isConfigured ? deleteClient(id) : Promise.resolve();
+    window.sfAddClientVerzio = d => isConfigured ? addClientVerzio(d) : Promise.resolve(null);
+    window.sfGetClientVerziok = (id, team) => isConfigured ? getClientVerziok(id, team) : Promise.resolve([]);
+    window.sfAddNaplo = d => isConfigured ? addNaplo(d) : Promise.resolve(null);
+    window.sfGetNaplo = (napok, team) => isConfigured ? getNaplo(napok, team) : Promise.resolve([]);
+    window.sfGetKuka = team => isConfigured ? getKuka(team) : Promise.resolve([]);
+    window.sfSaveClientNyers = (id, data) => isConfigured ? saveClient(id, data) : Promise.resolve();
     // Az "INFO résztvevők" megosztott lista mentése a felhőbe (config/app.infoParticipants).
     window.sfSaveInfoParticipants = function(list){
         if (!isConfigured) return;

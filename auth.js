@@ -326,7 +326,10 @@ export async function getClients(){
     try {
         const snap = await getDocs(await csapatLekerdezes("clients"));
         window.sfClientsError = "";
-        return snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+        // a Kukába tett ügyfelek (torolve) kimaradnak a listákból – a vezető a Kuka nézetben látja őket
+        const mind = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+        window.sfKukaLista = mind.filter(c => c.torolve);
+        return mind.filter(c => !c.torolve);
     } catch(e){
         // A hibát ki is írjuk a felületre: enélkül a sikertelen olvasás pont
         // úgy néz ki, mintha nem lenne egy ügyfél sem.
@@ -347,6 +350,36 @@ export async function saveClient(id, data){
 export async function deleteClient(id){
     if(!isConfigured || !db) throw new Error("A Firebase nincs beállítva.");
     await deleteDoc(doc(db, "clients", id));
+}
+// ===== Ügyféladat-védelem: verziók és napló =====
+// client_verziok: egy ügyfél korábbi állapotai (csak hozzáírható; a vezető/admin olvassa).
+// naplo: a fontos műveletek (Kukába tétel, visszaállítás, átadás, státusz, mezők ürítése) – szintén csak hozzáírható.
+export async function addClientVerzio(d){
+    if(!isConfigured || !db) return null;
+    const ref = await addDoc(collection(db, "client_verziok"), Object.assign({ team: myTeamId() }, d));
+    return ref.id;
+}
+export async function getClientVerziok(clientId, team){
+    if(!isConfigured || !db) return [];
+    const snap = await getDocs(query(collection(db, "client_verziok"), where("team", "==", team || myTeamId()), where("clientId", "==", clientId)));
+    return snap.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => (b.ido || 0) - (a.ido || 0));
+}
+export async function addNaplo(d){
+    if(!isConfigured || !db) return null;
+    const ref = await addDoc(collection(db, "naplo"), Object.assign({ team: myTeamId() }, d));
+    return ref.id;
+}
+// napok: 'ÉÉÉÉ-HH-NN' kulcsok (legfeljebb 30) – egyenlőség-szűrők, így nem kell összetett index
+export async function getNaplo(napok, team){
+    if(!isConfigured || !db || !napok || !napok.length) return [];
+    const snap = await getDocs(query(collection(db, "naplo"), where("team", "==", team || myTeamId()), where("nap", "in", napok.slice(0, 30))));
+    return snap.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => (b.ido || 0) - (a.ido || 0));
+}
+// a Kukában lévők (a csapaté) – a vezető nézetéhez frissen
+export async function getKuka(team){
+    if(!isConfigured || !db) return [];
+    const snap = await getDocs(team ? query(collection(db, "clients"), where("team", "==", team)) : await csapatLekerdezes("clients"));
+    return snap.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(c => c.torolve);
 }
 
 // Megosztott hozzáférés-térkép: ki kinek a beosztottja, hozzáférés-vezérlés

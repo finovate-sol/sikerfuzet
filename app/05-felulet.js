@@ -599,6 +599,8 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
         ikonok: '<rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="12" cy="12" r="3"/>',
         logok: '<circle cx="12" cy="12" r="9"/><path d="M9 9h4.5a2 2 0 0 1 0 4H9V8v8"/>',
         fh: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5 6-5s6 1.7 6 5"/><path d="M16 4.5a3 3 0 0 1 0 6M21 20c0-2.6-1.6-4.3-4-4.8"/>',
+        kuka: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+        naplo: '<path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/>',
         hf: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8.5 11l2 2 4-4M9 17h6"/>',
         bed: '<path d="M4 20h4l10-10-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
         rang: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
@@ -618,7 +620,7 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
             ['info', 'INFO és szeminárium', '#14b8a6'], ['fontos', 'Fontos infók', '#64748b'], ['naptar', 'Naptár', '#0f2a52'], ['linkek', 'Linkek', '#0ea5e9'], ['import', 'Import (Notion)', '#0f2a52']], 'ovb', 1],
         // a vezetők (és a fejlesztő) statisztikája: ki mennyit használja az appot, hol tartanak az elemzések;
         // a Bedolgozási programot (config/bedolgozas) csak az admin mentheti – másnak nem látszik
-        ['Vezetői', [['bed', 'Bedolgozási program', '#f59e0b'], ['stattart', 'Statisztikai tartomány', '#7c3aed'], ['hf', 'Házi feladat – bekérendő adatok', '#009999']], 'ovb', 0, 'vez']
+        ['Vezetői', [['bed', 'Bedolgozási program', '#f59e0b'], ['stattart', 'Statisztikai tartomány', '#7c3aed'], ['hf', 'Házi feladat – bekérendő adatok', '#009999'], ['kuka', 'Kuka – törölt ügyfelek', '#e11d48'], ['naplo', 'Napló', '#475569']], 'ovb', 0, 'vez']
     ];
     let blSzek = null;
     const blMobil = () => window.matchMedia('(max-width:760px)').matches;
@@ -669,6 +671,10 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
                 <p class="bl-megj">Melyik Sikerfüzet-típus melyik Erfolgsjournal-típusként kerüljön át az „Új időpont” ablakba. Ami „— ne kerüljön át —”, azt a bővítmény kihagyja.</p>
                 <div class="bl-ejt-l">${sft.map(n => `<label class="bl-ejt-s"><span>${esc(n)}</span><select data-blejt="${esc(n)}"><option value="">— ne kerüljön át —</option>${EJT.map(j => `<option${tab[n] === j ? ' selected' : ''}>${esc(j)}</option>`).join('')}</select></label>`).join('')}</div>
                 <div class="bl-ej-g"><button type="button" class="btn" data-blejtalap>Alapértelmezés</button><span class="bl-ej-uzi" id="blEjtUzi" role="status"></span></div></section>`);
+        } else if(k === 'kuka'){
+            if(typeof window.sfKukaPanel === 'function') await window.sfKukaPanel(host);
+        } else if(k === 'naplo'){
+            if(typeof window.sfNaploPanel === 'function') await window.sfNaploPanel(host);
         } else if(k === 'hf'){
             if(typeof window.sfHfBeallit === 'function') await window.sfHfBeallit(host);
         } else if(k === 'stattart'){
@@ -891,7 +897,7 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
 (function(){
     const W = 76;
     const ugyfelTorol = i => { const r = registry[i]; if(!r) return;
-        if(!confirm(`Biztosan törlöd${r.name ? ' „' + r.name + '”' : ' ezt a sort'}? Ez nem vonható vissza.`)) return;
+        if(!confirm(`Törlöd${r.name ? ' „' + r.name + '”' : ' ezt a sort'}? A Kukába kerül – a vezetőd vissza tudja állítani.`)) return;
         if(r.id && typeof window.sfDeleteClient === 'function') window.sfDeleteClient(r.id);
         registry.splice(i, 1); regExpandedIdx = null; ketorasExpandedIdx = null; store.save('sf_registry', registry);
         renderRegistry(); if(typeof renderKetorasList === 'function') renderKetorasList(); refreshMoneyCareer(); };
