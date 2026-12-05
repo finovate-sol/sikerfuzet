@@ -1603,12 +1603,14 @@ function akKerdesHtml(n, x, anim){
 }
 // a felső sor: a mentett ajánlottak monogrammal, a kártyán lévő helye kiemelve, a kvótáig üres helyek
 function akSlotokHtml(){
-    const ment = akNevek().filter(n => n !== akCur), hely = Math.max(akKvota(), ment.length + 1, 3);
+    // sorszám szerinti, állandó sorrend: a megnyitott ajánlott a saját helyén marad kiemelve (nem ugrik a sor végére)
+    const szamok = [...new Set([...akNevek(), akCur])].sort((a, b) => a - b), hely = Math.max(akKvota(), szamok.length, 3);
     const konf = () => Array.from({ length: 10 }, (_, i) => `<i class="akx-konf" style="--dx:${Math.round(Math.cos(i / 10 * 6.283) * 44)}px;--dy:${Math.round(Math.sin(i / 10 * 6.283) * 44)}px;background:${['#29b8db', '#e6007e', '#0b3a6e', '#f5b700'][i % 4]}"></i>`).join('');
     return Array.from({ length: hely }, (_, x) => {
-        if(x < ment.length){ const n = ment[x], nev = akA()[`ak.${n}.nev`] || '';
+        const n = szamok[x];
+        if(n === akCur) return `<span class="akx-slot most" data-akcel title="Most ezt töltjük">${akKitoltve(akCur, 'nev') ? esc(akMono(akA()[`ak.${akCur}.nev`])) : x + 1}</span>`;
+        if(n != null){ const nev = akA()[`ak.${n}.nev`] || '';
             return `<button type="button" class="akx-slot tele${n === akUjSlot ? ' ugrik' : ''}" data-akslot="${n}" title="${esc(nev)} – megnyitás, javítás">${esc(akMono(nev))}${n === akUjSlot ? konf() : ''}</button>`; }
-        if(x === ment.length) return `<span class="akx-slot most" data-akcel title="Most ezt töltjük">${akKitoltve(akCur, 'nev') ? esc(akMono(akA()[`ak.${akCur}.nev`])) : x + 1}</span>`;
         return `<span class="akx-slot">${x + 1}</span>`; }).join('');
 }
 function akKvotaSzoveg(){
@@ -1621,7 +1623,7 @@ function akKartyaHtml(){
     const n = akCur, nev = String(akA()[`ak.${n}.nev`] || '').trim();
     akNyitDb = Math.max(akNyitDb, akKellNyit(n));
     return `<div class="akx-kartya akx-be" data-akkartya>
-        <div class="akx-sav"><img src="${EF_K}cel1.jpg?v=2" alt=""><div class="akx-sav-c"><span>${akNevek().filter(x => x !== n).length + 1}. ajánlott</span><h2 data-akxnev>${esc(nev || 'Új ajánlott')}</h2></div></div>
+        <div class="akx-sav"><img src="${EF_K}cel1.jpg?v=2" alt=""><div class="akx-sav-c"><span>${[...new Set([...akNevek(), n])].sort((a, b) => a - b).indexOf(n) + 1}. ajánlott</span><h2 data-akxnev>${esc(nev || 'Új ajánlott')}</h2></div></div>
         <div class="akx-mezok">${AK_LEPESEK.slice(0, akNyitDb).map((_, x) => akKerdesHtml(n, x, false)).join('')}</div>
         <div class="akx-lab"><div class="akx-halad"><i data-akhalad style="width:${akHalad()}%"></i></div>
             <button type="button" class="akx-kihagy" data-akkihagy${akNyitDb >= AK_LEPESEK.length ? ' hidden' : ''}>Kihagyom</button>
