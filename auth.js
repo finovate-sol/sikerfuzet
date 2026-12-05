@@ -388,6 +388,38 @@ export async function getKuka(team){
     return snap.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(c => c.torolve);
 }
 
+// ===== Sikerek (egész képernyős ünneplés) =====
+// sikerek: a vezető viszi fel a munkatársnak (vizsga, szeminárium, karrierszint…); csak a munkatárs (mtUid) és a
+// felvivő vezető (vezUid) látja. A munkatárs csak a „latta” mezőt írhatja (firestore.rules).
+export async function addSiker(d){
+    if(!isConfigured || !db) return null;
+    const ref = await addDoc(collection(db, "sikerek"), Object.assign({ team: myTeamId(), latta: null }, d));
+    return ref.id;
+}
+export async function getSikerekNekem(uid){
+    if(!isConfigured || !db || !uid) return [];
+    const snap = await getDocs(query(collection(db, "sikerek"), where("mtUid", "==", uid)));
+    return snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+}
+export async function getSikereim(uid){
+    if(!isConfigured || !db || !uid) return [];
+    const snap = await getDocs(query(collection(db, "sikerek"), where("vezUid", "==", uid)));
+    return snap.docs.map(d => Object.assign({ id: d.id }, d.data())).sort((a, b) => String(b.datum || '').localeCompare(String(a.datum || '')));
+}
+export async function setSikerLatta(id){
+    if(!isConfigured || !db || !id) return;
+    await setDoc(doc(db, "sikerek", id), { latta: new Date().toISOString() }, { merge: true });
+}
+// a felvivő vezető módosíthatja (pl. az üzenetet)
+export async function updateSiker(id, mezok){
+    if(!isConfigured || !db || !id) return;
+    await setDoc(doc(db, "sikerek", id), mezok, { merge: true });
+}
+export async function deleteSiker(id){
+    if(!isConfigured || !db || !id) return;
+    await deleteDoc(doc(db, "sikerek", id));
+}
+
 // Megosztott hozzáférés-térkép: ki kinek a beosztottja, hozzáférés-vezérlés
 // szempontjából – az Admin "Hozzáférés" fülén állítható be, teljesen
 // függetlenül a Struktúra (org-chart) rajztól, ami mostantól csak egy

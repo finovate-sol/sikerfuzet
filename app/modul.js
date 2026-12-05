@@ -1,5 +1,5 @@
 // A Sikerfüzet index.html-jéből kiszervezve – a betöltési sorrend az index.html-ben számít.
-    import { requireAuth, logout, isConfigured, getCalendarToken, silentCalendarToken, hasAutoConnect, reconnectCalendar, reconnectCalendarTartalek, gcalVisszateresFeldolgoz, disconnectCalendar, gcalTorolEmail, connectTasks, connectCalendarList, getBedolgozas, saveBedolgozas, deleteBedolgozas, getBedSablon, saveBedSablon, getBedVezetoi, saveBedVezetoi, saveEmployeeName, getAppConfig, saveInfoDates, saveAppConfig, getConfigDoc, saveConfigDoc, isAdmin, getAllowedUsers, addAllowedUser, removeAllowedUser, getMyTeamInfo, listTeamUsers, setAllowedUser, getTeams, saveTeam, deleteTeam, getTeamAppConfig, getAllEmployees, setEmployeeTorolve, migralCsapat3, csapatIgazitas, setAllowedZarolas, getClientsOf, atadUgyfelek, getStructure, saveStructure, getKarrierLetra, saveKarrierLetraMezok, saveKarrierTerv, getKovQuarter, saveKovQuarter, getClients, addClient, saveClient, deleteClient, addClientVerzio, getClientVerziok, addNaplo, getNaplo, getKuka, getEmployees, saveActivityTimer, addActivityNap, addPreziNap, addLapNap, listActivityByCol, getActivityTimer, getAccessMap, saveAccessMap, isLeaderByAccess, getSubordinateUids, getHaviTerv, saveHaviTerv, getEvesTerv, saveEvesTerv, getPenzugyek, getPenzugyekStrict, savePenzugyek, getPzTranz, getPzTranzStrict, savePzTranz, getEdzesStrict, saveEdzes, stravaHivas, getPGs, addPG, savePG, deletePG, getAkciok, addAkcio, saveAkcio, deleteAkcio, getCelok, saveCelok, getPrivatStrict, savePrivat, deletePrivat, uploadCelKep, deleteCelKep, addCelImage, getCelImage, deleteCelImageDoc, getTaskMeta, saveTaskMeta, getNotes, addNote, saveNote, deleteNote, uploadNoteImage, deleteNoteImage, addNoteImage, getNoteImage, deleteNoteImageDoc, addPzSzamla, getPzSzamla, deletePzSzamla, getOnismeret, deleteOnismeret } from "../auth.js?v=108";
+    import { requireAuth, logout, isConfigured, getCalendarToken, silentCalendarToken, hasAutoConnect, reconnectCalendar, reconnectCalendarTartalek, gcalVisszateresFeldolgoz, disconnectCalendar, gcalTorolEmail, connectTasks, connectCalendarList, getBedolgozas, saveBedolgozas, deleteBedolgozas, getBedSablon, saveBedSablon, getBedVezetoi, saveBedVezetoi, saveEmployeeName, getAppConfig, saveInfoDates, saveAppConfig, getConfigDoc, saveConfigDoc, isAdmin, getAllowedUsers, addAllowedUser, removeAllowedUser, getMyTeamInfo, listTeamUsers, setAllowedUser, getTeams, saveTeam, deleteTeam, getTeamAppConfig, getAllEmployees, setEmployeeTorolve, migralCsapat3, csapatIgazitas, setAllowedZarolas, getClientsOf, atadUgyfelek, getStructure, saveStructure, getKarrierLetra, saveKarrierLetraMezok, saveKarrierTerv, getKovQuarter, saveKovQuarter, getClients, addClient, saveClient, deleteClient, addClientVerzio, getClientVerziok, addNaplo, getNaplo, getKuka, addSiker, getSikerekNekem, getSikereim, setSikerLatta, updateSiker, deleteSiker, getEmployees, saveActivityTimer, addActivityNap, addPreziNap, addLapNap, listActivityByCol, getActivityTimer, getAccessMap, saveAccessMap, isLeaderByAccess, getSubordinateUids, getHaviTerv, saveHaviTerv, getEvesTerv, saveEvesTerv, getPenzugyek, getPenzugyekStrict, savePenzugyek, getPzTranz, getPzTranzStrict, savePzTranz, getEdzesStrict, saveEdzes, stravaHivas, getPGs, addPG, savePG, deletePG, getAkciok, addAkcio, saveAkcio, deleteAkcio, getCelok, saveCelok, getPrivatStrict, savePrivat, deletePrivat, uploadCelKep, deleteCelKep, addCelImage, getCelImage, deleteCelImageDoc, getTaskMeta, saveTaskMeta, getNotes, addNote, saveNote, deleteNote, uploadNoteImage, deleteNoteImage, addNoteImage, getNoteImage, deleteNoteImageDoc, addPzSzamla, getPzSzamla, deletePzSzamla, getOnismeret, deleteOnismeret } from "../auth.js?v=109";
     const DEFAULT_RANKS = { R1:225, R2:425, R3:675, GST:1012 };
     const RANK_ORDER = ["R1","R2","R3","GST"];
 
@@ -74,6 +74,8 @@
         initCalendar();
         window.sfUserName = user.displayName || user.email || "";
         window.sfCurrentUser = { uid: user.uid, email: user.email || "", name: user.displayName || user.email || "" };
+        // a vezető által felvitt, még nem látott sikerek: egész képernyős ünneplés (12-kozos-vege.js)
+        setTimeout(() => { if (typeof window.sfSikerEllenor === "function") window.sfSikerEllenor(); }, 2500);
         // visszatérés a Google átirányításos naptár-összekötéséből
         gcalVisszateresFeldolgoz().then(r => { if (!r) return; if (r.ok){ silentState = null; initCalendar(); } else alert("Nem sikerült összekötni a naptárat: " + r.hiba); }).catch(() => {});
         setTimeout(() => { try { calFelhoBetolt(); } catch(e){} }, 0);
@@ -241,6 +243,13 @@
     window.sfAddNaplo = d => isConfigured ? addNaplo(d) : Promise.resolve(null);
     window.sfGetNaplo = (napok, team) => isConfigured ? getNaplo(napok, team) : Promise.resolve([]);
     window.sfGetKuka = team => isConfigured ? getKuka(team) : Promise.resolve([]);
+    // Sikerek (egész képernyős ünneplés) – a felület a 12-kozos-vege.js-ben (sfSikerekPanel, sfUnnepel)
+    window.sfAddSiker = d => isConfigured ? addSiker(d) : Promise.resolve(null);
+    window.sfGetSikerekNekem = uid => isConfigured ? getSikerekNekem(uid) : Promise.resolve([]);
+    window.sfGetSikereim = uid => isConfigured ? getSikereim(uid) : Promise.resolve([]);
+    window.sfSikerLatta = id => isConfigured ? setSikerLatta(id) : Promise.resolve();
+    window.sfUpdateSiker = (id, m) => isConfigured ? updateSiker(id, m) : Promise.resolve();
+    window.sfDeleteSiker = id => isConfigured ? deleteSiker(id) : Promise.resolve();
     window.sfSaveClientNyers = (id, data) => isConfigured ? saveClient(id, data) : Promise.resolve();
     // Az "INFO résztvevők" megosztott lista mentése a felhőbe (config/app.infoParticipants).
     window.sfSaveInfoParticipants = function(list){
@@ -12390,8 +12399,10 @@ Vállalkozás nyitásának átbeszélése`, '']
             const k = b.dataset.ktpipa, uid = ktAdat.uid, uj = !ktAdat.doc['done_' + k], mezok = { ['done_' + k]: uj };
             if(uj && k !== 'base' && !ktAdat.doc[k]) mezok[k] = new Date().toISOString().slice(0, 10);
             b.disabled = true;
-            try { await ktLetraMent(uid, mezok); } catch(err){ alert('Nem sikerült menteni: ' + (err.message || err)); }
+            let ok = true;
+            try { await ktLetraMent(uid, mezok); } catch(err){ ok = false; alert('Nem sikerült menteni: ' + (err.message || err)); }
             if(ktAdat && ktAdat.uid === uid) ktRajz();
+            if(ok && uj && k !== 'base') ktUnnep(k, uid);
         }));
         // létra: dátum – a célszintnél ez a célnap is
         body.querySelectorAll('[data-ktfdatum]').forEach(inp => inp.addEventListener('change', async () => {
@@ -12407,6 +12418,23 @@ Vállalkozás nyitásának átbeszélése`, '']
             b.disabled = true; b.textContent = 'Létrehozás…';
             try { for(const x of lep) await window.sfCreateTask(x, 'Karrierterv', '', ''); b.textContent = 'Kész ✓'; }
             catch(err){ alert('Nem sikerült létrehozni: ' + (err.message || err)); b.disabled = false; b.textContent = 'Feladat a lépésekből'; } });
+    }
+    // Karrierszint-lépés: ha magadnak pipálod, rögtön egész képernyős ünneplés; ha a vezető pipálja a munkatársnak,
+    // a munkatárs a következő belépéskor kapja meg (Sikerek), a vezető ott üzenetet is írhat hozzá.
+    function ktUnnep(k, uid){
+        const sz = ktSzint(k); if(!sz) return;
+        const kovK = ktAlapCel(k), kov = kovK !== k ? ktSzint(kovK) : null;
+        const kovSzo = kov ? `Következő cél: ${kov.n}${kov.es ? ` – ${ktFt(kov.es)} ES` : ''}` : '';
+        const ut = KT_LETRA.filter(x => !x.senior || x.k === k), i = ut.findIndex(x => x.k === k);
+        const letra = ut.slice(Math.max(0, i - 1), i + 3).map(x => ({ r: x.vez ? x.n : x.r, a: x.k === k ? 'uj' : ktRang(x.k) < ktRang(k) ? 'ok' : '' }));
+        const adat = { tipus: 'karrier', cim: `${sz.n} lettél!`, szint: k, kov: kovSzo, letra, al: sz.es ? `${ktFt(sz.es)} ES saját termelés – megvan` : '' };
+        if(ktMas()){
+            const me = window.sfCurrentUser || {}, emp = (window.sfViewAsMind || window.sfViewAsEmployees || []).find(e => e.uid === uid) || {};
+            const nev = emp.name || emp.email || 'A munkatárs';
+            if(typeof window.sfAddSiker === 'function') window.sfAddSiker(Object.assign(adat, { mtUid: uid, mtNev: nev, vezUid: me.uid || '', vezNev: me.name || '', uzenet: '', datum: new Date().toISOString().slice(0, 10) }))
+                .then(() => { if(typeof sfToast === 'function') sfToast(`${nev} a következő belépéskor ünneplést kap. Üzenetet a Beállítások → Vezetői → Sikerek alatt írhatsz hozzá.`); })
+                .catch(e => console.warn('A siker felvitele nem sikerült:', e));
+        } else if(typeof window.sfUnnepel === 'function') window.sfUnnepel(Object.assign(adat, { nev: (window.sfCurrentUser || {}).name || '' }));
     }
     // a hivatalos portál szerinti egyéni ES (a portál a mérvadó) – ettől a hónaptól az Éves terv adatai adódnak hozzá
     function ktKorrAblak(){

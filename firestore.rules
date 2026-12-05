@@ -291,6 +291,17 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Sikerek (egész képernyős ünneplés): a vezető-lánc, a csapat-admin vagy az admin viszi fel a munkatársnak.
+    // Csak a munkatárs és a felvivő látja; a munkatárs csak azt jelezheti vissza, hogy látta.
+    match /sikerek/{sId} {
+      allow read:   if isUser() && (resource.data.mtUid == uid() || resource.data.vezUid == uid() || isAdmin());
+      allow create: if isUser() && request.resource.data.vezUid == uid() && request.resource.data.mtUid != uid()
+                    && (isAdmin() || isTeamAdmin() || isManagerOf(request.resource.data.mtUid));
+      allow update: if isUser() && (resource.data.vezUid == uid() || isAdmin()
+                    || (resource.data.mtUid == uid() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['latta'])));
+      allow delete: if isUser() && (resource.data.vezUid == uid() || isAdmin());
+    }
+
     // "Ki lesz a következő" – negyedéves, közös csapatoldal. Mindenki látja,
     // de vezetni csak a vezetők (akiknek van beosztottjuk a hozzáférés-
     // térképen) és az admin tudják.

@@ -601,6 +601,7 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
         fh: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5 6-5s6 1.7 6 5"/><path d="M16 4.5a3 3 0 0 1 0 6M21 20c0-2.6-1.6-4.3-4-4.8"/>',
         kuka: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
         naplo: '<path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/>',
+        sikerek: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
         hf: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8.5 11l2 2 4-4M9 17h6"/>',
         bed: '<path d="M4 20h4l10-10-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
         rang: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
@@ -620,7 +621,7 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
             ['info', 'INFO és szeminárium', '#14b8a6'], ['fontos', 'Fontos infók', '#64748b'], ['naptar', 'Naptár', '#0f2a52'], ['linkek', 'Linkek', '#0ea5e9'], ['import', 'Import (Notion)', '#0f2a52']], 'ovb', 1],
         // a vezetők (és a fejlesztő) statisztikája: ki mennyit használja az appot, hol tartanak az elemzések;
         // a Bedolgozási programot (config/bedolgozas) csak az admin mentheti – másnak nem látszik
-        ['Vezetői', [['bed', 'Bedolgozási program', '#f59e0b'], ['stattart', 'Statisztikai tartomány', '#7c3aed'], ['hf', 'Házi feladat – bekérendő adatok', '#009999'], ['kuka', 'Kuka – törölt ügyfelek', '#e11d48'], ['naplo', 'Napló', '#475569']], 'ovb', 0, 'vez']
+        ['Vezetői', [['bed', 'Bedolgozási program', '#f59e0b'], ['stattart', 'Statisztikai tartomány', '#7c3aed'], ['hf', 'Házi feladat – bekérendő adatok', '#009999'], ['kuka', 'Kuka – törölt ügyfelek', '#e11d48'], ['naplo', 'Napló', '#475569'], ['sikerek', 'Sikerek – ünneplés', '#f5b700']], 'ovb', 0, 'vez']
     ];
     let blSzek = null;
     const blMobil = () => window.matchMedia('(max-width:760px)').matches;
@@ -673,6 +674,8 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
                 <div class="bl-ej-g"><button type="button" class="btn" data-blejtalap>Alapértelmezés</button><span class="bl-ej-uzi" id="blEjtUzi" role="status"></span></div></section>`);
         } else if(k === 'kuka'){
             if(typeof window.sfKukaPanel === 'function') await window.sfKukaPanel(host);
+        } else if(k === 'sikerek'){
+            if(typeof window.sfSikerekPanel === 'function') await window.sfSikerekPanel(host);
         } else if(k === 'naplo'){
             if(typeof window.sfNaploPanel === 'function') await window.sfNaploPanel(host);
         } else if(k === 'hf'){

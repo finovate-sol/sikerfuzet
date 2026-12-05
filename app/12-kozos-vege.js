@@ -397,3 +397,94 @@ document.addEventListener('click', e => { const a = e.target.closest('.nav a[dat
     new MutationObserver(ms => { if(!ms.some(m => m.target.classList && m.target.classList.contains('active'))) return;
         const a = nav.querySelector('a.active'); if(a) a.scrollIntoView({ block: 'nearest' }); })
         .observe(nav, { subtree: true, attributes: true, attributeFilter: ['class'] }); })();
+
+// ===== Sikerek: egész képernyős ünneplés =====
+// A vezető a Beállítások → Vezetői → Sikerek alatt viszi fel (vizsga, szeminárium, egyéb), személyes üzenettel;
+// a karrierszint-lépés a Karriertervből jön (ktUnnep, modul.js). Csak a munkatárs látja, a következő belépéskor egyszer.
+const SIK_TIPUS = { vizsga: ['Vizsga', '🏆'], szeminarium: ['Szeminárium', '🎓'], egyeb: ['Egyéb', '🌟'], karrier: ['Karrierszint', '🚀'] };
+function sfUnnepel(s){
+    return new Promise(kesz => {
+        document.querySelectorAll('.sk-unnep').forEach(x => x.remove());
+        const t = SIK_TIPUS[s.tipus] || SIK_TIPUS.egyeb, karr = s.tipus === 'karrier';
+        const datum = s.datum ? new Date(s.datum + 'T12:00:00').toLocaleDateString('hu-HU', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
+        const ov = document.createElement('div'); ov.className = 'sk-unnep'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+        const szin = ['#29b8db', '#e6007e', '#ffd75e', '#7fd8ef', '#ffffff'];
+        const konf = Array.from({ length: 80 }, (_, i) => `<i class="sk-konf" style="left:${Math.random() * 100}%;background:${szin[i % 5]};--d:${(Math.random() * 2.4).toFixed(2)}s;--t:${(3 + Math.random() * 3).toFixed(2)}s;--r:${Math.round(Math.random() * 720 - 360)}deg"></i>`).join('');
+        ov.innerHTML = `${konf}<div class="sk-b">
+            ${karr ? '<small>ÚJ KARRIERSZINT</small>' : `<div class="sk-kupa">${t[1]}</div><small>GRATULÁLUNK!</small>`}
+            <h1>${esc(karr ? s.cim : (s.nev || ''))}</h1><h2>${esc(karr ? (s.al || '') : (s.cim || ''))}</h2>
+            ${karr && Array.isArray(s.letra) && s.letra.length ? `<div class="sk-letra">${s.letra.map((x, i) => `<div class="${x.a || ''}" style="height:${70 + i * 34}px">${esc(x.r)}${x.a === 'uj' ? ' ✓' : ''}</div>`).join('')}</div>` : ''}
+            ${s.uzenet ? `<div class="sk-uz">„${esc(s.uzenet)}”${s.vezNev ? `<em>— ${esc(s.vezNev)}, vezetőd${datum ? ' · ' + esc(datum) : ''}</em>` : ''}</div>` : ''}
+            ${karr && s.kov ? `<div class="sk-uz sk-kov">${esc(s.kov)}</div>` : ''}
+            <div class="sk-g">${karr ? '<button type="button" class="sk-m" data-skkt>Karrierterv megnyitása</button>' : ''}<button type="button" class="sk-fo" data-skok>${karr ? 'Hajrá tovább! 🚀' : 'Köszönöm! 🎉'}</button></div></div>`;
+        document.body.appendChild(ov);
+        const zar = () => { ov.classList.add('el'); setTimeout(() => { ov.remove(); kesz(); }, 300); };
+        ov.addEventListener('click', e => {
+            if(e.target.closest('[data-skok]')) zar();
+            else if(e.target.closest('[data-skkt]')){ zar(); if(typeof window.sfStrFulNyit === 'function') window.sfStrFulNyit('kt'); }
+        });
+        ov.addEventListener('keydown', e => { if(e.key === 'Escape') zar(); });
+        setTimeout(() => ov.querySelector('[data-skok]')?.focus(), 50);
+    });
+}
+window.sfUnnepel = sfUnnepel;
+// belépéskor: a még nem látott sikerek sorban, mindegyik után „látta”
+window.sfSikerEllenor = async function(){
+    const me = window.sfCurrentUser; if(!me || !me.uid || typeof window.sfGetSikerekNekem !== 'function') return;
+    let l = []; try { l = await window.sfGetSikerekNekem(me.uid); } catch(e){ console.warn('Sikerek betöltése sikertelen:', e); return; }
+    l = l.filter(s => !s.latta).sort((a, b) => String(a.datum || '').localeCompare(String(b.datum || '')));
+    for(const s of l){ await sfUnnepel(Object.assign({ nev: me.name || '' }, s)); try { await window.sfSikerLatta(s.id); } catch(_){} }
+};
+// Beállítások → Vezetői → Sikerek: új siker felvitele és a felvittek listája
+window.sfSikerekPanel = async function(host){
+    const me = window.sfCurrentUser || {};
+    const emberek = (window.sfViewAsEmployees || []).slice().sort((a, b) => String(a.name || a.email || '').localeCompare(String(b.name || b.email || ''), 'hu'));
+    let tip = 'vizsga', lista = [];
+    const mono = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0] || '').join('').toUpperCase();
+    const rajz = () => {
+        host.innerHTML = `<section class="card bl-k sk-p"><h3>Új siker felvitele</h3>
+            <p class="bl-megj">Vizsga, szeminárium vagy bármi, amit érdemes megünnepelni. A munkatárs a következő belépéskor egész képernyőn kapja meg – csak ő látja. A karrierszint-lépés magától bekerül, ha a Karriertervben te pipálod ki neki.</p>
+            ${emberek.length ? `<div class="sk-ur">
+                <label>Munkatárs<select id="skMt">${emberek.map(e => `<option value="${esc(e.uid)}">${esc(e.name || e.email || '')}</option>`).join('')}</select></label>
+                <label>Mi történt?<span class="sk-tip">${['vizsga', 'szeminarium', 'egyeb'].map(k => `<button type="button" class="${tip === k ? 'on' : ''}" data-sktip="${k}">${SIK_TIPUS[k][0]}</button>`).join('')}</span></label>
+                <label>Megnevezés<input id="skCim" maxlength="80" placeholder="${tip === 'vizsga' ? 'pl. GST vizsga' : tip === 'szeminarium' ? 'pl. Esély szeminárium' : 'pl. Első saját elemzés'}"></label>
+                <label>Dátum<input id="skDatum" type="date" value="${new Date().toISOString().slice(0, 10)}"></label>
+                <label class="sk-ur-uz">Személyes üzenet tőled<textarea id="skUz" rows="2" maxlength="400" placeholder="pl. Büszke vagyok rád, ezt a sok tanulás hozta! Pénteken koccintunk a fiókban."></textarea></label>
+                <button type="button" class="btn primary" data-skfel>Felviszem 🎉</button></div>` : '<p class="bl-megj">Nincs munkatárs, akinek sikert vihetnél fel (a hozzáférés-térkép szerinti beosztottak jelennek meg itt).</p>'}
+            <div class="sk-lista">${lista.length ? lista.map(s => `<div class="sk-sor" data-skid="${esc(s.id)}">
+                <span class="sk-mono">${esc(mono(s.mtNev))}</span><b>${esc(s.mtNev || '')}</b>
+                <span><span class="sk-cimke t-${esc(s.tipus || 'egyeb')}">${esc((SIK_TIPUS[s.tipus] || SIK_TIPUS.egyeb)[0])}</span> ${esc(s.cim || '')}</span>
+                <span>${esc(String(s.datum || '').replace(/-/g, '.'))}.</span>
+                <span class="sk-all">${s.latta ? `<b>✓ látta</b> · ${esc(new Date(s.latta).toLocaleDateString('hu-HU'))}` : 'vár a belépésére'}</span>
+                <span class="sk-uzk">${s.uzenet ? `„${esc(s.uzenet)}”` : '<i>nincs üzenet</i>'}</span>
+                <span class="sk-gomb">${s.latta ? '' : '<button type="button" data-skszerk title="Üzenet írása / módosítása">✎ üzenet</button>'}<button type="button" data-sktor title="Törlés">törlés</button></span></div>`).join('')
+                : '<p class="bl-megj">Még nincs felvitt siker.</p>'}</div></section>`;
+    };
+    const tolt = async () => { try { lista = await window.sfGetSikereim(me.uid); } catch(e){ lista = []; console.warn(e); } rajz(); };
+    host.innerHTML = '<section class="card bl-k">Betöltés…</section>';
+    await tolt();
+    host.onclick = async e => {
+        const t = e.target.closest('[data-sktip]'); if(t){ tip = t.dataset.sktip; host.querySelectorAll('[data-sktip]').forEach(b => b.classList.toggle('on', b === t));
+            const c = host.querySelector('#skCim'); if(c) c.placeholder = tip === 'vizsga' ? 'pl. GST vizsga' : tip === 'szeminarium' ? 'pl. Esély szeminárium' : 'pl. Első saját elemzés'; return; }
+        if(e.target.closest('[data-skfel]')){
+            const sel = host.querySelector('#skMt'), cim = host.querySelector('#skCim').value.trim(); if(!cim){ host.querySelector('#skCim').focus(); return; }
+            const emp = emberek.find(x => x.uid === sel.value) || {}, b = e.target.closest('[data-skfel]'); b.disabled = true;
+            try { await window.sfAddSiker({ mtUid: sel.value, mtNev: emp.name || emp.email || '', vezUid: me.uid, vezNev: me.name || '', tipus: tip, cim,
+                    datum: host.querySelector('#skDatum').value || new Date().toISOString().slice(0, 10), uzenet: host.querySelector('#skUz').value.trim() });
+                if(typeof sfToast === 'function') sfToast(`${emp.name || 'A munkatárs'} a következő belépéskor megkapja az ünneplést.`); await tolt(); }
+            catch(err){ b.disabled = false; alert('Nem sikerült felvinni: ' + (err.message || err)); }
+            return; }
+        const sor = e.target.closest('[data-skid]'); if(!sor) return; const id = sor.dataset.skid, s = lista.find(x => x.id === id); if(!s) return;
+        if(e.target.closest('[data-skszerk]')){ const uz = prompt(`Személyes üzenet ${s.mtNev || ''} számára:`, s.uzenet || ''); if(uz == null) return;
+            try { await window.sfUpdateSiker(id, { uzenet: uz.trim() }); await tolt(); } catch(err){ alert('Nem sikerült menteni: ' + (err.message || err)); } return; }
+        if(e.target.closest('[data-sktor]')){ if(!confirm('Törlöd ezt a sikert?')) return;
+            try { await window.sfDeleteSiker(id); await tolt(); } catch(err){ alert('Nem sikerült törölni: ' + (err.message || err)); } }
+    };
+};
+// rövid értesítő buborék (több modul is hívja: typeof sfToast === 'function')
+function sfToast(szoveg, ms){
+    let h = document.querySelector('.sf-toastok'); if(!h){ h = document.createElement('div'); h.className = 'sf-toastok'; h.setAttribute('aria-live', 'polite'); document.body.appendChild(h); }
+    const t = document.createElement('div'); t.className = 'sf-toast'; t.textContent = szoveg; h.appendChild(t);
+    setTimeout(() => { t.classList.add('el'); setTimeout(() => t.remove(), 300); }, ms || 4200);
+}
+window.sfToast = sfToast;
