@@ -184,13 +184,9 @@ function sfUdvRajz(be, tiltott){
         <h1>Üdv a Sikerfüzetben${nev ? `, ${esc(nev)}` : ''}!</h1>
         <p class="sf-udv-lead">Örülünk, hogy csatlakoztál. A vezetőddel közös első beszélgetéseken lépésről lépésre nyílnak meg az eszközeid – mindig akkor, amikor már tudod, mire valók.</p>
         ${b ? `<div class="sf-udv-bed">${b.lepcso}
-            <div class="sf-udv-racs">
-                <div>
-                    <div class="sf-udv-kov">${nap ? `<div class="dt">${nap}<small>${esc(ho)}</small></div>` : ''}<div><b>Következő alkalom: ${esc(b.lepes)}</b><span>${[hetnap, b.vezeto ? `a vezetőddel, ${esc(b.vezeto)}` : ''].filter(Boolean).join(' · ')}</span></div></div>
-                    ${b.pontok.length ? `<h4>Miről lesz szó</h4><ul class="sf-udv-np">${b.pontok.map(p => `<li>${esc(p.t)}${p.al.length ? `<ul>${p.al.map(a => `<li>${esc(a)}</li>`).join('')}</ul>` : ''}</li>`).join('')}</ul>` : ''}
-                    ${b.nyit.length ? `<div class="sf-udv-nyit"><span>Ezen az alkalmon megnyílik:</span>${b.nyit.join('')}</div>` : ''}
-                    ${b.kesobb.length ? `<div class="sf-udv-kesobb">🔒 Utána: ${b.kesobb.slice(0, 3).map(x => `<b>${esc(x.n)}:</b> ${esc(x.l.join(', '))}`).join(' · ')}</div>` : ''}
-                </div>
+            <div class="sf-udv-oszl">
+                ${b.tema ? `<div class="sf-udv-tema"><span>Fő téma</span><b>${esc(b.tema)}</b></div>` : ''}
+                <div class="sf-udv-kov">${nap ? `<div class="dt">${nap}<small>${esc(ho)}</small></div>` : ''}<div class="tx"><span class="cim">Következő alkalom</span><b>${esc(b.lepes)}${b.datum ? ` · ${esc(b.datum)}` : ''}</b><span>${[hetnap, b.vezeto ? `a vezetőddel, ${esc(b.vezeto)}` : ''].filter(Boolean).join(' · ')}</span></div></div>
                 <div>
                     <h4>Házi feladatom${b.hazi.length ? ` · ${kesz}/${b.hazi.length}` : ''}</h4>
                     ${b.hazi.length ? b.hazi.map(x => `<label class="sf-udv-hz${x.done ? ' kesz' : ''}"><input type="checkbox" data-udvhazi="${esc(x.id)}"${x.done ? ' checked' : ''}${x.done === null ? ' disabled' : ''}><span class="t">${esc(x.t)}</span><small>${esc(x.lepes)}</small></label>`).join('')
