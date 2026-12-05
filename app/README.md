@@ -53,8 +53,8 @@ Az `index.html` csak a váz (HTML + pár apró indító szkript). A stílusok é
   kattintva a kérdés újra középre kerül. Az alsó „Kész” előbb az összesítő listát mutatja (`akLista`), onnan a „Kész” veszi fel
   az ajánlottakat a 10 perces füzetbe (`akKesz`).
 
-- **Karrierterv** (`kt*`, `modul.js`): a Karrier-létra (pipák `done_*`, a szintek dátuma, „Miért akarom?” `miert.*`)
-  itt szerkeszthető, a Struktúra oldalon már nincs panel. Mentés: `saveKarrierLetraMezok` (merge, csak a megadott kulcsok),
+- **Karrierterv** (`kt*`, `modul.js`): a Karrier-létra (pipák `done_*`, a szintek dátuma)
+  itt szerkeszthető, a Struktúra oldalon már nincs panel. A „Miért akarom?” (`miert.*`) a Csendes PG oldalsávjából (`pgMiertAblak`). Mentés: `saveKarrierLetraMezok` (merge, csak a megadott kulcsok),
   a terv: `saveKarrierTerv`. A célszint dátuma és a terv célnapja egy és ugyanaz (`ktCelDatum`). A szintek kritériumai a
   `KARRIER_TIERS` listában (a Csendes PG is innen olvassa).
 

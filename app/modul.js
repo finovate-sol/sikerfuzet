@@ -5295,7 +5295,7 @@
                     ${nav}
                 </section>
                 <aside class="card cs-k cs-oldal"><h3>Jövő héten a naptárban</h3>${esemHtml}
-                    ${miert ? `<div class="cs-miert"><b>Miért csinálom?</b>„${escM(miert)}”</div>` : `<div class="cs-miert ures"><b>Miért csinálom?</b>Még nincs megírva – a <a class="link" href="#" data-pggo="karrierterv">Karriertervben</a> adhatod meg.</div>`}</aside>
+                    ${miert ? `<div class="cs-miert"><b>Miért csinálom?</b>„${escM(miert)}”<a class="link cs-miert-gomb" href="#" data-csmiert>Mind a 8 kérdés ✎</a></div>` : `<div class="cs-miert ures"><b>Miért csinálom?</b>Még nincs megírva. <a class="link cs-miert-gomb" href="#" data-csmiert>Megírom ✎</a></div>`}</aside>
             </div></div>`;
     }
     // Csendes PG: lépés, címkék, vállalások, lezárás
@@ -5496,6 +5496,30 @@
         } catch(e){ alert('Nem sikerült kitenni a Google Tasks-ba: ' + (e.message || e)); }
     }
 
+    // „Miért akarom a következő pozíciót?” – a 8 kérdés (karrier_letra/{uid}.miert), a Csendes PG oldalsávjából szerkeszthető
+    function pgMiertAblak(){
+        const uid = pgOwnUid(); if(!uid) return;
+        const m = Object.assign({}, ((pgLive && pgLive.karrier) || {}).miert || {});
+        const ov = document.createElement('div'); ov.className = 'modal-overlay';
+        ov.innerHTML = `<div class="modal kt2-modal szeles" role="dialog" aria-modal="true"><div class="modal-head">Miért akarom a következő pozíciót?</div>
+            <div class="modal-body"><p class="kt2-ures" style="margin:0 0 12px">Egyszer írod meg a célpozícióhoz – a Csendes PG oldalsávjában emlékeztetőül látod.</p>
+                <div class="karrier-miert-grid">${PG_MIERT_FIELDS.map(([f, l]) => `<label>${escM(l)}<textarea data-pgmiert="${f}" rows="3" placeholder="…">${escM(m[f] || '')}</textarea></label>`).join('')}</div></div>
+            <div class="modal-foot"><span class="kt2-hiba"></span><button class="btn" data-pgmzar>Mégse</button><button class="btn primary" data-pgmment>Mentés</button></div></div>`;
+        document.body.appendChild(ov);
+        ov.addEventListener('click', async e => {
+            if(e.target === ov || e.target.closest('[data-pgmzar]')) return ov.remove();
+            const b = e.target.closest('[data-pgmment]'); if(!b) return;
+            const uj = {}; ov.querySelectorAll('[data-pgmiert]').forEach(t => { uj[t.dataset.pgmiert] = t.value.trim(); });
+            b.disabled = true;
+            try {
+                if(isConfigured) await saveKarrierLetraMezok(uid, { miert: uj });
+                if(pgLive && pgLive.karrier) pgLive.karrier.miert = Object.assign({}, pgLive.karrier.miert || {}, uj);
+                ov.remove(); renderPG();
+            } catch(err){ b.disabled = false; ov.querySelector('.kt2-hiba').textContent = 'Nem sikerült menteni: ' + (err.message || err); }
+        });
+        ov.querySelector('textarea')?.focus();
+    }
+
     // ---- események ----
     function wirePGPage(){
         const m = document.getElementById('pgMount'); if(!m) return;
@@ -5507,6 +5531,7 @@
             if(el.dataset.pggo === 'karrierterv'){ window.sfStrFulNyit('kt'); return; }
             const l = document.querySelector(`.nav a[data-page="${el.dataset.pggo}"]`); if(l) l.click();
         }));
+        q('[data-csmiert]').forEach(el => el.addEventListener('click', e => { e.preventDefault(); pgMiertAblak(); }));
         q('[data-akfilter]').forEach(b => b.addEventListener('click', () => { pgAkcioFilter = b.dataset.akfilter; renderPG(); }));
         q('[data-akdone]').forEach(cb => cb.addEventListener('change', () => pgToggleAkcio(cb.dataset.akdone, cb.checked)));
         q('[data-akdel]').forEach(b => b.addEventListener('click', () => pgDelAkcio(b.dataset.akdel)));
@@ -12295,7 +12320,7 @@ Vállalkozás nyitásának átbeszélése`, '']
         const lep = (t.lepesek || []).filter(Boolean);
         const pg2 = `<section class="card kt2-kart kt2-pg">
             <div class="kt2-fej2"><h3>Karrier-beszélgetés</h3><span class="al">· minden PG-n, ${ktMas() ? 'a munkatárssal' : 'a vezetőddel'}</span></div>
-            ${mv.length ? `<div class="kt2-miert"><b>Miért akarom?</b> ${mv.slice(0, 2).map(([l, v]) => `<span title="${escM(l)}">„${escM(v)}”</span>`).join(' ')}</div>` : `<div class="kt2-miert ures">A „Miért akarom a következő pozíciót?” válaszok lent írhatók meg.</div>`}
+            ${mv.length ? `<div class="kt2-miert"><b>Miért akarom?</b> ${mv.slice(0, 2).map(([l, v]) => `<span title="${escM(l)}">„${escM(v)}”</span>`).join(' ')}</div>` : `<div class="kt2-miert ures">A „Miért akarom a következő pozíciót?” válaszok a Csendes PG oldalsávjában írhatók meg.</div>`}
             ${lep.length ? `<ul>${lep.map(x => `<li>${escM(x)}</li>`).join('')}</ul>` : `<p class="kt2-ures">Még nincsenek megbeszélt következő lépések.</p>`}
             <div class="kt2-gombok">${ktSzerk() ? '<button type="button" class="kt2-gomb" data-ktszerk>Célpozíció, dátum, lépések</button>' : ''}<button type="button" class="kt2-gomb" data-ktkorr>Portál szerinti ES megadása</button>${!ktMas() && lep.length ? '<button type="button" class="kt2-gomb fo" data-ktfeladat>Feladat a lépésekből</button>' : ''}</div>
         </section>`;
@@ -12312,10 +12337,7 @@ Vállalkozás nyitásának átbeszélése`, '']
                     <button type="button" class="kt2-lpipa${kesz ? ' on' : ''}" data-ktpipa="${x.k}" aria-pressed="${kesz}" title="${kesz ? 'Elértem – kattints a visszavonáshoz' : 'Elértem ezt a szintet'}">✓</button>
                     <b>${escM(x.base ? x.n : x.vez ? x.n : x.r + (x.senior ? ' · ' + x.n.replace('Senior tanácsadó', 'Senior') : ''))}</b><small>${sz}</small>
                     ${x.base ? '' : `<input type="date" class="kt2-fdatum" data-ktfdatum="${x.k}"${celFok ? ' data-ktcelnap="1"' : ''} value="${escM(datum)}" title="${kesz ? 'Váltásom időpontja' : celFok ? 'Célnap' : 'Tervezett időpont'}" aria-label="${escM(x.n)} – ${kesz ? 'váltásom időpontja' : celFok ? 'célnap' : 'tervezett időpont'}">`}</div>`; }).join('')}</div></section>`;
-        // Miért akarom a következő pozíciót? (a Csendes PG emlékeztetőként mutatja)
-        const miertHtml = `<section class="card kt2-kart"><div class="kt2-fej2"><h3>Miért akarom a következő pozíciót?</h3><span class="al">· egyszer írod meg a célpozícióhoz – a Csendes PG-ben emlékeztetőül látod</span></div>
-            <div class="karrier-miert-grid kt2-miert-racs">${PG_MIERT_FIELDS.map(([k, l]) => `<label>${escM(l)}<textarea data-ktmiert="${k}" rows="3" placeholder="…">${escM(miert[k] || '')}</textarea></label>`).join('')}</div></section>`;
-        return `${hero}${idovonal}<div class="kt2-racs">${krit}${pg2}</div>${letraHtml}${miertHtml}`;
+        return `${hero}${idovonal}<div class="kt2-racs">${krit}${pg2}</div>${letraHtml}`;
     }
     // a célszint dátuma: a terv célnapja, ha nincs, a létrán a szinthez írt (még el nem ért) dátum – egy dátum, két helyen látszik
     function ktCelDatum(a, cel){
@@ -12354,11 +12376,6 @@ Vállalkozás nyitásának átbeszélése`, '']
                 if(inp.dataset.ktcelnap){ const terv = Object.assign({}, ktAdat.terv, { celDatum: v }); if(!ktSzint(terv.cel)) terv.cel = k; await ktTervMent(uid, terv); ktAdat.terv = terv; }
             } catch(err){ alert('Nem sikerült menteni: ' + (err.message || err)); }
             if(ktAdat && ktAdat.uid === uid) ktRajz();
-        }));
-        // Miért akarom? – gépelés közben, kis késleltetéssel mentve (nem rajzolunk újra, a kurzor marad)
-        body.querySelectorAll('[data-ktmiert]').forEach(ta => ta.addEventListener('input', () => {
-            clearTimeout(ta._t); const uid = ktAdat.uid;
-            ta._t = setTimeout(() => ktLetraMent(uid, { miert: { [ta.dataset.ktmiert]: ta.value } }).catch(e => console.warn('A „Miért akarom?” mentése sikertelen:', e)), 600);
         }));
         body.querySelector('[data-ktfeladat]')?.addEventListener('click', async e => { const b = e.currentTarget, lep = (ktAdat.terv.lepesek || []).filter(Boolean);
             if(typeof window.sfCreateTask !== 'function' || !confirm(`${lep.length} feladat jön létre a Google Tasksban a megbeszélt lépésekből. Mehet?`)) return;
