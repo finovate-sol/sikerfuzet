@@ -9658,7 +9658,8 @@ Vállalkozás nyitásának átbeszélése`, '']
     // B) Táblázat: rendezhető oszlopok. Megnyitáskor a teljes szélességű adatlap
     // lép a helyére – a táblázat mellé nem férne el olvashatóan.
     function jgTableViewHtml(list, open){
-        if(open) return `<div class="card"><div class="card-body">
+        // ugyanaz a kártya, mint a lista nézet olvasója: a fejléc és az eszköztár áll, csak a szöveg görget
+        if(open) return `<div class="card jg-olvaso"><div class="card-body">
             <button class="btn jg-back" id="jgBack">← Vissza a listához</button>${jgDetailHtml(open)}</div></div>`;
         const ts = jgTerms(jgSearch);
         const kulcs = nt => jgSort.mezo === "d" ? jgIx(nt).date
