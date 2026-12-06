@@ -29,7 +29,7 @@
 // tároljuk (alapból minden látszik), és az adminra sosem vonatkozik –
 // különben ki tudná zárni magát a beállításból.
 const SF_PAGES = [
-    ['feladatok','Feladatok'], ['havi','Havi Terv'], ['eves','Éves Terv'], ['kovetkezo','Negyedéves / Incentive'],
+    ['feladatok','Feladatok'], ['havi','Tervek'], ['eves','Éves Terv'], ['kovetkezo','Negyedéves / Incentive'],
     ['ugyfelek','10 perces füzet'], ['ketoras','2 órás füzet'], ['pg','Bedolgozás'], ['csendes','Csendes PG'], ['sablonok','Sablonok'], ['prezik','Prezentációk'], ['idd','IDD vizsgák'], ['gst','GST vizsga'], ['tudastar','Tudásbázis'], ['statisztika','Statisztika'],
     ['csapatterv','Csapatterv'], ['struktura','Struktúra / Karrierterv'], ['onismeret','Önismeret'], ['penzugyek','Pénzügyek'], ['celok','Célok'], ['edzes','Edzés'],
 ];
