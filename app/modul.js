@@ -9127,7 +9127,9 @@ Vállalkozás nyitásának átbeszélése`, '']
         return "";
     }
     function jgOktOf(nt){
-        const m = String(nt.body || "").match(/^>\s*\*\*Oktató:\*\*\s*(.+)$/m);
+        // a jegyzetnél kézzel megadott előadó az elsődleges (üresen hagyva is: akkor nincs előadó)
+        if(typeof nt.eloado === "string") return nt.eloado.split(",").map(x => x.trim()).filter(Boolean);
+        const m =String(nt.body || "").match(/^>\s*\*\*Oktató:\*\*\s*(.+)$/m);
         return m ? m[1].split(",").map(x => x.trim()).filter(Boolean) : [];
     }
     // Az importált jegyzet elején idézetként áll a Notion-metaadat. Az előnézet
@@ -9195,7 +9197,8 @@ Vállalkozás nyitásának átbeszélése`, '']
     function jgOsztaly(nt){
         const tags = nt.tags || [];
         const kat = tags.filter(t => jgTagTip(t) !== "ember");
-        const csal = [...new Set(kat.map(jgTagTip))];
+        // a kézzel megadott jegyzettípus felülírja a címkékből kitalált gyűjteményt
+        const csal = nt.tipus && JG_CSAL.some(c => c[0] === nt.tipus) ? [nt.tipus] : [...new Set(kat.map(jgTagTip))];
         return { kat, csal: csal.length ? csal : ["egyeb"],
                  emb: [...new Set([...jgOktOf(nt), ...tags.filter(t => jgTagTip(t) === "ember")])] };
     }
@@ -9544,7 +9547,7 @@ Vállalkozás nyitásának átbeszélése`, '']
                 <span class="jg-nap${ix.date ? "" : " nincs"}">${ix.date ? `<b>${ix.date.slice(8, 10)}</b><small>${JG_HO_R[+ix.date.slice(5, 7) - 1]}</small>` : "<b>–</b>"}</span>
                 <span class="jg-lt">
                     <span class="jg-lc"><span class="t">${jgTitleHtml(nt, ts, true)}</span>${db ? `<span class="jg-n">${db}</span>` : ""}</span>
-                    ${ix.kat.length || emb ? `<span class="jg-le">${ix.kat.length ? `<span class="jg-pill2" style="--c:${cs[3]}">${escM(cs[2])}</span>` : ""}${emb}</span>` : ""}
+                    ${ix.kat.length || nt.tipus || emb ? `<span class="jg-le">${ix.kat.length || nt.tipus ? `<span class="jg-pill2" style="--c:${cs[3]}">${escM(cs[2])}</span>` : ""}${emb}</span>` : ""}
                     ${ts.length ? `<span class="jg-lk">${jgContext(nt, ts) || ""}</span>` : ""}
                 </span>
             </button>`;
@@ -9593,16 +9596,24 @@ Vállalkozás nyitásának átbeszélése`, '']
         const metaVeg = jgBodyStart(body);
         const vanMeta = !jgEditing && metaVeg > 0 && /^>\s*\*\*[^*\n]+:\*\*/m.test(body.slice(0, metaVeg));
         const resz = ix.emb.filter(e => !ix.okt.includes(e));
+        // a kézzel megadott típus elöl, ha a címkék között nincs ilyen családú
+        const tipPill = nt.tipus && !ix.kat.some(t => jgTagTip(t) === nt.tipus) ? `<span class="jg-pill2" style="--c:${jgCsal(nt.tipus)[3]}">${escM(jgCsal(nt.tipus)[2])}</span>` : "";
+        // előadó-javaslatok: akik már előadóként szerepelnek valamelyik jegyzetben
+        const eloadok = [...new Set(jgNotes.flatMap(x => jgIx(x).okt))].sort((a, b) => a.localeCompare(b, "hu"));
         return `<div class="jg-rfej">
-            ${ix.kat.length ? `<div class="jg-rpills">${ix.kat.map(t => `<span class="jg-pill2" style="--c:${jgCsal(jgTagTip(t))[3]}">${escM(t)}</span>`).join("")}</div>` : ""}
+            ${ix.kat.length || tipPill ? `<div class="jg-rpills">${tipPill}${ix.kat.map(t => `<span class="jg-pill2" style="--c:${jgCsal(jgTagTip(t))[3]}">${escM(t)}</span>`).join("")}</div>` : ""}
             <div class="jg-head">
                 <input type="text" class="jg-title" id="jgTitle" value="${jgA(nt.title || "")}" placeholder="A jegyzet címe">
                 <button class="btn" id="jgToggle">${jgEditing ? "Megnézem" : "Szerkesztem"}</button>
             </div>
-            ${ix.date || ix.okt.length ? `<div class="jg-rmeta">${ix.date ? `<span><b>${escM(jgDatumHosszu(ix.date))}</b></span>` : ""}${ix.okt.length ? `<span>Vezette: <b>${escM(ix.okt.join(", "))}</b></span>` : ""}</div>` : ""}
+            ${ix.date || ix.okt.length ? `<div class="jg-rmeta">${ix.date ? `<span><b>${escM(jgDatumHosszu(ix.date))}</b></span>` : ""}${ix.okt.length ? `<span>Előadó: <b>${escM(ix.okt.join(", "))}</b></span>` : ""}</div>` : ""}
             ${resz.length ? `<div class="jg-resz">${resz.map(e => `<button type="button" class="jg-rem" data-jgembset="${jgA(e)}" title="${jgA(e)} összes jegyzete"><b>${escM(jgMonogram(e))}</b>${escM(e)}</button>`).join("")}</div>` : ""}
             </div>
-            ${jgEditing ? `<input type="text" class="jg-tagin" id="jgTags" value="${escM((nt.tags||[]).join(", "))}" placeholder="Címkék vesszővel elválasztva – pl. ügyfél, ötlet, képzés">
+            ${jgEditing ? `<div class="jg-adatsor">
+                <label>Milyen jegyzet?<select id="jgTipus"><option value="">– Nincs megadva –</option>${JG_CSAL.map(c => `<option value="${c[0]}"${nt.tipus === c[0] ? " selected" : ""}>${escM(c[1])}</option>`).join("")}</select></label>
+                <label>Előadó<input type="text" id="jgEloado" list="jgEloadoLista" value="${jgA(ix.okt.join(", "))}" placeholder="Ki tartotta? – több név vesszővel" autocomplete="off"></label>
+                <datalist id="jgEloadoLista">${eloadok.map(e => `<option value="${jgA(e)}"></option>`).join("")}</datalist></div>
+            <input type="text" class="jg-tagin" id="jgTags" value="${escM((nt.tags||[]).join(", "))}" placeholder="Címkék vesszővel elválasztva – pl. ügyfél, ötlet, képzés">
             ${jgEszkoztarHtml()}
             ${jgNyers ? `<textarea class="jg-body" id="jgBody" placeholder="Írd ide… Formázás: # címsor, **félkövér**, - lista, - [ ] teendő, > idézet, [link](cím)">${escM(nt.body || "")}</textarea>`
                 : `<div class="jg-view jg-rte" id="jgRte" contenteditable="true" role="textbox" aria-multiline="true" aria-label="A jegyzet szövege" data-ures="Írd ide a jegyzetet…">${mdToHtml(nt.body || "")}</div>`}
@@ -9860,7 +9871,8 @@ Vállalkozás nyitásának átbeszélése`, '']
         const nt = jgById(jgOpenId); if(!nt) return;
         jgDirty = false;
         try {
-            await saveNote(nt.id, { title: nt.title, body: nt.body, tags: nt.tags, updated: nt.updated, ownerUid: nt.ownerUid });
+            await saveNote(nt.id, { title: nt.title, body: nt.body, tags: nt.tags, updated: nt.updated, ownerUid: nt.ownerUid,
+                ...(typeof nt.eloado === "string" ? { eloado: nt.eloado } : {}), ...(typeof nt.tipus === "string" ? { tipus: nt.tipus } : {}) });
             const st = document.getElementById("jgState"); if(st) st.textContent = "Mentve";
         } catch(e){
             jgDirty = true;
@@ -9985,7 +9997,7 @@ Vállalkozás nyitásának átbeszélése`, '']
         if(tgl) tgl.addEventListener("click", async () => { await jgFlush(); jgEditing = !jgEditing; renderJegyzetek(); });
         // Mezőelhagyáskor azonnal mentünk, nem várjuk ki a késleltetést – aki
         // beírja a címet és rögtön továbbkattint, ne veszítse el.
-        ["jgTitle", "jgBody", "jgTags"].forEach(id => {
+        ["jgTitle", "jgBody", "jgTags", "jgEloado"].forEach(id => {
             const el = document.getElementById(id);
             if(el) el.addEventListener("blur", jgFlush);
         });
@@ -10034,6 +10046,19 @@ Vállalkozás nyitásának átbeszélése`, '']
             const nt = jgById(jgOpenId); if(!nt) return;
             nt.tags = jgTagList(tg.value); nt.updated = jgNow(); jgDirty2(nt); jgQueueSave();
         });
+        const tp = document.getElementById("jgTipus");
+        if(tp) tp.addEventListener("change", async () => {
+            const nt = jgById(jgOpenId); if(!nt) return;
+            nt.tipus = tp.value; nt.updated = jgNow(); jgDirty2(nt); jgDirty = true; await jgFlush(); renderJegyzetek();
+        });
+        const el = document.getElementById("jgEloado");
+        if(el){
+            el.addEventListener("input", () => {
+                const nt = jgById(jgOpenId); if(!nt) return;
+                nt.eloado = el.value; nt.updated = jgNow(); jgDirty2(nt); jgQueueSave();
+            });
+            el.addEventListener("change", async () => { await jgFlush(); renderJegyzetek(); });   // a lista és a szűrők is frissüljenek
+        }
         const del = document.getElementById("jgDel");
         if(del) del.addEventListener("click", jgDelete);
         const ter = document.getElementById("jgTer");
@@ -10089,7 +10114,7 @@ Vállalkozás nyitásának átbeszélése`, '']
     }
     async function jgCreate(){
         await jgFlush();
-        const nt = { title: "", body: "", tags: jgTag ? [jgTag] : [], ownerUid: jgOwner(), created: jgNow(), updated: jgNow(),
+        const nt = { title: "", body: "", tags: jgTag ? [jgTag] : [], ownerUid: jgOwner(), created: jgNow(), updated: jgNow(), ...(jgKat ? { tipus: jgKat } : {}),
                      ...(jgTerem() === "priv" ? { ter: "priv" } : {}) };
         try { nt.id = await addNote(nt); }
         catch(e){ alert("Nem sikerült létrehozni a jegyzetet: " + (e.message || e)); return; }
