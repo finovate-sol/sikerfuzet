@@ -9547,7 +9547,7 @@ Vállalkozás nyitásának átbeszélése`, '']
                 <span class="jg-nap${ix.date ? "" : " nincs"}">${ix.date ? `<b>${ix.date.slice(8, 10)}</b><small>${JG_HO_R[+ix.date.slice(5, 7) - 1]}</small>` : "<b>–</b>"}</span>
                 <span class="jg-lt">
                     <span class="jg-lc"><span class="t">${jgTitleHtml(nt, ts, true)}</span>${db ? `<span class="jg-n">${db}</span>` : ""}</span>
-                    ${ix.kat.length || nt.tipus || emb ? `<span class="jg-le">${ix.kat.length || nt.tipus ? `<span class="jg-pill2" style="--c:${cs[3]}">${escM(cs[2])}</span>` : ""}${emb}</span>` : ""}
+                    ${ix.kat.length || nt.tipus || emb ? `<span class="jg-le">${ix.kat.length || nt.tipus ? `<span class="jg-pill2" style="--c:${cs[3]}">${escM(cs[2])}</span>` : ""}${emb ? `<span class="jg-leemb">${emb}</span>` : ""}</span>` : ""}
                     ${ts.length ? `<span class="jg-lk">${jgContext(nt, ts) || ""}</span>` : ""}
                 </span>
             </button>`;
