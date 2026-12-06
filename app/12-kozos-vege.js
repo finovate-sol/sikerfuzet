@@ -402,30 +402,62 @@ document.addEventListener('click', e => { const a = e.target.closest('.nav a[dat
 // ===== Sikerek: egész képernyős ünneplés =====
 // A vezető a Beállítások → Vezetői → Sikerek alatt viszi fel (vizsga, szeminárium, egyéb), személyes üzenettel;
 // a karrierszint-lépés a Karriertervből jön (ktUnnep, modul.js). Csak a munkatárs látja, a következő belépéskor egyszer.
-const SIK_TIPUS = { vizsga: ['Vizsga', '🏆'], szeminarium: ['Szeminárium', '🎓'], egyeb: ['Egyéb', '🌟'], karrier: ['Karrierszint', '🚀'] };
+// Havi csapat ranglista: a vezető kézzel teszi közzé (egység vagy darabszám alapján, a munkatársak Havi tervéből);
+// minden munkatárs saját sikerdokumentumot kap (tipus: 'ranglista') a dobogóval, a saját helyezésével és a díjakkal.
+const SIK_TIPUS = { vizsga: ['Vizsga', '🏆'], szeminarium: ['Szeminárium', '🎓'], egyeb: ['Egyéb', '🌟'], karrier: ['Karrierszint', '🚀'], ranglista: ['Ranglista', '🏅'] };
+const SK_ALAP = { egyseg: ['Egység', 6, 'egység'], darab: ['Darabszám', 5, 'db'] };   // Havi terv oszlop: Egység = 7., Lezárt ÜF = 6.
+const SK_DIJ = { hivas: ['Legtöbb hívás', 0], elemzes: ['Legtöbb elemzés', 2], ajanlas: ['Legtöbb ajánlás', 7], fejlodes: ['Legnagyobb fejlődés', null] };
+const SK_KORONA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7z"/><path d="M5 20h14"/></svg>';
+const skMono = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0] || '').join('').toUpperCase();
+const skNum = v => { const n = parseFloat(String(v == null ? '' : v).replace(/\s/g, '').replace(',', '.')); return isNaN(n) ? 0 : n; };
+const skSzam = n => (Math.round((+n || 0) * 10) / 10).toLocaleString('hu-HU');
+const skHoBan = i => HU_MONTHS_FULL[i].toLowerCase() + (i >= 8 ? 'ben' : 'ban');
+// a kártya belseje – az ünneplés és a vezetői előnézet közös része; ranglistánál lep 1 = dobogó, 2 = díjak
+function skKartya(s, lep){
+    const t = SIK_TIPUS[s.tipus] || SIK_TIPUS.egyeb, karr = s.tipus === 'karrier';
+    const datum = s.datum ? new Date(s.datum + 'T12:00:00').toLocaleDateString('hu-HU', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
+    const uz = s.uzenet ? `<div class="sk-uz">„${esc(s.uzenet)}”${s.vezNev ? `<em>— ${esc(s.vezNev)}, vezetőd${datum ? ' · ' + esc(datum) : ''}</em>` : ''}</div>` : '';
+    if(s.tipus === 'ranglista') return skRangKartya(s, lep || 1, uz);
+    return `${karr ? '<small>ÚJ KARRIERSZINT</small>' : `<div class="sk-kupa">${t[1]}</div><small>GRATULÁLUNK!</small>`}
+        <h1>${esc(karr ? s.cim : (s.nev || ''))}</h1><h2>${esc(karr ? (s.al || '') : (s.cim || ''))}</h2>
+        ${karr && Array.isArray(s.letra) && s.letra.length ? `<div class="sk-letra">${s.letra.map((x, i) => `<div class="${x.a || ''}" style="height:${70 + i * 34}px">${esc(x.r)}${x.a === 'uj' ? ' ✓' : ''}</div>`).join('')}</div>` : ''}
+        ${uz}${karr && s.kov ? `<div class="sk-uz sk-kov">${esc(s.kov)}</div>` : ''}
+        <div class="sk-g">${karr ? '<button type="button" class="sk-m" data-skkt>Karrierterv megnyitása</button>' : ''}<button type="button" class="sk-fo" data-skok>${karr ? 'Hajrá tovább! 🚀' : 'Köszönöm! 🎉'}</button></div>`;
+}
+function skRangKartya(s, lep, uz){
+    const e = s.egys || 'egység', dijak = Array.isArray(s.dijak) ? s.dijak : [];
+    const fej = `<small>${esc(String(s.honapNev || '').toUpperCase())} · CSAPAT RANGLISTA</small>`;
+    if(lep === 2) return `${fej}<h1>A hónap díjai</h1><h2>Akik egy-egy területen kiemelkedtek</h2>
+        <div class="sk-dijak">${dijak.map(d => `<div class="sk-dij${d.te ? ' te' : ''}"><span>${esc(d.cim)}</span><b>${esc(d.te ? 'Te' : d.nev)}</b><em>${esc(d.ert)}</em></div>`).join('')}</div>
+        <div class="sk-g"><button type="button" class="sk-m" data-skvissza>Vissza</button><button type="button" class="sk-fo" data-skok>Szuper, tovább a munkához!</button></div>`;
+    const d = s.dobogo || [];
+    const osz = i => d[i] ? `<div class="sk-dob-o h${i + 1}">${i === 0 ? `<span class="sk-korona">${SK_KORONA}</span>` : ''}<span class="sk-av">${esc(skMono(d[i].nev))}</span>
+        <b>${esc(d[i].nev)}</b><em>${esc(skSzam(d[i].ert))} ${esc(e)}</em><i>${i + 1}</i></div>` : '<div class="sk-dob-o"></div>';
+    const valt = s.valt > 0 ? ` · ${s.valt} hellyel feljebb, mint ${esc(s.elozoNev || 'az előző hónapban')}` : '';
+    return `${fej}<h1>A hónap bajnokai</h1><h2>${s.letszam ? `${s.letszam} fő · ` : ''}${esc(skSzam(s.osszes))} ${esc(e)} összesen</h2>
+        <div class="sk-dob">${osz(1)}${osz(0)}${osz(2)}</div>
+        ${s.hely ? `<div class="sk-te"><span>${s.hely}.</span><div><b>${s.hely <= 3 ? 'Dobogón vagy, gratulálunk!' : `Te a ${s.hely}. helyen végeztél`}</b><small>${esc(skSzam(s.ert))} ${esc(e)}${valt}</small></div></div>` : ''}
+        ${uz}
+        <div class="sk-g">${dijak.length ? '<button type="button" class="sk-m" data-skok>Bezárás</button><button type="button" class="sk-fo" data-sklep2>A hónap díjai</button>' : '<button type="button" class="sk-fo" data-skok>Köszönöm! 🎉</button>'}</div>`;
+}
 function sfUnnepel(s){
     return new Promise(kesz => {
         document.querySelectorAll('.sk-unnep').forEach(x => x.remove());
-        const t = SIK_TIPUS[s.tipus] || SIK_TIPUS.egyeb, karr = s.tipus === 'karrier';
-        const datum = s.datum ? new Date(s.datum + 'T12:00:00').toLocaleDateString('hu-HU', { year: 'numeric', month: 'long', day: 'numeric' }) : '';
         const ov = document.createElement('div'); ov.className = 'sk-unnep'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
         const szin = ['#29b8db', '#e6007e', '#ffd75e', '#7fd8ef', '#ffffff'];
         const konf = Array.from({ length: 80 }, (_, i) => `<i class="sk-konf" style="left:${Math.random() * 100}%;background:${szin[i % 5]};--d:${(Math.random() * 2.4).toFixed(2)}s;--t:${(3 + Math.random() * 3).toFixed(2)}s;--r:${Math.round(Math.random() * 720 - 360)}deg"></i>`).join('');
-        ov.innerHTML = `${konf}<div class="sk-b">
-            ${karr ? '<small>ÚJ KARRIERSZINT</small>' : `<div class="sk-kupa">${t[1]}</div><small>GRATULÁLUNK!</small>`}
-            <h1>${esc(karr ? s.cim : (s.nev || ''))}</h1><h2>${esc(karr ? (s.al || '') : (s.cim || ''))}</h2>
-            ${karr && Array.isArray(s.letra) && s.letra.length ? `<div class="sk-letra">${s.letra.map((x, i) => `<div class="${x.a || ''}" style="height:${70 + i * 34}px">${esc(x.r)}${x.a === 'uj' ? ' ✓' : ''}</div>`).join('')}</div>` : ''}
-            ${s.uzenet ? `<div class="sk-uz">„${esc(s.uzenet)}”${s.vezNev ? `<em>— ${esc(s.vezNev)}, vezetőd${datum ? ' · ' + esc(datum) : ''}</em>` : ''}</div>` : ''}
-            ${karr && s.kov ? `<div class="sk-uz sk-kov">${esc(s.kov)}</div>` : ''}
-            <div class="sk-g">${karr ? '<button type="button" class="sk-m" data-skkt>Karrierterv megnyitása</button>' : ''}<button type="button" class="sk-fo" data-skok>${karr ? 'Hajrá tovább! 🚀' : 'Köszönöm! 🎉'}</button></div></div>`;
+        ov.innerHTML = `${konf}<div class="sk-b${s.tipus === 'ranglista' ? ' sk-rang' : ''}">${skKartya(s, 1)}</div>`;
         document.body.appendChild(ov);
+        const b = ov.querySelector('.sk-b'), fokusz = () => setTimeout(() => (ov.querySelector('[data-sklep2]') || ov.querySelector('[data-skok]'))?.focus(), 50);
         const zar = () => { ov.classList.add('el'); setTimeout(() => { ov.remove(); kesz(); }, 300); };
         ov.addEventListener('click', e => {
             if(e.target.closest('[data-skok]')) zar();
+            else if(e.target.closest('[data-sklep2]')){ b.innerHTML = skKartya(s, 2); fokusz(); }
+            else if(e.target.closest('[data-skvissza]')){ b.innerHTML = skKartya(s, 1); fokusz(); }
             else if(e.target.closest('[data-skkt]')){ zar(); if(typeof window.sfStrFulNyit === 'function') window.sfStrFulNyit('kt'); }
         });
         ov.addEventListener('keydown', e => { if(e.key === 'Escape') zar(); });
-        setTimeout(() => ov.querySelector('[data-skok]')?.focus(), 50);
+        fokusz();
     });
 }
 window.sfUnnepel = sfUnnepel;
@@ -436,50 +468,194 @@ window.sfSikerEllenor = async function(){
     l = l.filter(s => !s.latta).sort((a, b) => String(a.datum || '').localeCompare(String(b.datum || '')));
     for(const s of l){ await sfUnnepel(Object.assign({ nev: me.name || '' }, s)); try { await window.sfSikerLatta(s.id); } catch(_){} }
 };
-// Beállítások → Vezetői → Sikerek: új siker felvitele és a felvittek listája
+// Havi terv összesítő: a hónap heteinek „van” értékei oszloponként (0 Kontaktus … 5 Lezárt ÜF, 6 Egység, 7 Ajánlások)
+function skHaviOssz(h, i){ let o = 0; ((h && h.weeks) || []).forEach(w => { if(w) o += skNum((w.van || [])[i]); }); return o; }
+async function skHaviTolt(uid, d, cache){
+    const k = `${uid}_${d.getFullYear()}_${d.getMonth()}`; if(k in cache) return cache[k];
+    let h = null; try { h = store.load('sf_havi_' + k, null); } catch(_){}
+    if(window.sfIsConfigured && typeof window.sfGetHaviTerv === 'function'){ try { const r = await window.sfGetHaviTerv(k); if(r) h = r; } catch(_){} }
+    return (cache[k] = h || null);
+}
+// a ranglista kiszámítása: tagok = [{uid, nev}], ho = a hónap első napja
+async function skRangSzamol(tagok, ho, alap, dijBe, cache){
+    const elozo = new Date(ho.getFullYear(), ho.getMonth() - 1, 1), oszl = SK_ALAP[alap][1];
+    const adat = await Promise.all(tagok.map(async t => ({ t, h: await skHaviTolt(t.uid, ho, cache), p: await skHaviTolt(t.uid, elozo, cache) })));
+    const sor = adat.filter(x => x.h).map(x => ({ uid: x.t.uid, nev: x.t.nev, ert: skHaviOssz(x.h, oszl), elo: x.p ? skHaviOssz(x.p, oszl) : null,
+        k: { hivas: skHaviOssz(x.h, 0), elemzes: skHaviOssz(x.h, 2), ajanlas: skHaviOssz(x.h, 7) } }));
+    sor.sort((a, b) => b.ert - a.ert || String(a.nev).localeCompare(String(b.nev), 'hu'));
+    sor.forEach(r => { r.hely = 1 + sor.filter(x => x.ert > r.ert).length; });
+    const volt = sor.filter(r => r.elo !== null);
+    volt.forEach(r => { const eh = 1 + volt.filter(x => x.elo > r.elo).length; r.valt = eh - r.hely; });
+    const egys = SK_ALAP[alap][2], dijak = [];
+    Object.keys(SK_DIJ).filter(k => dijBe[k]).forEach(k => {
+        let leg = null, ert = 0;
+        if(k === 'fejlodes') volt.forEach(r => { const d = r.ert - r.elo; if(d > ert){ ert = d; leg = r; } });
+        else sor.forEach(r => { if(r.k[k] > ert){ ert = r.k[k]; leg = r; } });
+        if(leg) dijak.push({ k, cim: SK_DIJ[k][0], uid: leg.uid, nev: leg.nev, ert: k === 'fejlodes' ? `+${skSzam(ert)} ${egys}` : skSzam(ert) });
+    });
+    return { sor, dijak, egys, osszes: sor.reduce((a, r) => a + r.ert, 0) };
+}
+// egy munkatárs ranglista-dokumentuma (ezt kapja meg, és ebből rajzol az előnézet is)
+function skRangDok(r, eredm, ho, extra){
+    const ki = eredm.sor.find(x => x.uid === r.uid) || r;
+    return Object.assign({ tipus: 'ranglista', honap: `${ho.getFullYear()}-${String(ho.getMonth() + 1).padStart(2, '0')}`, honapNev: HU_MONTHS_FULL[ho.getMonth()],
+        cim: `${HU_MONTHS_FULL[ho.getMonth()]} – csapat ranglista`, egys: eredm.egys, osszes: eredm.osszes, letszam: eredm.sor.length,
+        dobogo: eredm.sor.slice(0, 3).map(x => ({ nev: x.nev, ert: x.ert })), hely: ki.hely, ert: ki.ert, valt: ki.valt || 0,
+        elozoNev: skHoBan((ho.getMonth() + 11) % 12), dijak: eredm.dijak.map(d => ({ cim: d.cim, nev: d.nev, ert: d.ert, te: d.uid === ki.uid })) }, extra || {});
+}
+// előnézet: ugyanaz a kártya, kicsiben, álló konfettivel
+function skEloHtml(s, lep){
+    const szin = ['#29b8db', '#e6007e', '#ffd75e', '#7fd8ef', '#ffffff'];
+    const konf = [[8, 12, 24], [22, 6, -30], [84, 8, 45], [70, 20, 60], [14, 34, 12], [92, 30, -12], [5, 52, 70], [95, 60, 20]]
+        .map(([x, y, r], i) => `<i class="sk-elo-konf" style="left:${x}%;top:${y}%;background:${szin[i % 5]};transform:rotate(${r}deg)"></i>`).join('');
+    return `<div class="sk-elo">${konf}<div class="sk-b${s.tipus === 'ranglista' ? ' sk-rang' : ''}">${skKartya(s, lep)}</div></div>`;
+}
+// Beállítások → Vezetői → Sikerek: egyedi sikerek felvitele és a havi csapat ranglista, mindkettő élő előnézettel
 window.sfSikerekPanel = async function(host){
     const me = window.sfCurrentUser || {};
-    const emberek = (window.sfViewAsEmployees || []).slice().sort((a, b) => String(a.name || a.email || '').localeCompare(String(b.name || b.email || ''), 'hu'));
-    let tip = 'vizsga', lista = [];
-    const mono = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0] || '').join('').toUpperCase();
-    const rajz = () => {
-        host.innerHTML = `<section class="card bl-k sk-p"><h3>Új siker felvitele</h3>
-            <p class="bl-megj">Vizsga, szeminárium vagy bármi, amit érdemes megünnepelni. A munkatárs a következő belépéskor egész képernyőn kapja meg – csak ő látja. A karrierszint-lépés magától bekerül, ha a Karriertervben te pipálod ki neki.</p>
+    const emberek = (window.sfViewAsEmployees || []).filter(e => e.uid && e.uid !== me.uid).slice().sort((a, b) => String(a.name || a.email || '').localeCompare(String(b.name || b.email || ''), 'hu'));
+    const ma = new Date(), maStr = ma.toISOString().slice(0, 10);
+    const PH = { vizsga: 'GST vizsga', szeminarium: 'Esély szeminárium', egyeb: 'Első saját elemzés' };
+    let ful = 'egyedi', tip = 'vizsga', lista = [], eloId = null, eloLep = 1;
+    const rang = { ho: new Date(ma.getFullYear(), ma.getMonth() - (ma.getDate() >= 25 ? 0 : 1), 1), alap: 'egyseg', dijOn: true,
+        dij: { hivas: true, elemzes: true, ajanlas: true, fejlodes: true }, uz: '', nezo: null, eredm: null, tolt: false, req: 0 };
+    const cache = {};
+    const tagok = () => [{ uid: me.uid, nev: me.name || 'Én' }].concat(emberek.map(e => ({ uid: e.uid, nev: e.name || e.email || '' }))).filter(t => t.uid);
+    const hoKulcs = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const rangKozz = () => lista.filter(s => s.tipus === 'ranglista' && s.honap === hoKulcs(rang.ho));
+    // ---- előnézet ----
+    const eloEgyedi = () => {
+        if(eloId){ const s = lista.find(x => x.id === eloId); if(s) return [Object.assign({ nev: s.mtNev || '' }, s), `${s.mtNev || ''} · felvitt`]; }
+        const sel = host.querySelector('#skMt'), emp = sel ? emberek.find(x => x.uid === sel.value) : null;
+        const cim = (host.querySelector('#skCim') || {}).value, uz = (host.querySelector('#skUz') || {}).value;
+        return [{ tipus: tip, nev: (emp && (emp.name || emp.email)) || 'Munkatárs', cim: (cim || '').trim() || PH[tip], uzenet: (uz || '').trim() || 'Ide kerül a személyes üzeneted.',
+            vezNev: me.name || '', datum: (host.querySelector('#skDatum') || {}).value || maStr }, 'Új · élő'];
+    };
+    const eloRang = () => {
+        const e = rang.eredm; if(!e || !e.sor.length) return [null, ''];
+        const nezo = e.sor.find(r => r.uid === rang.nezo) || e.sor.find(r => r.uid !== me.uid) || e.sor[0];
+        const dok = skRangDok(nezo, Object.assign({}, e, { dijak: rang.dijOn ? e.dijak : [] }), rang.ho, { uzenet: rang.uz.trim(), vezNev: me.name || '', datum: maStr });
+        return [dok, 'szemével'];
+    };
+    const eloFriss = () => {
+        const doboz = host.querySelector('#skElo'); if(!doboz) return;
+        const [s, forras] = ful === 'rang' ? eloRang() : eloEgyedi();
+        const f = host.querySelector('#skEloForras'); if(f) f.textContent = forras;
+        const nz = host.querySelector('#skRNezo'); if(nz) nz.hidden = ful !== 'rang' || !rang.eredm || !rang.eredm.sor.length;
+        if(!s){ doboz.innerHTML = `<div class="sk-elo sk-elo-ures"><p>${rang.tolt ? 'Számolom a ranglistát…' : 'Ehhez a hónaphoz még nincs Havi terv adat a csapatban.'}</p></div>`; return; }
+        if(s.tipus !== 'ranglista' || !(s.dijak || []).length) eloLep = 1;
+        doboz.innerHTML = skEloHtml(s, eloLep);
+        host.querySelectorAll('[data-skelo]').forEach(b => { const on = b.dataset.skelo === eloId; b.setAttribute('aria-pressed', String(on)); b.closest('.sk-sor')?.classList.toggle('elo', on); });
+    };
+    // ---- ranglista ----
+    const rangSzamol = async () => {
+        const req = ++rang.req; rang.tolt = true; rang.eredm = null; rajzRang(); eloFriss();
+        let e = null; try { e = await skRangSzamol(tagok(), rang.ho, rang.alap, rang.dij, cache); } catch(err){ console.warn('Ranglista számítása sikertelen:', err); }
+        if(req !== rang.req) return; rang.tolt = false; rang.eredm = e; rajzRang(); eloFriss();
+    };
+    const rajzRang = () => {
+        const t = host.querySelector('#skRTabla'); if(!t) return;
+        const e = rang.eredm, k = rangKozz(), lat = k.filter(s => s.latta).length;
+        t.innerHTML = rang.tolt ? '<p class="bl-megj">Számolom…</p>' : !e || !e.sor.length ? '<p class="bl-megj">Ehhez a hónaphoz még senkinek nincs Havi terv adata.</p>'
+            : `<div class="sk-rlista">${e.sor.map(r => `<div class="sk-rsor${r.hely <= 3 ? ' d' + r.hely : ''}"><span>${r.hely}.</span><b>${esc(r.nev)}${r.uid === me.uid ? ' <em>(te)</em>' : ''}</b>
+                <i>${r.valt > 0 ? '▲ ' + r.valt : r.valt < 0 ? '▼ ' + (-r.valt) : ''}</i><strong>${esc(skSzam(r.ert))} ${esc(e.egys)}</strong></div>`).join('')}</div>`;
+        const all = host.querySelector('#skRAll');
+        if(all) all.innerHTML = k.length ? `<b>✓ Közzétéve</b> · ${esc(String(k[0].datum || '').replace(/-/g, '.'))}. · ${k.length} fő · ${lat} látta <button type="button" class="sk-vissza" data-skrvissza>Visszavonás</button>` : 'Még nincs közzétéve.';
+        const kb = host.querySelector('[data-skrkozz]'); if(kb){ kb.disabled = rang.tolt || !e || e.sor.filter(r => r.uid !== me.uid).length < 1; kb.textContent = k.length ? 'Újra közzéteszem' : 'Közzététel a csapatnak'; }
+        const nz = host.querySelector('#skRNezo');
+        if(nz && e) nz.innerHTML = e.sor.map(r => `<option value="${esc(r.uid)}"${(rang.nezo || (e.sor.find(x => x.uid !== me.uid) || {}).uid) === r.uid ? ' selected' : ''}>${esc(r.nev)}</option>`).join('');
+    };
+    const hoOpc = () => Array.from({ length: 6 }, (_, i) => new Date(ma.getFullYear(), ma.getMonth() - i, 1))
+        .map(d => `<option value="${hoKulcs(d)}"${hoKulcs(d) === hoKulcs(rang.ho) ? ' selected' : ''}>${d.getFullYear()}. ${HU_MONTHS_FULL[d.getMonth()].toLowerCase()}</option>`).join('');
+    // ---- rajz ----
+    const egyediHtml = () => `<section class="card bl-k sk-p"><h3>Új siker felvitele</h3>
+            <p class="bl-megj">Vizsga, szeminárium vagy bármi, amit érdemes megünnepelni. A munkatárs a következő belépéskor egész képernyőn kapja meg – csak ő látja. A karrierszint-lépés magától bekerül, ha a Karriertervben te pipálod ki neki. Jobb oldalt pontosan azt látod, amit ő fog.</p>
             ${emberek.length ? `<div class="sk-ur">
                 <label>Munkatárs<select id="skMt">${emberek.map(e => `<option value="${esc(e.uid)}">${esc(e.name || e.email || '')}</option>`).join('')}</select></label>
                 <label>Mi történt?<span class="sk-tip">${['vizsga', 'szeminarium', 'egyeb'].map(k => `<button type="button" class="${tip === k ? 'on' : ''}" data-sktip="${k}">${SIK_TIPUS[k][0]}</button>`).join('')}</span></label>
-                <label>Megnevezés<input id="skCim" maxlength="80" placeholder="${tip === 'vizsga' ? 'pl. GST vizsga' : tip === 'szeminarium' ? 'pl. Esély szeminárium' : 'pl. Első saját elemzés'}"></label>
-                <label>Dátum<input id="skDatum" type="date" value="${new Date().toISOString().slice(0, 10)}"></label>
+                <label>Megnevezés<input id="skCim" maxlength="80" placeholder="pl. ${PH[tip]}"></label>
+                <label>Dátum<input id="skDatum" type="date" value="${maStr}"></label>
                 <label class="sk-ur-uz">Személyes üzenet tőled<textarea id="skUz" rows="2" maxlength="400" placeholder="pl. Büszke vagyok rád, ezt a sok tanulás hozta! Pénteken koccintunk a fiókban."></textarea></label>
                 <button type="button" class="btn primary" data-skfel>Felviszem 🎉</button></div>` : '<p class="bl-megj">Nincs munkatárs, akinek sikert vihetnél fel (a hozzáférés-térkép szerinti beosztottak jelennek meg itt).</p>'}
-            <div class="sk-lista">${lista.length ? lista.map(s => `<div class="sk-sor" data-skid="${esc(s.id)}">
-                <span class="sk-mono">${esc(mono(s.mtNev))}</span><b>${esc(s.mtNev || '')}</b>
+            <div class="sk-lista">${lista.filter(s => s.tipus !== 'ranglista').map(s => `<div class="sk-sor${eloId === s.id ? ' elo' : ''}" data-skid="${esc(s.id)}">
+                <span class="sk-mono">${esc(skMono(s.mtNev))}</span><b>${esc(s.mtNev || '')}</b>
                 <span><span class="sk-cimke t-${esc(s.tipus || 'egyeb')}">${esc((SIK_TIPUS[s.tipus] || SIK_TIPUS.egyeb)[0])}</span> ${esc(s.cim || '')}</span>
                 <span>${esc(String(s.datum || '').replace(/-/g, '.'))}.</span>
                 <span class="sk-all">${s.latta ? `<b>✓ látta</b> · ${esc(new Date(s.latta).toLocaleDateString('hu-HU'))}` : 'vár a belépésére'}</span>
                 <span class="sk-uzk">${s.uzenet ? `„${esc(s.uzenet)}”` : '<i>nincs üzenet</i>'}</span>
-                <span class="sk-gomb">${s.latta ? '' : '<button type="button" data-skszerk title="Üzenet írása / módosítása">✎ üzenet</button>'}<button type="button" data-sktor title="Törlés">törlés</button></span></div>`).join('')
-                : '<p class="bl-megj">Még nincs felvitt siker.</p>'}</div></section>`;
+                <span class="sk-gomb"><button type="button" class="sk-elo-g" data-skelo="${esc(s.id)}" aria-pressed="${eloId === s.id}" title="Előnézet: így látja a munkatárs">👁 Előnézet</button>${s.latta ? '' : '<button type="button" data-skszerk title="Üzenet írása / módosítása">✎ üzenet</button>'}<button type="button" data-sktor title="Törlés">törlés</button></span></div>`).join('')
+                || '<p class="bl-megj">Még nincs felvitt siker.</p>'}</div></section>`;
+    const rangHtml = () => `<section class="card bl-k sk-p"><h3>Havi csapat ranglista</h3>
+            <p class="bl-megj">A munkatársak Havi tervéből számolva. A dobogó és a saját helyezés mindig látszik, a díjak kikapcsolhatók. Közzététel után mindenki a következő belépéskor egyszer, egész képernyőn kapja meg.</p>
+            <div class="sk-ur">
+                <label>Hónap<select id="skRHo">${hoOpc()}</select></label>
+                <label>Rangsor alapja<span class="sk-tip">${Object.keys(SK_ALAP).map(k => `<button type="button" class="${rang.alap === k ? 'on' : ''}" data-skalap="${k}">${SK_ALAP[k][0]}</button>`).join('')}</span></label>
+                <div class="sk-ur-uz sk-dijk"><label class="sk-kapcs"><input type="checkbox" id="skDijOn" role="switch"${rang.dijOn ? ' checked' : ''}><span class="sk-kapcs-s" aria-hidden="true"></span><b>A hónap díjai</b><em>${rang.dijOn ? 'bekapcsolva' : 'kikapcsolva'}</em></label>
+                    ${rang.dijOn ? `<div class="sk-dijv">${Object.keys(SK_DIJ).map(k => `<label class="${rang.dij[k] ? 'on' : ''}"><input type="checkbox" data-skdij="${k}"${rang.dij[k] ? ' checked' : ''}>${SK_DIJ[k][0]}</label>`).join('')}</div>` : ''}</div>
+                <label class="sk-ur-uz">Vezetői üzenet (opcionális)<textarea id="skRUz" rows="2" maxlength="400" placeholder="pl. Gratulálok mindenkinek, szuper hónap volt!">${esc(rang.uz)}</textarea></label>
+            </div>
+            <div id="skRTabla"></div>
+            <div class="sk-rgomb"><button type="button" class="btn primary" data-skrkozz>Közzététel a csapatnak</button><span class="sk-rall" id="skRAll"></span></div></section>`;
+    const rajz = () => {
+        host.innerHTML = `<div class="sk-fulek" role="tablist">${[['egyedi', 'Egyedi sikerek'], ['rang', 'Havi csapat ranglista']].map(([k, n]) => `<button type="button" role="tab" aria-selected="${ful === k}" class="${ful === k ? 'on' : ''}" data-skful="${k}">${n}</button>`).join('')}</div>
+            <div class="sk-p2"><div class="sk-bal">${ful === 'rang' ? rangHtml() : egyediHtml()}</div>
+            <aside class="sk-jobb" aria-label="Előnézet"><div class="sk-elo-f"><span>Előnézet</span><select id="skRNezo" aria-label="Kinek a szemével" hidden></select><em id="skEloForras"></em></div><div id="skElo"></div></aside></div>`;
+        if(ful === 'rang') rajzRang();
+        eloFriss();
     };
     const tolt = async () => { try { lista = await window.sfGetSikereim(me.uid); } catch(e){ lista = []; console.warn(e); } rajz(); };
     host.innerHTML = '<section class="card bl-k">Betöltés…</section>';
     await tolt();
+    host.oninput = e => {
+        if(e.target.matches('#skCim, #skUz')){ eloId = null; eloFriss(); }
+        else if(e.target.matches('#skRUz')){ rang.uz = e.target.value; eloFriss(); }
+    };
+    host.onchange = e => {
+        if(e.target.matches('#skMt, #skDatum')){ eloId = null; eloFriss(); }
+        else if(e.target.matches('#skRHo')){ const [y, m] = e.target.value.split('-'); rang.ho = new Date(+y, +m - 1, 1); rangSzamol(); }
+        else if(e.target.matches('#skRNezo')){ rang.nezo = e.target.value; eloFriss(); }
+        else if(e.target.matches('#skDijOn')){ rang.dijOn = e.target.checked; rajz(); }
+        else if(e.target.matches('[data-skdij]')){ rang.dij[e.target.dataset.skdij] = e.target.checked; e.target.closest('label').classList.toggle('on', e.target.checked); rangSzamol(); }
+    };
     host.onclick = async e => {
-        const t = e.target.closest('[data-sktip]'); if(t){ tip = t.dataset.sktip; host.querySelectorAll('[data-sktip]').forEach(b => b.classList.toggle('on', b === t));
-            const c = host.querySelector('#skCim'); if(c) c.placeholder = tip === 'vizsga' ? 'pl. GST vizsga' : tip === 'szeminarium' ? 'pl. Esély szeminárium' : 'pl. Első saját elemzés'; return; }
+        const fu = e.target.closest('[data-skful]'); if(fu){ if(ful !== fu.dataset.skful){ ful = fu.dataset.skful; eloLep = 1; rajz(); if(ful === 'rang' && !rang.eredm && !rang.tolt) rangSzamol(); } return; }
+        // az előnézetben a ranglista két lépése lapozható; a többi gomb ott nem csinál semmit
+        if(e.target.closest('#skElo')){ if(e.target.closest('[data-sklep2]')){ eloLep = 2; eloFriss(); } else if(e.target.closest('[data-skvissza]')){ eloLep = 1; eloFriss(); } return; }
+        const t = e.target.closest('[data-sktip]'); if(t){ tip = t.dataset.sktip; eloId = null; host.querySelectorAll('[data-sktip]').forEach(b => b.classList.toggle('on', b === t));
+            const c = host.querySelector('#skCim'); if(c) c.placeholder = 'pl. ' + PH[tip]; eloFriss(); return; }
+        const al = e.target.closest('[data-skalap]'); if(al){ rang.alap = al.dataset.skalap; host.querySelectorAll('[data-skalap]').forEach(b => b.classList.toggle('on', b === al)); rangSzamol(); return; }
         if(e.target.closest('[data-skfel]')){
             const sel = host.querySelector('#skMt'), cim = host.querySelector('#skCim').value.trim(); if(!cim){ host.querySelector('#skCim').focus(); return; }
             const emp = emberek.find(x => x.uid === sel.value) || {}, b = e.target.closest('[data-skfel]'); b.disabled = true;
             try { await window.sfAddSiker({ mtUid: sel.value, mtNev: emp.name || emp.email || '', vezUid: me.uid, vezNev: me.name || '', tipus: tip, cim,
-                    datum: host.querySelector('#skDatum').value || new Date().toISOString().slice(0, 10), uzenet: host.querySelector('#skUz').value.trim() });
-                if(typeof sfToast === 'function') sfToast(`${emp.name || 'A munkatárs'} a következő belépéskor megkapja az ünneplést.`); await tolt(); }
+                    datum: host.querySelector('#skDatum').value || maStr, uzenet: host.querySelector('#skUz').value.trim() });
+                if(typeof sfToast === 'function') sfToast(`${emp.name || 'A munkatárs'} a következő belépéskor megkapja az ünneplést.`); eloId = null; await tolt(); }
             catch(err){ b.disabled = false; alert('Nem sikerült felvinni: ' + (err.message || err)); }
             return; }
+        if(e.target.closest('[data-skrkozz]')){
+            const er = rang.eredm; if(!er) return;
+            const regi = rangKozz();
+            if(regi.length && !confirm(`${HU_MONTHS_FULL[rang.ho.getMonth()]} ranglistáját már közzétetted. Újra közzéteszed? A korábbit töröljük, és mindenki újra megkapja.`)) return;
+            const b = e.target.closest('[data-skrkozz]'); b.disabled = true;
+            try {
+                for(const s of regi) await window.sfDeleteSiker(s.id);
+                const ered = Object.assign({}, er, { dijak: rang.dijOn ? er.dijak : [] });
+                const kinek = er.sor.filter(r => r.uid !== me.uid);
+                for(const r of kinek) await window.sfAddSiker(skRangDok(r, ered, rang.ho, { mtUid: r.uid, mtNev: r.nev, vezUid: me.uid, vezNev: me.name || '', uzenet: rang.uz.trim(), datum: maStr }));
+                if(typeof sfToast === 'function') sfToast(`Közzétéve: ${kinek.length} munkatárs a következő belépéskor megkapja a ranglistát.`);
+                await tolt();
+            } catch(err){ b.disabled = false; alert('Nem sikerült közzétenni: ' + (err.message || err)); }
+            return; }
+        if(e.target.closest('[data-skrvissza]')){
+            const regi = rangKozz(); if(!regi.length || !confirm('Visszavonod a közzétételt? Aki még nem látta, nem kapja meg.')) return;
+            try { for(const s of regi) await window.sfDeleteSiker(s.id); await tolt(); } catch(err){ alert('Nem sikerült visszavonni: ' + (err.message || err)); }
+            return; }
         const sor = e.target.closest('[data-skid]'); if(!sor) return; const id = sor.dataset.skid, s = lista.find(x => x.id === id); if(!s) return;
+        if(e.target.closest('[data-skelo]')){ eloId = eloId === id ? null : id; eloLep = 1; eloFriss(); host.querySelector('.sk-jobb')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
         if(e.target.closest('[data-skszerk]')){ const uz = prompt(`Személyes üzenet ${s.mtNev || ''} számára:`, s.uzenet || ''); if(uz == null) return;
             try { await window.sfUpdateSiker(id, { uzenet: uz.trim() }); await tolt(); } catch(err){ alert('Nem sikerült menteni: ' + (err.message || err)); } return; }
         if(e.target.closest('[data-sktor]')){ if(!confirm('Törlöd ezt a sikert?')) return;
-            try { await window.sfDeleteSiker(id); await tolt(); } catch(err){ alert('Nem sikerült törölni: ' + (err.message || err)); } }
+            try { await window.sfDeleteSiker(id); if(eloId === id) eloId = null; await tolt(); } catch(err){ alert('Nem sikerült törölni: ' + (err.message || err)); } }
     };
 };
 // rövid értesítő buborék (több modul is hívja: typeof sfToast === 'function')
