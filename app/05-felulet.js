@@ -46,37 +46,110 @@ window.sfLapLista = function(){
 };
 window.sfBlockedPages = new Set();
 window.sfPageAccessMap = null;
-// ===== SZEM-hozzáférés: a SZEM-et csak az használhatja, akit az admin a SZEM-ben felvesz (config/szem.uids) =====
-// Független a Sikerfüzet Admin → Hozzáférés beállításaitól; az admin mindig használhatja.
-window.sfSzemCfg = (() => { try { return JSON.parse(localStorage.getItem('sf_szem_cfg') || 'null'); } catch(_) { return null; } })();
-// amíg a lista még nem jött meg (első indulás, nincs helyi másolat), nem zárunk ki senkit – a betöltés után dől el
-window.sfSzemOk = () => !window.sfCurrentUser || !!window.sfIsAdmin || !window.sfSzemCfg || !!(Array.isArray(window.sfSzemCfg.uids) && window.sfSzemCfg.uids.includes(window.sfCurrentUser.uid));
+// ===== SZEMÉLYES RÉSZ – hozzáférés =====
+// Kinek van Személyes része, és azon belül mely oldalakat látja – ezt CSAK a fő admin állítja
+// (config/magan_hozz: { lapok: { uid: ["privma", "penzugyek", …] } }; a config gyűjteményt csak az admin írja,
+// a csapat-adminok és a vezetők nem). Ha egy uid nincs benne, annak nincs Személyes része.
+// A tartalmát senki más nem látja: ránézésben a Személyes oldalak mindig zárva vannak.
+// Átállás: amíg ez a dokumentum nem létezik, a régi (csapatonkénti) Stoa-lista dönt, és aki
+// azon rajta van, minden Személyes oldalt lát.
+const sfLsOlv = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch(_) { return null; } };
+window.sfSzemCfg = sfLsOlv('sf_szem_cfg');      // régi lista: { uids:[…] }
+window.sfMaganCfg = sfLsOlv('sf_magan_cfg');    // új: { lapok:{ uid:[…] } }
+// A Személyes rész oldalai (a menüből): [kulcs, név]
+window.sfMaganLapLista = () => [...document.querySelectorAll('.nav a[data-ter="priv"][data-page]')]
+    .map(a => [a.dataset.page, ((a.querySelector('.nav-label') || a).textContent || a.title || a.dataset.page).trim()]);
+// Egy munkatárs engedélyezett Személyes oldalai: null = mind, Set = csak ezek (üres = nincs Személyes része).
+window.sfMaganLapok = uid => {
+    if(window.sfIsAdmin && (!uid || uid === (window.sfCurrentUser || {}).uid)) return null;
+    const m = window.sfMaganCfg;
+    if(m && m.lapok) return new Set(Array.isArray(m.lapok[uid]) ? m.lapok[uid] : []);
+    const r = window.sfSzemCfg;
+    return r && Array.isArray(r.uids) && r.uids.includes(uid) ? null : new Set();
+};
+// van-e egyáltalán Személyes része (amíg semmi sem jött meg, nincs – alapból zárva)
+window.sfSzemOk = () => {
+    const u = window.sfCurrentUser; if(!u) return false;
+    if(window.sfIsAdmin) return true;
+    const l = window.sfMaganLapok(u.uid);
+    return l === null || l.size > 0;
+};
 window.sfSzemCfgBetolt = async function(){
     if(typeof window.sfGetConfigDoc !== 'function') return;
-    try { const d = await window.sfGetConfigDoc('szem'); window.sfSzemCfg = d || { uids: [] }; try { localStorage.setItem('sf_szem_cfg', JSON.stringify(window.sfSzemCfg)); } catch(_) {} }
-    catch(e){ console.warn('SZEM-hozzáférés betöltése sikertelen:', e); }
+    const [m, r] = await Promise.all([
+        window.sfGetConfigDoc('magan_hozz').catch(e => { console.warn('Személyes hozzáférés betöltése sikertelen:', e); return undefined; }),
+        window.sfGetConfigDoc('szem').catch(() => undefined)]);
+    if(m !== undefined){ window.sfMaganCfg = m && m.lapok ? { lapok: m.lapok } : null; try { localStorage.setItem('sf_magan_cfg', JSON.stringify(window.sfMaganCfg)); } catch(_) {} }
+    if(r !== undefined){ window.sfSzemCfg = r || { uids: [] }; try { localStorage.setItem('sf_szem_cfg', JSON.stringify(window.sfSzemCfg)); } catch(_) {} }
     if(typeof window.sfApplyPageAccess === 'function') window.sfApplyPageAccess();
 };
-function szemHozzKezelo(){
+async function szemHozzKezelo(){
     if(!window.sfIsAdmin) return;
-    const emps = (window.sfEmployeesList || []).filter(e => e.uid && e.uid !== (window.sfCurrentUser || {}).uid).sort((a, b) => String(a.name || a.email).localeCompare(String(b.name || b.email), 'hu'));
-    const be = new Set((window.sfSzemCfg && window.sfSzemCfg.uids) || []);
+    const en = (window.sfCurrentUser || {}).uid;
+    const emps = (window.sfAdminMindenki || window.sfEmployeesList || []).filter(e => e.uid && e.uid !== en && !e.torolve)
+        .sort((a, b) => String(a.name || a.email).localeCompare(String(b.name || b.email), 'hu'));
+    const lapok = window.sfMaganLapLista();
+    const csapatNev = t => { const c = (window.sfAdminCsapatok || []).find(x => x.id === t); return c ? (c.nev || c.name || c.id) : (t && t !== 'alap' ? t : ''); };
     document.getElementById('szemHozzOv')?.remove();
     const ov = document.createElement('div'); ov.id = 'szemHozzOv'; ov.className = 'lk-ov';
-    ov.innerHTML = `<div class="lk-m card"><div class="lk-fej"><h3>Ki használhatja a Stoát?</h3><button type="button" class="lk-mini" data-szhzar aria-label="Bezárás">✕</button></div>
-        <p class="lk-megj">A Stoa privát: a vezetők sem látnak bele, és itt dől el, kinek jelenik meg egyáltalán. Te mindig használhatod. Akit bekapcsolsz, annál megjelenik a SZEM kapcsoló – az adatait akkor is csak ő látja.</p>
-        <div class="szh-lista">${emps.length ? emps.map(e => `<label class="szh-sor"><span><b>${esc(e.name || e.email)}</b>${e.name && e.email ? `<em>${esc(e.email)}</em>` : ''}</span><input type="checkbox" data-szhuid="${esc(e.uid)}"${be.has(e.uid) ? ' checked' : ''}></label>`).join('') : '<p class="lk-ures">Még nincs munkatárs.</p>'}</div>
-        <div class="lk-lab"><span class="lk-hiba"></span><button type="button" class="btn" data-szhzar>Mégse</button><button type="button" class="btn primary" data-szhment>Mentés</button></div></div>`;
+    ov.innerHTML = `<div class="lk-m card mh-m"><div class="lk-fej"><h3>Személyes rész – hozzáférés</h3><button type="button" class="lk-mini" data-szhzar aria-label="Bezárás">✕</button></div><p class="lk-ures">Betöltés…</p></div>`;
     document.body.appendChild(ov);
+    // kiinduló állapot: az új beállítás, vagy (átálláskor) a régi Stoa-listák – azok minden oldalt kapnak
+    let all = {};
+    try {
+        const m = await window.sfGetConfigDoc('magan_hozz');
+        if(m && m.lapok) all = m.lapok;
+        else { const regi = typeof window.sfRegiSzemUidok === 'function' ? await window.sfRegiSzemUidok() : ((window.sfSzemCfg || {}).uids || []);
+            regi.forEach(u => { all[u] = lapok.map(l => l[0]); }); }
+    } catch(e){ ov.querySelector('.lk-ures').textContent = 'Nem sikerült betölteni: ' + (e.message || e); return; }
+    const sor = e => {
+        const be = new Set(all[e.uid] || []), van = be.size > 0, cs = csapatNev(e.team);
+        return `<div class="mh-sor${van ? ' be' : ''}" data-mhuid="${esc(e.uid)}">
+            <label class="mh-fej"><span><b>${esc(e.name || e.email)}</b>${cs || (e.name && e.email) ? `<em>${esc([cs, e.name ? e.email : ''].filter(Boolean).join(' · '))}</em>` : ''}</span>
+                <span class="mh-all">${van ? `${be.size}/${lapok.length} oldal` : 'Nincs'}</span><input type="checkbox" class="mh-kapcs" data-mhbe${van ? ' checked' : ''} aria-label="Személyes rész"></label>
+            <div class="mh-lapok">${lapok.map(([k, n]) => `<label class="mh-lap"><input type="checkbox" data-mhlap="${esc(k)}"${be.has(k) ? ' checked' : ''}><span>${esc(n)}</span></label>`).join('')}
+                <span class="mh-gyors"><button type="button" class="mh-gy" data-mhmind>Mind</button><button type="button" class="mh-gy" data-mhsemmi>Egyik sem</button></span></div>
+        </div>`;
+    };
+    ov.querySelector('.lk-m').innerHTML = `<div class="lk-fej"><h3>Személyes rész – hozzáférés</h3><button type="button" class="lk-mini" data-szhzar aria-label="Bezárás">✕</button></div>
+        <p class="lk-megj">Itt dől el, kinek van Személyes része, és azon belül mely oldalakat látja. Ezt csak te állíthatod – a csapat-adminok és a vezetők nem. A tartalmát akkor is csak a munkatárs látja, senki más.</p>
+        <input type="search" class="mh-ker" placeholder="Keresés név szerint…" autocomplete="off">
+        <div class="szh-lista mh-lista">${emps.length ? emps.map(sor).join('') : '<p class="lk-ures">Még nincs munkatárs.</p>'}</div>
+        <div class="lk-lab"><span class="lk-hiba"></span><button type="button" class="btn" data-szhzar>Mégse</button><button type="button" class="btn primary" data-szhment>Mentés</button></div>`;
+    const frissit = s => {
+        const db = s.querySelectorAll('[data-mhlap]:checked').length;
+        s.classList.toggle('be', db > 0); s.querySelector('[data-mhbe]').checked = db > 0;
+        s.querySelector('.mh-all').textContent = db ? `${db}/${lapok.length} oldal` : 'Nincs';
+    };
+    ov.addEventListener('input', e => {
+        if(e.target.classList.contains('mh-ker')){ const q = e.target.value.trim().toLowerCase();
+            ov.querySelectorAll('.mh-sor').forEach(s => { s.hidden = !!q && !s.textContent.toLowerCase().includes(q); }); }
+    });
+    ov.addEventListener('change', e => {
+        const s = e.target.closest('.mh-sor'); if(!s) return;
+        // a fő kapcsoló bekapcsolva minden oldalt megad (utána szűkíthető), kikapcsolva mindet elveszi
+        if(e.target.matches('[data-mhbe]')) s.querySelectorAll('[data-mhlap]').forEach(x => { x.checked = e.target.checked; });
+        frissit(s);
+    });
     ov.addEventListener('click', async e => {
         if(e.target === ov || e.target.closest('[data-szhzar]')){ ov.remove(); return; }
+        const s = e.target.closest('.mh-sor');
+        if(s && e.target.closest('[data-mhmind], [data-mhsemmi]')){ const be = !!e.target.closest('[data-mhmind]');
+            s.querySelectorAll('[data-mhlap]').forEach(x => { x.checked = be; }); frissit(s); return; }
         if(!e.target.closest('[data-szhment]')) return;
-        const uids = [...ov.querySelectorAll('[data-szhuid]:checked')].map(x => x.dataset.szhuid);
-        try { await window.sfSaveConfigDoc('szem', { uids, mentve: Date.now() }); window.sfSzemCfg = { uids }; try { localStorage.setItem('sf_szem_cfg', JSON.stringify(window.sfSzemCfg)); } catch(_) {} ov.remove(); }
-        catch(err){ ov.querySelector('.lk-hiba').textContent = 'Nem sikerült menteni: ' + (err.message || err); }
+        // a listában nem szereplő (pl. törölt) munkatársak beállítása megmarad
+        const uj = {}; const listan = new Set(emps.map(x => x.uid));
+        Object.entries(all).forEach(([u, l]) => { if(!listan.has(u) && Array.isArray(l) && l.length) uj[u] = l; });
+        ov.querySelectorAll('.mh-sor').forEach(x => { const l = [...x.querySelectorAll('[data-mhlap]:checked')].map(i => i.dataset.mhlap); if(l.length) uj[x.dataset.mhuid] = l; });
+        const g = e.target.closest('[data-szhment]'); g.disabled = true;
+        try { await window.sfSaveConfigDoc('magan_hozz', { lapok: uj, mentve: Date.now() });
+            window.sfMaganCfg = { lapok: uj }; try { localStorage.setItem('sf_magan_cfg', JSON.stringify(window.sfMaganCfg)); } catch(_) {}
+            ov.remove(); if(typeof window.sfApplyPageAccess === 'function') window.sfApplyPageAccess(); }
+        catch(err){ g.disabled = false; ov.querySelector('.lk-hiba').textContent = 'Nem sikerült menteni: ' + (err.message || err); }
     });
 }
-document.addEventListener('click', e => { if(e.target.closest('#navSzemHozz')){ e.preventDefault(); szemHozzKezelo(); } });
+window.sfMaganHozzNyit = szemHozzKezelo;
+document.addEventListener('click', e => { if(e.target.closest('#navSzemHozz, [data-maganhozz]')){ e.preventDefault(); szemHozzKezelo(); } });
 // a Havi Terv menüpontra (kézzel) kattintva mindig a havi nézet nyílik
 document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('.nav a[data-page="havi"]'); if(a && e.isTrusted && typeof haviNezet !== 'undefined') haviNezet = 'ho'; }, true);
 // ===== Összevont menüpontok: Vizsgák (IDD + GST), Éves terv a Havi tervben =====
@@ -234,6 +307,8 @@ window.sfApplyPageAccess = function(map){
     // Bedolgozás: ami a programban mindig látható, vagy amit egy kipipált napirendi pont megnyitott – azt a tiltás ellenére is látja.
     if(applyTo && typeof window.sfBedNyitott === 'function'){ const ny = window.sfBedNyitott(applyTo); if(ny) ny.forEach(p => { if(!privLapok.has(p)) blocked.delete(p); }); }
     if(isOther || !window.sfSzemOk()) privLapok.forEach(p => blocked.add(p));
+    // a Személyes részen belül csak az admin által engedélyezett oldalak (lásd sfMaganLapok)
+    else if(!window.sfIsAdmin){ const eng = window.sfMaganLapok(own); if(eng) privLapok.forEach(p => { if(!eng.has(p)) blocked.add(p); }); }
     // RÁNÉZÉSBEN a menü nem esik szét: az oldalak megmaradnak (amit te magad is láthatsz), és 🔒 jelöli,
     // amit a munkatárs NEM lát – így az adatai (pl. a vezetője által beállított terv) is megnézhetők.
     const munkTilt = isOther ? new Set(blocked) : new Set();
@@ -284,7 +359,8 @@ window.sfApplyPageAccess = function(map){
     // A Hozzáférés fülön a kapcsoló külön is elrejthető (_privkapcs) – ez az adminra is vonatkozik.
     const kapcsRejt = !window.sfSzemOk() || isOther;
     const terBox = document.getElementById('sfTerBox');
-    if(terBox) terBox.hidden = true;   // nincs átjárás az OVB és a privát rész között – a kapcsoló sehol nem látszik
+    // Üzleti · Személyes kapcsoló: csak annak, akinek van legalább egy Személyes oldala (és nem ránézésben)
+    if(terBox) terBox.hidden = kapcsRejt || !vanPriv;
     if(!vanPriv && !isOther && window.sfTer === 'priv' && typeof window.sfTerValt === 'function') window.sfTerValt('ovb');
     // A Prezentációk oldal kövesse a sablon-tiltásokat (ha épp nyitva van, és nem szerkesztünk).
     try { const pg = document.getElementById('page-prezik');
@@ -649,7 +725,7 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
                         return `<button type="button" data-bllebego="${k}" class="${on ? 'on' : ''}" aria-pressed="${on}"><i style="background:${bg}"><b style="background:${kt}"></b><b style="background:${kt}"></b></i><span>${n}</span></button>`; }).join('')}</div></section>`); }
             // az app-ikonok is itt (korábban külön menüpont volt)
             // a Stoa app-ikonja csak a Stoa (privát) beállításaiban állítható, a Sikerfüzet felületén nem
-            const stoaBen = document.body.classList.contains('sf-privat');
+            const stoaBen = false;   // egy app: nincs külön Személyes-ikon
             host.insertAdjacentHTML('beforeend', `${stoaBen ? '<section class="card bl-k"><h3>App-ikon – Stoa</h3><p class="bl-megj">A privát rész ikonja – a saját eszközeiden.</p><div class="bl-beagy bl-szemikon"></div></section>' : ''}${window.sfVanAdmin() ? '<div class="bl-sfikon"></div>' : ''}`);
             if(stoaBen && window.sfSzemBeallit) await window.sfSzemBeallit(host.querySelector('.bl-szemikon'), 'ikon');
             if(window.sfVanAdmin() && typeof window.sfAdmSzekcio === 'function') await window.sfAdmSzekcio('ikon', host.querySelector('.bl-sfikon'));
@@ -773,7 +849,7 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
     window.sfTemaBeallit = function(t){
         try { localStorage.setItem('sf_szem_tema', JSON.stringify(t)); } catch(e){}
         window.sfTemaKeszit();
-        if(document.body.classList.contains('sf-privat')){ const c = window.sfTemaTeteje();
+        if(document.body.classList.contains('sf-privat')){ const c = window.sfOvbTemaTeteje();
             document.documentElement.style.backgroundColor = c; document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', c)); }
     };
     window.sfTemaKeszit();
@@ -783,7 +859,7 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
         const most = window.sfSotetMost(); if(!kenyszer && most === sotetVolt) return; const valtott = most !== sotetVolt; sotetVolt = most;
         window.sfTemaKeszit();
         if(valtott && typeof window.sfCalUjraRajz === 'function') window.sfCalUjraRajz();
-        const c = document.body && document.body.classList.contains('sf-privat') ? window.sfTemaTeteje() : window.sfOvbTemaTeteje();
+        const c = window.sfOvbTemaTeteje();   // egy app: mindkét részben a Sikerfüzet színe
         document.documentElement.style.backgroundColor = c; document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', c));
     };
     // a lap végén lévő stílusblokkok (pl. Tervezet-készítő) az első témaépítés után olvasódnak be –

@@ -1,0 +1,70 @@
+/* Sikerfüzet – Üzleti · Személyes kapcsoló és a Személyes rész hozzáférés-ablaka (egy app, egységes kinézet) */
+
+/* ===== Kapcsoló a menü alján: kétállású léptető ===== */
+html body .sf-ter { display:block; margin:8px 12px; padding:0 !important; background:none !important; border:0 !important; border-radius:0; }
+html body .sf-ter[hidden] { display:none !important; }
+html body .sf-ter-kapcs { position:relative; display:grid; grid-template-columns:1fr 1fr; width:100%; height:38px; padding:3px !important; border-radius:11px;
+    background:#eef1f5 !important; border:1px solid var(--border, #e3e8ef) !important; cursor:pointer; font:inherit; }
+html body .sf-ter-kapcs::before { content:''; position:absolute; top:3px; bottom:3px; left:3px; width:calc(50% - 3px); border-radius:8px; background:#fff;
+    box-shadow:0 1px 3px rgba(27,42,74,.18); transition:transform .2s ease; }
+html body.sf-privat .sf-ter-kapcs::before { transform:translateX(100%); }
+html body .sf-ter-kapcs i { display:none; }
+.sf-ter-o { position:relative; z-index:1; display:flex; align-items:center; justify-content:center; gap:6px; min-width:0; font-size:12px; font-weight:700; color:var(--muted, #6b7894); transition:color .2s; }
+.sf-ter-o svg { width:15px; height:15px; flex:none; }
+.sf-ter-o span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+html body:not(.sf-privat) .sf-ter-o[data-terv="ovb"], html body.sf-privat .sf-ter-o[data-terv="priv"] { color:var(--navy, #1b2a4a); }
+html body:not(.sf-privat) .sf-ter-o[data-terv="ovb"] svg, html body.sf-privat .sf-ter-o[data-terv="priv"] svg { color:var(--blue, #2f55a4); }
+html body .sf-ter-kapcs:focus-visible { outline:2px solid var(--blue, #2f55a4); outline-offset:2px; }
+/* összecsukott oldalsáv: csak az ikonok, egymás alatt */
+.sidebar.collapsed .sf-ter { margin:8px 6px; }
+.sidebar.collapsed .sf-ter-kapcs { grid-template-columns:1fr; grid-template-rows:1fr 1fr; height:64px; }
+.sidebar.collapsed .sf-ter-kapcs::before { width:auto; right:3px; height:calc(50% - 3px); bottom:auto; }
+html body.sf-privat .sidebar.collapsed .sf-ter-kapcs::before { transform:translateY(100%); }
+.sidebar.collapsed .sf-ter-o span { display:none; }
+/* sötét téma */
+html.sf-sotet body .sf-ter-kapcs { background:rgba(255,255,255,.07) !important; border-color:rgba(255,255,255,.1) !important; }
+html.sf-sotet body .sf-ter-kapcs::before { background:rgba(255,255,255,.16); box-shadow:none; }
+html.sf-sotet body .sf-ter-o { color:#9fb0cc; }
+html.sf-sotet body:not(.sf-privat) .sf-ter-o[data-terv="ovb"], html.sf-sotet body.sf-privat .sf-ter-o[data-terv="priv"] { color:#fff; }
+
+/* ===== Egységes keret: a Személyes részben is a Sikerfüzet színei (a lila / Stoa-keret helyett) ===== */
+html:not(.sf-sotet) body.sf-privat .nav-grp, html:not(.sf-sotet) body.sf-privat .nav-grp.ng, html:not(.sf-sotet) body.sf-privat .nav-grp.ng .ng-n,
+html:not(.sf-sotet) body.sf-privat .nav-grp.ng .ng-ch, html:not(.sf-sotet) body.sf-privat .nav.lapos .nav-grp.ng { color:var(--muted) !important; }
+html:not(.sf-sotet) body.sf-privat .nav-grp.ng.nyit { color:var(--navy) !important; }
+html:not(.sf-sotet) body.sf-privat .sidebar-collapse-btn { color:var(--muted) !important; }
+html:not(.sf-sotet) body.sf-privat .su-ikon.active, html:not(.sf-sotet) body.sf-privat .su-ikon[aria-expanded="true"] { background:var(--blue) !important; color:#fff !important; }
+html:not(.sf-sotet) body.sf-privat .sidebar-viewas { background:#f3f5f9; }
+html body.sf-privat .mobile-bar .mb-plusz:not([hidden]), html body.sf-privat .mb-plusz:not([hidden]) { background:var(--blue, #2f55a4); box-shadow:0 6px 14px rgba(47,85,164,.35); }
+html body.sf-privat .szm-also { --szm-sz:var(--blue, #2f55a4); --szm-arny:rgba(47,85,164,.38); }
+html body.sf-privat .sz-ful-sor { --szm-sz:var(--blue, #2f55a4); }
+html body.sf-privat .szm-fab, html body.sf-privat .szm-gomb { background:var(--blue, #2f55a4); box-shadow:0 10px 24px rgba(47,85,164,.4); }
+html body.sf-privat .sz-ker-ik.on { background:var(--blue, #2f55a4); }
+html body.sf-privat .sz-ker-mind b { color:var(--blue, #2f55a4); }
+html body.sf-privat .szm-ful-menu button.on { background:#eef2ff; color:var(--blue, #2f55a4); }
+/* a Személyes rész felülete: a Sikerfüzet háttere és betűi */
+html:not(.sf-sotet) body.sf-privat, html:not(.sf-sotet) body.sf-privat .main { background:var(--bg, #eef1f5) !important; }
+html:not(.sf-sotet) body.sf-privat .mobile-bar .mb-title { font-family:inherit; }
+
+/* ===== Személyes rész – hozzáférés (csak a fő admin) ===== */
+.mh-m { width:min(760px, 100%); }
+.mh-ker { width:100%; height:38px; padding:0 12px; border:1px solid var(--border); border-radius:10px; font:inherit; font-size:14px; background:#fff; }
+.mh-lista { max-height:60vh; gap:0; }
+.mh-sor { border-bottom:1px solid var(--border); padding:4px 2px; }
+.mh-sor[hidden] { display:none; }
+.mh-fej { display:flex; align-items:center; gap:12px; padding:8px 2px; cursor:pointer; }
+.mh-fej > span:first-child { flex:1; min-width:0; display:flex; flex-direction:column; }
+.mh-fej em { font-style:normal; font-size:12px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.mh-all { font-size:12px; font-weight:700; color:var(--muted); white-space:nowrap; }
+.mh-sor.be .mh-all { color:var(--blue, #2f55a4); }
+.mh-kapcs { appearance:none; -webkit-appearance:none; width:40px; height:24px; flex:none; border-radius:99px; background:#cfd6e2; position:relative; cursor:pointer; transition:background .15s; margin:0; }
+.mh-kapcs::after { content:''; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.25); transition:transform .15s; }
+.mh-kapcs:checked { background:var(--blue, #2f55a4); }
+.mh-kapcs:checked::after { transform:translateX(16px); }
+.mh-lapok { display:none; flex-wrap:wrap; gap:6px; padding:0 2px 10px; }
+.mh-sor.be .mh-lapok { display:flex; }
+.mh-lap { display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 10px; border:1px solid var(--border); border-radius:99px; font-size:12.5px; font-weight:600; cursor:pointer; background:#fff; color:var(--text); }
+.mh-lap input { width:15px; height:15px; margin:0; accent-color:var(--blue, #2f55a4); }
+.mh-lap:has(input:checked) { background:#e8eef8; border-color:#b9c9e6; color:var(--navy); }
+.mh-gyors { display:inline-flex; gap:4px; margin-left:auto; }
+.mh-gy { height:30px; padding:0 10px; border:0; border-radius:99px; background:none; font:inherit; font-size:12px; font-weight:700; color:var(--blue, #2f55a4); cursor:pointer; white-space:nowrap; }
+.mh-gy:hover { background:#eef2ff; }

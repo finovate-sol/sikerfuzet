@@ -1412,12 +1412,11 @@ window.addEventListener('popstate', e => {
         if(ter === 'priv' && typeof window.sfViewAsSajat === 'function') window.sfViewAsSajat();
         document.body.classList.toggle('sf-privat', ter === 'priv');
         // A telefon státuszsora a lap tetejének színét kapja (a színes sáv legfelső árnyalata).
-        const teteje = ter === 'priv' ? (window.sfTemaTeteje ? window.sfTemaTeteje() : '#e6ddfa') : (window.sfOvbTemaTeteje ? window.sfOvbTemaTeteje() : '#f0f3f7');   // OVB: sima háttér, nincs színes sáv
+        const teteje = window.sfOvbTemaTeteje ? window.sfOvbTemaTeteje() : '#f0f3f7';   // egy app: a Személyes rész is a Sikerfüzet színével   // OVB: sima háttér, nincs színes sáv
         document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', teteje));
         document.documentElement.style.backgroundColor = teteje;
         btn.setAttribute('aria-checked', ter === 'priv' ? 'true' : 'false');
         store.save('sf_ter', ter);
-        if(typeof window.sfEletAlkalmaz === 'function' && window.sfEletMod !== (ter === 'priv')) window.sfEletAlkalmaz(ter === 'priv');
         window.dispatchEvent(new CustomEvent('sf-ter', { detail: ter }));
     }
     const aktLap = () => { const a = document.querySelector('.nav a[data-page].active'); return a ? a.dataset.page : 'home'; };
@@ -1432,15 +1431,7 @@ window.addEventListener('popstate', e => {
     window.sfTerValt = function(uj){
         if(uj === ter) return;
         ter = uj; alkalmaz();
-        // Böngészőben (nem a kirakott appban): az új manifestet a „Hozzáadás a kezdőképernyőhöz”
-        // (iPhone) és a „Hozzáadás a Dockhoz” (Mac Safari) csak egy friss betöltés után veszi
-        // figyelembe – ezért újratöltünk, a megfelelő címmel.
-        const kirakott = navigator.standalone === true || (() => { try { return matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches; } catch(e){ return false; } })();
-        if(!kirakott){
-            try { if(window.sfLeaveJegyzetek) window.sfLeaveJegyzetek(); } catch(e){}
-            setTimeout(() => location.replace(location.pathname + (ter === 'priv' ? '?app=elet' : '?app=siker') + location.hash), 60);
-            return;
-        }
+        // Egy app: a kapcsoló helyben vált (nincs újratöltés, nincs külön Stoa-app).
         const t = lapTer(aktLap());
         if(t && t !== ter) menj(ter);
     };
@@ -1683,7 +1674,7 @@ async function oiKuldKep(a){
     const { targy, adat: x } = oiKuldSzoveg(a);
     const el = document.createElement('div');
     el.style.cssText = 'position:fixed;left:-10000px;top:0;width:440px;padding:22px;background:#faf8ff;font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:#1f1235;';
-    el.innerHTML = `<div style="font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#7c6a9a">Stoa · Havi vállalás</div>
+    el.innerHTML = `<div style="font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#7c6a9a">Személyes · Havi vállalás</div>
         <div style="font-size:21px;font-weight:800;margin:4px 0 2px">${esc(targy.replace('Havi vállalásom – ', ''))}</div>
         <div style="font-size:14px;color:#6b7280;margin-bottom:14px">Összesen <b style="color:#6d28d9">${x.pct}%</b>${x.hlehet ? ` · a héten ${x.hossz}/${x.hlehet} pipa` : ''}</div>
         ${x.sor.map(s => { const t = prvTer((OI_VALL.find(v => v[0] === s.k) || [])[2]);

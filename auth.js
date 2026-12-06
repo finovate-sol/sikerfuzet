@@ -78,6 +78,18 @@ export async function saveConfigDoc(id, data){
     if(CSAPAT_DOKOK.includes(id)){ await setDoc(doc(db, "team_config", myTeamId() + "~" + id), data); return; }
     await setDoc(doc(db, "config", id), data);
 }
+// A régi (csapatonkénti) Stoa-hozzáférési listák uid-jai együtt – a Személyes rész
+// hozzáférésének átállásához (csak a fő admin olvashat minden csapatot).
+export async function getRegiSzemUidok(){
+    if(!isConfigured || !db) return [];
+    const ki = new Set();
+    const ad = s => { if(s && s.exists()) ((s.data() || {}).uids || []).forEach(u => ki.add(u)); };
+    try { ad(await getDoc(doc(db, "config", "szem"))); } catch(_){}
+    let csapatok = [ALAP_CSAPAT];
+    try { (await getTeams()).forEach(t => { if(!csapatok.includes(t.id)) csapatok.push(t.id); }); } catch(_){}
+    await Promise.all(csapatok.map(t => getDoc(doc(db, "team_config", t + "~szem")).then(ad).catch(() => {})));
+    return [...ki];
+}
 export async function saveInfoDates(dates){
     return saveAppConfig({ infoDates: dates });
 }

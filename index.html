@@ -95,6 +95,7 @@
         return window.SF_ELET_ICONS[k] ? k : window.SF_ELET_DEFAULT;
     };
     window.sfEletAlkalmaz = function(be){
+        be = false;   // egy app: a Személyes rész is Sikerfüzet néven, ugyanazzal az ikonnal fut
         window.sfEletMod = !!be;
         var set = function(sel, attr, v){ var el = document.querySelector(sel); if(el) el.setAttribute(attr, v); };
         if(!be){
@@ -176,8 +177,8 @@
         window.sfEletAlkalmaz(true);
         // Indítókép az első kirajzolástól, amíg a privát Ma oldal elkészül – így nem villan fel a Sikerfüzet.
         document.documentElement.classList.add('sf-priv-indul');
-        document.documentElement.style.backgroundColor = '#eaf0f1';
-        var tc = document.querySelector('meta[name="theme-color"]'); if(tc) tc.setAttribute('content', '#eaf0f1');
+        document.documentElement.style.backgroundColor = '#eef1f5';
+        var tc = document.querySelector('meta[name="theme-color"]'); if(tc) tc.setAttribute('content', '#eef1f5');
     } else { try { if(localStorage.getItem('sf_belepve') === '1') document.documentElement.classList.add('sf-siker-indul'); } catch(e){} } })();
     </script>
     <link rel="stylesheet" href="app/stilus-1-01-alap.css?v=__SF_BUILD__">
@@ -202,49 +203,49 @@ try {
 } catch(e){}
 </script>
 <style id="sfOvbTema">
-/* ===== OVB Portál-stílus a Sikerfüzetre (csak a színek és a dobozok; a felépítés a régi; a Stoa érintetlen) ===== */
-html:not(.sf-sotet) body:not(.sf-privat) { --navy:#1b2a4a; --navy-dark:#14213b; --blue:#2f55a4; --blue-light:#e8eef8; --bg:#eef1f5; --text:#1b2a4a; --muted:#6b7894; --border:#e3e8ef;
+/* ===== OVB Portál-stílus a Sikerfüzetre (csak a színek és a dobozok; a felépítés a régi; egy app: a Személyes rész is ezt kapja) ===== */
+html:not(.sf-sotet) body { --navy:#1b2a4a; --navy-dark:#14213b; --blue:#2f55a4; --blue-light:#e8eef8; --bg:#eef1f5; --text:#1b2a4a; --muted:#6b7894; --border:#e3e8ef;
         --red:#c4123a; --ovb-hd:#dfe5ee; --ovb-cr:#c4123a; --ovb-zold:#c6e6a6; --ovb-rozsa:#ec93b8; --ovb-sarga:#f6d97e; --radius:14px; }
-html:not(.sf-sotet) body:not(.sf-privat) { background:var(--bg); font-family:'DM Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+html:not(.sf-sotet) body { background:var(--bg); font-family:'DM Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
 /* oldalsáv: fehér, sötétkék írás, az aktív pont kékesszürke háttérrel és kék csíkkal */
-html:not(.sf-sotet) body:not(.sf-privat) .sidebar { background:#fff !important; color:var(--text) !important; border-right:1px solid var(--border); box-shadow:none !important; }
-html:not(.sf-sotet) body:not(.sf-privat) .brand { color:var(--navy) !important; } html:not(.sf-sotet) body:not(.sf-privat) .brand small { color:var(--muted) !important; }
-html:not(.sf-sotet) body:not(.sf-privat) .sidebar-collapse-btn { background:#eef1f5 !important; color:var(--muted) !important; }
-html:not(.sf-sotet) body:not(.sf-privat) .sidebar-scroll { scrollbar-color:#cfd6e2 transparent; }
-html:not(.sf-sotet) body:not(.sf-privat) .nav-grp { color:var(--muted) !important; } html:not(.sf-sotet) body:not(.sf-privat) .nav-grp::after, html:not(.sf-sotet) body:not(.sf-privat) .nav .divider { background:var(--border) !important; }
-html:not(.sf-sotet) body:not(.sf-privat) .nav a { color:var(--text) !important; font-weight:600; }
-html:not(.sf-sotet) body:not(.sf-privat) .nav a svg { color:#5d6d8c; opacity:1; }
-html:not(.sf-sotet) body:not(.sf-privat) .nav a:hover { background:#f2f5f9 !important; color:var(--navy) !important; }
-html:not(.sf-sotet) body:not(.sf-privat) .nav a.active { background:var(--ovb-hd) !important; color:var(--navy) !important; box-shadow:inset 3px 0 0 var(--blue) !important; }
-html:not(.sf-sotet) body:not(.sf-privat) .nav a.active svg { color:var(--blue); }
+html:not(.sf-sotet) body .sidebar { background:#fff !important; color:var(--text) !important; border-right:1px solid var(--border); box-shadow:none !important; }
+html:not(.sf-sotet) body .brand { color:var(--navy) !important; } html:not(.sf-sotet) body .brand small { color:var(--muted) !important; }
+html:not(.sf-sotet) body .sidebar-collapse-btn { background:#eef1f5 !important; color:var(--muted) !important; }
+html:not(.sf-sotet) body .sidebar-scroll { scrollbar-color:#cfd6e2 transparent; }
+html:not(.sf-sotet) body .nav-grp { color:var(--muted) !important; } html:not(.sf-sotet) body .nav-grp::after, html:not(.sf-sotet) body .nav .divider { background:var(--border) !important; }
+html:not(.sf-sotet) body .nav a { color:var(--text) !important; font-weight:600; }
+html:not(.sf-sotet) body .nav a svg { color:#5d6d8c; opacity:1; }
+html:not(.sf-sotet) body .nav a:hover { background:#f2f5f9 !important; color:var(--navy) !important; }
+html:not(.sf-sotet) body .nav a.active { background:var(--ovb-hd) !important; color:var(--navy) !important; box-shadow:inset 3px 0 0 var(--blue) !important; }
+html:not(.sf-sotet) body .nav a.active svg { color:var(--blue); }
 /* dobozok: fehér, lekerekített, kékesszürke fejléc-sáv vastag sötétkék címmel */
-html:not(.sf-sotet) body:not(.sf-privat) .card { border-radius:14px; }
-html:not(.sf-sotet) body:not(.sf-privat) .card > .card-head { background:var(--ovb-hd); border-bottom:0; min-height:40px; padding:6px 14px; }
-html:not(.sf-sotet) body:not(.sf-privat) .card > .card-head h2 { font-size:14px; font-weight:800; color:var(--navy); }
-html:not(.sf-sotet) body:not(.sf-privat) .card > .card-head .icon { color:var(--navy); }
-html:not(.sf-sotet) body:not(.sf-privat) .card > .card-head .link { color:var(--blue); }
+html:not(.sf-sotet) body .card { border-radius:14px; }
+html:not(.sf-sotet) body .card > .card-head { background:var(--ovb-hd); border-bottom:0; min-height:40px; padding:6px 14px; }
+html:not(.sf-sotet) body .card > .card-head h2 { font-size:14px; font-weight:800; color:var(--navy); }
+html:not(.sf-sotet) body .card > .card-head .icon { color:var(--navy); }
+html:not(.sf-sotet) body .card > .card-head .link { color:var(--blue); }
 /* fülek: aláhúzott, az aktív kék; darabszám bordó címkében */
-html:not(.sf-sotet) body:not(.sf-privat) .pg-badge, html:not(.sf-sotet) body:not(.sf-privat) .nav .badge, html:not(.sf-sotet) body:not(.sf-privat) .nav-badge { background:var(--ovb-cr) !important; color:#fff !important; }
+html:not(.sf-sotet) body .pg-badge, html:not(.sf-sotet) body .nav .badge, html:not(.sf-sotet) body .nav-badge { background:var(--ovb-cr) !important; color:#fff !important; }
 /* nagy számok bordóval (statisztika, havi egység) */
-html:not(.sf-sotet) body:not(.sf-privat) .stat-num, html:not(.sf-sotet) body:not(.sf-privat) #haviEgysegPct, html:not(.sf-sotet) body:not(.sf-privat) .het-db { color:var(--ovb-cr) !important; }
-html:not(.sf-sotet) body:not(.sf-privat) .stat-num { font-weight:800; }
-html:not(.sf-sotet) body:not(.sf-privat) .goals-bar span { background:var(--ovb-cr) !important; }
+html:not(.sf-sotet) body .stat-num, html:not(.sf-sotet) body #haviEgysegPct, html:not(.sf-sotet) body .het-db { color:var(--ovb-cr) !important; }
+html:not(.sf-sotet) body .stat-num { font-weight:800; }
+html:not(.sf-sotet) body .goals-bar span { background:var(--ovb-cr) !important; }
 /* táblázatok: vastag fejléc, vékony sorvonalak */
-html:not(.sf-sotet) body:not(.sf-privat) table th { color:var(--navy); font-weight:800; }
+html:not(.sf-sotet) body table th { color:var(--navy); font-weight:800; }
 /* oldalsáv alja: Privát mód kapcsoló és profil sötét írással */
-html:not(.sf-sotet) body:not(.sf-privat) .sf-ter { background:#f3f5f9 !important; border:1px solid var(--border) !important; color:var(--text) !important; }
-html:not(.sf-sotet) body:not(.sf-privat) .sf-ter b, html:not(.sf-sotet) body:not(.sf-privat) .sf-ter-ik { color:var(--navy) !important; } html:not(.sf-sotet) body:not(.sf-privat) .sf-ter-k span { color:var(--muted) !important; }
-html:not(.sf-sotet) body:not(.sf-privat) .sf-ter-kapcs { background:#cfd6e2 !important; }
-html:not(.sf-sotet) body:not(.sf-privat) .sidebar-user { border-top:1px solid var(--border) !important; color:var(--text) !important; }
-html:not(.sf-sotet) body:not(.sf-privat) .su-name { color:var(--navy) !important; } html:not(.sf-sotet) body:not(.sf-privat) .su-ikon { color:var(--muted) !important; }
-html:not(.sf-sotet) body:not(.sf-privat) .avatar { background:var(--blue) !important; color:#fff !important; }
+html:not(.sf-sotet) body .sf-ter { background:#f3f5f9 !important; border:1px solid var(--border) !important; color:var(--text) !important; }
+html:not(.sf-sotet) body .sf-ter b, html:not(.sf-sotet) body .sf-ter-ik { color:var(--navy) !important; } html:not(.sf-sotet) body .sf-ter-k span { color:var(--muted) !important; }
+html:not(.sf-sotet) body .sf-ter-kapcs { background:#cfd6e2 !important; }
+html:not(.sf-sotet) body .sidebar-user { border-top:1px solid var(--border) !important; color:var(--text) !important; }
+html:not(.sf-sotet) body .su-name { color:var(--navy) !important; } html:not(.sf-sotet) body .su-ikon { color:var(--muted) !important; }
+html:not(.sf-sotet) body .avatar { background:var(--blue) !important; color:#fff !important; }
 /* jobb oldali panel: a lap hátterével egyező szürke; benne a dobozok fejléce is kékesszürke sáv */
-html:not(.sf-sotet) body:not(.sf-privat) #page-home .col-side, html:not(.sf-sotet) body:not(.sf-privat) #sidePanel { background:var(--bg) !important; }
-html:not(.sf-sotet) body:not(.sf-privat) #sideViewSikerfuzet > .card > .card-head { background:var(--ovb-hd) !important; }
-html:not(.sf-sotet) body:not(.sf-privat) #sideViewSikerfuzet .stat-num { color:var(--ovb-cr) !important; }
-html:not(.sf-sotet) body:not(.sf-privat) #sideViewSikerfuzet .stats-grid .stat { background:#fff !important; border:1px solid var(--border) !important; }
-html:not(.sf-sotet) body:not(.sf-privat) .het-db { background:var(--ovb-cr) !important; color:#fff !important; }
-html:not(.sf-sotet) body:not(.sf-privat), html:not(.sf-sotet) body:not(.sf-privat) .main { background:#eef1f5 !important; }
+html:not(.sf-sotet) body #page-home .col-side, html:not(.sf-sotet) body #sidePanel { background:var(--bg) !important; }
+html:not(.sf-sotet) body #sideViewSikerfuzet > .card > .card-head { background:var(--ovb-hd) !important; }
+html:not(.sf-sotet) body #sideViewSikerfuzet .stat-num { color:var(--ovb-cr) !important; }
+html:not(.sf-sotet) body #sideViewSikerfuzet .stats-grid .stat { background:#fff !important; border:1px solid var(--border) !important; }
+html:not(.sf-sotet) body .het-db { background:var(--ovb-cr) !important; color:#fff !important; }
+html:not(.sf-sotet) body, html:not(.sf-sotet) body .main { background:#eef1f5 !important; }
 </style><link rel="stylesheet" href="app/stilus-2.css?v=__SF_BUILD__">
 </head>
 <body>
@@ -254,7 +255,7 @@ html:not(.sf-sotet) body:not(.sf-privat), html:not(.sf-sotet) body:not(.sf-priva
 // privát kezdőlap elkészült (window.sfSplashLe), legkésőbb 7 mp után.
 (function(){
     var sp = document.getElementById('sfSplash'), H = document.documentElement;
-    var siker = !H.classList.contains('sf-priv-indul') && H.classList.contains('sf-siker-indul'), OSZT = siker ? 'sf-siker-indul' : 'sf-priv-indul';
+    var OSZT = H.classList.contains('sf-priv-indul') ? 'sf-priv-indul' : 'sf-siker-indul', siker = true;   // egy app: a Személyes rész is a Sikerfüzet indítóképével
     if(!H.classList.contains(OSZT)){ sp.remove(); window.sfSplashLe = function(){}; return; }
     if(siker){
         // Sikerfüzet: a választott Lépcső-ikon, a név beugró betűkkel, alatta töltőcsík
@@ -304,7 +305,7 @@ html:not(.sf-sotet) body:not(.sf-privat), html:not(.sf-sotet) body:not(.sf-priva
 
     <!-- ===== SIDEBAR ===== -->
     <aside class="sidebar" id="sidebar">
-        <div class="brand"><span class="brand-text"><span class="sf-ovb-csak">Sikerfüzet</span><span class="sf-priv-csak">Stoa</span><small class="sf-ovb-csak">A sikerhez vezető út</small><small class="sf-priv-csak">A saját életed egy tető alatt</small></span>
+        <div class="brand"><span class="brand-text"><span class="sf-ovb-csak">Sikerfüzet</span><span class="sf-priv-csak">Sikerfüzet</span><small class="sf-ovb-csak">A sikerhez vezető út</small><small class="sf-priv-csak">Személyes rész</small></span>
             <span class="brand-gombok"><button type="button" class="sidebar-collapse-btn sb-ker sf-ovb-csak" id="navFontos" title="Fontos infók" aria-label="Fontos infók"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><i class="nf-pont"></i></button><button type="button" class="sidebar-collapse-btn sb-ker" id="navKereso" title="Keresés (Ctrl+K)" aria-label="Keresés"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
             <button class="sidebar-collapse-btn" id="sidebarCollapseBtn" title="Menü össze-/kinyitása"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg></button></span>
         </div>
@@ -408,9 +409,9 @@ html:not(.sf-sotet) body:not(.sf-privat), html:not(.sf-sotet) body:not(.sf-priva
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
                 <span class="nav-label">Ma</span>
             </a>
-            <a href="#" data-ter="priv" id="navSzemHozz" class="nav-adm-csak" title="Ki használhatja a Stoát">
+            <a href="#" data-ter="priv" id="navSzemHozz" class="nav-adm-csak" title="Ki mit lát a Személyes részben">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-                <span class="nav-label">Stoa hozzáférés</span>
+                <span class="nav-label">Személyes hozzáférés</span>
             </a>
             <a href="#" data-ter="priv" data-page="penzugyek" title="Pénzügyek">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>
@@ -481,11 +482,12 @@ html:not(.sf-sotet) body:not(.sf-privat), html:not(.sf-sotet) body:not(.sf-priva
             <div id="navLinkek" class="nav-linkek"></div>
         </nav>
         </div>
-        <!-- OVB / Privát kapcsoló: a menü csak az egyik részt mutatja -->
-        <div class="sf-ter" id="sfTerBox">
-            <svg class="sf-ter-ik" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.35-7-10a4 4 0 0 1 7-2.65A4 4 0 0 1 19 10c0 5.65-7 10-7 10z"/></svg>
-            <span class="sf-ter-k"><b>Privát mód</b><span class="sf-ovb-csak">Most az OVB rész</span><span class="sf-priv-csak">Most a saját részed</span></span>
-            <button type="button" class="sf-ter-kapcs" id="sfTerBtn" role="switch" aria-checked="false" aria-label="Privát mód" title="Privát mód"><i></i></button>
+        <!-- Üzleti · Személyes kapcsoló: a menü csak az egyik részt mutatja (csak akinek van Személyes része) -->
+        <div class="sf-ter" id="sfTerBox" hidden>
+            <button type="button" class="sf-ter-kapcs" id="sfTerBtn" role="switch" aria-checked="false" aria-label="Váltás az Üzleti és a Személyes rész között" title="Üzleti · Személyes">
+                <span class="sf-ter-o" data-terv="ovb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M8.5 7V5.5a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2V7M3 13h18"/></svg><span>Üzleti</span></span>
+                <span class="sf-ter-o" data-terv="priv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.35-7-10a4 4 0 0 1 7-2.65A4 4 0 0 1 19 10c0 5.65-7 10-7 10z"/></svg><span>Személyes</span></span>
+            </button>
         </div>
         <!-- Lábléc: profil és egy ikonsor – Nézet (ránézés), Admin, Kilépés.
              A Nézet és az Admin csak annak látszik, akinek van jogosultsága. -->
@@ -1120,6 +1122,7 @@ window.sfH2C = function(){
 <link rel="stylesheet" href="app/stilus-3-06-karrierterv.css?v=__SF_BUILD__">
     <link rel="stylesheet" href="app/stilus-3-07-csendes.css?v=__SF_BUILD__">
 <link rel="stylesheet" href="app/stilus-3-08-statisztika.css?v=__SF_BUILD__">
+<link rel="stylesheet" href="app/stilus-3-09-szemelyes.css?v=__SF_BUILD__">
 <script src="app/app-2.js?v=__SF_BUILD__"></script>
 <script>
 // Offline-gyorsítótár: második megnyitástól a statikus fájlok azonnal jönnek, térerő nélkül is elindul az app.
