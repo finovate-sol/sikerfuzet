@@ -62,9 +62,30 @@ html.sf-lebego:not(.sf-sotet) body.sf-privat.sf-privat { background:var(--st-bg,
 /* a kirakott gombok a görgethető menü alatt, fixen */
 .sidebar > .sidebar-extlinks { flex:none; margin:0; padding:8px 12px !important; border-top:1px solid var(--border, #e3e8ef); }
 
-/* váltáskor a menü a húzás irányából csúszik be */
-@keyframes sfTerBeJ { from { opacity:0; transform:translateX(18px); } to { opacity:1; transform:none; } }
-@keyframes sfTerBeB { from { opacity:0; transform:translateX(-18px); } to { opacity:1; transform:none; } }
-.sidebar-scroll.sf-ter-be-j { animation:sfTerBeJ .22s ease-out; }
-.sidebar-scroll.sf-ter-be-b { animation:sfTerBeB .22s ease-out; }
-@media (prefers-reduced-motion: reduce){ .sidebar-scroll.sf-ter-be-j, .sidebar-scroll.sf-ter-be-b { animation:none; } }
+/* Üzleti ⇄ Magán váltás: a menü és a tartalom lapozásszerűen csúszik (elore = Magán felé, balra; vissza = jobbra).
+   View Transitions: a régi állapot kicsúszik és elhalványul, az új a túloldalról becsúszik.
+   A nevek csak a váltás idejére élnek (data-ter-irany), hogy máskor ne zárják el a rétegeket. */
+html[data-ter-irany] .sidebar-scroll { view-transition-name:sf-menu; }
+html[data-ter-irany] .main > .content { view-transition-name:sf-tartalom; }
+html[data-ter-irany] #sfTerBox { view-transition-name:sf-pontok; }
+::view-transition-group(sf-menu), ::view-transition-group(sf-tartalom) { animation-duration:.38s; animation-timing-function:cubic-bezier(.22,.8,.24,1); }
+::view-transition-group(root) { animation-duration:.3s; }
+::view-transition-old(sf-menu), ::view-transition-old(sf-tartalom) { animation:.2s cubic-bezier(.4,0,1,1) both var(--sf-vt-ki, sfVtKiBal); }
+::view-transition-new(sf-menu), ::view-transition-new(sf-tartalom) { animation:.34s cubic-bezier(.16,.84,.3,1) .06s both var(--sf-vt-be, sfVtBeJobb); }
+::view-transition-new(sf-tartalom) { animation-delay:.1s; }
+html[data-ter-irany="elore"] { --sf-vt-ki:sfVtKiBal; --sf-vt-be:sfVtBeJobb; }
+html[data-ter-irany="vissza"] { --sf-vt-ki:sfVtKiJobb; --sf-vt-be:sfVtBeBal; }
+@keyframes sfVtKiBal { to { opacity:0; transform:translateX(-36px); } }
+@keyframes sfVtKiJobb { to { opacity:0; transform:translateX(36px); } }
+@keyframes sfVtBeJobb { from { opacity:0; transform:translateX(44px); } }
+@keyframes sfVtBeBal { from { opacity:0; transform:translateX(-44px); } }
+
+/* tartalék, ahol nincs View Transitions: csak becsúszás */
+@keyframes sfTerBeJ { from { opacity:0; transform:translateX(28px); } to { opacity:1; transform:none; } }
+@keyframes sfTerBeB { from { opacity:0; transform:translateX(-28px); } to { opacity:1; transform:none; } }
+.sf-ter-be-j { animation:sfTerBeJ .32s cubic-bezier(.16,.84,.3,1); }
+.sf-ter-be-b { animation:sfTerBeB .32s cubic-bezier(.16,.84,.3,1); }
+@media (prefers-reduced-motion: reduce){
+    .sf-ter-be-j, .sf-ter-be-b { animation:none; }
+    ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation:none !important; }
+}

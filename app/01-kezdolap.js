@@ -1430,10 +1430,20 @@ window.addEventListener('popstate', e => {
     }
     window.sfTerValt = function(uj){
         if(uj === ter) return;
-        ter = uj; alkalmaz();
         // Egy app: a kapcsoló helyben vált (nincs újratöltés, nincs külön Stoa-app).
-        const t = lapTer(aktLap());
-        if(t && t !== ter) menj(ter);
+        const fut = () => { ter = uj; alkalmaz(); const t = lapTer(aktLap()); if(t && t !== ter) menj(ter); };
+        // Áttűnés: a menü és a tartalom a váltás irányába kicsúszik, a másik rész a túloldalról becsúszik
+        // (Üzleti → Magán: balra, vissza: jobbra). View Transitions, ahol van; különben egyszerű becsúszás.
+        const html = document.documentElement, ir = uj === 'priv' ? 'elore' : 'vissza';
+        const csendes = document.hidden || !document.querySelector('.sidebar') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if(!csendes && typeof document.startViewTransition === 'function'){
+            html.dataset.terIrany = ir;
+            try { const vt = document.startViewTransition(fut); vt.finished.finally(() => { if(html.dataset.terIrany === ir) delete html.dataset.terIrany; }); return; }
+            catch(_){ delete html.dataset.terIrany; }
+        }
+        fut();
+        if(csendes) return;
+        document.querySelectorAll('.sidebar-scroll, .main > .content').forEach(el => { el.classList.remove('sf-ter-be-b', 'sf-ter-be-j'); void el.offsetWidth; el.classList.add(ir === 'elore' ? 'sf-ter-be-j' : 'sf-ter-be-b'); });
     };
     box.addEventListener('click', e => { const b = e.target.closest('[data-terpont]'); if(b) window.sfTerValt(b.dataset.terpont); });
     box.addEventListener('keydown', e => { if(e.key === 'ArrowLeft' || e.key === 'ArrowRight'){ e.preventDefault(); window.sfTerValt(e.key === 'ArrowRight' ? 'priv' : 'ovb');
@@ -1442,8 +1452,7 @@ window.addEventListener('popstate', e => {
     // érintőképernyőn ujjal, gépen két ujjal a trackpaden (vízszintes görgetés). Egy mozdulat egy váltás.
     (function(){ const sb = document.querySelector('.sidebar'); if(!sb) return;
         const mehet = () => !box.hidden && !sb.classList.contains('collapsed');
-        const valt = cel => { if(cel === ter) return; window.sfTerValt(cel);
-            const sc = sb.querySelector('.sidebar-scroll'); if(sc){ sc.classList.remove('sf-ter-be-b', 'sf-ter-be-j'); void sc.offsetWidth; sc.classList.add(cel === 'priv' ? 'sf-ter-be-j' : 'sf-ter-be-b'); } };
+        const valt = cel => { if(cel !== ter) window.sfTerValt(cel); };
         let x0 = null, y0 = 0;
         sb.addEventListener('touchstart', e => { if(!mehet() || e.touches.length !== 1 || e.target.closest('input, textarea, select')){ x0 = null; return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
         sb.addEventListener('touchend', e => { if(x0 === null) return; const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
