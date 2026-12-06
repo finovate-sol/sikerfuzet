@@ -516,10 +516,10 @@ async function renderTelefonparty(){
     const auto = typeof window.sfTpAuto === 'function' ? window.sfTpAuto() : true, ido2 = t => new Date(t).toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' });
     const maAbl = (typeof window.sfTpNaptarMa === 'function' ? window.sfTpNaptarMa() : []).filter(a => a.ig > Date.now());
     const partyGomb = `<div class="tp-party-cs">
-        ${tpMod === 'naptar' ? `<span class="tp-party on" title="A naptáradban most Telefonparty esemény van – az idő számol">● Party a naptár szerint</span>`
+        ${tpMod === 'naptar' ? `<span class="tp-party on" title="A naptáradban most Telefonparty típusú esemény van – az idő számol">● Party a naptár szerint</span>`
             : kezi ? `<button type="button" class="tp-party on" data-tpparty="vege" title="Elindítva: ${ido2(kezi.t0)} – 4 óra után magától leáll">■ Party vége</button>`
             : `<button type="button" class="tp-party" data-tpparty="indul" title="Kézi indítás: innentől számolja a party-időt (legfeljebb 4 óráig)">▶ Party indul</button>`}
-        <label class="tp-party-auto" title="Ha a saját naptáradban „Telefonparty” esemény van, a mérés magától indul és áll le – gombnyomás nélkül is. Minden munkatárs a saját naptárát nézi, így az MT által beírt esemény is számít.">
+        <label class="tp-party-auto" title="Ha a saját naptáradban Telefonparty típusú esemény van, a mérés magától indul és áll le – gombnyomás nélkül is. Minden munkatárs a saját naptárát nézi, így az MT által beírt esemény is számít.">
             <input type="checkbox" data-tpauto${auto ? ' checked' : ''}> Naptár szerint automatikusan${auto && maAbl.length ? ` <em>ma ${maAbl.map(a => `${ido2(a.tol)}–${ido2(a.ig)}`).join(', ')}</em>` : ''}</label></div>`;
     const vanTag = tagok.filter(t => t.l.length || (t.cel && t.cel.ossz)), uresTag = tagok.filter(t => !vanTag.includes(t));
     const ossz = kliensek.length, ok = kliensek.filter(c => res(c) === 'ok').length, no = kliensek.filter(c => res(c) === 'no').length;

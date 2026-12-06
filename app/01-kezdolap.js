@@ -231,7 +231,7 @@ function fmtHourMin(totalSec){
 // Más nézetében (vezető a munkatárs füzetét nézi) nem mérünk a 10 perces / 2 órás füzetre – az nem a saját munkája.
 const sfMasNezetben = () => !!(window.sfViewedUid && window.sfCurrentUser && window.sfViewedUid !== window.sfCurrentUser.uid);
 // ===== Telefonparty-idő (tp) =====
-// Csak a party alatt számol: ha a naptárban most „Telefonparty” esemény van, vagy a Telefonparty oldalon elindítottad
+// Csak a party alatt számol: ha a naptárban most Telefonparty típusú esemény van, vagy a Telefonparty oldalon elindítottad
 // (▶ Party indul – legfeljebb 4 óráig, utána magától leáll). Ezen belül a 10 perces füzet, a Heti/Havi terv,
 // a Sikerfüzet és a Telefonparty oldal aktív ideje számít, 3 perc tétlenség után már nem.
 const TP_LAPOK = new Set(['ugyfelek', 'havi', 'home', 'telefonparty']), TP_MAX_ULES = 4 * 3600000, TP_TETLEN = 3 * 60000;
@@ -241,7 +241,7 @@ function tpNaptarFrissit(eros){
     if((!eros && Date.now() - tpNaptarVolt < 15 * 60000) || Date.now() - tpNaptarVolt < 60000 || typeof window.sfEsemenyekKozott !== 'function' || !window.sfCurrentUser) return;
     tpNaptarVolt = Date.now();
     const ma = new Date(); ma.setHours(0, 0, 0, 0); const holnap = new Date(ma); holnap.setDate(ma.getDate() + 1);
-    Promise.resolve(window.sfEsemenyekKozott(ma, holnap, true)).then(l => { if(Array.isArray(l)) tpNaptarAbl = l.filter(x => !x.egesz && x.tol && x.ig && /telefon\s*-?\s*part|tel\.?\s*party|^\s*tp\s*$/i.test(x.cim || '')).map(x => ({ tol: +x.tol, ig: +x.ig })); }).catch(() => {});
+    Promise.resolve(window.sfEsemenyekKozott(ma, holnap, true)).then(l => { if(Array.isArray(l)) tpNaptarAbl = l.filter(x => !x.egesz && x.tol && x.ig && x.tip === 'Telefonparty').map(x => ({ tol: +x.tol, ig: +x.ig })); }).catch(() => {});
 }
 // 'naptar' | 'kezi' | '' – épp party van-e
 // a naptár szerinti automatikus indulás kikapcsolható (alapból be) – mindenki a SAJÁT naptárát nézi, így az MT által beírt esemény is számít
