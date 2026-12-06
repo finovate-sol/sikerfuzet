@@ -3592,7 +3592,7 @@ function tdTkHtml(d, listak, MIC){
                 <label class="tk-rend">${tdIk('rend', 2)}<span>${{ datum: 'Dátum szerint', prio: 'Prioritás szerint', nev: 'Név szerint' }[tdRend]}</span><select data-tdrend aria-label="Rendezés">${[['datum', 'Dátum szerint'], ['prio', 'Prioritás szerint'], ['nev', 'Név szerint']].map(([k, n]) => `<option value="${k}"${tdRend === k ? ' selected' : ''}>${n}</option>`).join('')}</select>${tdIk('nyil', 2.4)}</label>
             </div>
             <div class="tk-lista">${csopHtml}</div>
-            <form class="td-be tk-be" data-tdbe><input type="text" data-tdinp placeholder="Új feladat – írd vagy mondd… (pl. „holnap 9-kor szerelő hívása”)" autocomplete="off" enterkeyhint="done" maxlength="300"><button type="button" class="mic" data-tdmic aria-label="Diktálás">${MIC}</button></form>
+            <form class="td-be tk-be" data-tdbe><input type="text" data-tdinp placeholder="Új feladat – írd vagy mondd… (pl. „holnap 9-kor szerelő hívása”)" autocomplete="off" enterkeyhint="done" maxlength="300"><button type="submit" class="kuld" aria-label="Hozzáadás" title="Hozzáadás"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button><button type="button" class="mic" data-tdmic aria-label="Diktálás">${MIC}</button></form>
         </section>
         ${ot ? `<div class="tk-r-hatter" data-tdzar></div><aside class="tk-r" role="dialog" aria-label="Részletek">${tdTkReszl(ot, listak, ma)}</aside>`
             : `<aside class="tk-r tk-r-ures" aria-label="Részletek"><div class="tk-r-ures-b">

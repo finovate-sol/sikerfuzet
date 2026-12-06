@@ -1345,6 +1345,26 @@ window.addEventListener('popstate', e => {
     }, { passive: true });
     document.addEventListener('touchend', () => { h = null; });
 })();
+// ===== Billentyűzet (telefon) =====
+// iPhone-on a nyitott billentyűzet nem szűkíti a rögzített (position:fixed) elemek területét, így az alulról nyíló
+// lapok alja – benne a Hozzáadás / Mentés gomb – a billentyűzet mögé bújna. A takart magasságot CSS-változóba tesszük
+// (--sf-kb), a látható magasságot is (--sf-vvh); a lapok ezek fölé igazodnak (stilus-1-08).
+(function(){
+    const vv = window.visualViewport; if(!vv) return;
+    const html = document.documentElement;
+    const igazit = () => {
+        const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)), nyit = window.innerHeight - vv.height > 120;
+        html.style.setProperty('--sf-kb', (nyit ? kb : 0) + 'px');
+        html.style.setProperty('--sf-vvh', Math.round(vv.height) + 'px');
+        html.classList.toggle('sf-kb', nyit);
+        // a fókuszált mező (és a lap gombja) maradjon látható
+        const f = document.activeElement;
+        if(nyit && f && f.matches && f.matches('input, textarea, [contenteditable="true"]') && f.scrollIntoView) setTimeout(() => f.scrollIntoView({ block: 'nearest' }), 40);
+    };
+    vv.addEventListener('resize', igazit); vv.addEventListener('scroll', igazit);
+    document.addEventListener('focusin', () => setTimeout(igazit, 80)); document.addEventListener('focusout', () => setTimeout(igazit, 150));
+    igazit();
+})();
 // ===== OLDAL-VÁLTÁS (menü) =====
 (function(){
     const links = Array.from(document.querySelectorAll('[data-page]'));

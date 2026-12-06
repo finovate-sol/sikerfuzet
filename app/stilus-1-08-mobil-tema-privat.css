@@ -1501,3 +1501,14 @@
             .ezw-nap.ezk b { font-size:15px; }
             .ezk-ik { width:32px; height:32px; } .ezk-ik svg { width:16px; height:16px; }
         }
+
+/* ===== Nyitott billentyűzet (telefon): az alulról nyíló lapok a billentyűzet fölé kerülnek =====
+   --sf-kb: a billentyűzet által takart magasság, --sf-vvh: a látható magasság (01-kezdolap.js) */
+@media (max-width:760px){
+    .fx-ujlap, .fx-llap, .fd-lap { bottom:var(--sf-kb, 0px) !important; }
+    .modal-overlay, .org-modal-ov, .tt-modal, .ct-modal, .szm-lap-h, .pzv-h, .fx-uj-h, .fd-lap-h, .fx-llap-h { bottom:var(--sf-kb, 0px) !important; }
+    html.sf-kb :is(.fx-ujlap, .fx-llap, .fd-lap) { max-height:calc(var(--sf-vvh, 100dvh) - 12px) !important; overflow-y:auto; }
+    html.sf-kb :is(.modal-overlay > .modal, .org-modal-ov > *, .tt-modal > *, .ct-modal > *, .szm-lap-h > *, .pzv-h > *) { max-height:calc(var(--sf-vvh, 100dvh) - 12px) !important; overflow-y:auto; }
+}
+/* Személyes → Feladatok: az alsó beíró sáv nyitott billentyűzetnél közvetlenül a billentyűzet fölött */
+html.sf-kb body.sf-privat .td-be { bottom:calc(var(--sf-kb, 0px) + 8px) !important; z-index:120; }
