@@ -470,19 +470,61 @@ function ejHetSavEllenoriz(){
 }
 document.addEventListener('click', e => {
     const sv = e.target.closest && e.target.closest('#ejHetSav'); if(!sv) return;
-    if(e.target.closest('[data-ejhetnyit]')){
-        // ha több hét is hátra van, a legrégebbi hét hónapjától nyitjuk (onnan az „Egész hónap” pótol); a heti átvitel ott is választható
-        const [y, m] = sv.dataset.elso.split('-').map(Number), [y2, m2] = sv.dataset.ho.split('-').map(Number);
-        const tol = new Date(y, m, 1), ig = new Date(y2, m2, 1); ejSor = [];
-        for(let d = new Date(tol); d <= ig; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) ejSor.push(`${d.getFullYear()}-${d.getMonth() + 1}`);
-        if(ejSor.length < 2) ejSor = [];
-        ejEsemFut = false; ejIndit(tol); return; }
-    if(e.target.closest('[data-ejhetkesz]')){ sv.dataset.kulcs.split('|').forEach(k => store.save(k, 1)); sv.remove(); }
+    if(e.target.closest('[data-ejhetnyit]')){ ejHetNyit(); return; }
+    if(e.target.closest('[data-ejhetkesz]')){ sv.dataset.kulcs.split('|').forEach(k => store.save(k, 1)); sv.remove(); try { ejHetZarEllenoriz(); } catch(_){} }
 });
-setInterval(() => { try { ejHetSavEllenoriz(); } catch(_){} }, 60000);   // szombat 22:00-kor nyitva hagyott appban is megjelenik
+// ha több hét is hátra van, a legrégebbi hét hónapjától nyitjuk (onnan az „Egész hónap” pótol); a heti átvitel ott is választható
+function ejHetNyit(){
+    const hat = ejHetHatralek(); if(!hat.length) return;
+    const tol = ejHetInfo(hat[0]).hoD, ig = ejHetInfo(hat[hat.length - 1]).hoD; ejSor = [];
+    for(let d = new Date(tol); d <= ig; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) ejSor.push(`${d.getFullYear()}-${d.getMonth() + 1}`);
+    if(ejSor.length < 2) ejSor = [];
+    ejEsemFut = false; ejIndit(tol);
+}
+// ===== Zár: amíg a heti átvitel nincs kész, az egész app le van takarva =====
+// Kihagyni csak szándékosan lehet (indok + megerősítés), és csak 3 órára – utána újra előjön.
+const EJ_ZAR_SKIP = 3 * 3600000;
+function ejHetZarEllenoriz(){
+    const cu = window.sfCurrentUser, le = () => { const x = document.getElementById('ejZar'); if(x){ x.remove(); document.documentElement.classList.remove('sf-ejzar'); } };
+    if(!cu || !cu.uid || (window.sfBlockedPages && window.sfBlockedPages.has('havi')) || (window.sfViewedUid && window.sfViewedUid !== cu.uid)) return le();
+    const hat = ejHetHatralek(); if(!hat.length) return le();
+    const sk = store.load(`sf_ejhet_skip_${cu.uid}`, null); if(sk && sk.ig > Date.now()) return le();
+    if(document.getElementById('ejZar')) return;
+    const z = hat[hat.length - 1], e = new Date(z); e.setDate(e.getDate() + 7);
+    const a = ejHetInfo(z), b = ejHetInfo(e), regi = hat.length - 1;
+    const tel = matchMedia('(max-width:760px)').matches;
+    const ov = document.createElement('div'); ov.id = 'ejZar'; ov.className = 'ej-zar'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+    ov.innerHTML = `<div class="ej-zar-m">
+        <div class="ej-zar-ik">${sfIkon('trend')}</div>
+        <h2>Előbb vidd át a hetet az Erfolgsjournalba</h2>
+        <p>Amíg ez nincs kész, a Sikerfüzet zárolva van.</p>
+        <ul><li><b>${a.kw}. hét lezárása</b> – Van számok, időpontok, 3-2-1, validálás (Hét lezárása)</li><li><b>${b.kw}. hét előkészítése</b> – Cél, 3-2-1, időpontok</li>
+            ${regi ? `<li class="lej"><b>Még ${regi} korábbi hét sincs átvive</b> – az Erfolgsjournalban az „Egész hónap” pótolja</li>` : ''}</ul>
+        ${tel ? '<p class="ej-zar-tel">Az átvitel gépen, Chrome-ban megy (a Sikerfüzet bővítményével).</p>' : ''}
+        <div class="ej-zar-g"><button type="button" class="btn primary" data-ejzarnyit>Megnyitás az Erfolgsjournalban ›</button>
+            <button type="button" class="btn" data-ejzarkesz>Átvittem és validáltam ✓</button></div>
+        <button type="button" class="ej-zar-skip" data-ejzarskip>Most nem tudom megcsinálni…</button>
+        <div class="ej-zar-sk" hidden>
+            <b>Biztosan kihagyod?</b><p>A heti átvitel kötelező. A zár 3 óra múlva újra megjelenik.</p>
+            <select class="ev-input" data-ejzarok><option value="">Miért most nem? – válassz</option><option>Nincs nálam gép / Chrome</option><option>Úton vagyok, este megcsinálom</option><option>Az Erfolgsjournal nem elérhető</option><option>Egyéb</option></select>
+            <label><input type="checkbox" data-ejzarert> Tudom, hogy ma még át kell vinnem</label>
+            <button type="button" class="btn" data-ejzarskipok disabled>Kihagyás 3 órára</button></div>
+    </div>`;
+    document.body.appendChild(ov); document.documentElement.classList.add('sf-ejzar');
+    const okG = ov.querySelector('[data-ejzarskipok]'), okEll = () => { okG.disabled = !(ov.querySelector('[data-ejzarok]').value && ov.querySelector('[data-ejzarert]').checked); };
+    ov.querySelector('[data-ejzarok]').addEventListener('change', okEll); ov.querySelector('[data-ejzarert]').addEventListener('change', okEll);
+    ov.querySelector('[data-ejzarnyit]').addEventListener('click', ejHetNyit);
+    ov.querySelector('[data-ejzarskip]').addEventListener('click', () => { ov.querySelector('.ej-zar-sk').hidden = false; ov.querySelector('[data-ejzarskip]').hidden = true; });
+    okG.addEventListener('click', () => { const r = store.load(`sf_ejhet_skip_${cu.uid}`, null) || {};
+        store.save(`sf_ejhet_skip_${cu.uid}`, { ig: Date.now() + EJ_ZAR_SKIP, db: (r.db || 0) + 1, ok: ov.querySelector('[data-ejzarok]').value, ido: Date.now() }); le(); });
+    ov.querySelector('[data-ejzarkesz]').addEventListener('click', () => {
+        if(!confirm(`Biztosan átvitted a ${a.kw}. hetet az Erfolgsjournalba, és validáltad (Hét lezárása)${regi ? `, a korábbi ${regi} héttel együtt` : ''}?`)) return;
+        hat.forEach(d => store.save(`sf_ejhet_kesz_${cu.uid}_${ejYmd(d)}`, 1)); le(); try { ejHetSavEllenoriz(); } catch(_){} });
+}
+setInterval(() => { try { ejHetSavEllenoriz(); ejHetZarEllenoriz(); } catch(_){} }, 60000);   // szombat 22:00-kor nyitva hagyott appban is megjelenik   // szombat 22:00-kor nyitva hagyott appban is megjelenik
 async function sfHaviZarEllenoriz(){
     try { ejSavEllenoriz(); } catch(e){}
-    try { ejHetSavEllenoriz(); } catch(e){}
+    try { ejHetSavEllenoriz(); ejHetZarEllenoriz(); } catch(e){}
     const cu = window.sfCurrentUser; if(!cu || !cu.uid || hzFut) return;
     if(document.body.classList.contains('sf-privat') || window.sfTer === 'priv' || (window.sfViewedUid && window.sfViewedUid !== cu.uid)) return hzLevesz();
     // akinek a Havi terv nincs engedélyezve (pl. új munkatárs a bedolgozás elején), annak nem kérjük
