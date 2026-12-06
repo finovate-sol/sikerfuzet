@@ -9069,7 +9069,7 @@ Vállalkozás nyitásának átbeszélése`, '']
     function jgSzur(){
         jgNotes = jgMind.filter(nt => jgTerje(nt) === jgTerem());
         if(jgOpenId && !jgNotes.some(x => x.id === jgOpenId)){ jgOpenId = null; jgEditing = false; }
-        if(jgTag && !jgNotes.some(nt => (nt.tags || []).includes(jgTag))) jgTag = "";
+        if(jgTag && !jgNotes.some(nt => (nt.tags || []).includes(jgTag) || jgIx(nt).alkat === jgTag)) jgTag = "";
         if(jgEmber && !jgNotes.some(nt => jgIx(nt).emb.includes(jgEmber))) jgEmber = "";
     }
     window.addEventListener("sf-ter", () => {
@@ -9206,7 +9206,9 @@ Vállalkozás nyitásának átbeszélése`, '']
         const kat = tags.filter(t => jgTagTip(t) !== "ember");
         // a kézzel megadott jegyzettípus felülírja a címkékből kitalált gyűjteményt
         const csal = nt.tipus && JG_CSAL.some(c => c[0] === nt.tipus) ? [nt.tipus] : [...new Set(kat.map(jgTagTip))];
-        return { kat, csal: csal.length ? csal : ["egyeb"],
+        // alkategória: kézzel megadva a jegyzetnél (a gyűjteményen belül szűrhető, mint a gyűjtemény címkéi)
+        const alkat = typeof nt.alkat === "string" ? nt.alkat.trim() : "";
+        return { kat, alkat, csal: csal.length ? csal : ["egyeb"],
                  emb: [...new Set([...jgOktOf(nt), ...tags.filter(t => jgTagTip(t) === "ember")])] };
     }
     const jgCsal = k => JG_CSAL.find(c => c[0] === k) || JG_CSAL[JG_CSAL.length - 1];
@@ -9301,21 +9303,35 @@ Vállalkozás nyitásának átbeszélése`, '']
     function jgAtmegy(nt, kihagy){
         const ix = jgIx(nt);
         if(kihagy !== "kat" && jgKat && !ix.csal.includes(jgKat)) return false;
-        if(kihagy !== "kat" && jgTag && !(nt.tags || []).includes(jgTag)) return false;
+        if(kihagy !== "kat" && jgTag && !(nt.tags || []).includes(jgTag) && ix.alkat !== jgTag) return false;
         if(kihagy !== "ev" && jgEv && ix.date.slice(0, 4) !== jgEv) return false;
         if(kihagy !== "emb" && jgEmber && !ix.emb.includes(jgEmber)) return false;
         return true;
     }
     function jgFazis(){
-        const kat = new Map(), tagDb = new Map(), emb = new Map(), novel = (m, k) => m.set(k, (m.get(k) || 0) + 1);
+        const kat = new Map(), tagDb = new Map(), emb = new Map(), alDb = new Map(), novel = (m, k) => m.set(k, (m.get(k) || 0) + 1);
         let osszes = 0;
         for(const nt of jgNotes){
             const ix = jgIx(nt);
-            if(jgAtmegy(nt, "kat")){ osszes++; ix.csal.forEach(k => novel(kat, k)); ix.kat.forEach(t => novel(tagDb, t)); }
+            if(jgAtmegy(nt, "kat")){ osszes++; ix.csal.forEach(k => novel(kat, k)); ix.kat.forEach(t => novel(tagDb, t));
+                // gyűjteményenkénti alkategóriák: a gyűjtemény címkéi + a kézzel megadott alkategória
+                const volt = new Set();
+                const ad = (k, t) => { if(volt.has(k + "|" + t)) return; volt.add(k + "|" + t); if(!alDb.has(k)) alDb.set(k, new Map()); novel(alDb.get(k), t); };
+                ix.kat.forEach(t => ad(jgTagTip(t), t));
+                if(ix.alkat) ix.csal.forEach(k => ad(k, ix.alkat));
+            }
             if(jgAtmegy(nt, "emb")) ix.emb.forEach(e => novel(emb, e));
         }
         const rend = m => [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "hu"));
-        return { osszes, kat, tagok: rend(tagDb), emb: rend(emb) };
+        return { osszes, kat, tagok: rend(tagDb), emb: rend(emb), alok: k => rend(alDb.get(k) || new Map()) };
+    }
+    // Egy gyűjtemény alkategória-javaslatai az összes jegyzetből (a szerkesztő mezőjéhez).
+    function jgAlJavaslat(k){
+        const s = new Set();
+        for(const nt of jgNotes){ const ix = jgIx(nt);
+            ix.kat.forEach(t => { if(jgTagTip(t) === k) s.add(t); });
+            if(ix.alkat && ix.csal.includes(k)) s.add(ix.alkat); }
+        return [...s].sort((a, b) => a.localeCompare(b, "hu"));
     }
     // Csoportosítás. A címke és az oktató TÖBBÉRTÉKŰ: az ilyen jegyzet minden
     // csoportjában megjelenik – ez szándékos, egy "Oktatás + Kiemelt" jegyzetet
@@ -9480,7 +9496,7 @@ Vállalkozás nyitásának átbeszélése`, '']
             for(const c of csal){
                 h += gy(`data-jgkat="${c[0]}"`, jgKat === c[0] && !jgTag, c[3], c[1], f.kat.get(c[0]));
                 // a család címkéi csak a kiválasztott család alatt nyílnak le
-                if(jgKat === c[0]) f.tagok.filter(([t]) => jgTagTip(t) === c[0])
+                if(jgKat === c[0]) f.alok(c[0])
                     .forEach(([t, db]) => h += gy(`data-jgsub="${jgA(t)}"`, jgTag === t, "", t, db, true));
             }
         }
@@ -9501,7 +9517,7 @@ Vállalkozás nyitásának átbeszélése`, '']
     function jgSzuroSavHtml(f){
         const csal = JG_CSAL.filter(c => f.kat.get(c[0]));
         const evek = jgYears();
-        const al = jgKat ? f.tagok.filter(([t]) => jgTagTip(t) === jgKat) : [];
+        const al = jgKat ? f.alok(jgKat) : [];
         const opt = (v, cim, on) => `<option value="${jgA(v)}"${on ? " selected" : ""}>${escM(cim)}</option>`;
         return `<div class="jg-msz">
             ${csal.length ? `<div class="jg-chips">
@@ -9555,7 +9571,7 @@ Vállalkozás nyitásának átbeszélése`, '']
                 <span class="jg-nap${ix.date ? "" : " nincs"}">${ix.date ? `<b>${ix.date.slice(8, 10)}</b><small>${JG_HO_R[+ix.date.slice(5, 7) - 1]}</small>` : "<b>–</b>"}</span>
                 <span class="jg-lt">
                     <span class="jg-lc"><span class="t">${jgTitleHtml(nt, ts, true)}</span>${db ? `<span class="jg-n">${db}</span>` : ""}</span>
-                    ${ix.kat.length || nt.tipus || emb ? `<span class="jg-le">${ix.kat.length || nt.tipus ? `<span class="jg-pill2" style="--c:${cs[3]}">${escM(cs[2])}</span>` : ""}${emb ? `<span class="jg-leemb">${emb}</span>` : ""}</span>` : ""}
+                    ${ix.kat.length || nt.tipus || ix.alkat || emb ? `<span class="jg-le">${ix.kat.length || nt.tipus || ix.alkat ? `<span class="jg-pill2" style="--c:${cs[3]}">${escM(ix.alkat || cs[2])}</span>` : ""}${emb ? `<span class="jg-leemb">${emb}</span>` : ""}</span>` : ""}
                     ${ts.length ? `<span class="jg-lk">${jgContext(nt, ts) || ""}</span>` : ""}
                 </span>
             </button>`;
@@ -9609,7 +9625,7 @@ Vállalkozás nyitásának átbeszélése`, '']
         // előadó-javaslatok: akik már előadóként szerepelnek valamelyik jegyzetben
         const eloadok = [...new Set(jgNotes.flatMap(x => jgIx(x).okt))].sort((a, b) => a.localeCompare(b, "hu"));
         return `<div class="jg-rfej">
-            ${!jgEditing && (ix.kat.length || tipPill) ? `<div class="jg-rpills">${tipPill}${ix.kat.map(t => `<span class="jg-pill2" style="--c:${jgCsal(jgTagTip(t))[3]}">${escM(t)}</span>`).join("")}</div>` : ""}
+            ${!jgEditing && (ix.kat.length || tipPill || ix.alkat) ? `<div class="jg-rpills">${tipPill}${ix.alkat && !ix.kat.includes(ix.alkat) ? `<span class="jg-pill2" style="--c:${jgCsal(ix.csal[0])[3]}">${escM(ix.alkat)}</span>` : ""}${ix.kat.map(t => `<span class="jg-pill2" style="--c:${jgCsal(jgTagTip(t))[3]}">${escM(t)}</span>`).join("")}</div>` : ""}
             <div class="jg-head">
                 <input type="text" class="jg-title" id="jgTitle" value="${jgA(nt.title || "")}" placeholder="A jegyzet címe">
                 <button class="btn" id="jgToggle">${jgEditing ? "Megnézem" : "Szerkesztem"}</button>
@@ -9619,6 +9635,8 @@ Vállalkozás nyitásának átbeszélése`, '']
             </div>
             ${jgEditing ? `<div class="jg-adatsor">
                 <label title="Milyen jegyzet?"><span>Típus</span><select id="jgTipus"><option value="">– Nincs megadva –</option>${JG_CSAL.map(c => `<option value="${c[0]}"${nt.tipus === c[0] ? " selected" : ""}>${escM(c[1])}</option>`).join("")}</select></label>
+                <label title="A gyűjteményen belüli alkategória – a Szűrőben a gyűjtemény alatt jelenik meg"><span>Alkategória</span><input type="text" id="jgAlkat" list="jgAlkatLista" value="${jgA(ix.alkat)}" placeholder="pl. Kifizető Training" autocomplete="off" maxlength="80"></label>
+                <datalist id="jgAlkatLista">${jgAlJavaslat(nt.tipus || ix.csal[0]).map(e => `<option value="${jgA(e)}"></option>`).join("")}</datalist>
                 <label><span>Előadó</span><input type="text" id="jgEloado" list="jgEloadoLista" value="${jgA(ix.okt.join(", "))}" placeholder="Ki tartotta?" autocomplete="off"></label>
                 <label><span>Címkék</span><input type="text" id="jgTags" value="${escM((nt.tags||[]).join(", "))}" placeholder="pl. ügyfél, ötlet, képzés"></label>
                 ${ix.date ? `<span class="jg-adatdat" title="A jegyzet dátuma">${escM(jgDatumHosszu(ix.date))}</span>` : ""}
@@ -9945,7 +9963,8 @@ Vállalkozás nyitásának átbeszélése`, '']
         jgDirty = false;
         try {
             await saveNote(nt.id, { title: nt.title, body: nt.body, tags: nt.tags, updated: nt.updated, ownerUid: nt.ownerUid,
-                ...(typeof nt.eloado === "string" ? { eloado: nt.eloado } : {}), ...(typeof nt.tipus === "string" ? { tipus: nt.tipus } : {}) });
+                ...(typeof nt.eloado === "string" ? { eloado: nt.eloado } : {}), ...(typeof nt.tipus === "string" ? { tipus: nt.tipus } : {}),
+                ...(typeof nt.alkat === "string" ? { alkat: nt.alkat } : {}) });
             const st = document.getElementById("jgState"); if(st) st.textContent = "Mentve";
         } catch(e){
             jgDirty = true;
@@ -10070,7 +10089,7 @@ Vállalkozás nyitásának átbeszélése`, '']
         if(tgl) tgl.addEventListener("click", async () => { await jgFlush(); jgEditing = !jgEditing; renderJegyzetek(); });
         // Mezőelhagyáskor azonnal mentünk, nem várjuk ki a késleltetést – aki
         // beírja a címet és rögtön továbbkattint, ne veszítse el.
-        ["jgTitle", "jgBody", "jgTags", "jgEloado"].forEach(id => {
+        ["jgTitle", "jgBody", "jgTags", "jgEloado", "jgAlkat"].forEach(id => {
             const el = document.getElementById(id);
             if(el) el.addEventListener("blur", jgFlush);
         });
@@ -10131,6 +10150,14 @@ Vállalkozás nyitásának átbeszélése`, '']
                 nt.eloado = el.value; nt.updated = jgNow(); jgDirty2(nt); jgQueueSave();
             });
             el.addEventListener("change", async () => { await jgFlush(); renderJegyzetek(); });   // a lista és a szűrők is frissüljenek
+        }
+        const ak = document.getElementById("jgAlkat");
+        if(ak){
+            ak.addEventListener("input", () => {
+                const nt = jgById(jgOpenId); if(!nt) return;
+                nt.alkat = ak.value; nt.updated = jgNow(); jgDirty2(nt); jgQueueSave();
+            });
+            ak.addEventListener("change", async () => { await jgFlush(); renderJegyzetek(); });
         }
         const del = document.getElementById("jgDel");
         if(del) del.addEventListener("click", jgDelete);
