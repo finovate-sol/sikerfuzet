@@ -3487,11 +3487,11 @@ function pzEvGrafSvg(ev){
     const W = 760, H = 150, x0 = 46, sz = (W - x0) / 12, y = v => H - 22 - v / max * (H - 36);
     const ma = pzMaHo(), rov = ['Jan', 'Febr', 'Márc', 'Ápr', 'Máj', 'Jún', 'Júl', 'Aug', 'Szept', 'Okt', 'Nov', 'Dec'];
     const cimke = v => v >= 1e6 ? (v / 1e6).toFixed(1).replace('.', ',') + 'M' : v >= 1e3 ? Math.round(v / 1e3) + 'e' : '0';
-    let r = [0, .5, 1].map(f => `<path d="M${x0} ${y(max * f)} H${W}" stroke="#e8eef0" stroke-dasharray="3 4"/><text x="${x0 - 8}" y="${y(max * f) + 4}" font-size="10" fill="#8a9ba3" text-anchor="end">${cimke(max * f)}</text>`).join('');
+    let r = [0, .5, 1].map(f => `<path d="M${x0} ${y(max * f)} H${W}" stroke="#e8eef0" stroke-dasharray="3 4"/><text x="${x0 - 8}" y="${y(max * f) + 4}" font-size="10" fill="#8e9ab0" text-anchor="end">${cimke(max * f)}</text>`).join('');
     A.forEach((m, i) => { const x = x0 + i * sz + sz / 2;
         if(m.bev != null){ r += `<rect x="${x - 13}" y="${y(m.bev)}" width="12" height="${Math.max(0, H - 22 - y(m.bev))}" rx="4" fill="#2e9e6b"><title>${rov[i]}: +${pzFt(m.bev)} Ft</title></rect>`;
             r += `<rect x="${x + 1}" y="${y(m.ki)}" width="12" height="${Math.max(0, H - 22 - y(m.ki))}" rx="4" fill="#e0565b" opacity=".85"><title>${rov[i]}: −${pzFt(m.ki)} Ft</title></rect>`; }
-        r += `<text x="${x}" y="${H - 4}" font-size="10.5" text-anchor="middle" fill="${m.h === ma ? '#14222a' : '#8a9ba3'}" font-weight="${m.h === pzTHo ? 800 : 500}">${rov[i]}</text>`; });
+        r += `<text x="${x}" y="${H - 4}" font-size="10.5" text-anchor="middle" fill="${m.h === ma ? '#1b2a4a' : '#8e9ab0'}" font-weight="${m.h === pzTHo ? 800 : 500}">${rov[i]}</text>`; });
     return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none" role="img" aria-label="Bevételek és kiadások havonta">${r}</svg>`;
 }
 function pzEvGrafHtml(){

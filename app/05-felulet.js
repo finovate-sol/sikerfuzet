@@ -387,7 +387,7 @@ window.sfApplyPageAccess = function(map){
 // futás közben készül egy „átszínezett” másolat, ami csak privát módban (body.sf-privat)
 // érvényes. Így minden oldal és minden jövőbeli elem is egyszerre vált.
 // Egy közös paletta: mindkét rész (Sikerfüzet és SZEM) bármelyik színt választhatja.
-window.SF_TEMA_LISTA = { oceanui:['Óceán','#2f6f8f','#eaf0f1'], grafitm:['Grafit és menta','#111111','#e9e9e6'], erdo:['Erdő és vaj','#1f5c4a','#faf7ef'], kek:['Kék','#1f5fd0','#e8eef8'], lila:['Lila','#7c3aed','#e4dcfb'], ocean:['Óceán','#0891b2','#e3f4f8'], smaragd:['Smaragd','#0f8a6a','#e6f3ed'], zsalya:['Zsálya','#4f7a63','#f5f2ea'],
+window.SF_TEMA_LISTA = { oceanui:['Óceán','#2f55a4','#eef1f5'], grafitm:['Grafit és menta','#111111','#e9e9e6'], erdo:['Erdő és vaj','#1f5c4a','#faf7ef'], kek:['Kék','#1f5fd0','#e8eef8'], lila:['Lila','#7c3aed','#e4dcfb'], ocean:['Óceán','#0891b2','#e3f4f8'], smaragd:['Smaragd','#0f8a6a','#e6f3ed'], zsalya:['Zsálya','#4f7a63','#f5f2ea'],
     bordo:['Bordó','#9f1239','#f6eef0'], naplemente:['Naplemente','#ea580c','#fde6d8'], grafit:['Grafit','#334155','#eceef1'], ejszaka:['Éjszaka','#60a5fa','#0d1424'] };
 window.SF_TEMAK = window.SF_TEMA_LISTA;
 // A Sikerfüzet (OVB) rész témái – ugyanaz a motor, csak a body:not(.sf-privat) alatt érvényes.
@@ -400,7 +400,7 @@ window.sfSotetMost = () => { const m = window.sfSotetMod(); if(m === 'be') retur
 // A színek fixek (az app-ikonokhoz igazítva): Sikerfüzet – kék, SZEM – grafit; sötét módban mindkettő Éjszaka.
 window.sfOvbTema = () => window.sfSotetMost() ? 'ejszaka' : 'kek';
 window.sfOvbTemaTeteje = () => (window.SF_OVB_TEMAK[window.sfOvbTema()] || window.SF_OVB_TEMAK.kek)[2];
-window.sfTema = () => window.sfSotetMost() ? 'ejszaka' : 'oceanui';   // Stoa: „Óceán” (szem-design/handoff)
+window.sfTema = () => window.sfSotetMost() ? 'ejszaka' : 'kek';   // egy app: a Személyes rész is a Sikerfüzet kék témájával
 window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK.lila)[2];
 (function(){
     const hsl = (r, g, b) => { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let h = 0, s2 = 0; const l = (mx + mn) / 2;
@@ -447,8 +447,8 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
             }
             if(!tx && s2 < .1 && l >= .9 && l < .995){ h = 44; s2 = .45; l = Math.max(l, .955); }       // semleges halvány felület → vaj
             return [h, s2, l]; },
-        // Stoa – „Óceán” (szem-design/handoff/README.md): bg #eaf0f1, surface #d8e3e6, text #14222a,
-        // accent (kék, bevétel/pozitív) #2f6f8f, accent-2 (korall, kiadás/figyelmeztetés) #e07a5f.
+        // Stoa – „Óceán” (szem-design/handoff/README.md): bg #eef1f5, surface #e3e8ef, text #1b2a4a,
+        // accent (kék, bevétel/pozitív) #2f55a4, accent-2 (korall, kiadás/figyelmeztetés) #c4123a.
         oceanui(h, s2, l, tx){
             const A = [200, .505, .373], A2 = [12, .667, .625];      // accent, accent-2 (HSL)
             const lila = h >= 238 && h <= 300, kek = h >= 200 && h < 238, zold = h >= 90 && h < 175, piros = h < 20 || h >= 340, narancs = h >= 20 && h < 45;
@@ -581,8 +581,8 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
         erdo: `body.sf-privat, body.sf-privat :is(button,input,select,textarea){font-family:'Outfit',system-ui,-apple-system,'Segoe UI',sans-serif}
             body.sf-privat{background-color:#faf7ef;--stoa-erdo:#1f5c4a}`,
         oceanui: `body.sf-privat, body.sf-privat :is(button,input,select,textarea){font-family:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif}
-            body.sf-privat{background-color:#eaf0f1;color:#14222a}
-            body.sf-privat :is(h1,h2,h3,.pv-cim,.sf-hos b,.ma-hos > b,.brand-text > span){font-family:'Bricolage Grotesque','DM Sans',sans-serif;letter-spacing:-.01em}
+            body.sf-privat{background-color:#eef1f5;color:#1b2a4a}
+            body.sf-privat :is(h1,h2,h3,.pv-cim,.sf-hos b,.ma-hos > b,.brand-text > span){font-family:'DM Sans',sans-serif;letter-spacing:-.01em}
             body.sf-privat svg.sf-ik, body.sf-privat .nav a svg{stroke-width:2.25}`,
         grafitm: `body.sf-privat, body.sf-privat :is(button,input,select,textarea){font-family:'Outfit',system-ui,-apple-system,'Segoe UI',sans-serif}
             body.sf-privat{background-color:#e9e9e6;color:#151515}` };
@@ -603,7 +603,7 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
         const homok = false;
         const beall = (resz, kulcs, lista) => { const szin = (lista[kulcs] || [])[1] || '#7c3aed';
             if(homok && kulcs !== 'ejszaka'){ ['bg', 'k', 'f'].forEach(x => r.removeProperty(`--st-${x}-${resz}`)); return; }
-            const [bg, k, f] = kulcs === 'ejszaka' ? ['#0e1424', '#161e33', '#1f2942'] : kulcs === 'erdo' ? ['#faf7ef', '#ffffff', '#f0ece0'] : kulcs === 'grafitm' ? ['#e9e9e6', '#fbfbfa', '#f1f1ee'] : kulcs === 'oceanui' ? ['#eaf0f1', '#d8e3e6', '#d8e3e6']
+            const [bg, k, f] = kulcs === 'ejszaka' ? ['#0e1424', '#161e33', '#1f2942'] : kulcs === 'erdo' ? ['#faf7ef', '#ffffff', '#f0ece0'] : kulcs === 'grafitm' ? ['#e9e9e6', '#fbfbfa', '#f1f1ee'] : kulcs === 'oceanui' ? ['#eef1f5', '#e3e8ef', '#e3e8ef']
                 : [keverHex('#eef0f3', szin, .08), keverHex('#fcfcfd', szin, .03), keverHex('#e3e6eb', szin, .12)];
             r.setProperty('--st-bg-' + resz, bg); r.setProperty('--st-k-' + resz, k); r.setProperty('--st-f-' + resz, f); };
         beall('priv', window.sfTema(), window.SF_TEMAK); beall('ovb', window.sfOvbTema(), window.SF_OVB_TEMAK);

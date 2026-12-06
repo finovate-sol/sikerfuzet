@@ -2179,7 +2179,7 @@ async function renderGardrob(){
                 <button type="button" class="pv-kapsz gdr-uj" data-gdruj>＋ <span>${kat[3]}</span><em>Új</em></button>
             </div>
         </div>
-        ${gdrFel ? `<section class="card pv-kartya gdr-fel-sav"><b>Fotók feltöltése… ${gdrFel.kesz} / ${gdrFel.ossz}</b>${gdrFel.hiba ? `<small>${gdrFel.hiba} kép nem sikerült</small>` : ''}<div class="tp3-sav"><s style="width:${Math.round(gdrFel.kesz / gdrFel.ossz * 100)}%;background:#2a5a73"></s></div></section>` : ''}
+        ${gdrFel ? `<section class="card pv-kartya gdr-fel-sav"><b>Fotók feltöltése… ${gdrFel.kesz} / ${gdrFel.ossz}</b>${gdrFel.hiba ? `<small>${gdrFel.hiba} kép nem sikerült</small>` : ''}<div class="tp3-sav"><s style="width:${Math.round(gdrFel.kesz / gdrFel.ossz * 100)}%;background:#284a90"></s></div></section>` : ''}
         ${ujDb ? `<section class="card pv-kartya gdr-kitolt-sav"><span><b>${ujDb} ${kat[0] === 'cipo' ? 'cipő' : 'ruha'} adatai kitöltendők</b><small>hol van, évszak, típus – egyenként, a „Mentés és következő” gombbal gyorsan végigmehetsz rajtuk</small></span>
             <button type="button" class="pv-kapsz" data-gdrkovetkezo>Kitöltés indítása</button></section>` : ''}
         ${sajat.length ? (() => { const aktiv = [gdrEvsz !== 'mind', !!gdrTip, !!gdrHely, gdrRegi, gdrKitolt].filter(Boolean).length;
@@ -2946,7 +2946,7 @@ function stRRajz(){
     else if(S.tip === 'naplo'){
         const B = S.B || {}, H = (B.hang && B.hang.length > 5 ? B.hang : ['', 'Szörnyű', 'Vacak', 'Meh', 'Jó', 'Király']);
         if(S.lep === 0) h = stRVaz({ kicker: 'Napló · 1/3', cim: 'Hogy vagy?', lepes: [0, 3], tart: `<div class="napcim">${esc(pzNapCim(ma))} · ${pzMostIdo()}</div>
-            <div class="arcok">${[1, 2, 3, 4, 5].map(i => `<button type="button" class="${S.h === i ? 'on' : ''}" data-strh="${i}"><i style="color:${NL_SZ[i] || '#4f6370'}">${typeof nlArc === 'function' ? nlArc(i) : i}</i><span>${esc(String(H[i] || '').replace(/^./, c => c.toUpperCase()))}</span></button>`).join('')}</div>`,
+            <div class="arcok">${[1, 2, 3, 4, 5].map(i => `<button type="button" class="${S.h === i ? 'on' : ''}" data-strh="${i}"><i style="color:${NL_SZ[i] || '#6b7894'}">${typeof nlArc === 'function' ? nlArc(i) : i}</i><span>${esc(String(H[i] || '').replace(/^./, c => c.toUpperCase()))}</span></button>`).join('')}</div>`,
             gombok: (stRSR() ? `<button type="button" class="mas mic2" data-strnlmond aria-label="Mondd el"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Mondd el</button>` : stRGomb('Kihagyom', 'tov', true)) + stRGomb('Tovább', 'tov') });
         else if(S.lep === 1){ const db = new Map(); for(const b of Object.values(PRV).flatMap(d => (d && d.bej) || [])) for(const t of b.tev || []) db.set(t, (db.get(t) || 0) + 1);
             const tev = (B.tev || []), gyak = tev.filter(t => db.get(t.id)).sort((a, b) => db.get(b.id) - db.get(a.id)).slice(0, 8);
@@ -3077,7 +3077,7 @@ function stRRajz(){
         } else if(lp === 'miert'){
             const t0 = M.TER.find(t => t.k === g.ter[0]) || {};
             tart = `<textarea class="inp ta" id="stRCelMiert" rows="3" placeholder="Miért fontos neked? Mi lesz más, ha sikerül?" maxlength="5000">${esc(g.leiras)}</textarea>
-                <div class="sorok">${stRSor('Cél', `<b class="ossz">${esc(g.name)}</b>`)}${stRSor('Terület', `<span class="pill" style="background:${t0.hat || '#eef2f3'};color:${t0.szin || '#14222a'}">${esc(g.ter.map(k => { const t = M.TER.find(x => x.k === k) || {}; return t.rov || t.n; }).join(', '))}</span>`)}
+                <div class="sorok">${stRSor('Cél', `<b class="ossz">${esc(g.name)}</b>`)}${stRSor('Terület', `<span class="pill" style="background:${t0.hat || '#eef1f5'};color:${t0.szin || '#1b2a4a'}">${esc(g.ter.map(k => { const t = M.TER.find(x => x.k === k) || {}; return t.rov || t.n; }).join(', '))}</span>`)}
                 ${stRSor('Határidő', `<span class="pill">${g.due ? esc(pzNapCim(g.due)) : 'nincs'}</span>`)}${S.gyors ? '' : stRSor('Borító · kapcsolat', `<span class="pill">${g.kep ? 'kép' : 'nincs kép'} · ${g.kapcs.length} cél</span>`)}${stRSor('Mérés', `<span class="pill">${g.src === 'karrier' ? esc(((M.KARRIER || []).find(t => t.tier === (g.karrierTier || 'fiok')) || {}).title || 'karrier') : g.src ? esc(pzFt(+String(g.to).replace(/\s/g, '').replace(',', '.') || 0)) + ' ' + esc((M.SRC.find(x => x[0] === g.src) || [])[2] || g.unit || '') : 'nem mérem'}</span>`)}</div>`;
         }
         h = stRVaz({ kicker: kick, cim: { nev: 'Mi a célod?', milyen: 'Milyen cél?', mikor: 'Mikorra?', meres: 'Hogyan méred?', kep: 'Borító és kapcsolat', miert: 'Miért fontos?' }[lp], vissza: S.lep > 0, lepes: [S.lep, n], tart, gombok: gomb });
@@ -3162,7 +3162,7 @@ function stNlFelHtml(){
     const S = stR; if(!S || !(S.megj || '').trim()) return '';
     const f = stNlFelismer(S.megj), B = S.B || {}, H = (B.hang && B.hang.length > 5 ? B.hang : ['', 'Szörnyű', 'Vacak', 'Meh', 'Jó', 'Király']);
     if(!f.h && !f.tev.length) return '';
-    return `<span class="cim">Felismertem a szövegből</span><div class="chips">${f.h ? `<button type="button" class="ch hg${S.h === f.h ? ' on' : ''}" data-strnlh="${f.h}" style="--c:${NL_SZ[f.h] || '#4f6370'}"><i></i>Hangulat: ${esc(String(H[f.h] || '').replace(/^./, c => c.toUpperCase()))}</button>` : ''}${f.tev.map(id => { const x = (B.tev || []).find(y => y.id === id); return x ? stRChip((S.tev.includes(id) ? '✓ ' : '+ ') + esc(x.n), `data-strnlt="${esc(id)}"`, S.tev.includes(id)) : ''; }).join('')}</div>`;
+    return `<span class="cim">Felismertem a szövegből</span><div class="chips">${f.h ? `<button type="button" class="ch hg${S.h === f.h ? ' on' : ''}" data-strnlh="${f.h}" style="--c:${NL_SZ[f.h] || '#6b7894'}"><i></i>Hangulat: ${esc(String(H[f.h] || '').replace(/^./, c => c.toUpperCase()))}</button>` : ''}${f.tev.map(id => { const x = (B.tev || []).find(y => y.id === id); return x ? stRChip((S.tev.includes(id) ? '✓ ' : '+ ') + esc(x.n), `data-strnlt="${esc(id)}"`, S.tev.includes(id)) : ''; }).join('')}</div>`;
 }
 function stNlAlkalmaz(){ const S = stR; if(!S) return; const f = stNlFelismer(S.megj || ''); if(f.h && !S.h) S.h = f.h; for(const id of f.tev) if(!S.tev.includes(id)) S.tev.push(id); }
 function stNlDikt(){
@@ -3384,8 +3384,8 @@ document.addEventListener('change', e => { const S = stR; if(!S || S.tip !== 'ce
 // privat/{uid}_teendok: { lista: [{ id, n, d ('YYYY-MM-DD' | ''), ido ('HH:MM' | ''), l (lista), ism (null | { t:'napi'|'heti'|'havi', n }), eml, hang, kesz (ISO | ''), kl: [kész napok ismétlődőnél], letr }] }
 const TD_LISTAK = ['Otthon', 'Munka', 'Bevásárlás', 'Személyes'];
 // listák színe (d.szin: { lista: '#hex' }); ami nincs megadva, a palettából kap egyet a neve alapján
-const TD_SZIN_ALAP = { Otthon: '#2f74ea', Munka: '#5f6b78', Bevásárlás: '#e07a5f', Személyes: '#9b59d0', Finovate: '#5f6b78', OTP: '#a08a63' };
-const TD_PALETTA = ['#2f74ea', '#a08a63', '#5f6b78', '#e07a5f', '#2e9e6b', '#9b59d0', '#d6417c', '#e0a030'];
+const TD_SZIN_ALAP = { Otthon: '#2f74ea', Munka: '#5f6b78', Bevásárlás: '#c4123a', Személyes: '#9b59d0', Finovate: '#5f6b78', OTP: '#a08a63' };
+const TD_PALETTA = ['#2f74ea', '#a08a63', '#5f6b78', '#c4123a', '#2e9e6b', '#9b59d0', '#d6417c', '#e0a030'];
 const tdSzin = l => { const d = PRV.teendok; const s = (d && d.szin && d.szin[l]) || TD_SZIN_ALAP[l]; if(s) return s; let h = 0; for(const c of String(l || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return TD_PALETTA[h % TD_PALETTA.length]; };
 let tdSzuro = '', tdKeszNyit = false, tdUjak = new Set();
 const tdD = () => (PRV.teendok && Array.isArray(PRV.teendok.lista)) ? PRV.teendok : null;
@@ -4101,9 +4101,9 @@ async function renderPrivMa(){
     const nlKesz = !!(nlK && nlK.kesz);
     const rovidFt = n => n >= 10000 ? `${Math.round(n / 1000)}e` : pzFt(n);
     const gyurukHtml = `<section class="card pv-kartya ma-gy-k"><div class="ma-gyuruk">
-        ${gyuru(szAll.es ? szKeszDb / szAll.es : 0, '#2f6f8f', '#ffffff', szAll.es ? `${szKeszDb}/${szAll.es}` : '—', ['Szokások', szAll.es ? (szKeszDb >= szAll.es ? 'mind kész' : `még ${szAll.es - szKeszDb}`) : 'nincs mára'], 'szokasok')}
+        ${gyuru(szAll.es ? szKeszDb / szAll.es : 0, '#2f55a4', '#ffffff', szAll.es ? `${szKeszDb}/${szAll.es}` : '—', ['Szokások', szAll.es ? (szKeszDb >= szAll.es ? 'mind kész' : `még ${szAll.es - szKeszDb}`) : 'nincs mára'], 'szokasok')}
         ${gyuru(edzMa ? edzMaKesz / edzMa : (edzHet ? edzKesz / edzHet : 0), '#1d4a60', '#ffffff', edzMa ? `${edzMaKesz}/${edzMa}` : pih ? sfIkon('level') : '—', ['Edzés ma', edzHet ? `héten ${edzKesz}/${edzHet}` : 'nincs terv'], 'edzes')}
-        ${gyuru(keretArany, keretArany > 1 ? '#b8513a' : '#e07a5f', '#ffffff', rovidFt(maOssz), ['Költés ma', keret ? `keret ${Math.round(keretArany * 100)}%` : 'nincs keret'], 'penzugyek')}
+        ${gyuru(keretArany, keretArany > 1 ? '#b8513a' : '#c4123a', '#ffffff', rovidFt(maOssz), ['Költés ma', keret ? `keret ${Math.round(keretArany * 100)}%` : 'nincs keret'], 'penzugyek')}
         ${gyuru(nlKesz ? 1 : 0, '#5b8fa8', '#ffffff', nlKesz ? '✓' : '—', ['Napló', nlKesz ? 'megírva' : 'még nincs'], 'enaplo')}</div></section>`;
     const K = {
         gyuruk: gyurukHtml,
