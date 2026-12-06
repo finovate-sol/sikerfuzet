@@ -9126,6 +9126,11 @@ Vállalkozás nyitásának átbeszélése`, '']
         if(c) return `${c[1]}-${String(c[2]).padStart(2,"0")}-${String(c[3]).padStart(2,"0")}`;
         const b = String(nt.body || "").match(/^>\s*\*\*Date:\*\*\s*(\d{4}-\d{2}-\d{2})/m);
         if(b) return b[1];
+        // Az appban írt jegyzet dátuma automatikusan a létrehozás napja (helyi idő szerint).
+        // Az importáltnál NEM: ott a "created" az import pillanata, mindnél ugyanaz.
+        if(nt.datum) return nt.datum;
+        const imp = nt.forras === "notion" || /^>\s*\*\*[^*\n]+:\*\*/m.test(String(nt.body || "").slice(0, jgBodyStart(nt.body)));
+        if(!imp && nt.created){ const d = new Date(nt.created); if(!isNaN(d)) return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
         return "";
     }
     function jgOktOf(nt){
