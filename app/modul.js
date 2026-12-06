@@ -9412,10 +9412,47 @@ Vállalkozás nyitásának átbeszélése`, '']
             host.innerHTML = `<div class="card"><div class="card-body jg-none">Jegyzetek betöltése…</div></div>`;
             jgMind = await getNotes(jgOwner());
             jgLoaded = true;
+            jgAlkatAtrak();
             jgSzur();
         }
         renderJegyzetek();
     };
+    // Egységesítés: ha egy jegyzet címkéje megegyezik egy már létező alkategóriával
+    // (bármelyik jegyzetnél kézzel megadott alkat), akkor átkerül az alkategóriába,
+    // és kikerül a címkék közül. Ami nem egyezik, ahhoz nem nyúlunk.
+    function jgAlkatAtrak(){
+        if(!Array.isArray(jgMind)) return;
+        const alok = new Map();   // normalizált → leggyakoribb írásmód
+        const db = new Map();
+        for(const nt of jgMind){
+            const a = typeof nt.alkat === "string" ? nt.alkat.trim() : "";
+            if(!a) continue;
+            db.set(a, (db.get(a) || 0) + 1);
+            const n = jgNorm(a), r = alok.get(n);
+            if(!r || db.get(a) > db.get(r)) alok.set(n, a);
+        }
+        if(!alok.size) return;
+        for(const nt of jgMind){
+            const tags = Array.isArray(nt.tags) ? nt.tags : [];
+            if(!tags.length) continue;
+            let alkat = typeof nt.alkat === "string" ? nt.alkat.trim() : "";
+            let marad = tags;
+            if(alkat){
+                // már van alkategóriája: csak a vele azonos címkét vesszük ki
+                const n = jgNorm(alkat);
+                marad = tags.filter(t => jgNorm(t) !== n);
+            } else {
+                const t = tags.find(x => alok.has(jgNorm(x)));
+                if(!t) continue;
+                alkat = alok.get(jgNorm(t));
+                marad = tags.filter(x => x !== t);
+            }
+            if(marad.length === tags.length && alkat === nt.alkat) continue;
+            nt.tags = marad; nt.alkat = alkat; jgDirty2(nt);
+            saveNote(nt.id, { tags: marad, alkat, ownerUid: nt.ownerUid })
+                .catch(e => console.warn("Alkategória-áthelyezés mentése nem sikerült:", e));
+        }
+    }
 
     function renderJegyzetek(){
         const host = document.getElementById("jegyzetekBody"); if(!host) return;
@@ -9628,6 +9665,7 @@ Vállalkozás nyitásának átbeszélése`, '']
                           : jgSort.mezo === "c" ? jgNorm(nt.title)
                           : jgSort.mezo === "o" ? jgNorm(jgIx(nt).okt.join(" "))
                           : jgSort.mezo === "k" ? jgNorm(jgCsal(jgIx(nt).csal[0])[1] + " " + jgIx(nt).alkat)
+                          : jgSort.mezo === "a" ? (jgIx(nt).alkat ? jgNorm(jgIx(nt).alkat) : "￿")
                           : jgNorm((nt.tags || []).join(" "));
         const rendez = sor => sor.slice().sort((a, b) =>
             String(kulcs(a.nt)).localeCompare(String(kulcs(b.nt)), "hu") * jgSort.irany);
@@ -9637,20 +9675,21 @@ Vállalkozás nyitásának átbeszélése`, '']
             return `<tr data-jgopen="${escM(nt.id)}">
                 <td class="jg-td-d">${escM(jgDateHu(ix.date))}</td>
                 <td class="jg-td-c">${jgTitleHtml(nt, ts)}</td>
-                <td>${(() => { const cs = jgCsal(ix.csal[0]); return `<span class="jg-pill2" style="--c:${cs[3]}">${escM(cs[2])}</span>${ix.alkat ? `<small class="jg-td-al">${escM(ix.alkat)}</small>` : ""}`; })()}</td>
+                <td>${(() => { const cs = jgCsal(ix.csal[0]); return `<span class="jg-pill2" style="--c:${cs[3]}">${escM(cs[2])}</span>`; })()}</td>
+                <td class="jg-td-alk">${ix.alkat ? escM(ix.alkat) : "<span class=\"jg-td-d\">—</span>"}</td>
                 <td>${escM(ix.okt.join(", ")) || "<span class=\"jg-td-d\">—</span>"}</td>
                 <td>${(nt.tags || []).map(t => `<span class="jg-pill">${escM(t)}</span>`).join("") || "<span class=\"jg-td-d\">—</span>"}</td>
             </tr>`;
         };
         const torzs = !list.length
-            ? `<tr><td colspan="5"><div class="jg-empty">Nincs találat.</div></td></tr>`
+            ? `<tr><td colspan="6"><div class="jg-empty">Nincs találat.</div></td></tr>`
             : jgGroup
                 ? jgGroupsOf(list).map(g =>
-                    `<tr class="jg-grow"><td colspan="5">${escM(g.cim)}<span>${g.items.length}</span></td></tr>`
+                    `<tr class="jg-grow"><td colspan="6">${escM(g.cim)}<span>${g.items.length}</span></td></tr>`
                     + rendez(g.items).map(sorHtml).join("")).join("")
                 : rendez(list).map(sorHtml).join("");
         return `<div class="card">${jgListaFejHtml(list.length)}<div class="jg-tbox"><table class="jg-table">
-            <thead><tr>${fej("d", "Dátum")}${fej("c", "Cím")}${fej("k", "Típus")}${fej("o", "Előadó")}${fej("t", "Címke")}</tr></thead>
+            <thead><tr>${fej("d", "Dátum")}${fej("c", "Cím")}${fej("k", "Kategória")}${fej("a", "Alkategória")}${fej("o", "Előadó")}${fej("t", "Címke")}</tr></thead>
             <tbody>${torzs}</tbody>
         </table></div></div>`;
     }
@@ -10243,7 +10282,7 @@ Vállalkozás nyitásának átbeszélése`, '']
     // A globális keresőnek: az összes (OVB + privát) jegyzet, szükség esetén betöltve.
     window.sfJegyzetLista = async () => {
         if(!isConfigured) return [];
-        if(!jgLoaded){ jgMind = (await getNotes(jgOwner())) || []; jgLoaded = true; jgSzur(); }
+        if(!jgLoaded){ jgMind = (await getNotes(jgOwner())) || []; jgLoaded = true; jgAlkatAtrak(); jgSzur(); }
         return jgMind;
     };
     window.addEventListener("beforeunload", () => { if(jgDirty) jgFlush(); });
