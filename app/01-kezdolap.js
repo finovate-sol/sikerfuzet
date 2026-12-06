@@ -1438,11 +1438,29 @@ window.addEventListener('popstate', e => {
     box.addEventListener('click', e => { const b = e.target.closest('[data-terpont]'); if(b) window.sfTerValt(b.dataset.terpont); });
     box.addEventListener('keydown', e => { if(e.key === 'ArrowLeft' || e.key === 'ArrowRight'){ e.preventDefault(); window.sfTerValt(e.key === 'ArrowRight' ? 'priv' : 'ovb');
         const b = box.querySelector(`[data-terpont="${ter}"]`); if(b) b.focus(); } });
-    // érintőképernyőn a menüt oldalra húzva is vált (mint a lapozópontoknál)
-    (function(){ const sb = document.querySelector('.sidebar .nav'); if(!sb) return; let x0 = null, y0 = 0;
-        sb.addEventListener('touchstart', e => { if(box.hidden || e.touches.length !== 1){ x0 = null; return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+    // A menüben oldalra húzva vált a két rész között (balra: Személyes, jobbra: Üzleti), mint a lapozópontoknál:
+    // érintőképernyőn ujjal, gépen két ujjal a trackpaden (vízszintes görgetés). Egy mozdulat egy váltás.
+    (function(){ const sb = document.querySelector('.sidebar'); if(!sb) return;
+        const mehet = () => !box.hidden && !sb.classList.contains('collapsed');
+        const valt = cel => { if(cel === ter) return; window.sfTerValt(cel);
+            const sc = sb.querySelector('.sidebar-scroll'); if(sc){ sc.classList.remove('sf-ter-be-b', 'sf-ter-be-j'); void sc.offsetWidth; sc.classList.add(cel === 'priv' ? 'sf-ter-be-j' : 'sf-ter-be-b'); } };
+        let x0 = null, y0 = 0;
+        sb.addEventListener('touchstart', e => { if(!mehet() || e.touches.length !== 1 || e.target.closest('input, textarea, select')){ x0 = null; return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
         sb.addEventListener('touchend', e => { if(x0 === null) return; const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
-            if(Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2) window.sfTerValt(dx < 0 ? 'priv' : 'ovb'); }, { passive: true }); })();
+            if(Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.8) valt(dx < 0 ? 'priv' : 'ovb'); }, { passive: true });
+        // trackpad: a vízszintes görgetés összeadva; egy gesztus (rövid szünetig) legfeljebb egyszer vált
+        let osszeg = 0, zar = false, ido = 0;
+        sb.addEventListener('wheel', e => {
+            if(!mehet() || e.ctrlKey) return;
+            const dx = e.deltaX, dy = e.deltaY;
+            clearTimeout(ido); ido = setTimeout(() => { osszeg = 0; zar = false; }, 220);
+            if(Math.abs(dx) <= Math.abs(dy) * 1.2) return;   // függőleges görgetés: a menü görög, nem váltunk
+            e.preventDefault();
+            if(zar) return;
+            osszeg += dx;
+            if(Math.abs(osszeg) > 50){ zar = true; valt(osszeg > 0 ? 'priv' : 'ovb'); osszeg = 0; }
+        }, { passive: false });
+    })();
     document.querySelectorAll('.nav a[data-page]').forEach(a => a.addEventListener('click', () => {
         const t = lapTer(a.dataset.page);
         if(!t) return;
