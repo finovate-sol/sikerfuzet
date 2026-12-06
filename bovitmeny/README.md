@@ -4,8 +4,12 @@ A `chrome/` mappa egy Chrome / Edge bővítmény (Manifest V3). Az Erfolgsjourna
 
 - A Sikerfüzet Havi tervének **„Kitöltés az Erfolgsjournalban”** gombja megnyitja a hónapot, a számokat a cím `#sfej=…`
   részében adja át (a `korai.js` elmenti a bővítmény tárhelyére és kiveszi a címből).
-- A havi oldalon a bővítmény magától beírja a *Célom pénzben*, *Célom ES-ben* értékeket és a *Havi képletet*, majd sorban
-  végigmegy a hónap hetein, és mindegyikbe beírja a Cél / Van (és Szerviz) számokat; a végén visszaáll a havi oldalra.
+- A havi oldalon középen (modalként) megjelenik a Sikerfüzet ablaka – **magától nem indul semmi**, választani kell:
+  - *Heti átvitel*: a lezárandó hét (szombat 22:00-tól a folyó, előtte az előző hét) kitöltése és validálása,
+    valamint a következő hét előkészítése (Cél, 3-2-1, időpontok);
+  - *Egész hónap*: minden hét kitöltése (+ a havi célok és a képlet), a lezárt heteknél validálással – lemaradás pótlására;
+  - *Csak a havi célok és a képlet*.
+- A validálás (*Hét lezárása*) előtt mindig rákérdez; a háttérre kattintva a panel a sarokba áll, hogy a hetet át lehessen nézni.
 - A heti oldalak *Heti tervezés* naptárába az ügyfél-időpontokat (címben `(E)`, `(TA)`, `(SZ)`) is beírja az *Új időpont*
   ablakon át; az átvitteket megjegyzi (`sfejKesz`), így nem duplikál.
 - Belépőoldalon magától belép a Sikerfüzet *Beállítások → Kapcsolatok* részében megadott e-maillel és jelszóval

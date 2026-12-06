@@ -378,12 +378,14 @@ function ejAdat(){
     const lista = [];
     alap.forEach(a => [-1, 0, 1].forEach(k => { const ho = new Date(a.getFullYear(), a.getMonth() + k, 1); if(!lista.some(x => +x === +ho)) lista.push(ho); }));
     for(const k of ejSor){ const [y, m] = k.split('-').map(Number), ho = new Date(y, m - 1, 1); if(!lista.some(x => +x === +ho)) lista.push(ho); }
+    const zarH = ejHetLezarando();
     lista.forEach(ho => {
-        const d = loadHavi(ho), n = haviWeekRanges(ho).length;
+        const d = loadHavi(ho), n = haviWeekRanges(ho).length, k0 = haviKezdet(ho.getFullYear(), ho.getMonth());
+        const lez = w => { const t = new Date(k0); t.setDate(t.getDate() + w * 7); return t <= zarH ? 1 : 0; };   // lezárt hét → validálható
         honapok[`${ho.getFullYear()}-${ho.getMonth() + 1}`] = { celPenz: ejSzam(d.celPenz), celES: ejSzam(d.celES), formula: d.formula.map(ejSzam),
-            hetek: Array.from({ length: n }, (_, w) => ({ kw: haviWeekKW(ho, w), cel: d.weeks[w].cel.map(ejSzam), van: d.weeks[w].van.map(ejSzam), szv: ejSzam(d.weeks[w].szv), ...ej321(ho, w) })) };
+            hetek: Array.from({ length: n }, (_, w) => ({ kw: haviWeekKW(ho, w), lez: lez(w), cel: d.weeks[w].cel.map(ejSzam), van: d.weeks[w].van.map(ejSzam), szv: ejSzam(d.weeks[w].szv), ...ej321(ho, w) })) };
     });
-    return { v: 1, akt: haviWeekKW(akt.monthDate, akt.weekIdx), honapok, ...(ejSor.length ? { sor: ejSor.slice() } : {}) };
+    return { v: 1, akt: haviWeekKW(akt.monthDate, akt.weekIdx), honapok, het: ejHetTerv(), ...(ejSor.length ? { sor: ejSor.slice() } : {}) };
 }
 // a hét 3-2-1 listája (Saját pénzem / Saját karrierem): a folyó TP-ciklusban az élő lista, korábban az elmentett
 // { h321: { penz: [{ n, j, t, e }], karr: [...] } } – j: jegyzet (mire · telefon · jegyzet), t: típus, e: ok | no | pending
@@ -401,6 +403,21 @@ function ej321(ho, w){
         return o.penz.length || o.karr.length ? { h321: o } : {};
     } catch(_){ return {}; }
 }
+// ===== Heti átvitel =====
+// A lezárandó hét: szombat 22:00-tól a folyó hét, előtte az előző (validálás szempontjából mindig a már véget ért / épp véget érő hét);
+// mellé a következő hét előkészítése (Cél, 3-2-1, időpontok). A hetek hétfőtől vasárnapig tartanak (haviKezdet hétfő).
+function ejHetfo(d){ const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x; }
+function ejHetLezarando(most){
+    most = most || new Date(); const h = ejHetfo(most);
+    if(!(most.getDay() === 0 || (most.getDay() === 6 && most.getHours() >= 22))) h.setDate(h.getDate() - 7);
+    return h;
+}
+function ejHetInfo(hetfo){ const w = haviWeekForDate(hetfo); return { ev: w.monthDate.getFullYear(), ho: w.monthDate.getMonth() + 1, kw: haviWeekKW(w.monthDate, w.weekIdx), hoD: w.monthDate }; }
+function ejHetTerv(){
+    const z = ejHetLezarando(), e = new Date(z); e.setDate(e.getDate() + 7);
+    const a = ejHetInfo(z), b = ejHetInfo(e);
+    return { lepesek: [{ ev: a.ev, ho: a.ho, kw: a.kw, val: true }, { ev: b.ev, ho: b.ho, kw: b.kw, val: false }] };
+}
 // visszamenőleges átvitel: a még át nem vitt hónapok sora (a legrégebbitől), a bővítmény egymás után végigmegy rajtuk
 var ejSor = [];
 // azok a lezárt hónapok (legfeljebb 6 hónapra vissza), amelyekhez van havi terv, de még nem jelölted „Kész”-nek
@@ -414,7 +431,7 @@ function ejHatralek(){
 // Az Erfolgsjournal más oldalba nem ágyazható → rendes böngészőlapon nyitjuk (telepített appból is a böngészőben nyílik).
 // A számok a cím # utáni részében mennek (base64); a Chrome-bővítmény betöltéskor elmenti, kiveszi a címből,
 // és az „auto” jelzés miatt magától végigmegy a hónapon (képlet + minden hét Cél / Van).
-function ejHash(){ try { return '#sfej=' + btoa(unescape(encodeURIComponent(JSON.stringify(Object.assign(ejAdat(), { auto: 1 }, ejEsem ? { esem: ejEsem } : {}))))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); } catch(_){ return ''; } }
+function ejHash(){ try { return '#sfej=' + btoa(unescape(encodeURIComponent(JSON.stringify(Object.assign(ejAdat(), ejEsem ? { esem: ejEsem } : {}))))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); } catch(_){ return ''; } }
 // Erfolgsjournal belépés (Beállítások → Kapcsolatok): felhasználónként, CSAK ezen az eszközön (localStorage)
 window.sfEjBelep = {
     kulcs(){ const u = window.sfCurrentUser && window.sfCurrentUser.uid; return u ? 'sf_ej_belep_' + u : null; },
@@ -448,12 +465,12 @@ function ejAblak(ho){
 // Chrome (vagy Edge) kell a bővítményhez – más böngészőből a leírást mutatjuk
 const ejChrome = () => !!(navigator.userAgentData ? navigator.userAgentData.brands.some(b => /Chrom|Edge/i.test(b.brand)) : /Chrome|CriOS|Edg\//.test(navigator.userAgent) && !/Mobile|Android/.test(navigator.userAgent));
 // a telepített bővítmény a Sikerfüzet lapjára is jelzést tesz (<html data-sfej-bov="verzió">)
-var EJ_BOV_KELL = '1.10.2';
+var EJ_BOV_KELL = '1.11.0';
 setTimeout(function ejTipusFelho(){ if(typeof prvBetolt !== 'function' || !window.sfCurrentUser) return setTimeout(ejTipusFelho, 3000);
     prvBetolt('beall').then(b => { if(b && b.ejTipus && !localStorage.getItem('sf_ej_tipus')) try { localStorage.setItem('sf_ej_tipus', JSON.stringify(b.ejTipus)); } catch(_){} }).catch(() => {}); }, 4000);  // a ejVerzioRegi-ben is (függvényként a korai kirajzoláshoz)
 const ejZipNev = () => `sikerfuzet-ej-${EJ_BOV_KELL}.zip`;
 function ejBovVerzio(){ return document.documentElement.dataset.sfejBov || ''; }
-function ejVerzioRegi(v){ const a = v.split('.').map(Number), b = '1.10.2'.split('.').map(Number); for(let i = 0; i < 3; i++){ if((a[i] || 0) !== b[i]) return (a[i] || 0) < b[i]; } return false; }
+function ejVerzioRegi(v){ const a = v.split('.').map(Number), b = '1.11.0'.split('.').map(Number); for(let i = 0; i < 3; i++){ if((a[i] || 0) !== b[i]) return (a[i] || 0) < b[i]; } return false; }
 function ejModal(belso){
     document.querySelectorAll('.ej-info-ov').forEach(x => x.remove());
     const ov = document.createElement('div'); ov.className = 'modal-overlay ej-info-ov';
@@ -503,10 +520,10 @@ function ejIndit(ho){
 function ejInfo(){
     ejModal(`<h3>Hogyan működik?</h3>
         <ol class="ej-folyamat"><li>A <b>Kitöltés az Erfolgsjournalban</b> gombbal megnyílik a hónap az Erfolgsjournalban (Chrome-ban).</li>
-            <li>A Sikerfüzet bővítménye <b>magától beírja</b> a havi célokat és a Havi képletet.</li>
-            <li>Utána sorban végigmegy a hónap hetein, és mindegyikbe beírja a <b>Cél / Van</b> számokat, a <b>Heti tervezés</b> naptárba pedig minden OVB-s időpontot (ügyfél-időpontok, PG, Training, Telefonparty, felvételik, MAG-nap… – a Google Naptárból). Amit egyszer már átvitt, azt nem írja be újra.</li>
-            <li>A végén visszaáll a havi oldalra – nézd át, és véglegesítsd, ahogy eddig.</li></ol>
-        <p style="font-size:12.5px;color:var(--muted)">Havonta egyszer a kezdőlapon emlékeztető jelzi, hogy át kell vinni az előző hónapot.</p>`);
+            <li>Az Erfolgsjournalban középen megjelenik a Sikerfüzet ablaka: választhatsz <b>Heti átvitelt</b> (az előző hét lezárása + a következő előkészítése), <b>Egész hónapot</b> (lemaradás pótlására) vagy csak a havi képletet. Magától nem indul el.</li>
+            <li>A választott heteken sorban végigmegy, és mindegyikbe beírja a <b>Cél / Van</b> számokat, a <b>Heti tervezés</b> naptárba pedig minden OVB-s időpontot (ügyfél-időpontok, PG, Training, Telefonparty, felvételik, MAG-nap… – a Google Naptárból). Amit egyszer már átvitt, azt nem írja be újra.</li>
+            <li>A lezárt heteknél a végén <b>rákérdez a validálásra</b> (Hét lezárása) – csak a te jóváhagyásodra validál.</li></ol>
+        <p style="font-size:12.5px;color:var(--muted)">Minden szombaton 22:00-tól a kezdőlapon feladat jelzi, hogy vidd át a hetet; havonta egyszer pedig az előző hónapot.</p>`);
 }
 
 // Dashboard "Havi egység" kártya – az aktuális havi terv Egység sorából

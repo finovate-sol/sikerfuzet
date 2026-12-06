@@ -442,8 +442,47 @@ document.addEventListener('click', e => {
         ejSor = (sv.dataset.sor || '').split(',').filter(Boolean); ejEsemFut = false; ejIndit(ho); return; }
     if(e.target.closest('[data-ejsavkesz]')){ sv.dataset.kulcs.split('|').forEach(k => store.save(k, 1)); sv.remove(); }
 });
+// ===== Heti Erfolgsjournal-átvitel: minden szombaton 22:00-tól feladat a kezdőlapon, amíg „Kész”-re nem nyomod =====
+const EJ_HET_KEZDET = new Date(2026, 10, 30);   // az ennél korábbi hetek nem számítanak lemaradásnak (a funkció indulása)
+const ejYmd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function ejHetHatralek(){
+    const cu = window.sfCurrentUser; if(!cu || !cu.uid) return [];
+    const l = [], z = ejHetLezarando();
+    for(let d = new Date(z); d >= EJ_HET_KEZDET && l.length < 8; d.setDate(d.getDate() - 7))
+        if(!store.load(`sf_ejhet_kesz_${cu.uid}_${ejYmd(d)}`, 0)) l.unshift(new Date(d));
+    return l;
+}
+function ejHetSavEllenoriz(){
+    const cu = window.sfCurrentUser, h = document.getElementById('page-home');
+    const le = () => { const x = document.getElementById('ejHetSav'); if(x) x.remove(); };
+    if(!cu || !cu.uid || !h || document.body.classList.contains('sf-privat') || (window.sfBlockedPages && window.sfBlockedPages.has('havi')) || (window.sfViewedUid && window.sfViewedUid !== cu.uid)) return le();
+    const hat = ejHetHatralek(); if(!hat.length) return le();
+    const z = hat[hat.length - 1], e = new Date(z); e.setDate(e.getDate() + 7);
+    const a = ejHetInfo(z), b = ejHetInfo(e), regi = hat.length - 1;
+    let sv = document.getElementById('ejHetSav');
+    if(!sv){ sv = document.createElement('div'); sv.id = 'ejHetSav'; sv.className = 'card hv-sav ej-sav ej-het-sav';
+        const elo = document.getElementById('ejSav') || document.getElementById('hvSav') || document.getElementById('sfNincsHozz'); if(elo && elo.parentElement === h) elo.after(sv); else h.prepend(sv); }
+    sv.dataset.kulcs = hat.map(d => `sf_ejhet_kesz_${cu.uid}_${ejYmd(d)}`).join('|');
+    sv.dataset.ho = `${a.hoD.getFullYear()}-${a.hoD.getMonth()}`;
+    sv.dataset.elso = `${ejHetInfo(hat[0]).hoD.getFullYear()}-${ejHetInfo(hat[0]).hoD.getMonth()}`;
+    sv.innerHTML = `<i>${sfIkon('trend')}</i><span><b>Heti feladat: vidd át a hetet az Erfolgsjournalba</b><small>A ${a.kw}. hét lezárása (Van, időpontok, validálás) és a ${b.kw}. hét előkészítése (Cél, 3-2-1, időpontok). Az Erfolgsjournalban választod ki, mit futtasson.${regi ? ` <b>Még ${regi} korábbi hét sincs átvive</b> – az „Egész hónap” pótolja.` : ''}</small></span>
+        <button type="button" class="btn primary" data-ejhetnyit>Megnyitás ›</button><button type="button" class="btn" data-ejhetkesz title="Átvittem és validáltam – a feladat eltűnik">Kész ✓</button>`;
+}
+document.addEventListener('click', e => {
+    const sv = e.target.closest && e.target.closest('#ejHetSav'); if(!sv) return;
+    if(e.target.closest('[data-ejhetnyit]')){
+        // ha több hét is hátra van, a legrégebbi hét hónapjától nyitjuk (onnan az „Egész hónap” pótol); a heti átvitel ott is választható
+        const [y, m] = sv.dataset.elso.split('-').map(Number), [y2, m2] = sv.dataset.ho.split('-').map(Number);
+        const tol = new Date(y, m, 1), ig = new Date(y2, m2, 1); ejSor = [];
+        for(let d = new Date(tol); d <= ig; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) ejSor.push(`${d.getFullYear()}-${d.getMonth() + 1}`);
+        if(ejSor.length < 2) ejSor = [];
+        ejEsemFut = false; ejIndit(tol); return; }
+    if(e.target.closest('[data-ejhetkesz]')){ sv.dataset.kulcs.split('|').forEach(k => store.save(k, 1)); sv.remove(); }
+});
+setInterval(() => { try { ejHetSavEllenoriz(); } catch(_){} }, 60000);   // szombat 22:00-kor nyitva hagyott appban is megjelenik
 async function sfHaviZarEllenoriz(){
     try { ejSavEllenoriz(); } catch(e){}
+    try { ejHetSavEllenoriz(); } catch(e){}
     const cu = window.sfCurrentUser; if(!cu || !cu.uid || hzFut) return;
     if(document.body.classList.contains('sf-privat') || window.sfTer === 'priv' || (window.sfViewedUid && window.sfViewedUid !== cu.uid)) return hzLevesz();
     // akinek a Havi terv nincs engedélyezve (pl. új munkatárs a bedolgozás elején), annak nem kérjük
