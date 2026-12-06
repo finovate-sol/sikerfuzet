@@ -75,3 +75,16 @@ html.sf-lebego body:not(.sf-privat):has(#sidebar) { --sf-sav:transparent; }
 /* minden oldal tartalma ugyanott kezdődik, ahol a lebegő menü teteje (a 10px-es keret alatt rögtön) */
 html.sf-lebego body:not(.sf-privat) .layout > .main > .page > .page-wrap{ padding-top:0 !important; }
 }
+/* ===== Egységes térköz: menü ↔ tartalom ↔ kártyák között mindenhol 14px ===== */
+html { --sf-tav:14px; }
+@media (min-width:761px){
+  /* klasszikus elrendezés: az oldal belső margója a felére */
+  .main .page-wrap { padding:var(--sf-tav); }
+  /* lebegő menü: a keret 10px-es rése + 4px = 14px a menü és a tartalom között; jobbra a keret 10px-e elég */
+  html.sf-lebego body:not(.sf-privat) .layout > .main > .page > .page-wrap { padding:0 0 0 calc(var(--sf-tav) - 10px) !important; }
+  /* felül és alul is a menü széléig ér minden: a lebegő keret 10px-e a közös szél */
+  /* a fő oszloprácsok résje is ugyanennyi */
+  .tk-racs, .jg-wrap, .jg-lay, .content { gap:var(--sf-tav); }
+  .tk-fej { padding-bottom:var(--sf-tav); }
+  .jg-tools { margin-bottom:var(--sf-tav); }
+}

@@ -6542,7 +6542,9 @@
     function fxMeret(){
         const pg = document.getElementById('page-feladatok'), fx = pg && pg.querySelector('.fx'); if(!fx || pg.hidden) return;
         const top = fx.getBoundingClientRect().top + window.scrollY;
-        fx.style.height = Math.max(320, window.innerHeight - top - 24) + 'px'; fx.classList.add('fx-fix'); fxZar();
+        // gépen alul ugyanott ér véget, ahol a menü (lebegő menünél a keret 10px-e, különben az egységes 14px)
+        const alul = window.innerWidth <= 760 ? 24 : document.documentElement.classList.contains('sf-lebego') ? 10 : 14;
+        fx.style.height = Math.max(320, window.innerHeight - top - alul) + 'px'; fx.classList.add('fx-fix'); fxZar();
     }
     // a lap görgetés-zára csak addig él, amíg a Feladatok látszik
     function fxZar(){ const pg = document.getElementById('page-feladatok');
