@@ -1401,7 +1401,7 @@ window.addEventListener('popstate', e => {
 // Mindkét részben megjegyezzük az utoljára nyitott lapot. A jegyzetek modul
 // a window.sfTer értékét és az "sf-ter" eseményt figyeli.
 (function(){
-    const btn = document.getElementById('sfTerBtn'); if(!btn) return;
+    const box = document.getElementById('sfTerBox'); if(!box) return;
     const lapTer = p => { const a = document.querySelector(`.nav a[data-page="${p}"]`); const t = a && a.dataset.ter; return t === 'priv' || t === 'ovb' ? t : null; };
     const ALAP = { ovb: 'home', priv: 'privma' };
     let ter = store.load('sf_ter', 'ovb') === 'priv' ? 'priv' : 'ovb';
@@ -1415,7 +1415,7 @@ window.addEventListener('popstate', e => {
         const teteje = window.sfOvbTemaTeteje ? window.sfOvbTemaTeteje() : '#f0f3f7';   // egy app: a Személyes rész is a Sikerfüzet színével   // OVB: sima háttér, nincs színes sáv
         document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute('content', teteje));
         document.documentElement.style.backgroundColor = teteje;
-        btn.setAttribute('aria-checked', ter === 'priv' ? 'true' : 'false');
+        box.querySelectorAll('[data-terpont]').forEach(b => b.setAttribute('aria-selected', b.dataset.terpont === ter ? 'true' : 'false'));
         store.save('sf_ter', ter);
         window.dispatchEvent(new CustomEvent('sf-ter', { detail: ter }));
     }
@@ -1435,7 +1435,14 @@ window.addEventListener('popstate', e => {
         const t = lapTer(aktLap());
         if(t && t !== ter) menj(ter);
     };
-    btn.addEventListener('click', () => window.sfTerValt(ter === 'priv' ? 'ovb' : 'priv'));
+    box.addEventListener('click', e => { const b = e.target.closest('[data-terpont]'); if(b) window.sfTerValt(b.dataset.terpont); });
+    box.addEventListener('keydown', e => { if(e.key === 'ArrowLeft' || e.key === 'ArrowRight'){ e.preventDefault(); window.sfTerValt(e.key === 'ArrowRight' ? 'priv' : 'ovb');
+        const b = box.querySelector(`[data-terpont="${ter}"]`); if(b) b.focus(); } });
+    // érintőképernyőn a menüt oldalra húzva is vált (mint a lapozópontoknál)
+    (function(){ const sb = document.querySelector('.sidebar .nav'); if(!sb) return; let x0 = null, y0 = 0;
+        sb.addEventListener('touchstart', e => { if(box.hidden || e.touches.length !== 1){ x0 = null; return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+        sb.addEventListener('touchend', e => { if(x0 === null) return; const t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
+            if(Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2) window.sfTerValt(dx < 0 ? 'priv' : 'ovb'); }, { passive: true }); })();
     document.querySelectorAll('.nav a[data-page]').forEach(a => a.addEventListener('click', () => {
         const t = lapTer(a.dataset.page);
         if(!t) return;
