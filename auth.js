@@ -265,7 +265,7 @@ export async function saveActivityTimer(key, data){
 // Növeléssel írjuk, így több eszköz egyszerre is számolhat, nem írják felül egymást.
 export async function addActivityNap(uid, name, ho, nap, d){
     if(!isConfigured || !db) throw new Error("A Firebase nincs beállítva.");
-    const n = {}; for(const k of ["p10", "p2", "ossz"]) if(d[k] > 0) n[k] = increment(Math.round(d[k]));
+    const n = {}; for(const k of ["p10", "p2", "ossz", "tp"]) if(d[k] > 0) n[k] = increment(Math.round(d[k]));
     if(!Object.keys(n).length) return;
     await setDoc(doc(db, "activity_timers", `${uid}_nap_${ho}`), { uid, name: name || "", team: myTeamId(), col: "nap", period: ho, napok: { [nap]: n }, updatedAt: Date.now() }, { merge: true });
 }

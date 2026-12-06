@@ -230,23 +230,48 @@ function fmtHourMin(totalSec){
 // (és a fül elhagyásakor) növeléssel kerül a szerverre, így a vezető is láthatja.
 // Más nézetében (vezető a munkatárs füzetét nézi) nem mérünk a 10 perces / 2 órás füzetre – az nem a saját munkája.
 const sfMasNezetben = () => !!(window.sfViewedUid && window.sfCurrentUser && window.sfViewedUid !== window.sfCurrentUser.uid);
+// ===== Telefonparty-idő (tp) =====
+// Csak a party alatt számol: ha a naptárban most „Telefonparty” esemény van, vagy a Telefonparty oldalon elindítottad
+// (▶ Party indul – legfeljebb 4 óráig, utána magától leáll). Ezen belül a 10 perces füzet, a Heti/Havi terv,
+// a Sikerfüzet és a Telefonparty oldal aktív ideje számít, 3 perc tétlenség után már nem.
+const TP_LAPOK = new Set(['ugyfelek', 'havi', 'home', 'telefonparty']), TP_MAX_ULES = 4 * 3600000, TP_TETLEN = 3 * 60000;
+let tpNaptarAbl = [], tpNaptarVolt = 0;
+function tpUlesKezi(){ const u = store.load('sf_tp_ules', null); return u && u.t0 && Date.now() - u.t0 < TP_MAX_ULES ? u : null; }
+function tpNaptarFrissit(eros){
+    if((!eros && Date.now() - tpNaptarVolt < 15 * 60000) || Date.now() - tpNaptarVolt < 60000 || typeof window.sfEsemenyekKozott !== 'function' || !window.sfCurrentUser) return;
+    tpNaptarVolt = Date.now();
+    const ma = new Date(); ma.setHours(0, 0, 0, 0); const holnap = new Date(ma); holnap.setDate(ma.getDate() + 1);
+    Promise.resolve(window.sfEsemenyekKozott(ma, holnap, true)).then(l => { if(Array.isArray(l)) tpNaptarAbl = l.filter(x => !x.egesz && x.tol && x.ig && /telefon\s*-?\s*part|tel\.?\s*party|^\s*tp\s*$/i.test(x.cim || '')).map(x => ({ tol: +x.tol, ig: +x.ig })); }).catch(() => {});
+}
+// 'naptar' | 'kezi' | '' – épp party van-e
+// a naptár szerinti automatikus indulás kikapcsolható (alapból be) – mindenki a SAJÁT naptárát nézi, így az MT által beírt esemény is számít
+window.sfTpAuto = () => store.load('sf_tp_auto', true) !== false;
+window.sfTpAutoAllit = be => { store.save('sf_tp_auto', !!be); };
+window.sfTpNaptarMa = () => tpNaptarAbl.slice();
+window.sfTpNaptarFrissit = () => tpNaptarFrissit(true);
+window.sfTpAktiv = () => { const t = Date.now(); if(tpUlesKezi()) return 'kezi'; return window.sfTpAuto() && tpNaptarAbl.some(a => t >= a.tol && t < a.ig) ? 'naptar' : ''; };
+window.sfTpUlesIndit = () => { store.save('sf_tp_ules', { t0: Date.now() }); };
+window.sfTpUlesVege = () => { store.save('sf_tp_ules', null); };
+window.sfTpUlesKezi = tpUlesKezi;
 (function(){
-    let buf = { p10: 0, p2: 0, ossz: 0 }, nap = todayKey(), utolso = Date.now(), kuldes = false;
+    let buf = { p10: 0, p2: 0, ossz: 0, tp: 0 }, nap = todayKey(), utolso = Date.now(), kuldes = false;
     const jel = () => { utolso = Date.now(); };
     ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll', 'mousemove'].forEach(e => addEventListener(e, jel, { passive: true, capture: true }));
     const lap = () => { const pg = document.querySelector('.main .page:not([hidden])'); return pg ? pg.id.replace('page-', '') : ''; };
     function kuld(){
         if(kuldes || !buf.ossz || typeof window.sfAktivitasKuld !== 'function' || !window.sfCurrentUser) return;
-        const d = buf, n = nap; buf = { p10: 0, p2: 0, ossz: 0 }; kuldes = true;
+        const d = buf, n = nap; buf = { p10: 0, p2: 0, ossz: 0, tp: 0 }; kuldes = true;
         window.sfAktivitasKuld(n.slice(0, 7), n, d)
             .catch(() => { if(n === nap) for(const k in d) buf[k] += d[k]; })
             .finally(() => { kuldes = false; });
     }
     setInterval(() => {
         const n = todayKey(); if(n !== nap){ kuld(); nap = n; }
+        tpNaptarFrissit();
         if(document.hidden || document.body.classList.contains('sf-privat') || Date.now() - utolso > 5 * 60000) return;
         buf.ossz++; const p = lap();
         if(!sfMasNezetben()){ if(p === 'ugyfelek') buf.p10++; else if(p === 'ketoras') buf.p2++; }
+        if(TP_LAPOK.has(p) && Date.now() - utolso <= TP_TETLEN && window.sfTpAktiv()) buf.tp++;
         if(buf.ossz >= 60) kuld();
     }, 1000);
     document.addEventListener('visibilitychange', () => { if(document.hidden) kuld(); });

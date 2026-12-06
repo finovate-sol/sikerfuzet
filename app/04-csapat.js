@@ -404,20 +404,22 @@ function tpEredHtml(lista){
         return `<div class="tpe-tag"><div class="tpe-tag-f"><span class="tp3-av" style="background:${av.bg};color:${av.fg}">${esc(initialsTt(nev))}</span>
                 <div class="t"><b>${esc(nev)}</b><small>${t.pot || 0} TP-s ügyfél · ${t.kont || 0} felhívva</small></div>
                 <span class="tp3-all ok">✓ ${t.ok || 0}${t.cel ? ` / ${t.cel}` : ''}</span>${t.no ? `<span class="tp3-all no">✕ ${t.no}</span>` : ''}
+                ${t.ido != null ? `<span class="tp3-all ido" title="Party idő · időpont/óra">⏱ ${tpIdoF(t.ido)} · ${tpRata(t.ok || 0, t.ido)}/ó</span>` : ''}
                 ${t.cel ? `<span class="tpe-pct" style="--c:${szin(p)}">${p}%</span>` : ''}</div>
             ${(t.idok || []).length ? `<div class="tpe-idok">${t.idok.map(x => `<span>📅 ${esc(x)}</span>`).join('')}</div>` : ''}</div>`; };
     const het = (k, h) => { const o = h.ossz || {}, p = pct(o.ok, o.cel), ny = tpEredNyit.has(k), kp = pct(o.kont, o.pot);
         return `<section class="tpe-het${ny ? ' ny' : ''}"><div class="tpe-het-f" data-tpered="${esc(k)}" role="button" tabindex="0" aria-expanded="${ny}">
                 <span class="tpe-kw">${esc(String(h.kw || ''))}</span><div class="tpe-cim"><b>KW ${esc(String(h.kw || ''))}</b><small>${esc(h.ablak || '')}</small></div>
-                ${mezo('Potenciál', o.pot || 0)}${mezo('Kontaktus', o.kont || 0, o.pot ? kp + '%' : '')}
+                ${mezo('Potenciál', o.pot || 0)}${mezo('Kontaktus', o.kont || 0, o.pot ? kp + '%' : '')}${mezo('Party idő', o.ido != null ? tpIdoF(o.ido) : '–', o.ido != null ? `${tpRata(o.ok || 0, o.ido)} időpont/óra` : '')}
                 <div class="tp3-cimkek tpe-cimkek"><span class="ok">✓ ${o.ok || 0} lebeszélve</span><span class="no">✕ ${o.no || 0} nem sikerült</span><span class="meg">${o.meg || 0} még nem</span></div>
                 <div class="tpe-cel">${o.cel ? `<div class="tpe-cel-f"><span>Cél: <b>${o.ok || 0} / ${o.cel}</b></span><em style="--c:${szin(p)}">${p}%</em></div><div class="tp3-sav"><s style="width:${p}%;background:${szin(p)}"></s></div>` : '<span class="tpe-nincs">nincs cél</span>'}</div>
                 <span class="tpe-chev">${chev}</span></div>
             ${ny ? `<div class="tpe-tagok">${Object.values(h.tagok || {}).sort((a, b) => (b.ok || 0) - (a.ok || 0)).map(tagSor).join('') || '<p class="hv-ures-sz">Nincs munkatársankénti adat.</p>'}</div>` : ''}</section>`; };
     return [...csop.values()].map(({ m, l }) => {
-        const o = l.reduce((a, [, h]) => { const x = h.ossz || {}; a.ok += x.ok || 0; a.cel += x.cel || 0; a.kont += x.kont || 0; a.no += x.no || 0; return a; }, { ok: 0, cel: 0, kont: 0, no: 0 }), p = pct(o.ok, o.cel);
+        const o = l.reduce((a, [, h]) => { const x = h.ossz || {}; a.ok += x.ok || 0; a.cel += x.cel || 0; a.kont += x.kont || 0; a.no += x.no || 0;
+            if(x.ido != null){ a.ido += x.ido; a.idoOk += x.ok || 0; a.vanIdo = true; } return a; }, { ok: 0, cel: 0, kont: 0, no: 0, ido: 0, idoOk: 0, vanIdo: false }), p = pct(o.ok, o.cel);
         return `<div class="tpe-ho"><div class="tpe-ho-f"><h3>${m.getFullYear()}. ${esc(HU_MONTHS_FULL[m.getMonth()].toLowerCase())}</h3><span class="tpe-hodb">${l.length} hét</span>
-                <div class="tpe-hosum"><span>Kontaktus <b>${o.kont}</b></span><span class="ok">Lebeszélve <b>${o.ok}</b>${o.cel ? ` / ${o.cel}` : ''}</span><span class="no">Nem sikerült <b>${o.no}</b></span>${o.cel ? `<span class="tpe-pct" style="--c:${szin(p)}">${p}%</span>` : ''}</div></div>
+                <div class="tpe-hosum"><span>Kontaktus <b>${o.kont}</b></span><span class="ok">Lebeszélve <b>${o.ok}</b>${o.cel ? ` / ${o.cel}` : ''}</span><span class="no">Nem sikerült <b>${o.no}</b></span>${o.vanIdo ? `<span class="ido">Party idő <b>${tpIdoF(o.ido)}</b> · ${tpRata(o.idoOk, o.ido)} időpont/óra</span>` : ''}${o.cel ? `<span class="tpe-pct" style="--c:${szin(p)}">${p}%</span>` : ''}</div></div>
             <div class="tpe-lista">${l.map(([k, h]) => het(k, h)).join('')}</div></div>`;
     }).join('') + '<p class="tp-e-megj">Hetente a péntektől a következő hét vasárnapjáig tartó időszak végső állása. Kattints egy hétre a munkatársankénti bontásért.</p>';
 }
@@ -462,6 +464,24 @@ function tpMagassag(){
 }
 window.addEventListener('resize', () => { const pg = document.getElementById('page-telefonparty'); if(pg && !pg.hidden) tpMagassag(); });
 let tpCsapatVolt = 0;
+// Telefonparty-idő munkatársanként a heti ablakban (péntektől) – a napi aktivitás „tp” számlálójából (01-kezdolap.js)
+let tpIdo = {}, tpIdoVolt = 0;
+function tpIdoSec(uid, abl){
+    const s = tpIdo[`${uid}_${ctrlNapK(abl.tol)}`]; if(s == null) return null;
+    const m = uid === (window.sfCurrentUser || {}).uid && window.sfAktivitasMost ? window.sfAktivitasMost() : null;
+    if(m && m.tp){ const d = new Date(m.nap + 'T12:00:00'); if(d >= abl.tol && d < abl.ig) return s + m.tp; }
+    return s;
+}
+async function tpIdoTolt(uids, abl){
+    if(typeof window.sfAktivitasOlvas !== 'function') return;
+    const hok = [...new Set([abl.tol, new Date(abl.ig - 1)].map(d => ctrlNapK(d).slice(0, 7)))];
+    await Promise.all(uids.filter(Boolean).map(async uid => {
+        const docs = await Promise.all(hok.map(h => window.sfAktivitasOlvas(`${uid}_nap_${h}`).catch(() => null)));
+        let s = 0; docs.forEach(x => Object.entries((x && x.napok) || {}).forEach(([k, v]) => { const d = new Date(k + 'T12:00:00'); if(d >= abl.tol && d < abl.ig) s += (v && v.tp) || 0; }));
+        tpIdo[`${uid}_${ctrlNapK(abl.tol)}`] = s; }));
+}
+const tpIdoF = sec => sec == null ? '…' : sec < 60 ? '0:00' : fmtHourMin(sec);
+const tpRata = (db, sec) => sec >= 300 ? (db / (sec / 3600)).toFixed(1).replace('.', ',') : '–';   // 5 perc alatt nincs értelme
 async function renderTelefonparty(){
     const host = document.getElementById('telefonpartyBody'); if(!host) return;
     const me = window.sfCurrentUser || {};
@@ -489,8 +509,18 @@ async function renderTelefonparty(){
     const res = c => idop(c) ? 'ok' : c.resPenz === 'no' ? 'no' : 'pending';
     const tagok = [...nevek.entries()].filter(([uid]) => !kint.has(uid)).map(([uid, nev]) => {
         const l = kliensek.filter(c => c.ownerUid === uid || (!c.ownerUid && uid === me.uid));
-        return { uid, nev, l, ok: l.filter(c => res(c) === 'ok').length, no: l.filter(c => res(c) === 'no').length, cel: tpHetCel(tpHavi[`${uid}_${y}_${m}`], ho, w) };
+        return { uid, nev, l, ok: l.filter(c => res(c) === 'ok').length, no: l.filter(c => res(c) === 'no').length, cel: tpHetCel(tpHavi[`${uid}_${y}_${m}`], ho, w), ido: tpIdoSec(uid, abl) };
     });
+    const idoOssz = tagok.reduce((a, t) => a + (t.ido || 0), 0), idoVan = tagok.some(t => t.ido != null);
+    const tpMod = typeof window.sfTpAktiv === 'function' ? window.sfTpAktiv() : '', kezi = typeof window.sfTpUlesKezi === 'function' ? window.sfTpUlesKezi() : null;
+    const auto = typeof window.sfTpAuto === 'function' ? window.sfTpAuto() : true, ido2 = t => new Date(t).toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' });
+    const maAbl = (typeof window.sfTpNaptarMa === 'function' ? window.sfTpNaptarMa() : []).filter(a => a.ig > Date.now());
+    const partyGomb = `<div class="tp-party-cs">
+        ${tpMod === 'naptar' ? `<span class="tp-party on" title="A naptáradban most Telefonparty esemény van – az idő számol">● Party a naptár szerint</span>`
+            : kezi ? `<button type="button" class="tp-party on" data-tpparty="vege" title="Elindítva: ${ido2(kezi.t0)} – 4 óra után magától leáll">■ Party vége</button>`
+            : `<button type="button" class="tp-party" data-tpparty="indul" title="Kézi indítás: innentől számolja a party-időt (legfeljebb 4 óráig)">▶ Party indul</button>`}
+        <label class="tp-party-auto" title="Ha a saját naptáradban „Telefonparty” esemény van, a mérés magától indul és áll le – gombnyomás nélkül is. Minden munkatárs a saját naptárát nézi, így az MT által beírt esemény is számít.">
+            <input type="checkbox" data-tpauto${auto ? ' checked' : ''}> Naptár szerint automatikusan${auto && maAbl.length ? ` <em>ma ${maAbl.map(a => `${ido2(a.tol)}–${ido2(a.ig)}`).join(', ')}</em>` : ''}</label></div>`;
     const vanTag = tagok.filter(t => t.l.length || (t.cel && t.cel.ossz)), uresTag = tagok.filter(t => !vanTag.includes(t));
     const ossz = kliensek.length, ok = kliensek.filter(c => res(c) === 'ok').length, no = kliensek.filter(c => res(c) === 'no').length;
     // Kontaktus: akit felhívtak – a 3-2-1-ben elérve (✓) vagy nem sikerült (✕), illetve akinek már időpontja van
@@ -516,9 +546,9 @@ async function renderTelefonparty(){
     try {
         const idoSzo = c => new Date(idop(c).at).toLocaleString('hu-HU', { month: 'short', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit' });
         const tg = {}; vanTag.forEach(t => { tg[t.uid] = { nev: String(t.nev).replace(/ \(te\)$/, ''), pot: t.l.length, kont: t.l.filter(c => c.resPenz === 'ok' || c.resPenz === 'no' || idop(c)).length, ok: t.ok, no: t.no, cel: t.cel ? t.cel.ossz : 0,
-            idok: t.l.filter(c => idop(c)).map(c => `${c.name || ''} · ${idoSzo(c)}`) }; });
+            idok: t.l.filter(c => idop(c)).map(c => `${c.name || ''} · ${idoSzo(c)}`) }; if(t.ido != null) tg[t.uid].ido = t.ido; });
         const hk = ctrlNapK(abl.tol);
-        if(ossz) tpEredRogzit(hk, { kw, ablak: ablSzo, ossz: { pot: ossz, kont: kontakt, ok, no, meg: ossz - ok - no, cel: celOssz }, tagok: tg, mentve: Date.now() });
+        if(ossz) tpEredRogzit(hk, { kw, ablak: ablSzo, ossz: Object.assign({ pot: ossz, kont: kontakt, ok, no, meg: ossz - ok - no, cel: celOssz }, idoVan ? { ido: idoOssz } : {}), tagok: tg, mentve: Date.now() });
     } catch(e){ console.warn(e); }
     const fulGomb = `<div class="sf-seg tp-ful" role="tablist"><button type="button" role="tab" data-tpful="akt" class="${tpFul === 'akt' ? 'on' : ''}">Aktuális</button><button type="button" role="tab" data-tpful="eredm" class="${tpFul === 'eredm' ? 'on' : ''}">Eredmények</button></div>`;
     const fulKot = () => host.querySelectorAll('[data-tpful]').forEach(b => b.addEventListener('click', () => { if(tpFul !== b.dataset.tpful){ tpFul = b.dataset.tpful; renderTelefonparty(); } }));
@@ -533,13 +563,14 @@ async function renderTelefonparty(){
         rajz(); return;
     }
     const gorgVolt = (host.querySelector('.tp-gorg') || {}).scrollTop || 0;
-    host.innerHTML = `<div class="tp-fix">${sfLapFej('Telefonparty', `A csapat TP-s ügyfelei – sikerült-e időpontot egyeztetni a következő hétre (KW ${kw} · ${esc(hetSzo)}) · lebeszéltnek számít a naptárban ${esc(ablSzo)} között rögzített időpont`, fulGomb)}
+    host.innerHTML = `<div class="tp-fix">${sfLapFej('Telefonparty', `A csapat TP-s ügyfelei – sikerült-e időpontot egyeztetni a következő hétre (KW ${kw} · ${esc(hetSzo)}) · lebeszéltnek számít a naptárban ${esc(ablSzo)} között rögzített időpont`, partyGomb + fulGomb)}
         <div class="tp-kpik">
             ${kpi('TP ügyfél potenciál', ossz, `${vanTag.filter(t => t.l.length).length} munkatársnál`, '#1f5fd0')}
             ${kpi('Kontaktus', kontakt, `felhívva${ossz ? ' · ' + pct(kontakt, ossz) + '% a TP-sekből' : ''}`, '#0891b2')}
             ${kpi('Lebeszélve', ok, (kontakt ? pct(ok, kontakt) + '% a kontaktusokból · ' : '') + 'naptárban rögzítve', '#16a34a')}
             ${kpi('Nem sikerült', no, '', '#dc2626')}
             ${kpi('Még nem', ossz - ok - no, '', '#64748b')}
+            <div class="ct3-kpi tp3-kpi" style="--c:#ea580c" title="A party alatt a 10 perces füzeten, a Heti/Havi terven, a Sikerfüzeten és ezen az oldalon töltött aktív idő (3 perc tétlenség után nem számol), péntektől"><small>Party idő</small><b>${idoVan ? tpIdoF(idoOssz) : '…'}</b><span>${idoVan ? `${tpRata(ok, idoOssz)} időpont/óra` : 'betöltés…'}</span></div>
             <div class="ct3-kpi tp3-kpi tp3-cel"><small>Jövő heti cél</small><b>${celOssz ? `${ok} <em>/ ${celOssz}</em>` : '—'}</b>
                 <span>${celOssz ? `EL + TA időpont · ${pct(ok, celOssz)}% teljesítve` : 'a Havi tervekből'}</span><div class="ct3-sav"><s style="width:${celOssz ? pct(ok, celOssz) : 0}%;background:#7c3aed"></s></div></div>
         </div>
@@ -551,7 +582,7 @@ async function renderTelefonparty(){
                     <div class="tp3-db"><b>${t.ok}</b><em>${cel ? `/ ${cel}` : 'lebeszélve'}</em></div>
                     <button type="button" class="tp-ki" data-tpki="${esc(t.uid)}" title="Nincs jelen – kivétel a heti telefonpartyból">✕</button></div>
                 <div class="tp3-sav"><s style="width:${p}%;background:${p >= 100 ? '#16a34a' : 'var(--blue)'}"></s></div>
-                <div class="tp3-cimkek"><span class="ok">✓ ${t.ok} lebeszélve</span><span class="no">✕ ${t.no} nem sikerült</span><span class="meg">${t.l.length - t.ok - t.no} még nem</span></div>
+                <div class="tp3-cimkek"><span class="ok">✓ ${t.ok} lebeszélve</span><span class="no">✕ ${t.no} nem sikerült</span><span class="meg">${t.l.length - t.ok - t.no} még nem</span><span class="ido" title="Party idő · időpont/óra">⏱ ${tpIdoF(t.ido)} · ${t.ido == null ? '…' : tpRata(t.ok, t.ido)} időpont/óra</span></div>
                 ${l.length ? `<div class="tp3-lista">${l.map(sor).join('')}</div>`
                     : `<div class="hv-ures-sz" style="padding:8px 2px">${t.l.length ? 'Nincs a szűrésnek megfelelő ügyfél.' : 'Nincs TP-vel jelölt ügyfele.'}</div>`}
             </section>`; }).join('') : `<div class="card"><div class="card-body hv-ures-sz">Még senkinél nincs TP-vel jelölt ügyfél.</div></div>`}</div>
@@ -566,6 +597,14 @@ async function renderTelefonparty(){
     host.querySelectorAll('.tp3-lista').forEach(wr => { const tr = wr.querySelectorAll('.tp3-sor');
         if(tr.length > 10) wr.style.setProperty('--tp-max', (tr[10].offsetTop - wr.offsetTop) + 'px'); else wr.style.removeProperty('--tp-max'); });
     host.querySelectorAll('[data-tpszur]').forEach(b => b.addEventListener('click', () => { tpSzuro = b.dataset.tpszur; renderTelefonparty(); }));
+    host.querySelectorAll('[data-tpparty]').forEach(b => b.addEventListener('click', () => { if(b.dataset.tpparty === 'indul') window.sfTpUlesIndit(); else window.sfTpUlesVege(); renderTelefonparty(); }));
+    host.querySelectorAll('[data-tpauto]').forEach(c => c.addEventListener('change', () => { window.sfTpAutoAllit(c.checked); renderTelefonparty(); }));
+    // party-idő: a munkatársak napi számlálóiból (legfeljebb percenként frissen), a naptár is
+    if(typeof window.sfTpNaptarFrissit === 'function') window.sfTpNaptarFrissit();
+    if(Date.now() - tpIdoVolt > 60000){
+        tpIdoVolt = Date.now();
+        tpIdoTolt([...nevek.keys()], abl).then(() => { const pg = document.getElementById('page-telefonparty'); if(pg && !pg.hidden && tpFul === 'akt') renderTelefonparty(); }).catch(e => console.warn('Party idő:', e));
+    }
     // a csapattagok közben beírt 3-2-1 eredményei: oldalmegnyitáskor (legfeljebb percenként) frissen betöltjük
     if(typeof window.sfTpCsapatTolt === 'function' && Date.now() - tpCsapatVolt > 60000){
         tpCsapatVolt = Date.now();

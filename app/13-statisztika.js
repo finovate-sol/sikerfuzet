@@ -456,9 +456,9 @@ function stOszlopok(s, e){
 }
 async function stAktivitas(uid, s, e){
     const docs = await Promise.all(stHonapok(s, e).map(h => typeof window.sfAktivitasOlvas === 'function' ? window.sfAktivitasOlvas(`${uid}_nap_${h}`).catch(() => null) : null));
-    const nk = {}; docs.forEach(x => Object.entries((x && x.napok) || {}).forEach(([k, v]) => { nk[k] = { p10: v.p10 || 0, p2: v.p2 || 0, ossz: v.ossz || 0 }; }));
+    const nk = {}; docs.forEach(x => Object.entries((x && x.napok) || {}).forEach(([k, v]) => { nk[k] = { p10: v.p10 || 0, p2: v.p2 || 0, ossz: v.ossz || 0, tp: v.tp || 0 }; }));
     const most = uid === (window.sfCurrentUser || {}).uid && window.sfAktivitasMost ? window.sfAktivitasMost() : null;
-    if(most && most.nap){ const x = nk[most.nap] || (nk[most.nap] = { p10: 0, p2: 0, ossz: 0 }); x.p10 += most.p10 || 0; x.p2 += most.p2 || 0; x.ossz += most.ossz || 0; }
+    if(most && most.nap){ const x = nk[most.nap] || (nk[most.nap] = { p10: 0, p2: 0, ossz: 0, tp: 0 }); x.p10 += most.p10 || 0; x.p2 += most.p2 || 0; x.ossz += most.ossz || 0; x.tp += most.tp || 0; }
     return nk;
 }
 const stNapok = (s, e) => { const l = []; for(let d = new Date(s); d < e && l.length < 400; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) l.push(d); return l; };
@@ -480,9 +480,9 @@ function stMkKartya(e, x, akt, cols, egy, jobb){
         pont = l.length ? `<span class="pont ${c}">${jo.length} / ${l.length} jó</span>` : '';
     }
     const belso = `<div class="fej"><span class="av">${esc(initialsTt(e.name))}</span><b>${esc(e.name)}<small>${x ? `${x.elemz.length} elemzés · ${x.tal.length} mért találkozó` : ''}</small></b>${pont}</div>
-        <div class="sum"><i class="c10">10 perces ${stPercF(sum('p10'))}</i><i class="c2">2 órás ${stPercF(sum('p2'))}</i><i class="co">oldalon ${stPercF(sum('ossz'))}</i></div>
+        <div class="sum"><i class="c10">10 perces ${stPercF(sum('p10'))}</i><i class="c2">2 órás ${stPercF(sum('p2'))}</i><i class="co">oldalon ${stPercF(sum('ossz'))}</i>${sum('tp') ? `<i class="ctp" title="A telefonparty alatt (naptár szerint vagy kézi indítással) töltött aktív idő">telefonparty ${stPercF(sum('tp'))}</i>` : ''}</div>
         <div class="st2-mk-tk"><table><thead><tr><th></th>${cols.map(c => `<th>${esc(c.c)}${c.al ? `<small>${esc(c.al)}</small>` : ''}</th>`).join('')}<th>Össz.</th></tr></thead>
-        <tbody>${sor('10 perces', 'p10')}${sor('2 órás', 'p2')}${sor('Oldalon', 'ossz')}</tbody></table></div>
+        <tbody>${sor('10 perces', 'p10')}${sor('2 órás', 'p2')}${sor('Oldalon', 'ossz')}${sor('Telefonparty', 'tp')}</tbody></table></div>
         ${x && !jobb ? `<div class="mut">${pill}</div>` : ''}`;
     return `<div class="st2-mk${egy ? ' egy' : ''}${jobb ? ' mt2-hos' : ''}"${egy ? '' : ` data-stmt="${esc(e.uid)}" title="Részletek: ${esc(e.name)}"`}>${jobb ? `<div class="mt2-hero"><div>${belso}</div><div>${jobb}</div></div>` : belso}</div>`;
 }
