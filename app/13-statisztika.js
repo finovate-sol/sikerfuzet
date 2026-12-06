@@ -82,6 +82,61 @@ async function stTpSorok(){
     } catch(e){}
     return ki;
 }
+// Időfelhasználás a naptárból, naponként (percben): OVB, főállás, sport, egyéb – és a szabad idő
+// (ST_IDO_ABLAK órái között, amikor nincs semmi a naptárban: ekkor lehetett volna OVB-zni).
+// Egymást átfedő eseményeknél egy negyedóra egyszer számít (OVB > főállás > sport > egyéb).
+// Csak a már lezárult napok számítanak (a mai nap holnaptól).
+const ST_IDO_KAT = [['ovb', 'OVB', '#1f5fd0'], ['munka', 'Főállás', '#64748b'], ['sport', 'Sport', '#8b5cf6'], ['egyeb', 'Egyéb', '#f59e0b'], ['szabad', 'Szabad idő', '#86efac']];
+const ST_IDO_ABLAK = [7, 21];
+function stIdoNapok(esem, tol, ig){
+    const PRI = { ovb: 4, munka: 3, sport: 2, egyeb: 1 }, ki = {};
+    const hatar = new Date(); hatar.setHours(0, 0, 0, 0);
+    const vege = new Date(Math.min(+ig, +hatar));
+    for(let d = new Date(tol.getFullYear(), tol.getMonth(), tol.getDate()); d < vege; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)){
+        const n0 = d, n1 = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1), slot = new Array(96).fill('');
+        esem.forEach(x => {
+            if(x.egesz || !x.tol || !x.ig) return;
+            const a = Math.max(+x.tol, +n0), b = Math.min(+x.ig, +n1); if(b <= a) return;
+            const k = PRI[x.kat] ? x.kat : 'egyeb';
+            for(let i = Math.floor((a - n0) / 900000), i1 = Math.min(96, Math.ceil((b - n0) / 900000)); i < i1; i++) if(!slot[i] || PRI[k] > PRI[slot[i]]) slot[i] = k;
+        });
+        const o = { ovb: 0, munka: 0, sport: 0, egyeb: 0, szabad: 0 };
+        slot.forEach((k, i) => { if(k) o[k] += 15; else if(i >= ST_IDO_ABLAK[0] * 4 && i < ST_IDO_ABLAK[1] * 4) o.szabad += 15; });
+        ki[stYmd(n0)] = o;
+    }
+    return ki;
+}
+// egy munkatárs időfelhasználása az [s, e) időszakra, a havi pillanatképekből
+function stIdoOssz(pill, s, e){
+    const o = { ovb: 0, munka: 0, sport: 0, egyeb: 0, szabad: 0, nap: 0 };
+    (pill || []).forEach(p => Object.entries((p && p.ido) || {}).forEach(([nap, v]) => {
+        const d = new Date(nap + 'T12:00:00'); if(d < s || d >= e) return;
+        o.nap++; ST_IDO_KAT.forEach(([k]) => { o[k] += +(v && v[k]) || 0; });
+    }));
+    return o;
+}
+const stOraSz = perc => { const h = perc / 60; return (h >= 10 ? Math.round(h) : Math.round(h * 10) / 10).toLocaleString('hu-HU') + ' ó'; };
+const stIdoSav = (o, ossz) => `<div class="st-ido-sav">${ST_IDO_KAT.map(([k, n, c]) => o[k] ? `<i style="width:${o[k] / ossz * 100}%;background:${c}" title="${n}: ${stOraSz(o[k])} (${Math.round(o[k] / ossz * 100)}%)"></i>` : '').join('')}</div>`;
+function stMtIdo(o){
+    const fej = stMkFej('◔', '#1f5fd0', 'Időfelhasználás', `a naptár alapján · szabad idő = ${ST_IDO_ABLAK[0]}–${ST_IDO_ABLAK[1]} óra között üres`, '');
+    if(!o.nap) return `<div class="st2-mk egy mt2-blokk">${fej}<p class="mt2-ures">Ebben az időszakban még nincs naptár-adat. Akkor jön meg, amikor a munkatárs megnyitja a Sikerfüzetet összekötött naptárral (az adat 2026. decembertől gyűlik).</p></div>`;
+    const ossz = ST_IDO_KAT.reduce((s, [k]) => s + o[k], 0) || 1, tev = o.ovb + o.munka + o.sport + o.egyeb, het = v => stOraSz(v / o.nap * 7);
+    const ovbTev = tev ? Math.round(o.ovb / tev * 100) : 0, lehet = o.szabad + o.ovb ? Math.round(o.ovb / (o.szabad + o.ovb) * 100) : 0;
+    return `<div class="st2-mk egy mt2-blokk">${fej}
+        <div class="st-ido-kpi"><div><b>${ovbTev}%</b><small>OVB a naptárban lévő idő arányában</small></div><div><b>${het(o.ovb)}</b><small>OVB hetente átlagosan</small></div><div><b class="sz">${het(o.szabad)}</b><small>szabad idő hetente – itt lehetett volna OVB-zni</small></div></div>
+        ${stIdoSav(o, ossz)}
+        <table class="st-ido-t"><thead><tr><th></th><th>Összesen</th><th>Hetente</th><th>Arány</th></tr></thead><tbody>${ST_IDO_KAT.map(([k, n, c]) =>
+            `<tr><th><i style="background:${c}"></i>${n}</th><td>${stOraSz(o[k])}</td><td>${het(o[k])}</td><td>${Math.round(o[k] / ossz * 100)}%</td></tr>`).join('')}</tbody></table>
+        <div class="mt2-jav">${o.nap} nap adatából. A szabad és az OVB-re fordított időből ${lehet}% ment OVB-re – a többi kihasználatlan lehetőség volt. Az átfedő eseményeknél az OVB számít.</div></div>`;
+}
+function stIdoCsapat(emb, idoL){
+    const sorok = emb.map((x, i) => ({ x, o: idoL[i] })).filter(y => y.o && y.o.nap);
+    if(!sorok.length) return `<p class="ctrl-megj">Még nincs naptár-adat az időfelhasználáshoz. Akkor jön meg, amikor a munkatársak megnyitják a Sikerfüzetet összekötött naptárral (az adat 2026. decembertől gyűlik).</p>`;
+    return `<div class="st2-mk-tk"><table class="st-ido-t cs"><thead><tr><th>Munkatárs</th><th class="sv">Megoszlás</th>${ST_IDO_KAT.map(([, n, c]) => `<th><i style="background:${c}"></i>${n}<small>hetente</small></th>`).join('')}<th>OVB arány</th></tr></thead><tbody>${sorok.map(({ x, o }) => {
+        const ossz = ST_IDO_KAT.reduce((s, [k]) => s + o[k], 0) || 1, tev = o.ovb + o.munka + o.sport + o.egyeb;
+        return `<tr data-stmt="${esc(x.uid)}" title="Részletek: ${esc(x.name)}"><th>${esc(x.name)}</th><td class="sv">${stIdoSav(o, ossz)}</td>${ST_IDO_KAT.map(([k]) => `<td>${stOraSz(o[k] / o.nap * 7)}</td>`).join('')}<td><b>${tev ? Math.round(o.ovb / tev * 100) : 0}%</b></td></tr>`; }).join('')}</tbody></table></div>
+        <div class="mt2-jav">A naptár alapján. Szabad idő: ${ST_IDO_ABLAK[0]}–${ST_IDO_ABLAK[1]} óra között, amikor nincs semmi a naptárban. OVB arány: az OVB a naptárban lévő összes idő arányában.</div>`;
+}
 let stPubFut = false;
 async function stPublikal(eroltetett){
     if(stPubFut || imMas() || !window.sfCurrentUser || typeof window.sfStatIr !== 'function') return;
@@ -94,6 +149,7 @@ async function stPublikal(eroltetett){
             const ho = stYm(d), vege = new Date(d.getFullYear(), d.getMonth() + 1, 1), adat = {};
             let esem = null;
             if(typeof window.sfEsemenyekKozott === 'function') try { esem = await window.sfEsemenyekKozott(d, vege, true); } catch(e){}
+            if(Array.isArray(esem)) adat.ido = stIdoNapok(esem, d, vege);
             if(Array.isArray(esem)) adat.naptar = esem.filter(x => ['E', 'TA', 'SZ'].includes(x.tip) && x.nap)
                 .map(x => ({ nap: new Date(x.nap).toISOString(), tip: x.tip, all: x.all || '', cim: String(x.cim || '').slice(0, 90) }));
             const t = {}; Object.entries(tp).forEach(([ck, l]) => { if(ck.slice(0, 7) === ho && l.length) t[ck] = l; });
@@ -599,6 +655,7 @@ async function renderStatMutatok(host){
             + stDet('elemz', 'Elemzések és keresztértékesítés', 'ki hány elemzést kezdett és fejezett be · hiányzó témakörök ügyfelenként', '<div class="st2-elemz"></div>')
             + stDet('prezi', 'Prezentációk és oldalak', 'megnyitások és vetítési idő, oldalhasználat ' + idoSzov,
                 typeof ctrlLapHtml === 'function' ? (ctrlPreziOsszesito(emb, pz) + ctrlLapHtml(emb, la)).replace(/ezen a héten/g, idoSzov) : '')
+            + stDet('ido', 'Időfelhasználás', 'OVB, főállás, sport, egyéb és a szabad idő a naptár alapján – heti átlag', stIdoCsapat(emb, emb.map((x, i) => stIdoOssz(pill[i], s, e))))
             + stDet('alak', 'Havi alakulás', 'a saját Havi terved „Van” számai, utolsó 12 hónap', typeof ctrlAlakKartya === 'function' ? ctrlAlakKartya() : '');
         const nincs = emb.filter((x, i) => adat[i] && !adat[i].vanPill).map(x => x.name.replace(/ \(te\)$/, ''));
         if(nincs.length) html += `<p class="ctrl-megj">Naptár- és telefonparty-adat még nincs: ${esc(nincs.join(', '))}. Ez akkor jön meg, amikor az illető legközelebb megnyitja a Sikerfüzetet (összekötött naptárral).</p>`;
@@ -612,6 +669,7 @@ async function renderStatMutatok(host){
         // minden doboz egy kétoszlopos rácsban, soronként egyforma magassággal
         const dobozok = [
             stMtTolcser(x.funnel, fc),
+            stMtIdo(stIdoOssz(pill[i], s, e)),
             typeof ctrlAlakKartya === 'function' ? ctrlAlakKartya(e0.uid) : '',
             stMtCsoport('g10', '☎', '#0369a1', '10 perces', 'hívások és ügyféladatok', ['eleres', 'idopontar', 'kitolt'], x, xs, atl, cols),
             stMtCsoport('gido', '✓', '#0f766e', 'Időpontok és tanácsadás', 'lemondás, TA időzítés, kötések', ['lemondas', 'lebesz', 'megval', 'egyseg'], x, xs, atl, cols),

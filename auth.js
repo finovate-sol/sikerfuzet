@@ -182,7 +182,18 @@ export async function getStructure(uid){
 }
 export async function saveStructure(uid, tree){
     if(!isConfigured || !db) throw new Error("A Firebase nincs beállítva.");
-    await setDoc(doc(db, "structures", uid), { tree });
+    // csak a "tree" mező cserélődik – a havi mentések (honapok) megmaradnak
+    await setDoc(doc(db, "structures", uid), { tree }, { mergeFields: ["tree"] });
+}
+// Havi állapotok: structures/{uid}.honapok["ÉÉÉÉ-HH"] = { tree, datum } – a hónap utolsó ismert állapota.
+export async function getStructureHonapok(uid){
+    if(!isConfigured || !db || !uid) return {};
+    const snap = await getDoc(doc(db, "structures", uid));
+    return snap.exists() ? (snap.data().honapok || {}) : {};
+}
+export async function saveStructureHonap(uid, ym, tree){
+    if(!isConfigured || !db || !uid || !/^\d{4}-\d{2}$/.test(ym)) return;
+    await setDoc(doc(db, "structures", uid), { honapok: { [ym]: { tree, datum: new Date().toISOString() } } }, { mergeFields: ["honapok." + ym] });
 }
 
 // Személyes "Karrier-létra" adatok (dátumok + teljesített szintek) –

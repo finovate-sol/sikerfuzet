@@ -1,5 +1,5 @@
 // A Sikerfüzet index.html-jéből kiszervezve – a betöltési sorrend az index.html-ben számít.
-    import { requireAuth, logout, isConfigured, getCalendarToken, silentCalendarToken, hasAutoConnect, reconnectCalendar, reconnectCalendarTartalek, gcalVisszateresFeldolgoz, disconnectCalendar, gcalTorolEmail, connectTasks, connectCalendarList, getBedolgozas, saveBedolgozas, deleteBedolgozas, getBedSablon, saveBedSablon, getBedVezetoi, saveBedVezetoi, saveEmployeeName, getAppConfig, saveInfoDates, saveAppConfig, getConfigDoc, saveConfigDoc, isAdmin, getAllowedUsers, addAllowedUser, removeAllowedUser, getMyTeamInfo, listTeamUsers, setAllowedUser, getTeams, saveTeam, deleteTeam, getTeamAppConfig, getAllEmployees, setEmployeeTorolve, migralCsapat3, csapatIgazitas, setAllowedZarolas, getClientsOf, atadUgyfelek, getStructure, saveStructure, getKarrierLetra, saveKarrierLetraMezok, saveKarrierTerv, getKovQuarter, saveKovQuarter, getClients, addClient, saveClient, deleteClient, addClientVerzio, getClientVerziok, addNaplo, getNaplo, getKuka, addSiker, getSikerekNekem, getSikereim, setSikerLatta, updateSiker, deleteSiker, getEmployees, saveActivityTimer, addActivityNap, addPreziNap, addLapNap, listActivityByCol, getActivityTimer, getAccessMap, saveAccessMap, isLeaderByAccess, getSubordinateUids, getHaviTerv, saveHaviTerv, getEvesTerv, saveEvesTerv, getPenzugyek, getPenzugyekStrict, savePenzugyek, getPzTranz, getPzTranzStrict, savePzTranz, getEdzesStrict, saveEdzes, stravaHivas, getPGs, addPG, savePG, deletePG, getAkciok, addAkcio, saveAkcio, deleteAkcio, getCelok, saveCelok, getPrivatStrict, savePrivat, deletePrivat, uploadCelKep, deleteCelKep, addCelImage, getCelImage, deleteCelImageDoc, getTaskMeta, saveTaskMeta, getNotes, addNote, saveNote, deleteNote, uploadNoteImage, deleteNoteImage, addNoteImage, getNoteImage, deleteNoteImageDoc, addPzSzamla, getPzSzamla, deletePzSzamla, getOnismeret, deleteOnismeret } from "../auth.js?v=109";
+    import { requireAuth, logout, isConfigured, getCalendarToken, silentCalendarToken, hasAutoConnect, reconnectCalendar, reconnectCalendarTartalek, gcalVisszateresFeldolgoz, disconnectCalendar, gcalTorolEmail, connectTasks, connectCalendarList, getBedolgozas, saveBedolgozas, deleteBedolgozas, getBedSablon, saveBedSablon, getBedVezetoi, saveBedVezetoi, saveEmployeeName, getAppConfig, saveInfoDates, saveAppConfig, getConfigDoc, saveConfigDoc, isAdmin, getAllowedUsers, addAllowedUser, removeAllowedUser, getMyTeamInfo, listTeamUsers, setAllowedUser, getTeams, saveTeam, deleteTeam, getTeamAppConfig, getAllEmployees, setEmployeeTorolve, migralCsapat3, csapatIgazitas, setAllowedZarolas, getClientsOf, atadUgyfelek, getStructure, saveStructure, getStructureHonapok, saveStructureHonap, getKarrierLetra, saveKarrierLetraMezok, saveKarrierTerv, getKovQuarter, saveKovQuarter, getClients, addClient, saveClient, deleteClient, addClientVerzio, getClientVerziok, addNaplo, getNaplo, getKuka, addSiker, getSikerekNekem, getSikereim, setSikerLatta, updateSiker, deleteSiker, getEmployees, saveActivityTimer, addActivityNap, addPreziNap, addLapNap, listActivityByCol, getActivityTimer, getAccessMap, saveAccessMap, isLeaderByAccess, getSubordinateUids, getHaviTerv, saveHaviTerv, getEvesTerv, saveEvesTerv, getPenzugyek, getPenzugyekStrict, savePenzugyek, getPzTranz, getPzTranzStrict, savePzTranz, getEdzesStrict, saveEdzes, stravaHivas, getPGs, addPG, savePG, deletePG, getAkciok, addAkcio, saveAkcio, deleteAkcio, getCelok, saveCelok, getPrivatStrict, savePrivat, deletePrivat, uploadCelKep, deleteCelKep, addCelImage, getCelImage, deleteCelImageDoc, getTaskMeta, saveTaskMeta, getNotes, addNote, saveNote, deleteNote, uploadNoteImage, deleteNoteImage, addNoteImage, getNoteImage, deleteNoteImageDoc, addPzSzamla, getPzSzamla, deletePzSzamla, getOnismeret, deleteOnismeret } from "../auth.js?v=110";
     const DEFAULT_RANKS = { R1:225, R2:425, R3:675, GST:1012 };
     const RANK_ORDER = ["R1","R2","R3","GST"];
 
@@ -3842,6 +3842,21 @@
     // Van-számításhoz). A nyers cím (cim) mellett a típus (tip: E/TA/SZ…), a
     // jelölés (all: yes/no) és a létrehozás ideje (letrehozva) is visszajön.
     // csakSajat: csak a saját naptárak (fő + a „Saját” csoport bekapcsoltjai) – a munkatársak megosztott naptárai nélkül
+    // Időfelhasználás-statisztikához: az esemény fajtája – ovb | munka (főállás) | sport | egyeb.
+    // A típus (cím-toldalék / kulcsszó) dönt; ha nincs, a szín (zöld/narancs/kék = OVB, szürke = munka, lila = sport),
+    // végül a naptár neve (pl. „Munka”, „Főállás”, „Sport”).
+    function calIdoKat(type, colorId, naptarNev){
+        if (type) return type.ovb ? "ovb" : type.label === "Munka" ? "munka" : type.label === "Sport" ? "sport" : "egyeb";
+        const c = String(colorId || "");
+        if (["2", "6", "7"].includes(c)) return "ovb";
+        if (c === "8") return "munka";
+        if (c === "3") return "sport";
+        const n = String(naptarNev || "").toLowerCase();
+        if (/munka|főállás|foallas|\bwork\b|iroda/.test(n)) return "munka";
+        if (/sport|edzés|edzes|futás/.test(n)) return "sport";
+        if (/\bovb\b/.test(n)) return "ovb";
+        return "egyeb";
+    }
     window.sfEsemenyekKozott = async (kezd, vege, csakSajat) => {
         let token = getCalendarToken() || await silentOnce();
         if (!token) return null;
@@ -3872,7 +3887,7 @@
                     tol: egesz ? null : new Date(ev.start.dateTime), ig: egesz ? null : new Date(ev.end.dateTime),
                     nap: egesz ? new Date(ev.start.date + "T00:00:00") : new Date(ev.start.dateTime),
                     tip: tp.type ? (tp.type.suffix || tp.type.label) : "", eh: parseFloat(tp.units) || 0, all: status,
-                    letrehozva: ev.created ? new Date(ev.created) : null, naptar: nevOf(id) });
+                    letrehozva: ev.created ? new Date(ev.created) : null, naptar: nevOf(id), kat: calIdoKat(tp.type, ev.colorId, nevOf(id)) });
             }
         }
         return ki.sort((a, b) => (a.egesz ? 0 : a.tol) - (b.egesz ? 0 : b.tol));
@@ -11955,8 +11970,58 @@ Vállalkozás nyitásának átbeszélése`, '']
             catch(e){
                 console.warn("Struktúra mentése a felhőbe sikertelen:", e);
                 alert('A struktúra mentése a felhőbe nem sikerült: ' + (e && e.message || e));
+                return;
             }
         }
+        strHonapMent(t);
+    }
+    // ===== Havi állapotok: minden hónap utolsó ismert struktúrája megmarad, visszanézhető =====
+    let strHonapok = {}, strMult = "";
+    const strYm = (d = new Date()) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+    const strHonapKey = () => "sf_str_honapok_" + strUid();
+    const STR_HO = ["január", "február", "március", "április", "május", "június", "július", "augusztus", "szeptember", "október", "november", "december"];
+    const strHoNev = ym => ym.slice(0, 4) + ". " + STR_HO[+ym.slice(5, 7) - 1];
+    async function strHonapokBetolt(){
+        strHonapok = store.load(strHonapKey(), {}) || {};
+        if(isConfigured && !strLoadFailed){
+            try { strHonapok = await getStructureHonapok(strUid()) || {}; store.save(strHonapKey(), strHonapok); }
+            catch(e){ console.warn("Havi struktúrák betöltése sikertelen:", e); }
+        }
+        if(strMult && !strHonapok[strMult]) strMult = "";
+    }
+    // a mostani állapot a folyó hónap mentése (csak ha változott)
+    async function strHonapMent(t){
+        if(strLoadFailed || !t) return;
+        const ym = strYm(), most = JSON.stringify(t);
+        if(strHonapok[ym] && JSON.stringify(strHonapok[ym].tree) === most) return;
+        if(!(t.children || []).length && !strHonapok[ym]) return;   // üres rajzot nem mentünk
+        strHonapok[ym] = { tree: JSON.parse(most), datum: new Date().toISOString() };
+        store.save(strHonapKey(), strHonapok);
+        if(isConfigured){
+            try { await saveStructureHonap(strUid(), ym, strHonapok[ym].tree); }
+            catch(e){ console.warn("Havi struktúra mentése sikertelen:", e); }
+        }
+    }
+    function strLapos(node, out = []){ (node.children || []).forEach(c => { out.push(c); strLapos(c, out); }); return out; }
+    function strMultSavHtml(){
+        if(!strMult || !strHonapok[strMult]) return "";
+        const regi = strLapos(strHonapok[strMult].tree), most = strLapos(strTree || strBlank());
+        const nev = n => String(n.name || "").trim().toLowerCase();
+        const regiN = new Set(regi.map(nev).filter(Boolean)), mostN = new Set(most.map(nev).filter(Boolean));
+        const uj = most.filter(n => nev(n) && !regiN.has(nev(n))).map(n => n.name);
+        const ki = regi.filter(n => nev(n) && !mostN.has(nev(n))).map(n => n.name);
+        const db = (l, r) => l.filter(n => n.role === r).length;
+        const ptRegi = strPoints(strHonapok[strMult].tree), ptMost = strPoints(strTree || strBlank()), dp = ptMost - ptRegi;
+        const lista = l => l.slice(0, 6).map(escM).join(", ") + (l.length > 6 ? ` +${l.length - 6}` : "");
+        return `<div class="str-mult-sav">
+            <div class="str-mult-c"><b>${strHoNev(strMult)} – a hónap végi állapot</b><span>Csak megtekintés · ${regi.length} fő: ${db(regi, "leader")} vezető, ${db(regi, "member")} munkatárs, ${db(regi, "new")} új MT, ${db(regi, "pot")} potenciális · ${ptRegi} struktúra pont</span></div>
+            <div class="str-mult-v">Azóta: <b class="${dp > 0 ? "fel" : dp < 0 ? "le" : ""}">${dp > 0 ? "+" : ""}${dp} pont</b>${uj.length ? ` · <span class="fel">+${uj.length} új:</span> ${lista(uj)}` : ""}${ki.length ? ` · <span class="le">−${ki.length} kikerült:</span> ${lista(ki)}` : ""}</div>
+            <button type="button" class="btn" data-strmult="">Vissza a mostanihoz</button></div>`;
+    }
+    function strHonapSelHtml(){
+        const most = strYm(), honapok = Object.keys(strHonapok).filter(k => k !== most && strHonapok[k] && strHonapok[k].tree).sort().reverse();
+        if(!honapok.length) return `<span class="str-honap-ures" title="Minden hónap végi állapota automatikusan elmentődik, és itt visszanézhető lesz.">Havi mentés: ${strHoNev(most)} óta</span>`;
+        return `<label class="str-honap" title="Korábbi hónapok végi állapota"><span>Állapot</span><select id="strHonapSel"><option value="">Most</option>${honapok.map(k => `<option value="${k}"${strMult === k ? " selected" : ""}>${strHoNev(k)}</option>`).join("")}</select></label>`;
     }
 
     const STR_ROLE_LABELS = { leader:'Vezető', member:'Munkatárs', new:'Új MT', pot:'Potenciális MT' };
@@ -12087,7 +12152,9 @@ Vállalkozás nyitásának átbeszélése`, '']
     function renderStrukturaBody(){
         const body = document.getElementById("strukturaBody"); if(!body) return;
         strEdges = [];
-        const treeHtml = strNodeHtml(strTree, true, 0);
+        const mult = strMult && strHonapok[strMult] ? strHonapok[strMult].tree : null, fa = mult || strTree;
+        body.classList.toggle("str-mult-mod", !!mult);
+        const treeHtml = strNodeHtml(fa, true, 0);
         // Ha az olvasás elhasalt, ezt látnia kell: amit lát, az nem a valódi adat.
         const warn = strLoadFailed ? `<div class="str-warn">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
@@ -12096,8 +12163,9 @@ Vállalkozás nyitásának átbeszélése`, '']
         body.innerHTML = warn + `<div class="str-hero">
             <div><h2>Struktúra</h2><p>A csapat felépítése – add hozzá a tagokat, és lásd a hierarchiát.</p></div>
             <div class="str-pt-total" title="A közvetlen beosztottak pontjai – vezető 2, munkatárs 1 pont. A struktúra tetején álló és a mélyebb szintek nem számítanak bele.">
-                <span class="lab">Struktúra pont</span><span class="val">${strPoints(strTree)}</span>
+                <span class="lab">Struktúra pont</span><span class="val">${strPoints(fa)}</span>
             </div>
+            ${strHonapSelHtml()}
             <div class="str-switch" id="strSwitch">
                 <button class="str-switch-btn${strVariant==='a'?' active':''}" data-str-variant="a">Csendes</button>
                 <button class="str-switch-btn${strVariant==='b'?' active':''}" data-str-variant="b">Réteges</button>
@@ -12111,6 +12179,7 @@ Vállalkozás nyitásának átbeszélése`, '']
             <button class="btn primary" id="strAddBtn" style="background:var(--blue);color:#fff;border-color:var(--blue);white-space:nowrap;">+ Új munkatárs</button>
             ${strFulHtml()}
         </div>
+        ${strMultSavHtml()}
         <div class="card"><div class="card-body" style="padding:0;"><div class="org-wrap"><div class="str-zoom-sizer" id="strZoomSizer"><div class="str-canvas" id="strCanvas"><svg class="str-connectors" id="strSvg"></svg><div class="str-tree">${treeHtml}</div></div></div></div></div></div>`;
         requestAnimationFrame(() => {
             strApplyZoom();
@@ -12125,7 +12194,11 @@ Vállalkozás nyitásának átbeszélése`, '']
         const body = document.getElementById("strukturaBody"); if(!body) return;
         body.innerHTML = '<div class="card pg-loading">Struktúra betöltése…</div>';
         strTree = await loadStrTree();
+        await strHonapokBetolt();
         renderStrukturaBody();
+        // a saját struktúra megnyitásakor a folyó hónap állapota is rögzül (ha még nincs, vagy változott)
+        const sajat = window.sfCurrentUser && window.sfCurrentUser.uid;
+        if(sajat && strUid() === sajat) strHonapMent(strTree);
     }
 
     let strWired = false;
@@ -12150,6 +12223,10 @@ Vállalkozás nyitásának átbeszélése`, '']
                 strApplyZoom();
                 return;
             }
+            const multBtn = e.target.closest('[data-strmult]');
+            if(multBtn){ strMult = multBtn.dataset.strmult; renderStrukturaBody(); return; }
+            // korábbi hónap nézése közben nem lehet szerkeszteni
+            if(strMult && e.target.closest('#strAddBtn, [data-str-edit], [data-str-del]')) return;
             const addBtn = e.target.closest('#strAddBtn');
             if(addBtn){ strOpenModal(null, null); return; }
             const editBtn = e.target.closest('[data-str-edit]');
@@ -12157,6 +12234,7 @@ Vállalkozás nyitásának átbeszélése`, '']
             const delBtn = e.target.closest('[data-str-del]');
             if(delBtn){ strDeleteNode(delBtn.dataset.strDel); return; }
         });
+        body.addEventListener('change', e => { if(e.target.id === 'strHonapSel'){ strMult = e.target.value; renderStrukturaBody(); } });
         window.addEventListener('resize', () => requestAnimationFrame(strDrawConnectors));
     }
 
