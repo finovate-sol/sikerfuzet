@@ -9608,19 +9608,20 @@ Vállalkozás nyitásának átbeszélése`, '']
         // előadó-javaslatok: akik már előadóként szerepelnek valamelyik jegyzetben
         const eloadok = [...new Set(jgNotes.flatMap(x => jgIx(x).okt))].sort((a, b) => a.localeCompare(b, "hu"));
         return `<div class="jg-rfej">
-            ${ix.kat.length || tipPill ? `<div class="jg-rpills">${tipPill}${ix.kat.map(t => `<span class="jg-pill2" style="--c:${jgCsal(jgTagTip(t))[3]}">${escM(t)}</span>`).join("")}</div>` : ""}
+            ${!jgEditing && (ix.kat.length || tipPill) ? `<div class="jg-rpills">${tipPill}${ix.kat.map(t => `<span class="jg-pill2" style="--c:${jgCsal(jgTagTip(t))[3]}">${escM(t)}</span>`).join("")}</div>` : ""}
             <div class="jg-head">
                 <input type="text" class="jg-title" id="jgTitle" value="${jgA(nt.title || "")}" placeholder="A jegyzet címe">
                 <button class="btn" id="jgToggle">${jgEditing ? "Megnézem" : "Szerkesztem"}</button>
             </div>
-            ${ix.date || ix.okt.length ? `<div class="jg-rmeta">${ix.date ? `<span><b>${escM(jgDatumHosszu(ix.date))}</b></span>` : ""}${ix.okt.length ? `<span>Előadó: <b>${escM(ix.okt.join(", "))}</b></span>` : ""}</div>` : ""}
-            ${resz.length ? `<div class="jg-resz">${resz.map(e => `<button type="button" class="jg-rem" data-jgembset="${jgA(e)}" title="${jgA(e)} összes jegyzete"><b>${escM(jgMonogram(e))}</b>${escM(e)}</button>`).join("")}</div>` : ""}
+            ${!jgEditing && (ix.date || ix.okt.length) ? `<div class="jg-rmeta">${ix.date ? `<span><b>${escM(jgDatumHosszu(ix.date))}</b></span>` : ""}${ix.okt.length ? `<span>Előadó: <b>${escM(ix.okt.join(", "))}</b></span>` : ""}</div>` : ""}
+            ${!jgEditing && resz.length ? `<div class="jg-resz">${resz.map(e => `<button type="button" class="jg-rem" data-jgembset="${jgA(e)}" title="${jgA(e)} összes jegyzete"><b>${escM(jgMonogram(e))}</b>${escM(e)}</button>`).join("")}</div>` : ""}
             </div>
             ${jgEditing ? `<div class="jg-adatsor">
-                <label>Milyen jegyzet?<select id="jgTipus"><option value="">– Nincs megadva –</option>${JG_CSAL.map(c => `<option value="${c[0]}"${nt.tipus === c[0] ? " selected" : ""}>${escM(c[1])}</option>`).join("")}</select></label>
-                <label>Előadó<input type="text" id="jgEloado" list="jgEloadoLista" value="${jgA(ix.okt.join(", "))}" placeholder="Ki tartotta? – több név vesszővel" autocomplete="off"></label>
+                <label title="Milyen jegyzet?"><span>Típus</span><select id="jgTipus"><option value="">– Nincs megadva –</option>${JG_CSAL.map(c => `<option value="${c[0]}"${nt.tipus === c[0] ? " selected" : ""}>${escM(c[1])}</option>`).join("")}</select></label>
+                <label><span>Előadó</span><input type="text" id="jgEloado" list="jgEloadoLista" value="${jgA(ix.okt.join(", "))}" placeholder="Ki tartotta?" autocomplete="off"></label>
+                <label><span>Címkék</span><input type="text" id="jgTags" value="${escM((nt.tags||[]).join(", "))}" placeholder="pl. ügyfél, ötlet, képzés"></label>
+                ${ix.date ? `<span class="jg-adatdat" title="A jegyzet dátuma">${escM(jgDatumHosszu(ix.date))}</span>` : ""}
                 <datalist id="jgEloadoLista">${eloadok.map(e => `<option value="${jgA(e)}"></option>`).join("")}</datalist></div>
-            <input type="text" class="jg-tagin" id="jgTags" value="${escM((nt.tags||[]).join(", "))}" placeholder="Címkék vesszővel elválasztva – pl. ügyfél, ötlet, képzés">
             ${jgEszkoztarHtml()}
             ${jgNyers ? `<textarea class="jg-body" id="jgBody" placeholder="Írd ide… Formázás: # címsor, **félkövér**, - lista, - [ ] teendő, > idézet, [link](cím)">${escM(nt.body || "")}</textarea>`
                 : `<div class="jg-view jg-rte" id="jgRte" contenteditable="true" role="textbox" aria-multiline="true" aria-label="A jegyzet szövege" data-ures="Írd ide a jegyzetet…">${mdToHtml(nt.body || "")}</div>`}
