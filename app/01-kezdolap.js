@@ -1699,7 +1699,7 @@ async function oiKuldKep(a){
     const { targy, adat: x } = oiKuldSzoveg(a);
     const el = document.createElement('div');
     el.style.cssText = 'position:fixed;left:-10000px;top:0;width:440px;padding:22px;background:#faf8ff;font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:#1f1235;';
-    el.innerHTML = `<div style="font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#7c6a9a">Személyes · Havi vállalás</div>
+    el.innerHTML = `<div style="font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#7c6a9a">Magán · Havi vállalás</div>
         <div style="font-size:21px;font-weight:800;margin:4px 0 2px">${esc(targy.replace('Havi vállalásom – ', ''))}</div>
         <div style="font-size:14px;color:#6b7280;margin-bottom:14px">Összesen <b style="color:#6d28d9">${x.pct}%</b>${x.hlehet ? ` · a héten ${x.hossz}/${x.hlehet} pipa` : ''}</div>
         ${x.sor.map(s => { const t = prvTer((OI_VALL.find(v => v[0] === s.k) || [])[2]);

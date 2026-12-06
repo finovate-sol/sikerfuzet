@@ -92,7 +92,7 @@ async function szemHozzKezelo(){
     const csapatNev = t => { const c = (window.sfAdminCsapatok || []).find(x => x.id === t); return c ? (c.nev || c.name || c.id) : (t && t !== 'alap' ? t : ''); };
     document.getElementById('szemHozzOv')?.remove();
     const ov = document.createElement('div'); ov.id = 'szemHozzOv'; ov.className = 'lk-ov';
-    ov.innerHTML = `<div class="lk-m card mh-m"><div class="lk-fej"><h3>Személyes rész – hozzáférés</h3><button type="button" class="lk-mini" data-szhzar aria-label="Bezárás">✕</button></div><p class="lk-ures">Betöltés…</p></div>`;
+    ov.innerHTML = `<div class="lk-m card mh-m"><div class="lk-fej"><h3>Magán rész – hozzáférés</h3><button type="button" class="lk-mini" data-szhzar aria-label="Bezárás">✕</button></div><p class="lk-ures">Betöltés…</p></div>`;
     document.body.appendChild(ov);
     // kiinduló állapot: az új beállítás, vagy (átálláskor) a régi Stoa-listák – azok minden oldalt kapnak
     let all = {};
@@ -106,13 +106,13 @@ async function szemHozzKezelo(){
         const be = new Set(all[e.uid] || []), van = be.size > 0, cs = csapatNev(e.team);
         return `<div class="mh-sor${van ? ' be' : ''}" data-mhuid="${esc(e.uid)}">
             <label class="mh-fej"><span><b>${esc(e.name || e.email)}</b>${cs || (e.name && e.email) ? `<em>${esc([cs, e.name ? e.email : ''].filter(Boolean).join(' · '))}</em>` : ''}</span>
-                <span class="mh-all">${van ? `${be.size}/${lapok.length} oldal` : 'Nincs'}</span><input type="checkbox" class="mh-kapcs" data-mhbe${van ? ' checked' : ''} aria-label="Személyes rész"></label>
+                <span class="mh-all">${van ? `${be.size}/${lapok.length} oldal` : 'Nincs'}</span><input type="checkbox" class="mh-kapcs" data-mhbe${van ? ' checked' : ''} aria-label="Magán rész"></label>
             <div class="mh-lapok">${lapok.map(([k, n]) => `<label class="mh-lap"><input type="checkbox" data-mhlap="${esc(k)}"${be.has(k) ? ' checked' : ''}><span>${esc(n)}</span></label>`).join('')}
                 <span class="mh-gyors"><button type="button" class="mh-gy" data-mhmind>Mind</button><button type="button" class="mh-gy" data-mhsemmi>Egyik sem</button></span></div>
         </div>`;
     };
-    ov.querySelector('.lk-m').innerHTML = `<div class="lk-fej"><h3>Személyes rész – hozzáférés</h3><button type="button" class="lk-mini" data-szhzar aria-label="Bezárás">✕</button></div>
-        <p class="lk-megj">Itt dől el, kinek van Személyes része, és azon belül mely oldalakat látja. Ezt csak te állíthatod – a csapat-adminok és a vezetők nem. A tartalmát akkor is csak a munkatárs látja, senki más.</p>
+    ov.querySelector('.lk-m').innerHTML = `<div class="lk-fej"><h3>Magán rész – hozzáférés</h3><button type="button" class="lk-mini" data-szhzar aria-label="Bezárás">✕</button></div>
+        <p class="lk-megj">Itt dől el, kinek van Magán része, és azon belül mely oldalakat látja. Ezt csak te állíthatod – a csapat-adminok és a vezetők nem. A tartalmát akkor is csak a munkatárs látja, senki más.</p>
         <input type="search" class="mh-ker" placeholder="Keresés név szerint…" autocomplete="off">
         <div class="szh-lista mh-lista">${emps.length ? emps.map(sor).join('') : '<p class="lk-ures">Még nincs munkatárs.</p>'}</div>
         <div class="lk-lab"><span class="lk-hiba"></span><button type="button" class="btn" data-szhzar>Mégse</button><button type="button" class="btn primary" data-szhment>Mentés</button></div>`;
