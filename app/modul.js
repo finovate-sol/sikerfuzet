@@ -6342,7 +6342,7 @@
         const mtNyitott = fxVanMt() ? pgAkciok.filter(a => a.leaderUid === pgOwnUid() && a.mtUid !== pgOwnUid() && !a.done).length : 0;
         return `
         ${taskMetaError ? `<div class="card jg-err"><div class="card-body"><b>A prioritás és az ismétlődés nem érhető el.</b> A feladatok címe és határideje a Google Tasksból rendben megjön, de a prioritást, az időpontot és az ismétlődést az app a saját táblájában tárolja – azt most nem sikerült beolvasni: ${escM(taskMetaError)}</div></div>` : ""}
-        <div class="fx tk${ot ? " tk-nyitott" : ""}">
+        <div class="fx tk${ot ? " tk-nyitott" : ""}${tkKanban && !mt ? " tk-kb-mod" : ""}">
             <div class="tk-fej">
                 <div class="tk-fej-t"><h2>Feladatok</h2><p>${gtTasks.filter(t => !taskIsDone(t)).length} hátra${db("lejart") ? ` · <b>${db("lejart")} lejárt</b>` : ""} · a Google Tasks listáid egy helyen</p></div>
                 ${mt ? "" : `<div class="tk-eszk">
@@ -9455,6 +9455,7 @@ Vállalkozás nyitásának átbeszélése`, '']
         const ker = jgSearch.trim();
         return `
         <div class="jg-tools${jgKerNyit || ker ? " ker-nyit" : ""}">
+            <div class="jg-fejt"><h2>Jegyzetek</h2><p>${ker ? `<b>${n} találat</b> · ` : ""}${jgNotes.length} jegyzet · ${jgYears().length} év jegyzetei egy helyen</p></div>
             <input type="search" id="jgSearch" placeholder="Keresés a jegyzetekben…" value="${jgA(jgSearch)}">
             <span class="jg-szw"><button type="button" class="btn jg-szgomb${jgSzuroNyit ? " on" : ""}" data-jgszuro aria-expanded="${jgSzuroNyit}" title="Szűrés gyűjtemény, év és ember szerint">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7v6l-4 2v-8z"/></svg>Szűrő${jgSzuroDb() ? `<em>${jgSzuroDb()}</em>` : ""}</button>
