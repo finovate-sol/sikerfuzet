@@ -124,7 +124,8 @@ export async function listTeamUsers(team){
     if(!isConfigured || !db) return [];
     const q = team ? query(collection(db, ALLOWLIST), where("team", "==", team)) : collection(db, ALLOWLIST);
     const snap = await getDocs(q);
-    return snap.docs.map(d => { const x = d.data() || {}; return { email: d.id, team: x.team || ALAP_CSAPAT, szerep: x.szerep || "tag", vanTeam: !!x.team, zarolva: !!x.zarolva, nev: x.nev || "" }; });
+    return snap.docs.map(d => { const x = d.data() || {}; return { email: d.id, team: x.team || ALAP_CSAPAT, szerep: x.szerep || "tag", vanTeam: !!x.team, zarolva: !!x.zarolva, nev: x.nev || "",
+        felettes: x.felettes || "", szint: x.szint || "" }; });
 }
 // Felvétel / módosítás (merge): { team, szerep }
 export async function setAllowedUser(email, adat){
@@ -133,6 +134,9 @@ export async function setAllowedUser(email, adat){
     const ref = doc(db, ALLOWLIST, id);
     const ki = { team: adat.team || ALAP_CSAPAT, szerep: adat.szerep === "admin" ? "admin" : "tag" };
     if(adat.nev !== undefined) ki.nev = String(adat.nev || "").trim();   // a vezető által megadott név (pl. meghíváskor)
+    // meghívottnál előre megadott felettes (uid) és szint – az első belépése után a hozzáférés-térképbe kerül
+    if(adat.felettes !== undefined) ki.felettes = String(adat.felettes || "");
+    if(adat.szint !== undefined) ki.szint = String(adat.szint || "");
     if(adat.uj) ki.added = serverTimestamp();
     await setDoc(ref, ki, { merge: true });
 }
