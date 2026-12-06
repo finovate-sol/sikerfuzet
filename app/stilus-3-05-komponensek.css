@@ -48,3 +48,17 @@ body.sf-privat .sf-kapcs input:checked + i { background:#7c3aed; }
 /* ránézésben: a munkatárs által nem látott oldalak a menüben halványítva, lakattal */
 .nav a.nav-mt-tilt { opacity:.55; }
 .nav a.nav-mt-tilt::after { content:"🔒"; font-size:11px; margin-left:auto; padding-left:6px; filter:grayscale(1); }
+
+/* ---- Legördülő lista (select): az app stílusa minden böngészőben ----
+   A böngésző saját jele (Safari: dupla nyíl) helyett egyetlen lefelé mutató nyíl, lekerekített keret.
+   Az alapkeret :where()-rel nulla súlyú, így az oldalankénti egyedi stílusok (szín, méret, keret) megmaradnak;
+   a saját nyilas / szándékosan keret nélküli legördülők kimaradnak. */
+:where(select) { font:inherit; color:var(--text, #0f172a); border:1px solid var(--border, #e2e8f0); border-radius:10px; background-color:var(--card, #fff); padding:7px 10px; min-height:34px; }
+select:not([multiple], [size]):not(.status-sel, .reg-groupsel, .h321-cel, .s3-tip, .hsaj-val, .hl-tsel, .csak-kiir, .rd-field select, .ugn-test .ugy-tbl select, .fx-r-sor select, .ps-321 .ps-t select, #calUgyIdo select) {
+    -webkit-appearance:none !important; appearance:none !important; cursor:pointer;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+    background-repeat:no-repeat !important; background-position:right 10px center !important; background-size:14px 14px !important;
+    padding-right:32px !important; text-overflow:ellipsis;
+}
+select:not([multiple], [size]):focus-visible { outline:none; border-color:var(--blue, #1f5fd0); box-shadow:0 0 0 3px rgba(31,95,208,.14); }
+select:disabled { opacity:.6; cursor:default; }
