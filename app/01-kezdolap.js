@@ -96,9 +96,14 @@ function mdInline(txt){
         // A saját tárolt képeink: a tartalmuk a Firestore-ban van, külön
         // dokumentumban. Itt csak helyet hagyunk nekik; a jgLoadImages tölti fel
         // őket, amikor a jegyzet tényleg látszik.
+        // Méret és igazítás a cím végén: „#kep-50-kozep” (szélesség %-ban, 0 = eredeti; bal / kozep / jobb)
+        const km = String(u || "").match(/#kep-(\d{1,3})-(bal|kozep|jobb)$/);
+        if(km) u = u.slice(0, km.index);
+        const kw = km ? Math.min(100, +km[1]) : 0, ka = km ? km[2] : "";
+        const kattr = km ? ` data-w="${kw}" data-a="${ka}"${kw ? ` style="width:${kw}%"` : ""}` : "";
         const own = String(u || "").match(/^noteimg:([A-Za-z0-9_-]+)$/);
-        if(own) return `<img class="jg-img" data-noteimg="${own[1]}" alt="${alt}" title="${alt}">`;
-        const url = mdUrl(u); return url ? `<img src="${url}" alt="${alt}" loading="lazy">` : alt;
+        if(own) return `<img class="jg-img${ka ? " jg-a-" + ka : ""}" data-noteimg="${own[1]}" alt="${alt}" title="${alt}"${kattr}>`;
+        const url = mdUrl(u); return url ? `<img src="${url}" alt="${alt}" loading="lazy"${ka ? ` class="jg-a-${ka}"` : ""}${kattr}>` : alt;
     });
     t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, lbl, u) => {
         const url = mdUrl(u);

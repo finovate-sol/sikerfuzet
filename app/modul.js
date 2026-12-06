@@ -9667,9 +9667,12 @@ Vállalkozás nyitásának átbeszélése`, '']
         const wrap = (x, m) => { const r = x.match(/^(\s*)([\s\S]*?)(\s*)$/); return r[2] ? r[1] + m + r[2] + m + r[3] : x; };
         const imgMd = el => {
             const alt = String(el.getAttribute("alt") || "").replace(/[\[\]\n]/g, "");
-            if(el.dataset && el.dataset.noteimg) return `![${alt}](noteimg:${el.dataset.noteimg})`;
+            // a beállított méret és igazítás a cím végére kerül: #kep-<szélesség %>-<bal|kozep|jobb>
+            const w = parseInt((el.dataset && el.dataset.w) || "", 10) || 0, a = (el.dataset && el.dataset.a) || "";
+            const jel = w || (a && a !== "bal") ? `#kep-${w}-${a || "bal"}` : "";
+            if(el.dataset && el.dataset.noteimg) return `![${alt}](noteimg:${el.dataset.noteimg}${jel})`;
             const src = String(el.getAttribute("src") || "");
-            return /^https?:\/\//i.test(src) ? `![${alt}](${src.replace(/\)/g, "%29").replace(/\s/g, "%20")})` : "";
+            return /^https?:\/\//i.test(src) ? `![${alt}](${src.replace(/\)/g, "%29").replace(/\s/g, "%20")}${jel})` : "";
         };
         function inl(n){
             if(n.nodeType === 3) return n.nodeValue.replace(/\u00a0/g, " ").replace(/[ \t\r\n]+/g, " ");
@@ -9822,7 +9825,67 @@ Vállalkozás nyitásának átbeszélése`, '']
         }
         if(st && !jgKepTolt) st.textContent = jgDirty ? "Mentés…" : "Mentve";
     }
+    // Kép a szerkesztőben: kattintásra eszköztár (méret, igazítás, törlés) és a jobb alsó sarokban húzható fogantyú.
+    // A beállítás a kép Markdown-címének végére kerül (#kep-50-kozep), így olvasó nézetben is így látszik.
+    function jgKepEszk(img, rte){
+        document.querySelectorAll(".jg-kepeszk, .jg-kepfog").forEach(x => x.remove());
+        document.querySelectorAll("img.jg-kep-on").forEach(x => x.classList.remove("jg-kep-on"));
+        if(!img) return;
+        img.classList.add("jg-kep-on");
+        const KW = [[25, "Kicsi"], [50, "Közepes"], [75, "Nagy"], [100, "Teljes"], [0, "Eredeti"]], KA = [["bal", "Balra"], ["kozep", "Középre"], ["jobb", "Jobbra"]];
+        const sz = document.createElement("div"); sz.className = "jg-kepeszk"; sz.setAttribute("role", "toolbar"); sz.setAttribute("aria-label", "Kép beállításai");
+        sz.innerHTML = `<span>Méret</span>${KW.map(([v, n]) => `<button type="button" data-kw="${v}">${n}</button>`).join("")}<i></i>
+            <span>Igazítás</span>${KA.map(([v, n]) => `<button type="button" data-ka="${v}">${n}</button>`).join("")}<i></i><button type="button" class="del" data-kdel>Törlés</button>`;
+        const fog = document.createElement("div"); fog.className = "jg-kepfog"; fog.title = "Húzd a méretezéshez";
+        document.body.append(sz, fog);
+        const allapot = () => {
+            const w = parseInt(img.dataset.w, 10) || 0, a = img.dataset.a || "bal";
+            sz.querySelectorAll("[data-kw]").forEach(x => x.classList.toggle("on", +x.dataset.kw === w));
+            sz.querySelectorAll("[data-ka]").forEach(x => x.classList.toggle("on", x.dataset.ka === a));
+        };
+        const allit = (w, a) => {
+            if(w != null){ img.dataset.w = w; img.style.width = w ? w + "%" : ""; }
+            if(a != null){ img.dataset.a = a; KA.forEach(([k]) => img.classList.toggle("jg-a-" + k, k === a)); }
+            if(!img.dataset.a) img.dataset.a = "bal"; if(!img.dataset.w) img.dataset.w = "0";
+            allapot();
+        };
+        const hely = () => {
+            if(!img.isConnected || !rte.isConnected){ zar(); return; }
+            const r = img.getBoundingClientRect();
+            sz.style.left = Math.max(8, Math.min(r.left, innerWidth - sz.offsetWidth - 8)) + "px";
+            sz.style.top = (r.top > sz.offsetHeight + 16 ? r.top - sz.offsetHeight - 8 : r.bottom + 8) + "px";
+            fog.style.left = (r.right - 8) + "px"; fog.style.top = (r.bottom - 8) + "px";
+        };
+        const kint = e => { if(!sz.contains(e.target) && e.target !== fog && e.target !== img) zar(); };
+        function zar(){ sz.remove(); fog.remove(); img.classList.remove("jg-kep-on");
+            rte.removeEventListener("scroll", hely); window.removeEventListener("resize", hely); document.removeEventListener("mousedown", kint, true); }
+        sz.addEventListener("mousedown", e => e.preventDefault());
+        sz.addEventListener("click", e => {
+            const b = e.target.closest("button"); if(!b) return;
+            if(b.hasAttribute("data-kdel")){
+                const p = img.parentElement; img.remove();
+                if(p && p.tagName === "P" && !p.textContent.trim() && !p.querySelector("img")) p.innerHTML = "<br>";
+                zar(); jgRteValt(); return;
+            }
+            if(b.dataset.kw != null) allit(+b.dataset.kw, null);
+            if(b.dataset.ka) allit(null, b.dataset.ka);
+            jgRteValt(); requestAnimationFrame(hely);
+        });
+        // húzásos méretezés: a szélesség a szerkesztő szélességének %-a (10–100), 5-ösével
+        fog.addEventListener("pointerdown", e => {
+            e.preventDefault(); fog.setPointerCapture(e.pointerId);
+            const x0 = e.clientX, w0 = img.getBoundingClientRect().width;
+            const cs = getComputedStyle(rte), teljes = rte.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+            const mozog = ev => { const pct = Math.max(10, Math.min(100, Math.round((w0 + ev.clientX - x0) / teljes * 20) * 5)); allit(pct, null); hely(); };
+            const vege = () => { fog.removeEventListener("pointermove", mozog); fog.removeEventListener("pointerup", vege); fog.removeEventListener("pointercancel", vege); jgRteValt(); };
+            fog.addEventListener("pointermove", mozog); fog.addEventListener("pointerup", vege); fog.addEventListener("pointercancel", vege);
+        });
+        rte.addEventListener("scroll", hely); window.addEventListener("resize", hely);
+        setTimeout(() => document.addEventListener("mousedown", kint, true), 0);
+        allapot(); hely();
+    }
     function jgRteBekot(rte){
+        jgKepEszk(null, rte);
         jgRteElokeszit(rte);
         rte.classList.toggle("ures", !rte.textContent.trim() && !rte.querySelector("img,hr,li"));
         jgEx("defaultParagraphSeparator", "p");
@@ -9845,6 +9908,7 @@ Vállalkozás nyitásának átbeszélése`, '']
         rte.addEventListener("blur", () => jgFlush());
         // teendő kipipálása: a sor elején lévő négyzetre koppintva
         rte.addEventListener("click", e => {
+            if(e.target && e.target.tagName === "IMG"){ jgKepEszk(e.target, rte); return; }
             const li = e.target.closest && e.target.closest("ul.md-todo > li");
             if(li && e.target === li && e.offsetX < 26){ li.classList.toggle("done"); jgRteValt(); }
         });
@@ -10151,7 +10215,7 @@ Vállalkozás nyitásának átbeszélése`, '']
         catch(e){ alert("Nem sikerült törölni: " + (e.message || e)); return; }
         // A jegyzet képei külön dokumentumok: ha itt maradnának, senki nem
         // hivatkozna rájuk, de a tárhelyet fogyasztanák.
-        for(const m of String(nt.body || "").matchAll(/\(noteimg:([A-Za-z0-9_-]+)\)/g))
+        for(const m of String(nt.body || "").matchAll(/\(noteimg:([A-Za-z0-9_-]+)(?:#kep-[^)\s]*)?\)/g))
             deleteNoteImageDoc(m[1]);
         jgNotes = jgNotes.filter(x => x.id !== nt.id);
         jgMind = jgMind.filter(x => x.id !== nt.id);
