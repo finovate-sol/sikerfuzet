@@ -1611,7 +1611,8 @@ function akKerdesHtml(n, x){
     const mezo = vl ? `<div class="ef-chipek">${opt.map(o => `<button type="button" class="ef-chip${v === o ? ' on' : ''}" data-akopt="ak.${n}.${k}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`
         : `<input id="${id}" class="ef-in akx-in" data-ak="ak.${n}.${k}" data-akx="${x}" value="${esc(v)}" placeholder="${esc(opt)}" autocomplete="off"${k === 'tel' ? ' inputmode="tel"' : k === 'kor' ? ' inputmode="numeric" maxlength="3"' : ''}>`;
     return `<div class="ef-mezo akx-q akx-qbe${vl ? ' akx-q-ch' : ''}" data-akq="${x}">${vl ? `<span class="akx-kerd">${q}</span>` : `<label class="akx-kerd" for="${id}">${q}</label>`}${mezo}
-        <p class="akx-tipp">${vl ? 'Egy koppintás – utána jön a következő.' : 'Enter: tovább'} · Kihagyom: üresen marad</p></div>`;
+        <p class="akx-tipp">${vl ? 'Egy koppintás – utána jön a következő.' : 'Enter: tovább'} · Kihagyom: üresen marad${x >= 1 && !vl ? ' · Shift+Enter: következő név' : ''}</p>
+        ${x >= 1 ? `<button type="button" class="akx-kovnev" data-akxment${akKitoltve(n, 'nev') ? '' : ' disabled'} title="Ennyi elég: mentés, és jöhet a következő ajánlott">Következő név →</button>` : ''}</div>`;
 }
 // a felső sor: a mentett ajánlottak monogrammal, a kártyán lévő helye kiemelve, a kvótáig üres helyek
 function akSlotokHtml(){
@@ -1822,7 +1823,10 @@ document.addEventListener('input', e => {
 // Enter: a válasz a helyére kerül, jön a következő kérdés
 document.addEventListener('keydown', e => {
     const t = e.target; if(akI == null || e.key !== 'Enter' || !t.closest || !t.closest('.ak') || t.dataset.akx == null) return;
-    e.preventDefault(); akValasz(+t.dataset.akx, t);
+    e.preventDefault();
+    // Shift/Ctrl/Cmd+Enter: név és telefonszám után nem kell végigmenni a többi kérdésen – jöhet a következő név
+    if((e.shiftKey || e.ctrlKey || e.metaKey) && +t.dataset.akx >= 1 && akKitoltve(akCur, 'nev')){ akXMent(); return; }
+    akValasz(+t.dataset.akx, t);
 });
 document.addEventListener('click', e => {
     if(akI == null || !e.target.closest || !e.target.closest('.ak')) return;

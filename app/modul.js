@@ -2328,23 +2328,34 @@
                     requestAnimationFrame(() => requestAnimationFrame(() => mozgat(0, true))); }, 190); };
             racs.addEventListener("touchend", vege, { passive:true });
             // trackpad (két ujjal oldalra) vagy vízszintes görgő: a napok élőben csúsznak, megállva a legközelebbi napra áll be
-            let gAcc = 0, gIdo = null;
+            // Egy mozdulat (a Mac lendülettel utánfutó görgetésével együtt) legfeljebb egy hetet léptet;
+            // a gyors legyintés pontosan egy hetet (annyi napot, ahány oszlop látszik).
+            let gAcc = 0, gIdo = null, gLep = 0, gMax = 0;
             const gElemek = () => [...racs.querySelectorAll(".wk-head .h:not(:first-child), #wkAllday .cell, #wkCanvas")];
             const gMozgat = (x, anim) => gElemek().forEach(el => { el.style.transition = anim ? "transform .18s ease-out" : "none"; el.style.transform = x ? `translate3d(${x}px,0,0)` : ""; });
             racs.addEventListener("wheel", e => {
                 if (!["day", "week"].includes(viewMode) || Math.abs(e.deltaX) <= Math.abs(e.deltaY) || !document.getElementById("wkCanvas")) return;
                 e.preventDefault();
-                gAcc += e.deltaX;
-                const cv = document.getElementById("wkCanvas"), oszl = cv.offsetWidth / Math.max(1, currentColumns.length);
-                const lep = Math.trunc(gAcc / oszl);
-                if (lep){ gAcc -= lep * oszl; napLep(lep); }   // a gyorsítótárból azonnal újrarajzol
-                gMozgat(-gAcc, false);
+                const cv = document.getElementById("wkCanvas"), hetN = Math.max(1, currentColumns.length), oszl = cv.offsetWidth / hetN;
+                const dx = e.deltaMode === 1 ? e.deltaX * 16 : e.deltaX;
+                gMax = Math.max(gMax, Math.abs(dx));
                 clearTimeout(gIdo);
                 gIdo = setTimeout(() => {
-                    const n = Math.abs(gAcc) > oszl / 2 ? Math.sign(gAcc) : 0; gAcc = 0;
+                    // gyors legyintés: kiegészítjük pontosan egy hétre; lassú húzás: a legközelebbi napra áll
+                    const irany = Math.sign(gLep || gAcc);
+                    let n = gMax >= 40 && irany ? irany * hetN - gLep : (Math.abs(gAcc) > oszl / 2 ? Math.sign(gAcc) : 0);
+                    if (Math.abs(gLep + n) > hetN) n = Math.sign(gLep + n) * hetN - gLep;
+                    gAcc = 0; gLep = 0; gMax = 0;
                     if (!n){ gMozgat(0, true); return; }
                     napLep(n);
-                }, 120);
+                }, 180);
+                if (Math.abs(gLep) >= hetN && Math.sign(dx) === Math.sign(gLep)){ gAcc = 0; gMozgat(0, false); return; }   // ebben a mozdulatban már megvolt egy hét
+                gAcc += dx;
+                let lep = Math.trunc(gAcc / oszl);
+                if (Math.abs(gLep + lep) > hetN) lep = Math.sign(lep) * hetN - gLep;
+                if (lep){ gAcc -= lep * oszl; gLep += lep; napLep(lep); }   // a gyorsítótárból azonnal újrarajzol
+                if (Math.abs(gLep) >= hetN) gAcc = 0;
+                gMozgat(-gAcc, false);
             }, { passive:false });
             racs.addEventListener("touchcancel", () => { if (bx !== null && irany) mozgat(0, true); bx = null; }, { passive:true });
         }
