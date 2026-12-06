@@ -394,9 +394,10 @@ document.addEventListener('click', e => { const a = e.target.closest('.nav a[dat
 
 // A kijelölt menüsor mindig látszódjon: ha a menü le van görgetve, odagörgetünk hozzá.
 (() => { const nav = document.querySelector('#sidebar .nav'); if(!nav) return;
-    new MutationObserver(ms => { if(!ms.some(m => m.target.classList && m.target.classList.contains('active'))) return;
+    // csak akkor, ha egy menüpont MOST lett aktív (más osztályváltozás – pl. jelvény, zár – nem rántja vissza a görgetést)
+    new MutationObserver(ms => { if(!ms.some(m => m.target.classList && m.target.classList.contains('active') && !/(^|\s)active(\s|$)/.test(m.oldValue || ''))) return;
         const a = nav.querySelector('a.active'); if(a) a.scrollIntoView({ block: 'nearest' }); })
-        .observe(nav, { subtree: true, attributes: true, attributeFilter: ['class'] }); })();
+        .observe(nav, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true }); })();
 
 // ===== Sikerek: egész képernyős ünneplés =====
 // A vezető a Beállítások → Vezetői → Sikerek alatt viszi fel (vizsga, szeminárium, egyéb), személyes üzenettel;
