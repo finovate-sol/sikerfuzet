@@ -6543,7 +6543,7 @@
         const pg = document.getElementById('page-feladatok'), fx = pg && pg.querySelector('.fx'); if(!fx || pg.hidden) return;
         const top = fx.getBoundingClientRect().top + window.scrollY;
         // gépen alul ugyanott ér véget, ahol a menü (lebegő menünél a keret 10px-e, különben az egységes 14px)
-        const alul = window.innerWidth <= 760 ? 24 : document.documentElement.classList.contains('sf-lebego') ? 10 : 14;
+        const alul = window.innerWidth <= 760 ? 24 : document.documentElement.classList.contains('sf-lebego') ? 13 : 14;
         fx.style.height = Math.max(320, window.innerHeight - top - alul) + 'px'; fx.classList.add('fx-fix'); fxZar();
     }
     // a lap görgetés-zára csak addig él, amíg a Feladatok látszik
@@ -9424,7 +9424,8 @@ Vállalkozás nyitásának átbeszélése`, '']
     function jgMagassag(){
         const lay = document.querySelector("#jegyzetekBody .jg-lay"); if(!lay) return;
         const wrap = lay.closest(".page-wrap"), alul = wrap ? parseFloat(getComputedStyle(wrap).paddingBottom) || 0 : 0;
-        const fent = Math.max(0, Math.round(lay.getBoundingClientRect().top + window.scrollY + alul));
+        // +3px: így alul pontosan a (lebegő) menü aljával van egy vonalban
+        const fent = Math.max(0, Math.round(lay.getBoundingClientRect().top + window.scrollY + alul)) + (jgMobil() ? 0 : 3);
         lay.style.setProperty("--jg-fent", fent + "px");
         // ami még alatta van (pl. egy alsó sáv), azt is levonjuk, hogy az oldal ne görögjön
         const tobb = document.scrollingElement.scrollHeight - window.innerHeight;
