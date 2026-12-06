@@ -6365,6 +6365,15 @@
                 ${(() => { const c = fdAllTags(); return c.length ? `<label>Címke<select id="fdTagSel"><option value=""${fdTag ? "" : " selected"}>Mind</option>${c.map(x => `<option${x === fdTag ? " selected" : ""}>${escM(x)}</option>`).join("")}</select></label>` : ""; })()}
                 ${fdPrio || fdTag ? `<button type="button" class="tk-szuro-x" data-tkszurox>Szűrés törlése</button>` : ""}`;
         const telon = window.matchMedia && matchMedia("(max-width:760px)").matches;
+        // A Szűrő gomb panelje – ugyanolyan, mint a Jegyzeteknél: nézetek, listák, prioritás, címke (Kanbanban is innen szűrsz)
+        const tkSzDb = (fdListSel ? 1 : 0) + (fdPrio ? 1 : 0) + (fdTag ? 1 : 0);
+        const tkGy = (attr, on, szin, cim, dbx, ik) => `<button type="button" class="jg-gy${on ? " on" : ""}" ${attr}>${ik ? `<span class="tk-gy-ik">${ik}</span>` : `<i style="--c:${szin}"></i>`}<span class="n">${escM(cim)}</span><span class="d">${dbx || ""}</span></button>`;
+        const tkSzuroPop = `<div class="jg-szpop tk-szuro-pop tk-szpop" role="dialog" aria-label="Szűrés"><nav class="card jg-sb">
+                <h4>Nézetek</h4>${TK_NEZET.map(([k, n]) => tkGy(`data-fdfilter="${k}" data-fxful="sajat"`, !mt && !fdListSel && fdFilter === k, "", n, k === "kesz" ? "" : db(k), tkIk(k))).join("")}
+                <h4>Listák</h4>${sorrend.map(l => tkGy(`data-fdlist="${escM(l.id)}" data-fxful="sajat"`, !mt && fdListSel === l.id, fdListColor(l.id), l.title, gtTasks.filter(t => t.listId === l.id && !taskIsDone(t)).length)).join("")}
+                <h4>Prioritás</h4><div class="jg-evek">${["", ...FD_PRIOS.slice().reverse()].map(o => `<button type="button" class="jg-ev${fdPrio === o ? " on" : ""}" data-tkprio="${escM(o)}">${o ? escM(o) : "Mind"}</button>`).join("")}</div>
+                ${(() => { const c = fdAllTags(); return c.length ? `<h4>Címke</h4><div class="jg-evek">${["", ...c].map(x => `<button type="button" class="jg-ev${fdTag === x ? " on" : ""}" data-tktag="${escM(x)}">${x ? "#" + escM(x) : "Mind"}</button>`).join("")}</div>` : ""; })()}
+            </nav><div class="jg-szlab">${fdPrio || fdTag || fdListSel ? `<button type="button" class="jg-szx" data-tkszurox>Szűrők törlése</button>` : "<span></span>"}<button type="button" class="btn primary" data-fdmszuro>${mt ? "Kész" : `${fulDb[tab]} feladat mutatása`}</button></div></div>`;
         const mtNyitott = fxVanMt() ? pgAkciok.filter(a => a.leaderUid === pgOwnUid() && a.mtUid !== pgOwnUid() && !a.done).length : 0;
         return `
         ${taskMetaError ? `<div class="card jg-err"><div class="card-body"><b>A prioritás és az ismétlődés nem érhető el.</b> A feladatok címe és határideje a Google Tasksból rendben megjön, de a prioritást, az időpontot és az ismétlődést az app a saját táblájában tárolja – azt most nem sikerült beolvasni: ${escM(taskMetaError)}</div></div>` : ""}
@@ -6373,10 +6382,11 @@
                 <div class="tk-fej-t"><h2>Feladatok</h2><p>${gtTasks.filter(t => !taskIsDone(t)).length} hátra${db("lejart") ? ` · <b>${db("lejart")} lejárt</b>` : ""} · a Google Tasks listáid egy helyen</p></div>
                 ${mt ? "" : `<div class="tk-eszk">
                     <label class="tk-ker">${tkIk("ker", 2)}<input type="search" id="fdSearch" placeholder="Keresés a feladatok között…" value="${escM(fdSearch)}" aria-label="Keresés a feladatok között"></label>
+                    <span class="tk-szuro-w jg-szw"><button type="button" class="btn jg-szgomb tk-szgomb${fdMobSzuro ? " on" : ""}" data-fdmszuro aria-pressed="${fdMobSzuro}" aria-expanded="${fdMobSzuro}" title="Szűrés nézet, lista, prioritás és címke szerint">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7v6l-4 2v-8z"/></svg>Szűrő${tkSzDb ? `<em>${tkSzDb}</em>` : ""}</button>
+                        ${fdMobSzuro && !telon ? tkSzuroPop : ""}</span>
                     <div class="sf-seg tk-nezv" role="tablist" aria-label="Nézet"><button type="button" role="tab" class="${tkKanban ? "" : "on"}" data-tkkanban="0" aria-selected="${!tkKanban}">Lista</button><button type="button" role="tab" class="${tkKanban ? "on" : ""}" data-tkkanban="1" aria-selected="${tkKanban}">Kanban</button></div>
                     <label class="tk-rend tk-rend-fent${tkKanban ? " tk-rejt" : ""}">${tkIk("rend", 2)}<span>${{ datum: "Dátum szerint", prio: "Prioritás szerint", nev: "Név szerint" }[tkSort] || "Dátum szerint"}</span><select id="tkSort" aria-label="Rendezés">${[["datum", "Dátum szerint"], ["prio", "Prioritás szerint"], ["nev", "Név szerint"]].map(([k, n]) => `<option value="${k}"${tkSort === k ? " selected" : ""}>${n}</option>`).join("")}</select>${tkIk("nyil", 2.4)}</label>
-                    <span class="tk-szuro-w"><button type="button" class="tk-ikg${fdMobSzuro ? " on" : ""}${fdPrio || fdTag ? " jel" : ""}" data-fdmszuro aria-pressed="${fdMobSzuro}" aria-expanded="${fdMobSzuro}" title="Szűrés prioritás / címke szerint" aria-label="Szűrő">${tkIk("szuro", 2)}</button>
-                        ${fdMobSzuro && !telon ? `<div class="tk-szuro tk-szuro-pop" role="dialog" aria-label="Szűrés"><b class="tk-szuro-c">Szűrés</b>${szuroBel}</div>` : ""}</span>
                     <span class="tk-tobb-w"><button type="button" class="tk-ikg${tkTobb ? " on" : ""}" data-tktobb title="Továbbiak" aria-label="Továbbiak">${tkIk("tobb", 2.4)}</button>
                         ${tkTobb ? `<span class="tk-menu" role="menu"><button type="button" data-tkfrissit role="menuitem">Frissítés a Google Tasksból</button><button type="button" data-tkujlista role="menuitem">Új lista…</button><a href="https://tasks.google.com/" target="_blank" rel="noopener" role="menuitem">Megnyitás a Google Tasksban ↗</a></span>` : ""}</span>
                     <button type="button" class="tk-uj" data-fdfab>${tkIk("plusz", 2.6)}<span>Új feladat</span></button>
@@ -6649,7 +6659,9 @@
             if(tkCsuk.has(k)) tkCsuk.delete(k); else tkCsuk.add(k); store.save("sf_tk_csuk", [...tkCsuk]); renderFeladatok(); }));
         body.querySelector("[data-tktobb]")?.addEventListener("click", e => { e.stopPropagation(); tkTobb = !tkTobb; renderFeladatok(); });
         if(tkTobb) setTimeout(() => document.addEventListener("click", e => { if(tkTobb && !e.target.closest(".tk-menu")){ tkTobb = false; renderFeladatok(); } }, { once: true }), 0);
-        body.querySelector("[data-tkszurox]")?.addEventListener("click", () => { fdPrio = ""; fdTag = ""; renderFeladatok(); });
+        body.querySelector("[data-tkszurox]")?.addEventListener("click", () => { fdPrio = ""; fdTag = ""; if(fdListSel){ fdListSel = ""; fdFilter = "aktiv"; } renderFeladatok(); });
+        body.querySelectorAll("[data-tkprio]").forEach(b => b.addEventListener("click", () => { fdPrio = b.dataset.tkprio; renderFeladatok(); }));
+        body.querySelectorAll("[data-tktag]").forEach(b => b.addEventListener("click", () => { fdTag = b.dataset.tktag; fdOpenId = null; renderFeladatok(); }));
         if(fdMobSzuro && body.querySelector(".tk-szuro-pop")) setTimeout(() => document.addEventListener("click", function kint(e){
             if(!document.querySelector(".tk-szuro-pop")){ document.removeEventListener("click", kint); return; }
             if(e.target.closest(".tk-szuro-w")) return;
