@@ -9103,7 +9103,7 @@ Vállalkozás nyitásának átbeszélése`, '']
         const pg = document.getElementById("page-jegyzetek");
         if(jgLoaded && pg && !pg.hidden) renderJegyzetek();
     });
-    let jgView = "kereso", jgEv = "", jgSort = { mezo: "d", irany: -1 }, jgKerNyit = false;
+    let jgView = store.load("sf_jg_nezet", "kereso") === "tabla" ? "tabla" : "kereso", jgEv = "", jgSort = { mezo: "d", irany: -1 }, jgKerNyit = false;
     let jgGroup = "", jgClosed = new Set();
     // Oldalsáv-szűrők: gyűjtemény (címke-család), ember, és az "Emberek" lista állapota.
     let jgKat = "", jgEmber = "", jgEmberKer = "", jgEmberMind = false;
@@ -9407,10 +9407,11 @@ Vállalkozás nyitásának átbeszélése`, '']
 
     function renderJegyzetek(){
         const host = document.getElementById("jegyzetekBody"); if(!host) return;
-        jgView = "kereso";   // a táblázat nézet megszűnt: balra a lista, jobbra mindig a szerkesztő
+        // két nézet gépen: Lista (balra a lista, jobbra a szerkesztő) és Táblázat (rendezhető oszlopok); telefonon csak a lista
+        if(jgMobil() || jgView !== "tabla") jgView = "kereso";
         const list = jgMatched();
-        // széles képernyőn mindig van nyitott jegyzet (az első a listából), szerkesztő módban
-        if(!jgMobil() && list.length && !(jgOpenId && jgById(jgOpenId))){ jgOpenId = list[0].nt.id; jgEditing = true; }
+        // széles képernyőn a Lista nézetben mindig van nyitott jegyzet (az első a listából), szerkesztő módban
+        if(!jgMobil() && jgView !== "tabla" && list.length && !(jgOpenId && jgById(jgOpenId))){ jgOpenId = list[0].nt.id; jgEditing = true; }
         const open = jgOpenId ? jgById(jgOpenId) : null;
         document.body.classList.toggle("jg-mlap-on", !!(open && jgMobil()));
         const kb = document.getElementById("mbKereso");
@@ -9503,6 +9504,7 @@ Vállalkozás nyitásának átbeszélése`, '']
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7v6l-4 2v-8z"/></svg>Szűrő${jgSzuroDb() ? `<em>${jgSzuroDb()}</em>` : ""}</button>
                 ${jgSzuroNyit ? `<div class="jg-szpop" role="dialog" aria-label="Szűrés">${jgOldalHtml(jgFazis())}
                     <div class="jg-szlab">${jgSzuroDb() ? `<button type="button" class="jg-szx" data-jgszurx>Szűrők törlése</button>` : "<span></span>"}<button type="button" class="btn primary" data-jgszuro>${n} jegyzet mutatása</button></div></div>` : ""}</span>
+            <div class="sf-seg jg-nezv" role="tablist" aria-label="Nézet"><button type="button" role="tab" class="${jgView === "tabla" ? "" : "on"}" data-jgview="kereso" aria-selected="${jgView !== "tabla"}">Lista</button><button type="button" role="tab" class="${jgView === "tabla" ? "on" : ""}" data-jgview="tabla" aria-selected="${jgView === "tabla"}">Táblázat</button></div>
             <select id="jgGroupSel" title="Csoportosítás">${JG_GROUPS.map(([k, lab]) => `<option value="${k}"${jgGroup === k ? " selected" : ""}>${escM(lab)}</option>`).join("")}</select>
             <button class="btn" id="jgImp" title="Jegyzetek behozása Notion-exportból" style="white-space:nowrap;">Import</button>
             <button class="btn primary" id="jgNew" style="background:var(--blue);color:#fff;border-color:var(--blue);white-space:nowrap;">+ Új jegyzet</button>
@@ -9613,6 +9615,7 @@ Vállalkozás nyitásának átbeszélése`, '']
         const kulcs = nt => jgSort.mezo === "d" ? jgIx(nt).date
                           : jgSort.mezo === "c" ? jgNorm(nt.title)
                           : jgSort.mezo === "o" ? jgNorm(jgIx(nt).okt.join(" "))
+                          : jgSort.mezo === "k" ? jgNorm(jgCsal(jgIx(nt).csal[0])[1] + " " + jgIx(nt).alkat)
                           : jgNorm((nt.tags || []).join(" "));
         const rendez = sor => sor.slice().sort((a, b) =>
             String(kulcs(a.nt)).localeCompare(String(kulcs(b.nt)), "hu") * jgSort.irany);
@@ -9622,19 +9625,20 @@ Vállalkozás nyitásának átbeszélése`, '']
             return `<tr data-jgopen="${escM(nt.id)}">
                 <td class="jg-td-d">${escM(jgDateHu(ix.date))}</td>
                 <td class="jg-td-c">${jgTitleHtml(nt, ts)}</td>
+                <td>${(() => { const cs = jgCsal(ix.csal[0]); return `<span class="jg-pill2" style="--c:${cs[3]}">${escM(cs[2])}</span>${ix.alkat ? `<small class="jg-td-al">${escM(ix.alkat)}</small>` : ""}`; })()}</td>
                 <td>${escM(ix.okt.join(", ")) || "<span class=\"jg-td-d\">—</span>"}</td>
                 <td>${(nt.tags || []).map(t => `<span class="jg-pill">${escM(t)}</span>`).join("") || "<span class=\"jg-td-d\">—</span>"}</td>
             </tr>`;
         };
         const torzs = !list.length
-            ? `<tr><td colspan="4"><div class="jg-empty">Nincs találat.</div></td></tr>`
+            ? `<tr><td colspan="5"><div class="jg-empty">Nincs találat.</div></td></tr>`
             : jgGroup
                 ? jgGroupsOf(list).map(g =>
-                    `<tr class="jg-grow"><td colspan="4">${escM(g.cim)}<span>${g.items.length}</span></td></tr>`
+                    `<tr class="jg-grow"><td colspan="5">${escM(g.cim)}<span>${g.items.length}</span></td></tr>`
                     + rendez(g.items).map(sorHtml).join("")).join("")
                 : rendez(list).map(sorHtml).join("");
         return `<div class="card">${jgListaFejHtml(list.length)}<div class="jg-tbox"><table class="jg-table">
-            <thead><tr>${fej("d", "Dátum")}${fej("c", "Cím")}${fej("o", "Oktató")}${fej("t", "Címke")}</tr></thead>
+            <thead><tr>${fej("d", "Dátum")}${fej("c", "Cím")}${fej("k", "Típus")}${fej("o", "Előadó")}${fej("t", "Címke")}</tr></thead>
             <tbody>${torzs}</tbody>
         </table></div></div>`;
     }
@@ -10026,7 +10030,9 @@ Vállalkozás nyitásának átbeszélése`, '']
             setTimeout(() => { document.addEventListener("click", jgSzuroKint); document.addEventListener("keydown", jgSzuroKint); }, 0);
         }
         host.querySelectorAll("[data-jgview]").forEach(b => b.addEventListener("click", async () => {
-            await jgFlush(); jgView = b.dataset.jgview; renderJegyzetek();
+            await jgFlush(); jgView = b.dataset.jgview === "tabla" ? "tabla" : "kereso"; store.save("sf_jg_nezet", jgView);
+            if(jgView === "tabla"){ jgOpenId = null; jgEditing = false; }   // a táblázat jelenjen meg, ne egy megnyitott jegyzet
+            renderJegyzetek();
         }));
         host.querySelectorAll("[data-jgsort]").forEach(b => b.addEventListener("click", () => {
             const m = b.dataset.jgsort;
