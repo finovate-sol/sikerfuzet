@@ -799,8 +799,22 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
             <div class="bl-fej">${mob && akt ? '<button type="button" class="bl-vissza" data-blvissza aria-label="Vissza">‹</button>' : ''}<h2>${mob && akt ? esc(cim) : 'Beállítások'}</h2></div>
             <nav class="bl-nav card">${nav}</nav>
             <div class="bl-pan">${akt && !mob ? `<h3 class="bl-pan-cim">${esc(cim)}</h3>` : ''}<div id="blPanTest"></div></div></div>`;
+        blMagassag(); requestAnimationFrame(blMagassag);   // a lap épp most vált láthatóvá: a következő képkockában is mérünk
         if(akt) blPanel(akt, document.getElementById('blPanTest'));
     };
+    // Gépen a Beállítások pontosan kitölti a képernyőt: csak a menü és a panel görget, maga az oldal nem.
+    function blMagassag(){
+        const bl = document.querySelector('#beallBody .bl'); if(!bl) return;
+        if(blMobil()){ bl.style.removeProperty('--bl-h'); return; }
+        const wrap = bl.closest('.page-wrap'), alul = wrap ? parseFloat(getComputedStyle(wrap).paddingBottom) || 0 : 0;
+        const tetej = bl.getBoundingClientRect().top + window.scrollY;
+        let h = Math.max(360, Math.floor(window.innerHeight - tetej - alul));
+        bl.style.setProperty('--bl-h', h + 'px');
+        // ami ezen felül még kilóg (keret-margó, alsó sáv), azt is levonjuk – a dokumentumnál és a görgethető .main-nél is
+        const m = bl.closest('.main'), tobb = Math.max(document.scrollingElement.scrollHeight - window.innerHeight, m ? m.scrollHeight - m.clientHeight : 0);
+        if(tobb > 0 && tobb < 400){ h = Math.max(360, h - tobb); bl.style.setProperty('--bl-h', h + 'px'); }
+    }
+    window.addEventListener('resize', () => { const pg = document.getElementById('page-admin'); if(pg && !pg.hidden) blMagassag(); });
     document.addEventListener('click', async e => {
         if(!e.target.closest || !e.target.closest('#beallBody')) return;
         // „A Ma oldal elrendezése”: a Ma oldalra visz, szerkesztő módban (ott húzhatók, rejthetők a kártyák)
