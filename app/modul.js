@@ -12221,7 +12221,8 @@ Vállalkozás nyitásának átbeszélése`, '']
             <div><b>A struktúrát nem sikerült betölteni a felhőből.</b> Amit itt látsz, az csak ennek a böngészőnek a helyi másolata – lehet, hogy hiányos. A szerkesztés és a mentés le van tiltva, hogy ne írja felül a felhőben tárolt rajzot. Töltsd újra az oldalt.</div>
         </div>` : '';
         body.innerHTML = warn + `<div class="str-hero">
-            <div><h2>Struktúra</h2><p>A csapat felépítése – add hozzá a tagokat, és lásd a hierarchiát.</p></div>
+            <div class="str-hero-f"><div><h2>Struktúra</h2><p>A csapat felépítése – add hozzá a tagokat, és lásd a hierarchiát.</p></div>${strFulHtml()}</div>
+            <div class="str-hero-e">
             <div class="str-pt-total" title="A közvetlen beosztottak pontjai – vezető 2, munkatárs 1 pont. A struktúra tetején álló és a mélyebb szintek nem számítanak bele.">
                 <span class="lab">Struktúra pont</span><span class="val">${strPoints(fa)}</span>
             </div>
@@ -12237,7 +12238,7 @@ Vállalkozás nyitásának átbeszélése`, '']
                 <button class="str-zoom-btn str-zoom-reset" data-str-zoom="reset" title="Alaphelyzet (100%)">↺</button>
             </div>
             <button class="btn primary" id="strAddBtn" style="background:var(--blue);color:#fff;border-color:var(--blue);white-space:nowrap;">+ Új munkatárs</button>
-            ${strFulHtml()}
+            </div>
         </div>
         ${strMultSavHtml()}
         <div class="card"><div class="card-body" style="padding:0;"><div class="org-wrap"><div class="str-zoom-sizer" id="strZoomSizer"><div class="str-canvas" id="strCanvas"><svg class="str-connectors" id="strSvg"></svg><div class="str-tree">${treeHtml}</div></div></div></div></div></div>`;
