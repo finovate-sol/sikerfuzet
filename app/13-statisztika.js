@@ -250,25 +250,28 @@ const stNapKul = (a, b) => (new Date(b).setHours(12, 0, 0, 0) - new Date(a).setH
 const stEvNev = cim => gkNorm(String(cim || '').replace(/^(✅|❌)\s*/, '').replace(/\s\([^()]+\)(\s-\s\d+\s*EH)?$/, ''));
 const stAtl = l => { const v = l.filter(x => x != null && isFinite(x)); return v.length ? v.reduce((a, x) => a + x, 0) / v.length : null; };
 // egy találkozó (ülés) összegzése
+// a felhőből jött mezők nem mindig tömbök (régi vagy félbemaradt adat) – ezekre ne álljon le az egész statisztika
+const stTomb = v => Array.isArray(v) ? v : (v && typeof v === 'object' ? Object.values(v) : []);
 function stUlesOssz(u){
     const ossz = { fuzet: 0, prezi: 0, ajanlas: 0 };
-    (u.sz || []).forEach(([, , resz, t0, t1]) => { ossz[resz] = (ossz[resz] || 0) + (t1 - t0); });
+    stTomb(u.sz).forEach(([, , resz, t0, t1]) => { ossz[resz] = (ossz[resz] || 0) + (t1 - t0); });
     const aktiv = ossz.fuzet + ossz.prezi + ossz.ajanlas, fal = (u.t1 || u.t0) - u.t0;
     return { ...ossz, aktiv, fal, szunet: Math.max(0, fal - aktiv) };
 }
 // egy munkatárs adatai egy időszakra: { m: { kulcs: érték }, ...részletek }
 function stSzamol(uid, s, e, ugyf, pill){
     const most = new Date(), bent = d => { const x = new Date(d); return x >= s && x < e; };
-    const sajat = ugyf.filter(r => (r.ownerUid || '') === uid);
-    const naptar = pill.flatMap(p => (p && p.naptar) || []);
-    const tp = []; pill.forEach(p => Object.entries((p && p.tp) || {}).forEach(([ck, l]) => { if(bent(ck + 'T12:00:00')) l.forEach(x => tp.push(x)); }));
+    const sajat = ugyf.filter(r => r && typeof r === 'object' && (r.ownerUid || '') === uid);
+    pill = stTomb(pill);
+    const naptar = pill.flatMap(p => stTomb(p && p.naptar)).filter(x => x && x.nap);
+    const tp = []; pill.forEach(p => Object.entries((p && p.tp) || {}).forEach(([ck, l]) => { if(bent(ck + 'T12:00:00')) stTomb(l).forEach(x => { if(x) tp.push(x); }); }));
     const ev = naptar.filter(x => bent(x.nap)), mult = ev.filter(x => new Date(x.nap) <= most);
     const m = {};
     m.lemondas = mult.length ? mult.filter(x => x.all !== 'yes').length / mult.length * 100 : null;
     // elemzések: az időszakban elindítottak
     const elemz = sajat.filter(r => r.elemzofuzet && typeof r.elemzofuzet === 'object' && r.elemzofuzet.indult && bent(r.elemzofuzet.indult));
     const ulesek = [];
-    sajat.forEach(r => ((r.elemzofuzet && r.elemzofuzet.ulesek) || []).forEach(u => { if(u && u.t0 && bent(u.t0)) ulesek.push({ r, u, o: stUlesOssz(u) }); }));
+    sajat.forEach(r => { try { stTomb(r.elemzofuzet && r.elemzofuzet.ulesek).forEach(u => { if(u && u.t0 && bent(u.t0)){ const uu = Object.assign({}, u, { sz: stTomb(u.sz).filter(Array.isArray) }); ulesek.push({ r, u: uu, o: stUlesOssz(uu) }); } }); } catch(err){ console.warn('Statisztika – találkozó:', r && r.name, err); } });
     ulesek.sort((a, b) => b.u.t0 - a.u.t0);
     const tal = ulesek.filter(x => x.o.aktiv >= 10 * 60000);   // a 10 percnél rövidebb csak belenézés
     m.talalkozo = tal.length ? stAtl(tal.map(x => x.o.fal - x.o.szunet)) / 60000 : null;
@@ -295,8 +298,8 @@ function stSzamol(uid, s, e, ugyf, pill){
     m.megval = stAtl(ta.filter(x => x.mv).map(x => stNapKul(x.ind, x.mv)));
     // kötések: a lezárás-naplóból
     const kot = [];
-    sajat.forEach(r => { const n = typeof regLezNaplo === 'function' ? regLezNaplo(r) : [];
-        n.forEach((z, j) => { if(!bent(z.d)) return;
+    sajat.forEach(r => { const n = typeof regLezNaplo === 'function' ? stTomb(regLezNaplo(r)) : [];
+        n.forEach((z, j) => { if(!z || !z.d || !bent(z.d)) return;
             const es = z.es != null ? +z.es : (j === n.length - 1 && regStatusNorm(r.status) === 'Lezárt – Ügyfél' ? parseFloat(String(r.egyseg || '').replace(',', '.')) || 0 : 0);
             kot.push({ r, es, d: z.d, honnan: z.honnan }); }); });
     m.egyseg = stAtl(kot.filter(x => x.es > 0).map(x => x.es));
@@ -315,10 +318,10 @@ function stSzamol(uid, s, e, ugyf, pill){
     // a kiválasztott 2 cél és a kihagyott fejezetek
     const celek = {}; let celDb = 0;
     elemz.forEach(r => { const l = efKivCelok(a(r)); if(l.length){ celDb++; l.forEach(k => celek[k] = (celek[k] || 0) + 1); } });
-    const kihagy = {}; elemz.forEach(r => (r.elemzofuzet.kihagyott || []).forEach(k => kihagy[k] = (kihagy[k] || 0) + 1));
+    const kihagy = {}; elemz.forEach(r => stTomb(r.elemzofuzet.kihagyott).forEach(k => kihagy[k] = (kihagy[k] || 0) + 1));
     // idő oldalanként (szakasz-kulcs szerint, találkozónkénti átlag)
     const oldal = {};
-    tal.forEach(({ u }) => { const t = {}; (u.sz || []).forEach(([k, n, resz, t0, t1]) => { const x = t[k] || (t[k] = { n, resz, ms: 0 }); x.ms += t1 - t0; });
+    tal.forEach(({ u }) => { const t = {}; stTomb(u.sz).forEach(([k, n, resz, t0, t1]) => { const x = t[k] || (t[k] = { n, resz, ms: 0 }); x.ms += t1 - t0; });
         Object.entries(t).forEach(([k, x]) => { const o = oldal[k] || (oldal[k] = { n: x.n, resz: x.resz, ms: 0, db: 0, elso: Infinity });
             o.ms += x.ms; o.db++; o.elso = Math.min(o.elso, (u.sz.find(z => z[0] === k) || [])[3] - u.t0); }); });
     const funnel = { kontakt: hivott.filter(x => x.e === 'ok' || x.e === 'no').length, hivott: hivott.length, idopont: hivott.filter(x => x.e === 'ok').length,
@@ -639,7 +642,8 @@ async function renderStatMutatok(host){
         cols = cols.slice(i0);
         if(cols.length > 6){ const reg = cols.slice(0, cols.length - 5); cols = [{ c: 'korábban', al: '', tol: reg[0].tol, ig: reg[reg.length - 1].ig }, ...cols.slice(-5)]; }
     }
-    const adat = emb.map((x, i) => { try { return stSzamol(x.uid, s, e, ugyf, pill[i]); } catch(err){ console.warn('Statisztika:', err); return null; } });
+    const hibak = {};
+    const adat = emb.map((x, i) => { try { return stSzamol(x.uid, s, e, ugyf, pill[i]); } catch(err){ console.warn('Statisztika:', err); hibak[x.uid] = (err && err.message) || String(err); return null; } });
     const atl = {}; ST_M.forEach(mt => { atl[mt.k] = stAtl(adat.filter(Boolean).map(x => x.m[mt.k])); });
     // a csapat oldalankénti átlaga (a találkozók részleteihez)
     const csOldal = {}; adat.filter(Boolean).forEach(x => Object.entries(x.oldal).forEach(([k, o]) => { const c = csOldal[k] || (csOldal[k] = { ms: 0, db: 0 }); c.ms += o.ms; c.db += o.db; }));
@@ -661,7 +665,8 @@ async function renderStatMutatok(host){
         if(nincs.length) html += `<p class="ctrl-megj">Naptár- és telefonparty-adat még nincs: ${esc(nincs.join(', '))}. Ez akkor jön meg, amikor az illető legközelebb megnyitja a Sikerfüzetet (összekötött naptárral).</p>`;
     } else {
         const i = emb.findIndex(x => x.uid === stEmber), x = adat[i], e0 = emb[i];
-        if(!x){ host.innerHTML = `<div class="st2">${html}<p class="st2-ures">Nem sikerült betölteni.</p></div>`; return; }
+        if(!x){ host.innerHTML = `<div class="st2">${html}<p class="st2-ures">Nem sikerült betölteni.${hibak[stEmber] ? ` <small>(${esc(hibak[stEmber])})</small>` : ''}</p>
+            ${i >= 0 ? stMtIdo(stIdoOssz(pill[i], s, e)) : ''}</div>`; return; }
         const xs = cols.map(c => { try { return stSzamol(e0.uid, c.tol, c.ig, ugyf, pill[i]); } catch(_){ return null; } });
         const fc = { kontakt: 0, hivott: 0, idopont: 0, elemzes: 0, ta: 0, kotes: 0 };
         adat.filter(Boolean).forEach(y => Object.keys(fc).forEach(k => fc[k] += y.funnel[k]));
