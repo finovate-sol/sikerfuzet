@@ -292,7 +292,15 @@ export async function listActivityByCol(col){
     const [snap, emps] = await Promise.all([getDocs(q), getEmployees()]);
     // csak a saját csapat munkatársaié (a dokumentum-azonosító eleje a gazda uid-ja)
     const csap = new Set(emps.map(e => e.uid));
-    return snap.docs.filter(d => !emps.length || csap.has(d.id.split("_")[0])).map(d => Object.assign({ _id: d.id }, d.data()));
+    const ki = snap.docs.filter(d => !emps.length || csap.has(d.id.split("_")[0])).map(d => Object.assign({ _id: d.id }, d.data()));
+    // a más csapatban lévő beosztottaké (a csapaton kívüli felettesnek)
+    if(kulsoTagok.size && !isAdmin(auth && auth.currentUser)){
+        const van = new Set(ki.map(x => x._id));
+        const kl = await Promise.all([...kulsoTagok.keys()].map(u => getDocs(query(collection(db, "activity_timers"), where("col", "==", col), where("uid", "==", u)))
+            .then(s => s.docs).catch(() => [])));
+        kl.flat().forEach(d => { if(!van.has(d.id)) ki.push(Object.assign({ _id: d.id }, d.data())); });
+    }
+    return ki;
 }
 export async function getActivityTimer(key){
     if(!isConfigured || !db) return null;
@@ -361,6 +369,8 @@ export async function getClients(){
         window.sfClientsError = "";
         // a Kukába tett ügyfelek (torolve) kimaradnak a listákból – a vezető a Kuka nézetben látja őket
         const mind = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+        const van = new Set(mind.map(c => c.id));
+        (await kulsoUgyfelek()).forEach(c => { if(!van.has(c.id)) mind.push(c); });
         window.sfKukaLista = mind.filter(c => c.torolve);
         return mind.filter(c => !c.torolve);
     } catch(e){
@@ -462,6 +472,45 @@ export async function getAccessMap(team){
         if(t !== ALAP_CSAPAT) return {};
         const regi = await getDoc(doc(db, "config", "access")); return regi.exists() ? (regi.data() || {}) : {};
     } catch(e){ console.warn("Hozzáférés-térkép olvasása sikertelen:", e); return {}; }
+}
+// ---- Csapatokon átívelő felettesi lánc ----
+// A felettes lehet másik csapatban is (pl. a csapatvezető felettese a „szülő” csapatban). A felettesnek
+// ilyenkor is látnia kell a beosztottját és annak teljes csapatát. Ehhez az összes csapat térképét
+// összefésüljük (uid → felettes uid; minden uid csak a saját csapata térképében kulcs), és a
+// teamOf megmondja, melyik uid melyik csapat térképében szerepel kulcsként.
+export async function getOsszesAccess(){
+    if(!isConfigured || !db) return { map: {}, teamOf: {} };
+    const map = {}, teamOf = {};
+    const tesz = (t, m) => Object.entries(m || {}).forEach(([k, v]) => { if(typeof v !== "string") return; map[k] = v; teamOf[k] = t; });
+    let csapatok = [];
+    try { csapatok = (await getDocs(collection(db, "teams"))).docs.map(d => d.id); } catch(e){}
+    if(!csapatok.includes(ALAP_CSAPAT)) csapatok.push(ALAP_CSAPAT);
+    await Promise.all(csapatok.map(async t => {
+        try {
+            const s = await getDoc(doc(db, "team_access", t));
+            if(s.exists()) return tesz(t, s.data());
+            if(t === ALAP_CSAPAT){ const r = await getDoc(doc(db, "config", "access")); if(r.exists()) tesz(t, r.data()); }
+        } catch(e){ /* nincs jogosultság vagy nincs térkép – kimarad */ }
+    }));
+    return { map, teamOf };
+}
+// A más csapatban lévő beosztottak (uid → csapat). A modul.js állítja be a belépéskor; az ügyfél- és
+// számlálólisták ezekkel bővülnek, hogy a csapaton kívüli felettes is lássa őket.
+let kulsoTagok = new Map();
+export function setKulsoTagok(m){ kulsoTagok = m instanceof Map ? m : new Map(); }
+// Egyes munkatárs-profilok uid alapján (a más csapatban lévő beosztottak / felettes)
+export async function getEmployeesByUids(uids){
+    if(!isConfigured || !db || !uids || !uids.length) return [];
+    const l = await Promise.all([...new Set(uids)].map(u => getDoc(doc(db, "employees", u)).then(s => {
+        if(!s.exists()) return null; const x = Object.assign({ uid: s.id }, s.data());
+        if(x.nevKezi){ x.googleName = x.name || ""; x.name = x.nevKezi; } return x.torolve ? null : x; }).catch(() => null)));
+    return l.filter(Boolean);
+}
+async function kulsoUgyfelek(){
+    if(!kulsoTagok.size) return [];
+    const l = await Promise.all([...kulsoTagok].map(([u, t]) => getDocs(query(collection(db, "clients"), where("team", "==", t), where("ownerUid", "==", u)))
+        .then(s => s.docs.map(d => Object.assign({ id: d.id }, d.data()))).catch(e => { console.warn("Más csapatban lévő beosztott ügyfelei:", e); return []; })));
+    return l.flat();
 }
 export async function saveAccessMap(map, team){
     if(!isConfigured || !db) throw new Error("A Firebase nincs beállítva.");

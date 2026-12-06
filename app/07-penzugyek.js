@@ -3520,19 +3520,19 @@ const pzSbIk = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 function pzSbRajz(){
     const sb = document.getElementById('sidebar'); if(!sb) return;
     const pg = document.getElementById('page-penzugyek');
-    const kell = !!(window.stoaAktiv && window.stoaAktiv() && pg && !pg.hidden && !pzSbFo && innerWidth > 760);
+    const kell = !!(window.stoaAktiv && window.stoaAktiv() && pg && !pg.hidden && innerWidth > 760);
     let m = document.getElementById('pzSbMenu');
     document.body.classList.toggle('pz-sb-aktiv', kell);
     if(!kell){ if(m) m.remove(); return; }
-    if(!m){ m = document.createElement('div'); m.id = 'pzSbMenu'; m.className = 'pz-sb'; sb.appendChild(m); }
+    // az almenü a főmenü MELLETT, az oldalon belül egy bal oldali panelben (mint a Feladatok / Jegyzetek nézetei)
+    const wrap = pg.querySelector('.page-wrap') || pg;
+    if(!m || m.parentElement !== wrap){ if(m) m.remove(); m = document.createElement('aside'); m.id = 'pzSbMenu'; m.className = 'pz-sb pz-sb-lap'; wrap.prepend(m); }
     const on = k => pzView === k || (pzView === 'nyilv' && (pzNyilv === k || (k === 'vagyon' && pzNyilv === 'hitel')));
     const tarcak = pzTorzsData ? (pzTorzsGet().penztarca || []) : [];
     const elofDb = pzTorzsData ? (pzTorzsGet().elofiz || []).length : 0;
     const ossz = tarcak.reduce((x, w) => x + (w.o || 0), 0);
     const pont = (k, c, db) => `<button type="button" class="pz-sb-p${on(k) ? ' on' : ''}" data-pzsb="${k}">${pzSbIk(k)}<span>${c}</span>${db ? `<em>${db}</em>` : ''}</button>`;
-    m.innerHTML = `<div class="pz-sb-fej"><b>Stoa</b></div>
-        <button type="button" class="pz-sb-vissza" data-pzsbvissza>${pzSbIk('vissza')}Vissza a főmenübe</button>
-        <div class="pz-sb-cim"><i>${pzSbIk('penz')}</i>Pénzügyek</div>
+    m.innerHTML = `<div class="pz-sb-cim"><i>${pzSbIk('penz')}</i>Pénzügyek</div>
         <nav class="pz-sb-l">${pont('attek', 'Összkép')}${pont('naplo', 'Tranzakciók')}${pont('honap', 'Hónap · keretek')}${pont('tarca', 'Tárcák', tarcak.length)}
             ${pont('elofiz', 'Előfizetések', elofDb)}${pont('vagyon', 'Nettó vagyon')}${pont('kint', 'Kintlévőségek')}${pont('cel', 'Célok')}${pont('kivan', 'Kívánságlista')}
             ${pont('terv', 'Tervező')}${pont('beall', 'Beállítások')}</nav>

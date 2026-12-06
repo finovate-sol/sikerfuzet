@@ -83,14 +83,47 @@ service cloud.firestore {
             ? get(/databases/$(database)/documents/config/access).data
             : {});
     }
-    function isManagerOf(target) {
-      let m  = accessMap();
+    // Egy csapat térképe (az alap csapaté, amíg nincs sajátja, a régi config/access)
+    function teamMapOf(t) {
+      return exists(/databases/$(database)/documents/team_access/$(t))
+        ? get(/databases/$(database)/documents/team_access/$(t)).data
+        : (t == 'alap' && exists(/databases/$(database)/documents/config/access)
+            ? get(/databases/$(database)/documents/config/access).data
+            : {});
+    }
+    // A munkatárs csapata a profilja szerint (employees/{uid}.team)
+    // (profil nélküli uid-nál a kiértékelés hibára fut = nincs hozzáférés; az exists() külön hívás
+    //  volna, és a dokumentum-olvasások száma kérésenként korlátos)
+    function empTeam(u) {
+      return get(/databases/$(database)/documents/employees/$(u)).data.get('team', 'alap');
+    }
+    // A target felettes-lánca (5 szint) egy térképen
+    function lanc(m, target) {
       let l1 = m.get(target, '');
       let l2 = l1 == '' ? '' : m.get(l1, '');
       let l3 = l2 == '' ? '' : m.get(l2, '');
       let l4 = l3 == '' ? '' : m.get(l3, '');
       let l5 = l4 == '' ? '' : m.get(l4, '');
-      return uid() in [l1, l2, l3, l4, l5];
+      return [l1, l2, l3, l4, l5];
+    }
+    // a lánc legfelső (utolsó nem üres) tagja
+    function csucs(l) {
+      return l[4] != '' ? l[4] : (l[3] != '' ? l[3] : (l[2] != '' ? l[2] : (l[1] != '' ? l[1] : l[0])));
+    }
+    // Csapatokon átívelő felettesi lánc: a felettes lehet másik csapatban (pl. a csapatvezető
+    // felettese a „szülő” csapatban). Ilyenkor a target csapatának térképén indulunk, majd a lánc
+    // csúcsától (aki már a másik csapat tagja) annak csapata térképén folytatjuk.
+    // (ha a target a saját csapatomban van, a saját térkép lánca már mindent lefedett)
+    function kulsoManagerOf(target) {
+      let tt  = empTeam(target);
+      return tt != myTeam() && kulsoLanc(lanc(teamMapOf(tt), target));
+    }
+    function kulsoLanc(b) {
+      let top = csucs(b);
+      return uid() in b || (top != '' && uid() in lanc(teamMapOf(empTeam(top)), top));
+    }
+    function isManagerOf(target) {
+      return uid() in lanc(accessMap(), target) || kulsoManagerOf(target);
     }
 
     // Elérheti-e a bejelentkezett felhasználó a megadott munkatárs adatait?
@@ -129,8 +162,10 @@ service cloud.firestore {
 
     // A csapat hozzáférés-térképe (ki kinek a beosztottja) és beállításai (team_config/{csapat},
     // team_config/{csapat}~{dokumentum}). A csapat tagjai olvassák, a csapat-admin és a fő admin írja.
+    // A térképet (csak uid → felettes uid, nevek nélkül) minden belépett felhasználó olvashatja: a
+    // csapatokon átívelő felettesi lánchoz az app az összes csapat térképét összefésüli.
     match /team_access/{teamId} {
-      allow read:  if isUser() && (isAdmin() || myTeam() == teamId);
+      allow read:  if isUser();
       allow write: if isAdmin() || (isTeamAdmin() && myTeam() == teamId);
     }
     match /team_config/{key} {
@@ -150,7 +185,9 @@ service cloud.firestore {
     // Csapatonként: a munkatárs a saját csapata tagjait látja (listázni csak team-szűréssel).
     // A „team” mezőt a saját profiljába csak a valódi csapatát írhatja (az allowlist szerint).
     match /employees/{userId} {
-      allow get:    if isUser() && (isAdmin() || uid() == userId || resource.data.get('team', 'alap') == myTeam());
+      // + a más csapatban lévő beosztott (felettesi lánc) és a saját, más csapatban lévő felettes profilja
+      allow get:    if isUser() && (isAdmin() || uid() == userId || resource.data.get('team', 'alap') == myTeam()
+                      || accessMap().get(uid(), '') == userId || isManagerOf(userId));
       allow list:   if isUser() && (isAdmin() || resource.data.team == myTeam());
       allow write:  if isUser() && (isAdmin() || (uid() == userId && request.resource.data.get('team', 'alap') == myTeam()));
       // a csapat-admin a csapata tagjainak megjelenített nevét (nevKezi) írhatja át, illetve
@@ -241,8 +278,9 @@ service cloud.firestore {
     // nélküli dokumentumok az 'alap' csapaté). Listázni csak team-szűréssel lehet, a fő admin mindet.
     match /activity_timers/{key} {
       allow get:    if isUser() && (isAdmin() || uid() == ownerFromKey(key)
-                      || resource.data.get('team', 'alap') == myTeam());
-      allow list:   if isUser() && (isAdmin() || resource.data.team == myTeam());
+                      || resource.data.get('team', 'alap') == myTeam() || isManagerOf(ownerFromKey(key)));
+      // a más csapatban lévő beosztotté uid-szűréssel listázható
+      allow list:   if isUser() && (isAdmin() || resource.data.team == myTeam() || isManagerOf(resource.data.uid));
       allow write:  if isUser() && uid() == ownerFromKey(key)
                     && request.resource.data.get('team', myTeam()) == myTeam();
     }
@@ -258,20 +296,37 @@ service cloud.firestore {
     // Az ügyféllista csapatonként: a csapat tagjai látják (listázni csak team-szűréssel), új ügyfél
     // csak a saját csapatba kerülhet, és a csapata nem írható át (a fő admin kivétel).
     match /clients/{clientId} {
-      allow get:    if isUser() && (isAdmin() || resource.data.get('team', 'alap') == myTeam());
-      allow list:   if isUser() && (isAdmin() || resource.data.team == myTeam());
+      // + a más csapatban lévő beosztott ügyfelei (csapaton átívelő felettesi lánc; listázni ownerUid-szűréssel)
+      allow get:    if isUser() && (isAdmin() || resource.data.get('team', 'alap') == myTeam() || isManagerOf(resource.data.ownerUid));
+      allow list:   if isUser() && (isAdmin() || resource.data.team == myTeam() || isManagerOf(resource.data.ownerUid));
       allow create: if canAccess(request.resource.data.ownerUid)
-                    && (isAdmin() || request.resource.data.team == myTeam());
+                    && (isAdmin() || request.resource.data.team == myTeam()
+                        || (isManagerOf(request.resource.data.ownerUid) && request.resource.data.team == empTeam(request.resource.data.ownerUid)));
       // a kezelő felettese – vagy a csapat-admin a csapatán belül (pl. kilépett munkatárs átadása) – írhatja
       // Kuka: a „Törlés” csak megjelöli (torolve); a Kukában lévőhöz – visszaállítás is – csak a vezető / csapat-admin / admin nyúlhat.
-      allow update: if ((canAccess(resource.data.ownerUid) && canAccess(request.resource.data.ownerUid)) || isTeamAdmin())
-                    && (isAdmin() || (resource.data.get('team', 'alap') == myTeam()
-                                      && request.resource.data.get('team', 'alap') == myTeam()))
-                    && (resource.data.get('torolve', null) == null || ugyfelVezeto(resource.data.ownerUid));
+      allow update: if isUser() && ugyfelModosithato();
       // végleges törlés: csak a fő admin vagy a csapat-admin (a csapatán belül)
       allow delete: if isAdmin() || (isTeamAdmin() && resource.data.get('team', 'alap') == myTeam());
     }
     function ugyfelVezeto(owner) { return isAdmin() || isTeamAdmin() || isManagerOf(owner); }
+    // Az ügyfél módosítása (egyszer kiszámolt részekkel – a szabálykiértékelés kifejezés-kerete miatt):
+    // a régi és az új kezelőhöz is hozzá kell férni (vagy csapat-admin); a csapat nem írható át, kivéve
+    // a fő admint (a saját csapaton belül marad, vagy a más csapatban lévő beosztotté a saját csapatában);
+    // a Kukában lévőhöz csak a vezető / csapat-admin / admin nyúlhat.
+    function ugyfelModosithato() {
+      let regi  = resource.data.ownerUid;
+      let uj    = request.resource.data.ownerUid;
+      let rT    = resource.data.get('team', 'alap');
+      let uT    = request.resource.data.get('team', 'alap');
+      let admin = isAdmin();
+      let ta    = isTeamAdmin();
+      let mgr   = admin || isManagerOf(regi);
+      let hR    = uid() == regi || mgr;
+      let hU    = uj == regi ? hR : (admin || uid() == uj || isManagerOf(uj));
+      return ((hR && hU) || ta)
+          && (admin || (rT == myTeam() && uT == myTeam()) || (mgr && uT == rT))
+          && (resource.data.get('torolve', null) == null || ta || mgr);
+    }
 
     // Ügyféladat-védelem: verziók (egy ügyfél korábbi állapotai) és napló (fontos műveletek).
     // Bárki hozzáírhat a saját nevében, a csapatába; átírni, törölni nem lehet (csak a fő admin törölhet).

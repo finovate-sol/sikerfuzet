@@ -1,5 +1,5 @@
 // A Sikerfüzet index.html-jéből kiszervezve – a betöltési sorrend az index.html-ben számít.
-    import { requireAuth, logout, isConfigured, getCalendarToken, silentCalendarToken, hasAutoConnect, reconnectCalendar, reconnectCalendarTartalek, gcalVisszateresFeldolgoz, disconnectCalendar, gcalTorolEmail, connectTasks, connectCalendarList, getBedolgozas, saveBedolgozas, deleteBedolgozas, getBedSablon, saveBedSablon, getBedVezetoi, saveBedVezetoi, saveEmployeeName, getAppConfig, saveInfoDates, saveAppConfig, getConfigDoc, saveConfigDoc, getRegiSzemUidok, isAdmin, getAllowedUsers, addAllowedUser, removeAllowedUser, getMyTeamInfo, listTeamUsers, setAllowedUser, getTeams, saveTeam, deleteTeam, getTeamAppConfig, getAllEmployees, setEmployeeTorolve, migralCsapat3, csapatIgazitas, setAllowedZarolas, getClientsOf, atadUgyfelek, getStructure, saveStructure, getStructureHonapok, saveStructureHonap, getKarrierLetra, saveKarrierLetraMezok, saveKarrierTerv, getKovQuarter, saveKovQuarter, getClients, addClient, saveClient, deleteClient, addClientVerzio, getClientVerziok, addNaplo, getNaplo, getKuka, addSiker, getSikerekNekem, getSikereim, setSikerLatta, updateSiker, deleteSiker, getEmployees, saveActivityTimer, addActivityNap, addPreziNap, addLapNap, listActivityByCol, getActivityTimer, getAccessMap, saveAccessMap, isLeaderByAccess, getSubordinateUids, getHaviTerv, saveHaviTerv, getEvesTerv, saveEvesTerv, getPenzugyek, getPenzugyekStrict, savePenzugyek, getPzTranz, getPzTranzStrict, savePzTranz, getEdzesStrict, saveEdzes, stravaHivas, getPGs, addPG, savePG, deletePG, getAkciok, addAkcio, saveAkcio, deleteAkcio, getCelok, saveCelok, getPrivatStrict, savePrivat, deletePrivat, uploadCelKep, deleteCelKep, addCelImage, getCelImage, deleteCelImageDoc, getTaskMeta, saveTaskMeta, getNotes, addNote, saveNote, deleteNote, uploadNoteImage, deleteNoteImage, addNoteImage, getNoteImage, deleteNoteImageDoc, addPzSzamla, getPzSzamla, deletePzSzamla, getOnismeret, deleteOnismeret } from "../auth.js?v=111";
+    import { requireAuth, logout, isConfigured, getCalendarToken, silentCalendarToken, hasAutoConnect, reconnectCalendar, reconnectCalendarTartalek, gcalVisszateresFeldolgoz, disconnectCalendar, gcalTorolEmail, connectTasks, connectCalendarList, getBedolgozas, saveBedolgozas, deleteBedolgozas, getBedSablon, saveBedSablon, getBedVezetoi, saveBedVezetoi, saveEmployeeName, getAppConfig, saveInfoDates, saveAppConfig, getConfigDoc, saveConfigDoc, getRegiSzemUidok, isAdmin, getAllowedUsers, addAllowedUser, removeAllowedUser, getMyTeamInfo, listTeamUsers, setAllowedUser, getTeams, saveTeam, deleteTeam, getTeamAppConfig, getAllEmployees, setEmployeeTorolve, migralCsapat3, csapatIgazitas, setAllowedZarolas, getClientsOf, atadUgyfelek, getStructure, saveStructure, getStructureHonapok, saveStructureHonap, getKarrierLetra, saveKarrierLetraMezok, saveKarrierTerv, getKovQuarter, saveKovQuarter, getClients, addClient, saveClient, deleteClient, addClientVerzio, getClientVerziok, addNaplo, getNaplo, getKuka, addSiker, getSikerekNekem, getSikereim, setSikerLatta, updateSiker, deleteSiker, getEmployees, saveActivityTimer, addActivityNap, addPreziNap, addLapNap, listActivityByCol, getActivityTimer, getAccessMap, getOsszesAccess, setKulsoTagok, getEmployeesByUids, saveAccessMap, isLeaderByAccess, getSubordinateUids, getHaviTerv, saveHaviTerv, getEvesTerv, saveEvesTerv, getPenzugyek, getPenzugyekStrict, savePenzugyek, getPzTranz, getPzTranzStrict, savePzTranz, getEdzesStrict, saveEdzes, stravaHivas, getPGs, addPG, savePG, deletePG, getAkciok, addAkcio, saveAkcio, deleteAkcio, getCelok, saveCelok, getPrivatStrict, savePrivat, deletePrivat, uploadCelKep, deleteCelKep, addCelImage, getCelImage, deleteCelImageDoc, getTaskMeta, saveTaskMeta, getNotes, addNote, saveNote, deleteNote, uploadNoteImage, deleteNoteImage, addNoteImage, getNoteImage, deleteNoteImageDoc, addPzSzamla, getPzSzamla, deletePzSzamla, getOnismeret, deleteOnismeret } from "../auth.js?v=112";
     const DEFAULT_RANKS = { R1:225, R2:425, R3:675, GST:1012 };
     const RANK_ORDER = ["R1","R2","R3","GST"];
 
@@ -127,9 +127,31 @@
             if ((window.sfIsAdmin || window.sfIsTeamAdmin) && typeof window.sfFuggoFelettes === "function")
                 setTimeout(() => window.sfFuggoFelettes().catch(e => console.warn("Függő felettesek:", e)), 4000);
             if (typeof window.sfApplyPageAccess === "function") window.sfApplyPageAccess();
-            const leader = isLeaderByAccess(user, accessMap);
+            // Csapatokon átívelő lánc: a más csapatban lévő beosztottak (és az ő csapatuk) is látszanak –
+            // attól, hogy valakinek saját csapata van, a felettese továbbra is látja őt és a csapatát.
+            // A szerkeszthető (saját csapat) térkép a window.sfAccessMap marad; a láthatóság az összefésültből jön.
+            let lathatoMap = accessMap;
+            window.sfKulsoTagok = new Map(); window.sfKulsoEmps = []; window.sfKulsoFelettesek = [];
+            try {
+                const o = await getOsszesAccess(), sajatT = getMyTeamInfo().team;
+                lathatoMap = Object.assign({}, o.map, accessMap);
+                const kt = new Map();
+                getSubordinateUids(user.uid, lathatoMap).forEach(u => { const t = o.teamOf[u]; if (t && t !== sajatT && !(u in accessMap)) kt.set(u, t); });
+                // a más csapatban lévő felettes(ek) neve a „felettes” kapcsolathoz
+                const fel = []; let f = lathatoMap[user.uid], lep = 0;
+                while (f && lep < 10 && !fel.includes(f)){ if (o.teamOf[f] && o.teamOf[f] !== sajatT) fel.push(f); f = lathatoMap[f]; lep++; }
+                setKulsoTagok(kt); window.sfKulsoTagok = kt;
+                if (kt.size || fel.length){
+                    const em = await getEmployeesByUids([...kt.keys(), ...fel]);
+                    em.forEach(e => { e.team = kt.get(e.uid) || o.teamOf[e.uid] || e.team || "alap"; e.kulso = true; });
+                    window.sfKulsoEmps = em.filter(e => kt.has(e.uid));
+                    window.sfKulsoFelettesek = em.filter(e => !kt.has(e.uid));
+                }
+            } catch(e){ console.warn("A más csapatban lévő beosztottak betöltése sikertelen:", e); }
+            window.sfLathatoMap = lathatoMap;
+            const leader = isLeaderByAccess(user, lathatoMap);
             window.sfIsLeader = leader;
-            window.sfVisibleUids = leader ? getSubordinateUids(user.uid, accessMap) : new Set();
+            window.sfVisibleUids = leader ? getSubordinateUids(user.uid, lathatoMap) : new Set();
             window.sfViewedUid = user.uid;   // alapból a saját nézet
             const nav = document.getElementById("navKiertekelo");
             if (nav) nav.hidden = !leader || !!(window.sfBlockedPages && window.sfBlockedPages.has("kiertekelo"));
@@ -137,10 +159,10 @@
             if (navTp) navTp.hidden = !(leader || window.sfIsAdmin) || !!(window.sfBlockedPages && window.sfBlockedPages.has("telefonparty"));
             // a struktúrában fölöttem és alattam lévők (meghíváskor gyors hozzáadáshoz)
             (async () => { try {
-                const emps = await getEmployees(), byUid = new Map(emps.map(e => [e.uid, e])), kap = [];
-                let f = accessMap[user.uid], lep = 0; const lat = new Set([user.uid]);
-                while (f && !lat.has(f) && lep < 10){ lat.add(f); const e = byUid.get(f); if (e && e.email) kap.push({ uid: f, nev: e.name || e.email, email: e.email, rel: lep === 0 ? "felettes" : "felettes+" }); f = accessMap[f]; lep++; }
-                getSubordinateUids(user.uid, accessMap).forEach(u => { const e = byUid.get(u); if (e && e.email && u !== user.uid) kap.push({ uid: u, nev: e.name || e.email, email: e.email, rel: accessMap[u] === user.uid ? "beosztott" : "beosztott+" }); });
+                const emps = (await getEmployees()).concat(window.sfKulsoEmps || [], window.sfKulsoFelettesek || []), byUid = new Map(emps.map(e => [e.uid, e])), kap = [];
+                let f = lathatoMap[user.uid], lep = 0; const lat = new Set([user.uid]);
+                while (f && !lat.has(f) && lep < 10){ lat.add(f); const e = byUid.get(f); if (e && e.email) kap.push({ uid: f, nev: e.name || e.email, email: e.email, rel: lep === 0 ? "felettes" : "felettes+" }); f = lathatoMap[f]; lep++; }
+                getSubordinateUids(user.uid, lathatoMap).forEach(u => { const e = byUid.get(u); if (e && e.email && u !== user.uid) kap.push({ uid: u, nev: e.name || e.email, email: e.email, rel: lathatoMap[u] === user.uid ? "beosztott" : "beosztott+" }); });
                 window.sfStrukturaKapcsolatok = kap;
             } catch(e){ window.sfStrukturaKapcsolatok = []; } })();
             await loadAndDistributeClients();
@@ -190,7 +212,8 @@
         // a teljes (valaha bejelentkezett) munkatárslista.
         if (isConfigured && window.sfIsLeader){
             try {
-                window.sfEmployeesList = (await getEmployees())
+                const sajatEm = await getEmployees(), vanEm = new Set(sajatEm.map(e => e.uid));
+                window.sfEmployeesList = sajatEm.concat((window.sfKulsoEmps || []).filter(e => !vanEm.has(e.uid)))
                     .filter(e => e.email)
                     .sort((a,b) => String(a.name||a.email).localeCompare(String(b.name||b.email), "hu"));
             } catch(e){ window.sfEmployeesList = []; }
@@ -214,6 +237,7 @@
     // a ránézett munkatárs csapata (a fő admin más csapat tagjára is ránézhet)
     function sfNezettCsapat(){
         const cu = window.sfCurrentUser, v = window.sfViewedUid;
+        if (cu && v && v !== cu.uid && window.sfKulsoTagok && window.sfKulsoTagok.has(v)) return window.sfKulsoTagok.get(v);
         if (!window.sfIsAdmin || !cu || !v || v === cu.uid) return window.sfTeam || "alap";
         const e = (window.sfAdminMindenki || []).find(x => x.uid === v);
         return (e && e.team) || window.sfTeam || "alap";
@@ -332,7 +356,8 @@
         // a többi oldal (Telefonparty, Feladatok MT-listája) csak a saját csapat tagjait kapja;
         // a fő admin más csapatra is ránézhet – a ránézett munkatárs adatai a sfViewAsMind-ből
         window.sfViewAsMind = employees;
-        window.sfViewAsEmployees = employees.filter(e => (e.team || "alap") === (window.sfTeam || "alap"));
+        // a más csapatban lévő saját beosztottak (csapaton átívelő felettesi lánc) ide is bekerülnek
+        window.sfViewAsEmployees = employees.filter(e => (e.team || "alap") === (window.sfTeam || "alap") || (window.sfKulsoTagok && window.sfKulsoTagok.has(e.uid)));
         btn.hidden = false;
         // A lábléc szem-ikonja nyitja a listát. Ha valaki más nézetét nézed,
         // a szem borostyánszínű (és a buborékja megmondja, kiét) – így nem
