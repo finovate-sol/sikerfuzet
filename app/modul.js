@@ -9080,6 +9080,10 @@ Vállalkozás nyitásának átbeszélése`, '']
     // Oldalsáv-szűrők: gyűjtemény (címke-család), ember, és az "Emberek" lista állapota.
     let jgKat = "", jgEmber = "", jgEmberKer = "", jgEmberMind = false;
     let jgEditing = false, jgSaveTimer = null, jgDirty = false, jgSearchTimer = null;
+    // A szűrők (gyűjtemény, év, ember) a „Szűrő” gomb mögötti panelen – így balra csak a jegyzetlista marad.
+    let jgSzuroNyit = false, jgSzuroKint = null;
+    const jgSzuroLe = () => { if(!jgSzuroKint) return; document.removeEventListener("click", jgSzuroKint); document.removeEventListener("keydown", jgSzuroKint); jgSzuroKint = null; };
+    const jgSzuroDb = () => (jgKat || jgTag ? 1 : 0) + (jgEv ? 1 : 0) + (jgEmber ? 1 : 0);
 
     const jgNow = () => new Date().toISOString();
     const jgOwner = () => (window.sfCurrentUser && window.sfCurrentUser.uid) || "";
@@ -9351,7 +9355,10 @@ Vállalkozás nyitásának átbeszélése`, '']
 
     function renderJegyzetek(){
         const host = document.getElementById("jegyzetekBody"); if(!host) return;
+        jgView = "kereso";   // a táblázat nézet megszűnt: balra a lista, jobbra mindig a szerkesztő
         const list = jgMatched();
+        // széles képernyőn mindig van nyitott jegyzet (az első a listából), szerkesztő módban
+        if(!jgMobil() && list.length && !(jgOpenId && jgById(jgOpenId))){ jgOpenId = list[0].nt.id; jgEditing = true; }
         const open = jgOpenId ? jgById(jgOpenId) : null;
         document.body.classList.toggle("jg-mlap-on", !!(open && jgMobil()));
         const kb = document.getElementById("mbKereso");
@@ -9383,8 +9390,7 @@ Vállalkozás nyitásának átbeszélése`, '']
             <div style="margin-top:10px;"><button class="btn" id="jgRetry">Újra</button></div>
         </div></div>` : ""}
         ${jgToolsHtml(list.length)}
-        <div class="jg-lay">
-            ${jgOldalHtml(f)}
+        <div class="jg-lay jg-lay2">
             <div class="jg-fo">
                 ${jgSzuroSavHtml(f)}
                 ${jgView === "tabla" ? jgTableViewHtml(list, open) : `
@@ -9398,7 +9404,7 @@ Vállalkozás nyitásának átbeszélése`, '']
             return sfAlsoHtml({ id: 'jgTobb', cim: 'Jegyzetek nézetei', tobbOn: ['tabla', 'okt'].includes(t),
                 bal: [['data-jgalso="osszes"', 'Összes', 'jegyzet', t === 'osszes'], ['data-jgalso="ev"', 'Évek', 'naptar', t === 'ev']],
                 jobb: ['data-jgalso="tag"', 'Gyűjtem.', 'cimke', t === 'tag'], plusz: { attr: 'data-jgalsouj', cim: 'Új jegyzet' },
-                tobb: [['Nézetek', [['data-jgalso="okt"', 'Emberek', 'ember', 'szerint csoportosítva', t === 'okt'], ['data-jgalso="tabla"', 'Táblázat', 'tabla', '', t === 'tabla']]],
+                tobb: [['Nézetek', [['data-jgalso="okt"', 'Emberek', 'ember', 'szerint csoportosítva', t === 'okt']]],
                        ['Behozatal', [['data-jgalsoimp', 'Import', 'import', 'Notion-exportból']]]] }); })()}`;
         wireJegyzetek();
         jgMagassag();
@@ -9440,11 +9446,11 @@ Vállalkozás nyitásának átbeszélése`, '']
         return `
         <div class="jg-tools${jgKerNyit || ker ? " ker-nyit" : ""}">
             <input type="search" id="jgSearch" placeholder="Keresés a jegyzetekben…" value="${jgA(jgSearch)}">
+            <span class="jg-szw"><button type="button" class="btn jg-szgomb${jgSzuroNyit ? " on" : ""}" data-jgszuro aria-expanded="${jgSzuroNyit}" title="Szűrés gyűjtemény, év és ember szerint">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7v6l-4 2v-8z"/></svg>Szűrő${jgSzuroDb() ? `<em>${jgSzuroDb()}</em>` : ""}</button>
+                ${jgSzuroNyit ? `<div class="jg-szpop" role="dialog" aria-label="Szűrés">${jgOldalHtml(jgFazis())}
+                    <div class="jg-szlab">${jgSzuroDb() ? `<button type="button" class="jg-szx" data-jgszurx>Szűrők törlése</button>` : "<span></span>"}<button type="button" class="btn primary" data-jgszuro>${n} jegyzet mutatása</button></div></div>` : ""}</span>
             <select id="jgGroupSel" title="Csoportosítás">${JG_GROUPS.map(([k, lab]) => `<option value="${k}"${jgGroup === k ? " selected" : ""}>${escM(lab)}</option>`).join("")}</select>
-            <div class="jg-seg">
-                <button class="jg-segb${jgView === "kereso" ? " on" : ""}" data-jgview="kereso">Lista</button>
-                <button class="jg-segb${jgView === "tabla" ? " on" : ""}" data-jgview="tabla">Táblázat</button>
-            </div>
             <button class="btn" id="jgImp" title="Jegyzetek behozása Notion-exportból" style="white-space:nowrap;">Import</button>
             <button class="btn primary" id="jgNew" style="background:var(--blue);color:#fff;border-color:var(--blue);white-space:nowrap;">+ Új jegyzet</button>
         </div>
@@ -9878,6 +9884,17 @@ Vállalkozás nyitásának átbeszélése`, '']
                 if(ujra){ ujra.focus(); try { ujra.setSelectionRange(pos, pos); } catch(_){} }
             }, 140);
         });
+        // Szűrő panel: a gomb nyitja/zárja; kívülre kattintás és Esc is zárja
+        host.querySelectorAll("[data-jgszuro]").forEach(b => b.addEventListener("click", e => { e.stopPropagation(); jgSzuroNyit = !jgSzuroNyit; renderJegyzetek(); }));
+        host.querySelector("[data-jgszurx]")?.addEventListener("click", async () => { await jgFlush(); jgTag = ""; jgKat = ""; jgEv = ""; jgEmber = ""; renderJegyzetek(); });
+        if(jgSzuroNyit && !jgSzuroKint){
+            jgSzuroKint = e => {
+                if(!jgSzuroNyit){ jgSzuroLe(); return; }
+                if(e.type === "keydown" ? e.key !== "Escape" : (e.target.closest(".jg-szw") || !document.contains(e.target))) return;
+                jgSzuroNyit = false; jgSzuroLe(); renderJegyzetek();
+            };
+            setTimeout(() => { document.addEventListener("click", jgSzuroKint); document.addEventListener("keydown", jgSzuroKint); }, 0);
+        }
         host.querySelectorAll("[data-jgview]").forEach(b => b.addEventListener("click", async () => {
             await jgFlush(); jgView = b.dataset.jgview; renderJegyzetek();
         }));
@@ -10065,7 +10082,7 @@ Vállalkozás nyitásának átbeszélése`, '']
     async function jgOpen(id){
         await jgFlush();
         const volt = jgOpenId;
-        jgOpenId = id; jgEditing = false;
+        jgOpenId = id; jgEditing = !jgMobil();   // gépen rögtön a szerkesztő nyílik
         if(!volt) jgElozmeny(id);
         renderJegyzetek();
         if(jgMobil()) window.scrollTo(0, 0);
