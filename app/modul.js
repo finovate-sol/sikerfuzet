@@ -11775,7 +11775,7 @@ Vállalkozás nyitásának átbeszélése`, '']
                     : `<select class="adm-fh-sel kicsi" data-fhszintv="${escM(u.email)}" title="Az első belépésekor lép életbe">${SZINT.map(([k, n]) => `<option value="${k}"${(u.szint || '') === k ? ' selected' : ''}>${n}</option>`).join('')}</select>`}</td>
                 <td>${uid ? `<span class="adm-fh-sav"><i style="width:${Math.round(db / Math.max(1, lapok.length) * 100)}%"></i></span><small class="adm-fh-db">${db ? `${db}/${lapok.length}` : 'Nincs'}</small>` : '<span class="adm-fh-pill s">Meghívva</span>'}</td>
                 <td>${en || foAdm ? '' : `<button type="button" class="adm-fh-sw${zar ? '' : ' on'}" data-fhzar="${escM(u.email)}" title="${zar ? 'Zárolva (kilépett) – kattints a feloldáshoz' : 'Beléphet – kattints a zároláshoz (kilépés)'}" aria-label="Belépés"></button>`}</td>
-                <td class="adm-fh-ny">${nyit ? '⌃' : '⌄'}</td></tr>`
+                <td class="adm-fh-ny">${fo && !en && !foAdm ? `<button type="button" class="adm-fh-mv" data-fhmv="${escM(u.email)}" title="Áthelyezés másik csapatba" aria-label="Áthelyezés másik csapatba">⇄</button>` : ''}${nyit ? '⌃' : '⌄'}</td></tr>`
                 + (nyit ? `<tr class="adm-fh-reszl"><td colspan="7">${reszl(u, e)}</td></tr>` : '');
         };
         const reszl = (u, e) => {
@@ -11794,7 +11794,7 @@ Vállalkozás nyitásának átbeszélése`, '']
                 <select class="adm-fh-sel" data-fhatadcel>${csEmp.filter(x => x.uid !== uid && !csUsers.some(y => y.zarolva && y.email === String(x.email).toLowerCase())).map(x => `<option value="${x.uid}"${x.uid === (accessMap[uid] || enUid) ? ' selected' : ''}>${escM(x.name || x.email)}${x.uid === accessMap[uid] ? ' (felettese)' : ''}</option>`).join('')}</select>
                 <select class="adm-fh-sel" data-fhataddtip><option value="mind">10 perces és 2 órás</option><option value="10p">Csak 10 perces</option><option value="2o">Csak 2 órás</option></select>
                 <button type="button" class="btn primary" data-fhatad="${uid}" disabled>Átadás</button></div>`;
-            if(!en && !foAdm) h += `<div class="adm-fh-also">${fo ? `<label>Csapat <select class="adm-fh-sel" data-fhteam="${escM(u.email)}">${csapatok.map(id => `<option value="${escM(id)}"${id === u.team ? ' selected' : ''}>${escM(tNev(id))}</option>`).join('')}</select></label>` : ''}
+            if(!en && !foAdm) h += `<div class="adm-fh-also">${fo ? `<button type="button" class="btn" data-fhmv="${escM(u.email)}">⇄ Áthelyezés másik csapatba…</button>` : ''}
                 <button type="button" class="btn adm-fh-tor" data-fhdel="${escM(u.email)}">Eltávolítás a listáról</button></div>`;
             return h;
         };
@@ -11863,11 +11863,61 @@ Vállalkozás nyitásának átbeszélése`, '']
                     const l = window.sfEmployeesList || [], e2 = l.find(x => x.uid === e.uid);
                     if(e2){ if(kezi){ e2.googleName = e2.googleName || e.googleName || e.name; e2.name = kezi; } else if(e2.googleName){ e2.name = e2.googleName; delete e2.googleName; } } }
                 ujra(); } catch(err){ hiba(err); } }));
-        $$('[data-fhteam]').forEach(s => s.addEventListener('change', async () => { const u = csUsers.find(x => x.email === s.dataset.fhteam);
-            if(!confirm(`${u.email} átkerül ide: ${tNev(s.value)}?`)){ s.value = u.team; return; }
-            // az áthelyezett munkatárs profilja és ügyfelei is az új csapatba kerülnek
-            try { await setAllowedUser(u.email, { team: s.value, szerep: u.szerep }); try { await csapatIgazitas(); } catch(err){ console.warn('Csapat-igazítás:', err); }
-                admFhNyit = null; ujra(); if(typeof loadAndDistributeClients === 'function') loadAndDistributeClients().catch(() => {}); } catch(e){ hiba(e); ujra(); } }));
+        // áthelyezés másik csapatba – igény szerint a teljes ágával (beosztottak, azok beosztottjai) együtt
+        const uidOf = u => { const e = csEmp.find(x => String(x.email).toLowerCase() === u.email); return e ? e.uid : ''; };
+        const agUserek = u => {   // u alatti munkatársak (belépettek az accessMap, meghívottak a függő felettes szerint)
+            const uids = new Set(), ki = []; const gy = uidOf(u); if(!gy) return ki; uids.add(gy);
+            let valt = true; while(valt){ valt = false;
+                csUsers.forEach(x => { if(x === u || ki.includes(x)) return; const xu = uidOf(x), f = xu ? accessMap[xu] : x.felettes;
+                    if(f && uids.has(f)){ ki.push(x); if(xu) uids.add(xu); valt = true; } }); }
+            return ki;
+        };
+        const athelyez = async (u, cel, aggal) => {
+            const lista = [u, ...(aggal ? agUserek(u) : [])], movUids = new Set(lista.map(uidOf).filter(Boolean)), topUid = uidOf(u);
+            for(const x of lista){ const p = { team: cel, szerep: x.szerep }; if(x === u && !topUid) p.felettes = ''; await setAllowedUser(x.email, p); }
+            if(movUids.size){
+                // régi csapat: a költözők kikerülnek a hierarchiából (és akinek költöző volt a felettese, felettes nélkül marad)
+                const regi = {}; Object.entries(accessMap).forEach(([k, v]) => { if(!movUids.has(k) && !movUids.has(v)) regi[k] = v; });
+                const celCfg = cel === sajatCs ? (currentConfig || {}) : (await getTeamAppConfig(cel).catch(() => null) || {});
+                const ujMap = Object.assign({}, await getAccessMap(cel).catch(() => ({})) || {});
+                movUids.forEach(k => { if(k !== topUid && movUids.has(accessMap[k])) ujMap[k] = accessMap[k]; else delete ujMap[k]; });
+                const atvisz = (kulcs, alap) => { const reg = Object.assign({}, tc[kulcs] || {}), uj = Object.assign({}, celCfg[kulcs] || {}, alap || {});
+                    movUids.forEach(k => { if(k in reg){ uj[k] = reg[k]; delete reg[k]; } }); return [reg, uj]; };
+                const [szR, szU] = atvisz('szintek'), [paR, paU] = atvisz('pageAccess'), [zlR, zlU] = atvisz('zaroltak');
+                await saveAccessMap(regi, csT); if(sajatT) window.sfAccessMap = regi;
+                await saveAccessMap(ujMap, cel); if(cel === sajatCs) window.sfAccessMap = ujMap;
+                await tcMent({ szintek: szR, pageAccess: paR, zaroltak: zlR });
+                const celX = { szintek: szU, pageAccess: paU, zaroltak: zlU }; await saveAppConfig(celX, cel);
+                if(cel === sajatCs){ currentConfig = Object.assign({}, currentConfig, celX); window._admCfg = currentConfig; }
+            }
+            // a profilok és az ügyfelek is az új csapatba kerülnek
+            try { await csapatIgazitas(); } catch(err){ console.warn('Csapat-igazítás:', err); }
+            if(typeof loadAndDistributeClients === 'function') loadAndDistributeClients().catch(() => {});
+            return lista.length;
+        };
+        $$('[data-fhmv]').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation();
+            const u = csUsers.find(x => x.email === b.dataset.fhmv); if(!u) return;
+            const celok = csapatok.filter(id => id !== csT), ag = agUserek(u), e = csEmp.find(x => String(x.email).toLowerCase() === u.email), nev = u.nev || (e && e.name) || u.email;
+            if(!celok.length){ alert('Nincs másik csapat. Előbb hozz létre egyet a „+ Csapat” gombbal.'); return; }
+            const agNev = x => { const ex = csEmp.find(y => String(y.email).toLowerCase() === x.email); return x.nev || (ex && ex.name) || x.email; };
+            const ov = document.createElement('div'); ov.className = 'adm-mv-ov';
+            ov.innerHTML = `<div class="adm-mv" role="dialog" aria-label="Áthelyezés másik csapatba"><h3>Áthelyezés másik csapatba</h3>
+                <p><b>${escM(nev)}</b> · jelenleg: ${escM(tNev(csT))}</p>
+                <label class="adm-mv-l">Új csapat<select class="adm-fh-sel" data-mvcel>${celok.map(id => `<option value="${escM(id)}">${escM(tNev(id))} · ${users.filter(x => x.team === id).length} fő</option>`).join('')}</select></label>
+                ${ag.length ? `<label class="adm-mv-ch"><input type="checkbox" data-mvag checked> A beosztottjaival együtt (${ag.length} fő)<small>${ag.map(x => escM(agNev(x))).join(', ')}</small></label>` : ''}
+                <p class="adm-mv-megj">A profilja és az ügyfelei is átkerülnek; a hozzáférései és a szintje megmaradnak. A régi csapatban kikerül a hierarchiából${ag.length ? ' (ha a beosztottjait itt hagyod, ők felettes nélkül maradnak)' : ''}.</p>
+                <div class="adm-mv-g"><span class="adm-mv-all" data-mvall></span><button type="button" class="btn" data-mvmegse>Mégse</button><button type="button" class="btn primary" data-mvok>Áthelyezés</button></div></div>`;
+            document.body.appendChild(ov);
+            const zar = () => ov.remove();
+            ov.addEventListener('click', x => { if(x.target === ov) zar(); });
+            ov.querySelector('[data-mvmegse]').addEventListener('click', zar);
+            ov.querySelector('[data-mvok]').addEventListener('click', async () => {
+                const ok = ov.querySelector('[data-mvok]'), all = ov.querySelector('[data-mvall]'), aggal = !!ov.querySelector('[data-mvag]:checked');
+                ok.disabled = true; all.textContent = 'Áthelyezés…';
+                try { const n = await athelyez(u, ov.querySelector('[data-mvcel]').value, aggal); zar(); admFhNyit = null; admFhTeam = ov.querySelector('[data-mvcel]').value; ujra(); console.info(`${n} fő áthelyezve`); }
+                catch(err){ ok.disabled = false; all.textContent = ''; hiba(err); ujra(); }
+            });
+        }));
         $$('[data-fhdel]').forEach(b => b.addEventListener('click', async () => { if(!confirm('Eltávolítod: ' + b.dataset.fhdel + '? Ezután nem tud belépni, és a listáról is eltűnik. (Kilépésnél inkább a Belépés kapcsolóval zárold.)')) return;
             const e = csEmp.find(x => String(x.email).toLowerCase() === b.dataset.fhdel);
             try { await removeAllowedUser(b.dataset.fhdel); gcalTorolEmail(b.dataset.fhdel);
