@@ -29,8 +29,7 @@
 html,body{margin:0;height:100%;position:fixed;inset:0;width:100%;overflow:hidden;background:var(--hatter);color:var(--szov);font-family:'DM Sans',-apple-system,system-ui,sans-serif;overscroll-behavior:none}
 button{font-family:inherit;color:inherit;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-offset:2px}
-.gy{height:var(--vh,100dvh);will-change:transform;display:flex;flex-direction:column;gap:10px;padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 12px);max-width:520px;margin:0 auto}
-.gy.bill{padding-bottom:8px}
+.gy{height:100dvh;display:flex;flex-direction:column;gap:10px;padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 12px);max-width:520px;margin:0 auto}
 .gy-fej{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
 .gy-fej h1{margin:0;font-size:22px;font-weight:800}
 .gy-fej a{color:inherit;text-decoration:none}
@@ -79,7 +78,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-of
 .ch.f{background:var(--kek);border-color:var(--kek);color:#fff}
 .tipp{flex:none;min-height:18px;font-size:12.5px;font-weight:700;color:var(--kek);padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tipp.nem{color:var(--hal);font-weight:600}
-.komp{flex:none;background:#fff;border:1px solid var(--vonal);border-radius:26px;padding:12px 10px 10px 16px;box-shadow:0 2px 12px rgba(15,23,42,.06)}
+.komp{flex:none;position:relative;z-index:4;transition:transform .3s cubic-bezier(.25,.9,.3,1);will-change:transform;background:#fff;border:1px solid var(--vonal);border-radius:26px;padding:12px 10px 10px 16px;box-shadow:0 2px 12px rgba(15,23,42,.06)}
 .komp textarea{display:block;width:100%;border:0;outline:none;resize:none;background:none;font:inherit;font-size:17px;line-height:1.35;color:var(--szov);max-height:124px;padding:2px 6px 12px 0;margin:0}
 .komp textarea::placeholder{color:#8a95ab}
 .komp-al{display:flex;align-items:center;gap:6px}
@@ -944,26 +943,34 @@ document.addEventListener('click', e => {
 })();
 
 // ===================== billentyűzet =====================
-// iPhone-on a billentyűzet nem kicsinyíti az oldalt, hanem feltolja az egészet. Ehelyett a felületet
-// a látható részhez (visualViewport) igazítjuk: a fejléc és a pakli helyben marad, a csevegés
-// összemegy, a beviteli mező pedig közvetlenül a billentyűzet fölé kerül.
+// A billentyűzet nyitásakor az oldal nem megy össze: a fejléc, a pakli és a csevegés a helyén
+// marad, csak a beviteli doboz csúszik fel – a billentyűzettel együtt, egy mozdulattal. A doboz
+// már az érintéskor elindul a (múltkor mért) billentyűzet-magasságra, így az iPhone-nak nem kell
+// feltolnia az oldalt; a valódi magasságot a visualViewport adja, és ahhoz igazítunk.
 (() => {
-    const vv = window.visualViewport, gy = $('gy'); if(!vv) return;
-    let kert = 0;
-    const igazit = () => {
-        cancelAnimationFrame(kert);
-        kert = requestAnimationFrame(() => {
-            document.documentElement.style.setProperty('--vh', vv.height + 'px');
-            gy.style.transform = vv.offsetTop ? `translateY(${vv.offsetTop}px)` : '';
-            gy.classList.toggle('bill', innerHeight - vv.height > 120);
-            if(window.scrollY || window.scrollX) window.scrollTo(0, 0);
-            const n = $('nl'); n.scrollTop = n.scrollHeight;
-        });
+    const vv = window.visualViewport, gy = $('gy'), komp = $('gyForm'), nl = $('nl'); if(!vv) return;
+    let becs = ls.get('sf_gyors_kb', 0) || Math.round(innerHeight * 0.42), most = -1, nyitva = false;
+    const alkalmaz = kb => {
+        const pb = parseFloat(getComputedStyle(gy).paddingBottom) || 0, d = kb > 0 ? Math.max(0, Math.round(kb - pb + 8)) : 0;
+        if(d === most) return; most = d;
+        komp.style.transform = d ? `translateY(${-d}px)` : '';
+        nl.style.paddingBottom = d ? d + 'px' : '';
+        requestAnimationFrame(() => { nl.scrollTop = nl.scrollHeight; });
     };
-    vv.addEventListener('resize', igazit); vv.addEventListener('scroll', igazit);
-    inp.addEventListener('focus', () => { igazit(); setTimeout(igazit, 300); });
-    inp.addEventListener('blur', () => setTimeout(igazit, 50));
-    igazit();
+    const meres = vegso => {
+        // ha az iPhone mégis feltolta a nézetet, a felületet visszahúzzuk a látható részbe
+        gy.style.transform = vv.offsetTop > 0 ? `translateY(${vv.offsetTop}px)` : '';
+        if(window.scrollY || window.scrollX) window.scrollTo(0, 0);
+        const kb = innerHeight - vv.height;
+        if(kb > 120){ nyitva = true; if(Math.abs(kb - becs) > 2){ becs = kb; ls.set('sf_gyors_kb', Math.round(kb)); } alkalmaz(kb); }
+        // nincs (vagy bezárult) billentyűzet – pl. külső billentyűzet: a doboz visszamegy a helyére
+        else if(nyitva || document.activeElement !== inp || vegso === true){ nyitva = false; alkalmaz(0); }
+    };
+    const elore = () => { if(!nyitva) alkalmaz(becs); };
+    inp.addEventListener('touchstart', elore, { passive: true });
+    inp.addEventListener('focus', () => { elore(); setTimeout(() => meres(true), 600); });
+    inp.addEventListener('blur', () => { setTimeout(() => { if(document.activeElement !== inp){ nyitva = false; alkalmaz(0); } }, 60); });
+    vv.addEventListener('resize', () => meres()); vv.addEventListener('scroll', () => meres());
 })();
 
 // ===================== indulás =====================
