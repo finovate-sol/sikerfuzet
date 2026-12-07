@@ -950,25 +950,37 @@ document.addEventListener('click', e => {
 (() => {
     const vv = window.visualViewport, gy = $('gy'), komp = $('gyForm'), nl = $('nl'); if(!vv) return;
     let becs = ls.get('sf_gyors_kb', 0) || Math.round(innerHeight * 0.42), most = -1, nyitva = false;
-    const alkalmaz = kb => {
+    const alkalmaz = (kb, azonnal) => {
         const pb = parseFloat(getComputedStyle(gy).paddingBottom) || 0, d = kb > 0 ? Math.max(0, Math.round(kb - pb + 8)) : 0;
         if(d === most) return; most = d;
+        if(azonnal){ komp.style.transition = 'none'; }
         komp.style.transform = d ? `translateY(${-d}px)` : '';
-        nl.style.paddingBottom = d ? d + 'px' : '';
+        if(azonnal){ void komp.offsetHeight; komp.style.transition = ''; }
+        // üres csevegésnél a középen álló súgó maradjon a helyén; üzeneteknél az alja látsszon a doboz fölött
+        nl.style.paddingBottom = d && !nl.querySelector('.nl-ures') ? d + 'px' : '';
         requestAnimationFrame(() => { nl.scrollTop = nl.scrollHeight; });
     };
     const meres = vegso => {
         // ha az iPhone mégis feltolta a nézetet, a felületet visszahúzzuk a látható részbe
-        gy.style.transform = vv.offsetTop > 0 ? `translateY(${vv.offsetTop}px)` : '';
         if(window.scrollY || window.scrollX) window.scrollTo(0, 0);
+        gy.style.transform = vv.offsetTop > 1 ? `translateY(${Math.round(vv.offsetTop)}px)` : '';
         const kb = innerHeight - vv.height;
         if(kb > 120){ nyitva = true; if(Math.abs(kb - becs) > 2){ becs = kb; ls.set('sf_gyors_kb', Math.round(kb)); } alkalmaz(kb); }
         // nincs (vagy bezárult) billentyűzet – pl. külső billentyűzet: a doboz visszamegy a helyére
         else if(nyitva || document.activeElement !== inp || vegso === true){ nyitva = false; alkalmaz(0); }
     };
-    const elore = () => { if(!nyitva) alkalmaz(becs); };
-    inp.addEventListener('touchstart', elore, { passive: true });
-    inp.addEventListener('focus', () => { elore(); setTimeout(() => meres(true), 600); });
+    const elore = azonnal => { if(!nyitva) alkalmaz(becs, azonnal); };
+    // Koppintáskor mi fókuszálunk, görgetés nélkül, és a doboz előtte már a billentyűzet fölött van –
+    // így az iPhone-nak nincs miért feltolnia az oldalt (ez okozta az ugrálást).
+    let t0 = null;
+    inp.addEventListener('touchstart', e => { t0 = document.activeElement === inp ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY }; }, { passive: true });
+    inp.addEventListener('touchend', e => {
+        if(!t0) return; const t = e.changedTouches[0], mozgott = Math.abs(t.clientX - t0.x) > 10 || Math.abs(t.clientY - t0.y) > 10; t0 = null;
+        if(mozgott) return;
+        e.preventDefault(); elore(true);
+        try { inp.focus({ preventScroll: true }); } catch(_){ inp.focus(); }
+    });
+    inp.addEventListener('focus', () => { elore(false); setTimeout(() => meres(true), 600); });
     inp.addEventListener('blur', () => { setTimeout(() => { if(document.activeElement !== inp){ nyitva = false; alkalmaz(0); } }, 60); });
     vv.addEventListener('resize', () => meres()); vv.addEventListener('scroll', () => meres());
 })();
