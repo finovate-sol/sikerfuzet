@@ -40,9 +40,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-of
 .gy-be a{color:var(--kek);margin-left:auto;white-space:nowrap}
 
 /* kártyapakli */
-.pk{position:relative;height:150px;flex:none;touch-action:none;user-select:none;-webkit-user-select:none}
+.pk{position:relative;height:138px;flex:none;touch-action:none;user-select:none;-webkit-user-select:none}
 .pk-k{position:absolute;left:0;right:0;top:0;height:124px;border:0;text-align:left;background:#fff;border-radius:22px;padding:14px 16px;display:flex;flex-direction:column;gap:6px;transform-origin:50% 0;
-  box-shadow:0 1px 2px rgba(15,23,42,.06),0 8px 24px rgba(15,23,42,.06);transition:transform .32s cubic-bezier(.2,.8,.2,1),opacity .32s}
+  box-shadow:0 1px 2px rgba(15,23,42,.06),0 8px 24px rgba(15,23,42,.06);transition:transform .38s cubic-bezier(.22,1,.36,1),opacity .2s ease}
 .pk-k .s1{display:flex;align-items:center;gap:10px}
 .pk-k .ik{width:32px;height:32px;border-radius:99px;flex:none;display:grid;place-items:center;font-weight:800;font-size:12px}
 .pk-k .ik svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -52,7 +52,6 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-of
 .pk-k .al{font-size:13px;color:var(--hal);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pk-k .db{position:absolute;right:16px;bottom:12px;font-size:11.5px;font-weight:700;color:#9aa5bb}
 .pk-ures{color:var(--hal)}
-.pk-sugo{position:absolute;left:0;right:0;bottom:0;text-align:center;font-size:11.5px;font-weight:700;color:#9aa5bb}
 
 /* csevegés */
 .nl{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--vonal);padding:10px 2px 4px;-webkit-overflow-scrolling:touch}
@@ -88,10 +87,11 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-of
 .komp-k.kuld{background:var(--kek);color:#fff}
 .komp-k.kuld:disabled{background:#f3f5f8;color:#b6bfcf}
 .komp-k.hall{background:#c4123a;color:#fff;animation:lux 1.2s infinite}
-.komp-pill{height:44px;min-width:0;flex:0 1 auto;padding:0 14px;border-radius:99px;border:0;background:#f3f5f8;display:flex;align-items:center;gap:6px;font-size:14.5px;white-space:nowrap}
+.komp-pill{height:44px;min-width:0;flex:0 1 auto;padding:0 14px;border-radius:99px;border:0;background:#f3f5f8;box-shadow:inset 0 0 0 2px transparent;transition:box-shadow .18s,background-color .18s;display:flex;align-items:center;gap:6px;font-size:14.5px;white-space:nowrap}
 .komp-pill b{font-weight:600;color:var(--szov);flex:none}
 .komp-pill span{color:var(--hal);overflow:hidden;text-overflow:ellipsis}
 .komp-pill.kez{background:var(--kek-h)}.komp-pill.kez b{color:var(--kek)}
+.komp-pill.ok{box-shadow:inset 0 0 0 2px #16a34a}
 .komp-pill.nem b{color:var(--hal);font-weight:600}
 .tip-racs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .tip-racs button{min-height:76px;border-radius:18px;border:1px solid var(--vonal);background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:13px;font-weight:700;padding:8px 4px}
@@ -145,7 +145,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-of
     <span class="gy-all" id="gyAll" role="status"><i></i><span>betöltés…</span></span>
   </div>
   <div id="gyBe" hidden></div>
-  <section class="pk" id="pk" aria-label="Mai rögzítések – húzd felfelé a lapozáshoz" aria-roledescription="kártyapakli"></section>
+  <section class="pk" id="pk" aria-label="Mai rögzítések" aria-roledescription="kártyapakli"></section>
   <section class="nl" id="nl" aria-live="polite" aria-label="Rögzítések"></section>
   <form class="komp" id="gyForm" autocomplete="off">
     <label for="gyIn" class="sr">Mit rögzítesz?</label>
@@ -678,7 +678,18 @@ function pkKartyak(){
     const var_ = naplo.filter(b => b.all === 'var').map(b => ({ ref: 'v:' + b.id, nid: b.id, tip: b.tip, ido: b.ido, ert: (b.sz.split(' · ').slice(1).find(x => /\d/.test(x)) || b.sz.split(' · ')[1] || T[b.tip].n), al: 'mentés folyamatban…' })).reverse();
     return [...var_, ...pakli];
 }
-function rajzPakli(){
+// A kártyák DOM-elemei megmaradnak lapozáskor (csak a helyzetük változik), így a mozgás folyamatos.
+const PK_POZ = poz => poz === 'ki' ? { t: 'translateY(-30px) scale(1.02)', o: 0, z: 7 }
+    : poz < 0 ? { t: 'translateY(-30px) scale(1.02)', o: 0, z: 6 }
+    : poz > 2 ? { t: 'translateY(24px) scale(.88)', o: 0, z: 0 }
+    : { t: `translateY(${poz * 11}px) scale(${1 - poz * 0.05})`, o: poz === 2 ? .7 : 1, z: 5 - poz };
+const pkAll = (el, p, nincsAnim) => {
+    if(nincsAnim){ el.style.transition = 'none'; }
+    el.style.transform = p.t; el.style.opacity = p.o; el.style.zIndex = p.z;
+    if(nincsAnim){ void el.offsetHeight; el.style.transition = ''; }
+};
+let pkKiT = 0;
+function rajzPakli(irany){
     const pk = $('pk'), l = pkKartyak();
     if(pkI >= l.length) pkI = Math.max(0, l.length - 1);
     if(!l.length){
@@ -686,32 +697,57 @@ function rajzPakli(){
             <span class="ert" style="font-size:20px">Még nincs mai rögzítés</span><span class="al">Írd be lent, pl. „spar 2100”, „94 kg” vagy „víz”.</span></div>`;
         return;
     }
-    // körbeforgó pakli: az utolsó után újra az első jön
-    const n = l.length;
-    pk.innerHTML = l.map((c, j) => { const t = T[c.tip] || T.kerdes; let poz = (j - pkI + n) % n; if(n > 3 && poz === n - 1) poz = -1;
-        const st = poz < 0 ? 'transform:translateY(-34px) scale(1.02);opacity:0;pointer-events:none;z-index:6'
-            : poz > 2 ? 'transform:translateY(22px) scale(.9);opacity:0;pointer-events:none;z-index:0'
-            : `transform:translateY(${poz * 11}px) scale(${1 - poz * 0.05});opacity:${poz === 2 ? .7 : 1};z-index:${5 - poz};${poz ? 'pointer-events:none;' : ''}`;
-        return `<button type="button" class="pk-k" data-pk="${j}" style="${st}" aria-label="${esc(`${t.n}: ${c.ert}, ${c.ido || ''}. ${j + 1}. / ${l.length}`)}"${poz ? ' tabindex="-1" aria-hidden="true"' : ''}>
-            <span class="s1">${ikHtml(c.tip)}<span class="tip">${esc(t.n)}</span><span class="ido">${esc(c.ido || '')}</span></span>
-            <span class="ert">${esc(c.ert)}</span><span class="al">${esc(c.al || '')}</span><span class="db">${j + 1} / ${l.length}</span></button>`; }).join('')
-        + (l.length > 1 ? `<span class="pk-sugo" aria-hidden="true">húzd felfelé a következőhöz</span>` : '');
+    pk.querySelector('.pk-ures')?.remove();
+    const n = l.length, regi = new Map([...pk.querySelectorAll('[data-kulcs]')].map(el => [el.dataset.kulcs, el])), uj = new Set();
+    const elozoTeteje = pk.querySelector('.pk-k[data-teteje]')?.dataset.kulcs;
+    clearTimeout(pkKiT);
+    l.forEach((c, j) => {
+        const t = T[c.tip] || T.kerdes, kulcs = String(c.ref || c.nid || j); uj.add(kulcs);
+        // körbeforgó pakli: az utolsó után újra az első jön
+        let poz = (j - pkI + n) % n; if(n > 3 && poz === n - 1) poz = -1;
+        let el = regi.get(kulcs); const friss = !el;
+        if(friss){ el = document.createElement('button'); el.type = 'button'; el.className = 'pk-k'; el.dataset.kulcs = kulcs; pk.appendChild(el); }
+        el.dataset.pk = j;
+        const html = `<span class="s1">${ikHtml(c.tip)}<span class="tip">${esc(t.n)}</span><span class="ido">${esc(c.ido || '')}</span></span>
+            <span class="ert">${esc(c.ert)}</span><span class="al">${esc(c.al || '')}</span><span class="db">${j + 1} / ${n}</span>`;
+        if(el._h !== html){ el.innerHTML = html; el._h = html; }
+        el.setAttribute('aria-label', `${t.n}: ${c.ert}, ${c.ido || ''}. ${j + 1}. / ${n}`);
+        if(poz){ el.tabIndex = -1; el.setAttribute('aria-hidden', 'true'); el.style.pointerEvents = 'none'; el.removeAttribute('data-teteje'); }
+        else { el.removeAttribute('tabindex'); el.removeAttribute('aria-hidden'); el.style.pointerEvents = ''; el.dataset.teteje = '1'; }
+        if(irany === 1 && kulcs === elozoTeteje && poz !== 0){
+            // előre: a felső lap felfelé elszáll, aztán láthatatlanul a pakli aljára kerül
+            pkAll(el, PK_POZ('ki'));
+            pkKiT = setTimeout(() => { pkAll(el, Object.assign({}, PK_POZ(poz), { o: 0 }), true); requestAnimationFrame(() => pkAll(el, PK_POZ(poz))); }, 300);
+        } else if(irany === -1 && poz === 0 && kulcs !== elozoTeteje){
+            // vissza: az előző lap felülről érkezik vissza a tetejére
+            pkAll(el, PK_POZ('ki'), true); requestAnimationFrame(() => pkAll(el, PK_POZ(0)));
+        } else pkAll(el, PK_POZ(poz), friss);
+    });
+    regi.forEach((el, k) => { if(!uj.has(k)) el.remove(); });
 }
 (() => {   // húzás: fel = következő (régebbi), le = előző (újabb); koppintás = részletek
-    const pk = $('pk'); let y0 = null, x0 = 0, t0 = 0;
-    pk.addEventListener('pointerdown', e => { y0 = e.clientY; x0 = e.clientX; t0 = Date.now(); });
+    const pk = $('pk'); let y0 = null, x0 = 0, t0 = 0, fent = null;
+    pk.addEventListener('pointerdown', e => { y0 = e.clientY; x0 = e.clientX; t0 = Date.now(); fent = pk.querySelector('.pk-k[data-teteje]'); });
+    pk.addEventListener('pointermove', e => {
+        if(y0 == null || !fent || pkKartyak().length < 2) return;
+        // a felső lap követi az ujjat (lefelé visszafogottan)
+        const dy = e.clientY - y0, el = dy < 0 ? dy : dy * 0.35;
+        fent.style.transition = 'none'; fent.style.transform = `translateY(${el}px) scale(${1 + Math.min(0, el) / -900})`;
+    });
+    const vege = () => { if(fent){ fent.style.transition = ''; } };
     pk.addEventListener('pointerup', e => {
-        if(y0 == null) return; const dy = e.clientY - y0, dx = e.clientX - x0; y0 = null;
+        if(y0 == null) return; const dy = e.clientY - y0, dx = e.clientX - x0; y0 = null; vege();
         const l = pkKartyak().length;
         if(Math.abs(dy) > 28 && Math.abs(dy) > Math.abs(dx)){
-            if(l > 1){ pkI = (pkI + (dy < 0 ? 1 : -1) + l) % l; rezeg(); rajzPakli(); }
+            if(l > 1){ const ir = dy < 0 ? 1 : -1; pkI = (pkI + ir + l) % l; rezeg(); rajzPakli(ir); }
             return;
         }
+        if(fent) pkAll(fent, PK_POZ(0));
         if(Math.abs(dy) < 8 && Math.abs(dx) < 8 && Date.now() - t0 < 500){ const k = e.target.closest('[data-pk]'); if(k) reszletek(pkKartyak()[+k.dataset.pk]); }
     });
-    pk.addEventListener('pointercancel', () => { y0 = null; });
+    pk.addEventListener('pointercancel', () => { y0 = null; vege(); if(fent) pkAll(fent, PK_POZ(0)); });
     pk.addEventListener('keydown', e => { const l = pkKartyak().length;
-        if((e.key === 'ArrowDown' || e.key === 'ArrowUp') && l > 1){ pkI = (pkI + (e.key === 'ArrowDown' ? 1 : -1) + l) % l; rajzPakli(); e.preventDefault(); pk.querySelector('[data-pk="' + pkI + '"]')?.focus(); }
+        if((e.key === 'ArrowDown' || e.key === 'ArrowUp') && l > 1){ const ir = e.key === 'ArrowDown' ? 1 : -1; pkI = (pkI + ir + l) % l; rajzPakli(ir); e.preventDefault(); pk.querySelector('[data-pk="' + pkI + '"]')?.focus(); }
         if(e.key === 'Enter' || e.key === ' '){ const k = e.target.closest('[data-pk]'); if(k){ e.preventDefault(); reszletek(pkKartyak()[+k.dataset.pk]); } } });
 })();
 function reszletek(c){
@@ -856,11 +892,11 @@ function tippFrissit(){
     const v = inp.value.trim(); $('gyKuld').disabled = !v;
     inp.style.height = 'auto'; inp.style.height = Math.min(inp.scrollHeight, 124) + 'px';
     const b = pill.querySelector('b'), sp = pill.querySelector('span');
-    pill.classList.toggle('kez', !!(kTip || kKat)); pill.classList.remove('nem');
+    pill.classList.toggle('kez', !!(kTip || kKat)); pill.classList.remove('nem', 'ok');
     if(!v){ b.textContent = kTip ? T[kTip].n : 'Automatikus'; sp.textContent = kKat ? (kKat.a || kKat.k) : ''; return; }
     const r = katRa(felismer(v, kTip), kKat);
     if(!r || r.tip === 'kerdes'){ pill.classList.add('nem'); b.textContent = 'Nem biztos'; sp.textContent = r && r.uzen && !r.opc ? r.uzen : 'koppints a típushoz'; return; }
-    b.textContent = r.tip === 'edzes' && r.mod === 'valid' ? 'Edzés' : T[r.tip].n; sp.textContent = pillSzo(r);
+    pill.classList.add('ok'); b.textContent = r.tip === 'edzes' && r.mod === 'valid' ? 'Edzés' : T[r.tip].n; sp.textContent = pillSzo(r);
 }
 inp.addEventListener('input', tippFrissit);
 inp.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); $('gyForm').requestSubmit(); } });
