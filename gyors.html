@@ -219,6 +219,7 @@ const IK = {
     hold: 'M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z', sulyzo: 'M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12', pipa: 'M5 12l5 5 9-10',
     ceruza: 'M4 20h4L19 9l-4-4L4 16z', link: 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',
     kosar: 'M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2', naptar: 'M4 5h16v15H4zM4 9h16M8 3v4M16 3v4', jegyzet: 'M6 3h9l4 4v14H6zM14 3v5h5',
+    feladat: 'M4 4h16v16H4zM8 12l3 3 5-6',
     merleg: 'M4 20h16M12 4v16M5 8l3 6H2zM19 8l3 6h-6zM5 8h14', kerdo: 'M9 9a3 3 0 1 1 4 2.8c-.6.3-1 .8-1 1.5V14M12 17.5v.01'
 };
 const T = {
@@ -234,6 +235,7 @@ const T = {
     link:     { n: 'Link',     ik: 'link',   bg: '#e6edf8', fg: '#2f55a4', lap: 'mentesek' },
     kiszemelt:{ n: 'Kiszemelt',ik: 'kosar',  bg: '#fce7f3', fg: '#be185d', lap: 'kiszemelt' },
     esemeny:  { n: 'Esemény',  ik: 'naptar', bg: '#e6edf8', fg: '#2f55a4', lap: 'emberek' },
+    feladat:  { n: 'Feladat',  ik: 'feladat',bg: '#ede9fe', fg: '#6d28d9', lap: 'feladatok' },
     kerdes:   { n: '',         ik: 'kerdo',  bg: '#f1f5f9', fg: '#475569' }
 };
 const ikHtml = (tip, cls = 'ik') => { const t = T[tip] || T.kerdes; return `<span class="${cls}" style="background:${t.bg};color:${t.fg}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IK[t.ik]}"/></svg></span>`; };
@@ -272,6 +274,9 @@ function datum(n){
     if((m = n.match(/\bholnaputan\b/))){ d = plusz(2); tok = m[0]; }
     else if((m = n.match(/\bholnap\b/))){ d = plusz(1); tok = m[0]; }
     else if((m = n.match(/\bma\b/))){ d = plusz(0); tok = m[0]; }
+    else if((m = n.match(/\b(hetfo|kedd|szerda|csutortok|pentek|szombat|vasarnap)(n|en|on|ig|re)?\b/))){
+        const cel = ['vasarnap', 'hetfo', 'kedd', 'szerda', 'csutortok', 'pentek', 'szombat'].indexOf(m[1]);
+        d = plusz((cel - ma.getDay() + 7) % 7); tok = m[0]; }
     else if((m = n.match(/\b(\d{4})[.\-\/ ](\d{1,2})[.\-\/ ](\d{1,2})\.?/))) { d = new Date(+m[1], +m[2] - 1, +m[3], 12); tok = m[0]; }
     else if((m = n.match(/\b(jan|feb|mar|apr|maj|jun|jul|aug|szep|okt|nov|dec)[a-z]*\.?\s*(\d{1,2})\b\.?/))){ d = new Date(ma.getFullYear(), HONAP.indexOf(m[1]), +m[2], 12); tok = m[0]; }
     else if((m = n.match(/\b(\d{1,2})\.\s?(\d{1,2})\.?(?!\d)/))){ d = new Date(ma.getFullYear(), +m[1] - 1, +m[2], 12); tok = m[0]; }
@@ -346,6 +351,23 @@ function felismer(raw, kenyszer){
     // ---- egyértelmű előtagok ----
     const elotag = (re) => { const m = s.match(re); return m ? s.slice(m[0].length).trim() : null; };
     let x;
+    // ---- feladat (Google Feladatok) ----
+    const felElo = vegso ? null : elotag(/^(feladat|feladatok|teendő|teendo|tennivaló|tennivalo|todo|to do|to-do|emlékeztető|emlekezteto|emlékeztess|emlekeztess)\s*[:\-–]?\s*/i);
+    const felTermesz = !vegso && /^(meg kell|meg kene|meg kéne|el kell|ne felejtsem|ne felejtsd|fel kell hivni|fel kell hívni|hivd fel|hívd fel|hivjam fel|hívjam fel|intezd|intézd|intezni|intézni|kuldd el|küldd el|kuldjem el|küldjem el|be kell|ki kell|vissza kell)\b/i.test(s.normalize('NFC'));
+    if(vegso === 'feladat' || felElo !== null || felTermesz){
+        let c = vegso ? s : felElo !== null ? felElo : s;
+        if(!c) return { tip: 'kerdes', uzen: 'Mi a feladat? Pl. „feladat: villanyszámla befizetése holnap”.' };
+        const dt = datum(norm(c));
+        if(dt && dt.tok){
+            const lapos = x => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            const i = lapos(c).indexOf(dt.tok.trim()); if(i >= 0) c = c.slice(0, i) + ' ' + c.slice(i + dt.tok.trim().length);
+            c = c.replace(/\s+/g, ' ').replace(/^[\s,:\-–]+|[\s,:\-–]+$/g, '');
+        }
+        c = nagy(c) || 'Feladat';
+        const due = dt ? napStr(dt.d) : '';
+        const dSz = dt ? `${HONAP_NEV[dt.d.getMonth()]} ${dt.d.getDate()}.` : '';
+        return ki({ tip: 'feladat', c, due, cim: `Feladat · ${c}${dSz ? ' · ' + dSz : ''}` });
+    }
     if(vegso === 'jegyzet' || (x = elotag(/^(jegyzet|jegyzetel|note|otlet|ötlet)\s*[:\-–]?\s*/i)) !== null && !vegso){
         const t = vegso ? s : x; if(!t) return { tip: 'kerdes', uzen: 'Mit jegyezzek fel?' };
         return ki({ tip: 'jegyzet', szov: t, cim: 'Jegyzet · ' + t.slice(0, 40) });
@@ -426,7 +448,7 @@ function felismer(raw, kenyszer){
             cim: `${t === 'bev' ? 'Bevétel' : 'Költés'} · ${m ? m + ' · ' : ''}${ft(o.o)} Ft`, al: kk.k + (kk.a ? ' › ' + kk.a : '') });
     }
     // ---- nem biztos ----
-    const opc = ['jegyzet', 'naplo', 'kiszemelt'];
+    const opc = ['feladat', 'jegyzet', 'naplo', 'kiszemelt'];
     if(o) opc.unshift('koltes', 'bevetel');
     if(/^\d{2,3}([,.]\d)?$/.test(n)) opc.unshift('suly');
     return { tip: 'kerdes', opc, uzen: 'Nem vagyok benne biztos, mi ez. Mivé tegyem?' };
@@ -444,7 +466,7 @@ function fbBetolt(){
         const auth = au.getAuth(app);
         const db = fs.initializeFirestore(app, { experimentalForceLongPolling: true });
         const user = await new Promise(ok => { const off = au.onAuthStateChanged(auth, u => { off(); ok(u); }); });
-        F = { fs, db };
+        F = { fs, db, app };
         belepve = !!user;
         if(user){ if(uid && uid !== user.uid){ sor = []; sorMent(); tud = {}; ls.set(K_TUD, tud); } uid = user.uid; ls.set('sf_gyors_uid', uid); }
         return F;
@@ -577,8 +599,52 @@ const OP = {
         if(!ok) throw new Error('Az eseményeidet egyszer nyisd meg az appban (Események oldal), utána innen is rögzíthetsz.');
         return { sz: a.cim, vissza: { id } };
     },
+    async feladat(a){
+        const lista = await gLista();
+        const b = { title: a.c }; if(a.due) b.due = a.due + 'T00:00:00.000Z';
+        let r;
+        try { r = await gFetch(`/lists/${lista}/tasks`, { method: 'POST', body: JSON.stringify(b) }); }
+        catch(e){ if(e.status !== 404) throw e; ls.set('sf_gyors_tlista', ''); r = await gFetch(`/lists/${await gLista()}/tasks`, { method: 'POST', body: JSON.stringify(b) }); }
+        const dSz = a.due ? ' · ' + (() => { const [y, m, d] = a.due.split('-').map(Number); return `${HONAP_NEV[m - 1]} ${d}.`; })() : '';
+        return { sz: `Feladat · ${a.c}${dSz}`, vissza: { l: r.listId || ls.get('sf_gyors_tlista', ''), id: r.id } };
+    },
+    async feladatVissza(v){ await gFetch(`/lists/${v.l}/tasks/${v.id}`, { method: 'DELETE' }); },
     async esemenyVissza(v){ await modosit('privat', 'emberek', d => { d.esem = (d.esem || []).filter(x => x.id !== v.id); return true; }); }
 };
+// ===================== Google Feladatok (ugyanaz a kapcsolat, mint az appban) =====================
+// Az app a Google-hozzáférést a szerveren tartja (gcalToken); a friss tokent a böngészőben is eltárolja – ugyanezt használjuk.
+const TASKS_API = 'https://tasks.googleapis.com/tasks/v1';
+async function gToken(friss){
+    if(!friss){
+        try { const x = JSON.parse(localStorage.getItem('sf_gcal_tok') || 'null'); if(x && x.t && x.lejar > Date.now()) return x.t; } catch(e){}
+    }
+    let r = null;
+    try {
+        const fn = await import(FBV + 'firebase-functions.js');
+        r = (await fn.httpsCallable(fn.getFunctions(F.app, 'europe-west1'), 'gcalToken', { timeout: 30000 })({})).data;
+    } catch(e){ if(!navigator.onLine) { const h = new Error('offline'); h.code = 'unavailable'; throw h; } console.warn('Gyors: gcalToken', e); }
+    if(r && r.access_token){
+        try { localStorage.setItem('sf_gcal_tok', JSON.stringify({ t: r.access_token, lejar: Date.now() + Math.max(300, (Number(r.expires_in) || 3600) - 120) * 1000 })); } catch(e){}
+        return r.access_token;
+    }
+    throw new Error('A feladatokhoz egyszer kösd össze a Google-fiókodat a Sikerfüzetben (Feladatok oldal), utána innen is megy.');
+}
+async function gFetch(ut, opt){
+    const hiv = async tok => { try { return await fetch(TASKS_API + ut, Object.assign({}, opt, { headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' } })); }
+        catch(e){ const h = new Error('network'); h.code = 'unavailable'; throw h; } };
+    let res = await hiv(await gToken());
+    if(res.status === 401 || res.status === 403) res = await hiv(await gToken(true));
+    if(!res.ok){ const e = new Error(res.status === 403 ? 'A Google Feladatok nem engedélyezett – kösd össze újra az appban.' : 'Google Feladatok hiba (' + res.status + ')'); e.status = res.status; throw e; }
+    return res.status === 204 ? null : res.json();
+}
+// az app alapértelmezett listája: az első, ami nem a PG modulé
+async function gLista(){
+    const m = ls.get('sf_gyors_tlista', ''); if(m) return m;
+    const d = await gFetch('/users/@me/lists?maxResults=100', { method: 'GET' });
+    const l = (d.items || []).find(x => x.title !== 'Sikerfüzet – PG Modul') || (d.items || [])[0];
+    if(!l) throw new Error('Nincs Google Feladatok listád.');
+    ls.set('sf_gyors_tlista', l.id); return l.id;
+}
 // felismert elem → művelet
 function muvelet(r){
     switch(r.tip){
@@ -589,6 +655,7 @@ function muvelet(r){
         case 'szokas': return ['szokas', { id: r.id, n: r.n }];
         case 'naplo': return ['naplo', { szov: r.szov }];
         case 'jegyzet': return ['jegyzet', { szov: r.szov }];
+        case 'feladat': return ['feladat', { c: r.c, due: r.due }];
         case 'link': return ['link', { u: r.u, m: r.m }];
         case 'kiszemelt': return ['kiszemelt', { n: r.n, ar: r.ar }];
         case 'esemeny': return ['esemeny', { n: r.n, et: r.et, h: r.h, nap: r.nap, ev: r.ev, ido: r.ido, cim: r.cim }];
@@ -688,7 +755,7 @@ async function adatFrissit(){
             for(const e of el) if(['ok', 'resz', 'ki'].includes(e.st)) k.push({ ref: 'e:' + e.id, tip: 'edzes', ido: e.ido || idoNaplobol('edzes'), ert: e.n || SPORT_N[e.sport] || 'Edzés',
                 al: [{ ok: 'Kész', resz: 'Részben', ki: 'Kihagyva' }[e.st], e.tp ? e.tp + ' perc' : e.perc ? e.perc + ' perc' : '', e.tk ? String(e.tk).replace('.', ',') + ' km' : ''].filter(Boolean).join(' · ') });
             // amit csak innen tudunk (jegyzet, link, kiszemelt, esemény)
-            for(const b of naplo) if(b.all === 'ok' && ['jegyzet', 'link', 'kiszemelt', 'esemeny'].includes(b.tip)) k.push({ ref: 'g:' + b.id, nid: b.id, tip: b.tip, ido: b.ido, ert: T[b.tip].n, al: b.sz.replace(/^[^·]+·\s*/, '') });
+            for(const b of naplo) if(b.all === 'ok' && ['jegyzet', 'link', 'kiszemelt', 'esemeny', 'feladat'].includes(b.tip)) k.push({ ref: 'g:' + b.id, nid: b.id, tip: b.tip, ido: b.ido, ert: T[b.tip].n, al: b.sz.replace(/^[^·]+·\s*/, '') });
             k.sort((a, b) => (b.ido || '00:00').localeCompare(a.ido || '00:00'));
             const elozo = pakli[0] && pakli[0].ref;
             pakli = k; ls.set(K_PAKLI, pakli);
@@ -936,12 +1003,12 @@ $('gyForm').addEventListener('submit', e => { e.preventDefault(); const v = inp.
     const t = kTip, k = kKat; inp.value = ''; kTip = ''; kKat = null; inp.placeholder = 'Írd vagy mondd… pl. spar 2100'; tippFrissit(); rogzit(v, t, false, k); });
 
 // „+”: a gyors műveletek
-const GYORS = [['viz', '+1 víz'], ['suly', 'Súly'], ['szokas', 'Mai szokások'], ['edzes', 'Edzés'], ['alvas', 'Alvás'], ['naplo', 'Napló'], ['jegyzet', 'Jegyzet'], ['kiszemelt', 'Kiszemelt'], ['esemeny', 'Esemény']];
+const GYORS = [['viz', '+1 víz'], ['suly', 'Súly'], ['szokas', 'Mai szokások'], ['edzes', 'Edzés'], ['alvas', 'Alvás'], ['feladat', 'Feladat'], ['naplo', 'Napló'], ['jegyzet', 'Jegyzet'], ['kiszemelt', 'Kiszemelt'], ['esemeny', 'Esemény']];
 $('gyPlusz').addEventListener('click', () => lapNyit(`<div class="lap-fej"><div><h2>Gyors műveletek</h2><span class="mf">Vagy csak írd be, magától felismeri</span></div></div>
     <div class="tip-racs">${GYORS.map(([k, n]) => `<button type="button" data-gyors="${k}">${ikHtml(k === 'szokas' ? 'szokas' : k)}<span>${esc(n)}</span></button>`).join('')}</div>`));
 
 // a típus / kategória pirula: a felismerés felülbírálása
-const TIPUSOK = ['koltes', 'bevetel', 'suly', 'viz', 'alvas', 'edzes', 'szokas', 'naplo', 'jegyzet', 'kiszemelt', 'esemeny', 'link'];
+const TIPUSOK = ['koltes', 'bevetel', 'suly', 'viz', 'alvas', 'edzes', 'szokas', 'feladat', 'naplo', 'jegyzet', 'kiszemelt', 'esemeny', 'link'];
 let katFo = '';
 function tipusLap(){
     const v = inp.value.trim(), r = v ? katRa(felismer(v, kTip), kKat) : null;
@@ -974,7 +1041,7 @@ function tipusLap(){
 }
 pill.addEventListener('click', tipusLap);
 
-const ELO = { suly: ['', 'pl. 94,2 kg', ' kg'], alvas: ['alvás ', 'pl. alvás 7,5 óra vagy 23:10-6:40', ''], naplo: ['napló: ', 'mi történt ma?', ''], jegyzet: ['jegyzet: ', 'mit jegyezzek fel?', ''],
+const ELO = { suly: ['', 'pl. 94,2 kg', ' kg'], alvas: ['alvás ', 'pl. alvás 7,5 óra vagy 23:10-6:40', ''], naplo: ['napló: ', 'mi történt ma?', ''], jegyzet: ['jegyzet: ', 'mit jegyezzek fel?', ''], feladat: ['feladat: ', 'pl. feladat: villanyszámla holnap', ''],
     kiszemelt: ['kiszemelt: ', 'pl. kiszemelt: futócipő 32000', ''], esemeny: ['esemény ', 'pl. esemény Péter kávé holnap 10:00', ''] };
 document.addEventListener('click', e => {
     const g = e.target.closest('[data-gyors]');
@@ -995,29 +1062,49 @@ document.addEventListener('click', e => {
 // billentyűzet mikrofonja a legmegbízhatóbb – ilyenkor csak a mezőbe tesszük a kurzort.
 (() => {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition, gomb = $('gyMik');
-    let rec = null, kezd = '', orT = 0;
     const ph = 'Írd vagy mondd… pl. spar 2100';
-    const vege = () => { clearTimeout(orT); rec = null; gomb.classList.remove('hall'); gomb.setAttribute('aria-label', 'Diktálás'); tippFrissit(); };
-    // ha a böngésző diktálása nem engedélyezett / nem érhető el: az iPhone saját billentyűzete (annak mikrofonja mindig megy)
-    const tartalek = (uz, gesztus) => { inp.placeholder = uz; if(window.gyNativBill) window.gyNativBill(gesztus); else if(gesztus) inp.focus(); setTimeout(() => { inp.placeholder = ph; }, 6000); };
+    // Az iPhone-on egy oldalon belül csak az ELSŐ felismerő példány működik megbízhatóan, ezért
+    // egyetlen példányt használunk újra. A csendet mi magunk figyeljük (a Safari sokszor nem
+    // zárja le magától), így a következő koppintásra mindig tiszta állapotból indul.
+    let rec = null, megy = false, kezd = '', csendT = 0, orT = 0, kapott = false, ujraT = 0, ses = 0;
+    const jelez = (uz, mp = 4) => { inp.placeholder = uz; clearTimeout(ujraT); ujraT = setTimeout(() => { inp.placeholder = ph; }, mp * 1000); };
+    const tartalek = (uz, gesztus) => { jelez(uz, 6); if(window.gyNativBill) window.gyNativBill(gesztus); else if(gesztus) inp.focus(); };
+    const allj = () => { clearTimeout(csendT); clearTimeout(orT); megy = false; gomb.classList.remove('hall'); gomb.setAttribute('aria-label', 'Diktálás'); if(inp.placeholder === 'Hallgatlak…') inp.placeholder = ph; tippFrissit(); };
+    const leallit = () => { if(!rec) return; try { rec.stop(); } catch(_){} clearTimeout(orT); orT = setTimeout(() => { try { rec.abort(); } catch(_){} allj(); }, 900); };
+    function keszit(){
+        const r = new SR(); r.lang = 'hu-HU'; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;
+        r.onresult = ev => {
+            kapott = true; let sz = ''; for(let i = 0; i < ev.results.length; i++) sz += ev.results[i][0].transcript;
+            inp.value = (kezd ? kezd + ' ' : '') + sz.trim(); tippFrissit();
+            clearTimeout(csendT); csendT = setTimeout(leallit, 1600);   // 1,6 mp csend = vége
+        };
+        r.onerror = ev => {
+            const e = ev && ev.error;
+            if(e === 'not-allowed' || e === 'service-not-allowed' || e === 'audio-capture' || e === 'language-not-supported'){ allj(); tartalek('Koppints a mezőbe, és diktálj a billentyűzet mikrofonjával 🎙', false); }
+            else if(e === 'no-speech') jelez('Nem hallottam semmit – koppints újra a mikrofonra');
+            else if(e === 'network') jelez('A diktáláshoz internet kell');
+        };
+        r.onend = () => allj();
+        return r;
+    }
     gomb.addEventListener('click', () => {
-        if(rec){ const r = rec; try { r.stop(); } catch(_){} clearTimeout(orT); orT = setTimeout(() => { try { r.abort(); } catch(_){} if(rec === r) vege(); }, 1200); return; }
+        if(megy){ leallit(); return; }
         if(!SR) return tartalek('Diktálj a billentyűzet mikrofonjával 🎙', true);
-        try {
-            const r = rec = new SR(); r.lang = 'hu-HU'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
-            kezd = inp.value.trim(); inp.placeholder = 'Hallgatlak…';
-            gomb.classList.add('hall'); gomb.setAttribute('aria-label', 'Diktálás leállítása');
-            r.onresult = ev => { let sz = ''; for(const x of ev.results) sz += x[0].transcript; inp.value = (kezd ? kezd + ' ' : '') + sz.trim(); tippFrissit(); };
-            r.onerror = ev => {
-                const e = ev && ev.error;
-                if(e === 'not-allowed' || e === 'service-not-allowed' || e === 'audio-capture' || e === 'network' || e === 'language-not-supported') tartalek('Koppints a mezőbe, és diktálj a billentyűzet mikrofonjával 🎙', false);
-                else if(e === 'no-speech'){ inp.placeholder = 'Nem hallottam semmit – koppints újra a mikrofonra'; setTimeout(() => { inp.placeholder = ph; }, 4000); }
-            };
-            r.onend = () => { if(rec === r) vege(); if(inp.placeholder === 'Hallgatlak…') inp.placeholder = ph; };
-            // ha az iPhone „elfelejti” lezárni a felvételt, a gomb ne ragadjon be
-            orT = setTimeout(() => { try { r.abort(); } catch(_){} if(rec === r) vege(); inp.placeholder = ph; }, 20000);
-            r.start();
-        } catch(e){ vege(); tartalek('Diktálj a billentyűzet mikrofonjával 🎙', true); }
+        if(!rec) rec = keszit();
+        kezd = inp.value.trim(); kapott = false; megy = true;
+        gomb.classList.add('hall'); gomb.setAttribute('aria-label', 'Diktálás leállítása'); inp.placeholder = 'Hallgatlak…';
+        const indit = (masodik) => {
+            try { rec.start(); }
+            catch(e){
+                // még fut az előző (InvalidStateError): leállítjuk és újra próbáljuk – végső esetben új példánnyal
+                if(!masodik){ try { rec.abort(); } catch(_){} setTimeout(() => { if(megy) indit(true); }, 250); return; }
+                try { rec = keszit(); rec.start(); } catch(_){ allj(); tartalek('Diktálj a billentyűzet mikrofonjával 🎙', false); }
+            }
+        };
+        indit(false);
+        // ha 8 mp alatt semmi nem jön, vagy 30 mp után is fut, leállítjuk – a gomb ne ragadjon be
+        clearTimeout(csendT); csendT = setTimeout(() => { if(!kapott) jelez('Nem hallottam semmit – koppints újra a mikrofonra'); leallit(); }, 8000);
+        const ez = ++ses; setTimeout(() => { if(megy && ez === ses) leallit(); }, 30000);
     });
 })();
 
