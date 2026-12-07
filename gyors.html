@@ -79,6 +79,28 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-of
 .ch.f{background:var(--kek);border-color:var(--kek);color:#fff}
 .tipp{flex:none;min-height:18px;font-size:12.5px;font-weight:700;color:var(--kek);padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tipp.nem{color:var(--hal);font-weight:600}
+.komp{flex:none;background:#fff;border:1px solid var(--vonal);border-radius:26px;padding:12px 10px 10px 16px;box-shadow:0 2px 12px rgba(15,23,42,.06)}
+.komp textarea{display:block;width:100%;border:0;outline:none;resize:none;background:none;font:inherit;font-size:17px;line-height:1.35;color:var(--szov);max-height:124px;padding:2px 6px 12px 0;margin:0}
+.komp textarea::placeholder{color:#8a95ab}
+.komp-al{display:flex;align-items:center;gap:6px}
+.komp-hely{flex:1 0 0}
+.komp-k{width:44px;height:44px;border-radius:99px;border:0;background:#f3f5f8;color:var(--szov);display:grid;place-items:center;flex:none}
+.komp-k svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.komp-k.kuld{background:var(--kek);color:#fff}
+.komp-k.kuld:disabled{background:#f3f5f8;color:#b6bfcf}
+.komp-k.hall{background:#c4123a;color:#fff;animation:lux 1.2s infinite}
+.komp-pill{height:44px;min-width:0;flex:0 1 auto;padding:0 14px;border-radius:99px;border:0;background:#f3f5f8;display:flex;align-items:center;gap:6px;font-size:14.5px;white-space:nowrap}
+.komp-pill b{font-weight:600;color:var(--szov);flex:none}
+.komp-pill span{color:var(--hal);overflow:hidden;text-overflow:ellipsis}
+.komp-pill.kez{background:var(--kek-h)}.komp-pill.kez b{color:var(--kek)}
+.komp-pill.nem b{color:var(--hal);font-weight:600}
+.tip-racs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tip-racs button{min-height:76px;border-radius:18px;border:1px solid var(--vonal);background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:13px;font-weight:700;padding:8px 4px}
+.tip-racs button.on{border-color:var(--kek);background:var(--kek-h);color:var(--kek)}
+.tip-racs .ik{width:36px;height:36px;border-radius:99px;display:grid;place-items:center}
+.tip-racs .ik svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.kat-cs{display:flex;flex-wrap:wrap;gap:6px}
+.kat-cs .ch.on{background:var(--kek);border-color:var(--kek);color:#fff}
 .mezo{flex:none;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--vonal);border-radius:999px;padding:6px 6px 6px 18px}
 .mezo input{flex:1;min-width:0;border:0;outline:none;background:none;font:inherit;font-size:16px;height:44px;color:var(--szov)}
 .mezo input::placeholder{color:var(--hal)}
@@ -126,22 +148,16 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-of
   <div id="gyBe" hidden></div>
   <section class="pk" id="pk" aria-label="Mai rögzítések – húzd felfelé a lapozáshoz" aria-roledescription="kártyapakli"></section>
   <section class="nl" id="nl" aria-live="polite" aria-label="Rögzítések"></section>
-  <div class="cs" id="gyCs">
-    <button type="button" class="ch" data-gyors="viz">+1 víz</button>
-    <button type="button" class="ch" data-gyors="suly">Súly</button>
-    <button type="button" class="ch" data-gyors="szokas">Mai szokások</button>
-    <button type="button" class="ch" data-gyors="edzes">Edzés</button>
-    <button type="button" class="ch" data-gyors="alvas">Alvás</button>
-    <button type="button" class="ch" data-gyors="naplo">Napló</button>
-    <button type="button" class="ch" data-gyors="jegyzet">Jegyzet</button>
-    <button type="button" class="ch" data-gyors="kiszemelt">Kiszemelt</button>
-  </div>
-  <div class="tipp nem" id="gyTipp" aria-live="polite"></div>
-  <form class="mezo" id="gyForm" autocomplete="off">
+  <form class="komp" id="gyForm" autocomplete="off">
     <label for="gyIn" class="sr">Mit rögzítesz?</label>
-    <input id="gyIn" type="text" enterkeyhint="send" placeholder="Írd vagy mondd… pl. spar 2100" autocapitalize="off" autocorrect="off" spellcheck="false">
-    <button type="button" class="gomb-k" id="gyMik" aria-label="Diktálás"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
-    <button type="submit" class="gomb-k" id="gyKuld" aria-label="Rögzítés" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    <textarea id="gyIn" rows="1" enterkeyhint="send" placeholder="Írd vagy mondd… pl. spar 2100" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+    <div class="komp-al">
+      <button type="button" class="komp-k" id="gyPlusz" aria-label="Gyors műveletek"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button type="button" class="komp-pill" id="gyPill" aria-label="Felismert típus és kategória – koppints a módosításhoz"><b>Automatikus</b><span>felismerés</span></button>
+      <span class="komp-hely"></span>
+      <button type="button" class="komp-k" id="gyMik" aria-label="Diktálás"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+      <button type="submit" class="komp-k kuld" id="gyKuld" aria-label="Rögzítés" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+    </div>
   </form>
 </main>
 <div class="lap" id="lap" hidden><div class="lap-b" id="lapB" role="dialog" aria-modal="true"></div></div>
@@ -535,7 +551,7 @@ const OP = {
 // felismert elem → művelet
 function muvelet(r){
     switch(r.tip){
-        case 'koltes': case 'bevetel': return ['tranz', { t: r.t, o: r.o, m: r.m }];
+        case 'koltes': case 'bevetel': return ['tranz', { t: r.t, o: r.o, m: r.m, ...(r.kezi ? { kezi: true, k: r.k, a: r.a || '' } : {}) }];
         case 'suly': return ['suly', { kg: r.kg }];
         case 'viz': return ['viz', { db: r.db }];
         case 'alvas': return ['alvas', { alv: r.alv, le: r.le, fel: r.fel }];
@@ -730,8 +746,9 @@ function rajzNaplo(){
 }
 
 // ===================== rögzítés =====================
-function rogzit(szoveg, kenyszer, csendes){
+function rogzit(szoveg, kenyszer, csendes, kat){
     const r = felismer(szoveg, kenyszer); if(!r) return;
+    katRa(r, kat);
     const bej = { id: ujId('g'), u: csendes ? '' : szoveg, ido: mostIdo(), tip: r.tip };
     if(r.tip === 'kerdes'){ bej.kerdes = r.uzen; bej.opc = r.opc || null; bej.all = 'kerdes'; bej.nyers = szoveg; naplo.push(bej); naploMent(); rajzNaplo(); return; }
     if(r.tip === 'edzes' && r.mod === 'valid'){ if(!csendes){ bej.sz = 'Edzés · megnyitottam a mai edzést'; bej.all = 'ok'; naplo.push(bej); naploMent(); rajzNaplo(); } edzesLap(r.mind); return; }
@@ -753,11 +770,12 @@ function megse(id){ sor = sor.filter(x => x.id !== id); sorMent(); const b = nap
 
 // ===================== alsó lap (szokások, edzés, részletek) =====================
 function lapNyit(html){
-    const l = $('lap'); $('lapB').innerHTML = `<span class="lap-fog" aria-hidden="true"></span>${html}`;
+    clearTimeout(lapT); const l = $('lap'); $('lapB').onclick = null; $('lapB').innerHTML = `<span class="lap-fog" aria-hidden="true"></span>${html}`;
     l.hidden = false; requestAnimationFrame(() => l.classList.add('ny'));
     setTimeout(() => { const f = $('lapB').querySelector('button, a'); if(f) f.focus({ preventScroll: true }); }, 50);
 }
-function lapZar(){ const l = $('lap'); if(l.hidden) return; l.classList.remove('ny'); setTimeout(() => { l.hidden = true; $('lapB').innerHTML = ''; }, 280); }
+let lapT = 0;
+function lapZar(){ const l = $('lap'); if(l.hidden) return; l.classList.remove('ny'); clearTimeout(lapT); lapT = setTimeout(() => { l.hidden = true; $('lapB').innerHTML = ''; $('lapB').onclick = null; }, 280); }
 $('lap').addEventListener('click', e => { if(e.target === $('lap')) lapZar(); });
 (() => { let y0 = null; const b = $('lapB'); b.addEventListener('touchstart', e => { y0 = b.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
     b.addEventListener('touchend', e => { if(y0 != null && e.changedTouches[0].clientY - y0 > 70) lapZar(); y0 = null; }); })();
@@ -826,24 +844,77 @@ const gyakTerv = g => { const sz = g.sz || 1; if(g.mp && !g.ism) return `${sz} �
     const ism = g.ism ? (g.ism2 ? `${g.ism}–${g.ism2}` : g.ism) : ''; return `${ism ? `${sz} × ${ism}` : `${sz} szett`}${g.kg ? ' · ' + String(g.kg).replace('.', ',') + ' kg' : ''}`; };
 const edzTerv = e => [e.perc ? e.perc + ' perc' : '', e.km ? String(e.km).replace('.', ',') + ' km' : '', e.cel || ''].filter(Boolean).join(' · ') || 'a terv szerint';
 
-// ===================== beviteli mező, chipek, diktálás =====================
-const inp = $('gyIn'), tipp = $('gyTipp');
+// ===================== beviteli doboz: szöveg, „+”, típus/kategória, diktálás =====================
+const inp = $('gyIn'), pill = $('gyPill');
+let kTip = '', kKat = null;          // kézzel választott típus / kategória (a következő küldésig)
+function katRa(r, kat){
+    if(!kat || !r || (r.tip !== 'koltes' && r.tip !== 'bevetel')) return r;
+    r.k = kat.k; r.a = kat.a || ''; r.kezi = true; r.al = kat.k + (kat.a ? ' › ' + kat.a : ''); return r;
+}
+const pillSzo = r => r.tip === 'koltes' || r.tip === 'bevetel' ? (r.a || r.k || '') : r.cim.split(' · ').slice(1).join(' · ');
 function tippFrissit(){
-    const v = inp.value.trim(); $('gyKuld').hidden = !v; $('gyMik').hidden = !!v;
-    if(!v){ tipp.textContent = ''; tipp.className = 'tipp nem'; return; }
-    const r = felismer(v);
-    if(!r || r.tip === 'kerdes'){ tipp.textContent = r && r.uzen && !r.opc ? r.uzen : 'Küldés után megkérdezem, mi ez'; tipp.className = 'tipp nem'; return; }
-    tipp.textContent = '→ ' + r.cim + (r.al ? ' · ' + r.al : ''); tipp.className = 'tipp';
+    const v = inp.value.trim(); $('gyKuld').disabled = !v;
+    inp.style.height = 'auto'; inp.style.height = Math.min(inp.scrollHeight, 124) + 'px';
+    const b = pill.querySelector('b'), sp = pill.querySelector('span');
+    pill.classList.toggle('kez', !!(kTip || kKat)); pill.classList.remove('nem');
+    if(!v){ b.textContent = kTip ? T[kTip].n : 'Automatikus'; sp.textContent = kKat ? (kKat.a || kKat.k) : ''; return; }
+    const r = katRa(felismer(v, kTip), kKat);
+    if(!r || r.tip === 'kerdes'){ pill.classList.add('nem'); b.textContent = 'Nem biztos'; sp.textContent = r && r.uzen && !r.opc ? r.uzen : 'koppints a típushoz'; return; }
+    b.textContent = r.tip === 'edzes' && r.mod === 'valid' ? 'Edzés' : T[r.tip].n; sp.textContent = pillSzo(r);
 }
 inp.addEventListener('input', tippFrissit);
-$('gyForm').addEventListener('submit', e => { e.preventDefault(); const v = inp.value.trim(); if(!v) return; inp.value = ''; tippFrissit(); rogzit(v); });
-const ELO = { suly: ['', 'pl. 94,2 kg', ' kg'], alvas: ['alvás ', 'pl. alvás 7,5 óra vagy 23:10-6:40', ''], naplo: ['napló: ', 'mi történt ma?', ''], jegyzet: ['jegyzet: ', 'mit jegyezzek fel?', ''], kiszemelt: ['kiszemelt: ', 'pl. kiszemelt: futócipő 32000', ''] };
+inp.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); $('gyForm').requestSubmit(); } });
+$('gyForm').addEventListener('submit', e => { e.preventDefault(); const v = inp.value.trim(); if(!v) return;
+    const t = kTip, k = kKat; inp.value = ''; kTip = ''; kKat = null; inp.placeholder = 'Írd vagy mondd… pl. spar 2100'; tippFrissit(); rogzit(v, t, false, k); });
+
+// „+”: a gyors műveletek
+const GYORS = [['viz', '+1 víz'], ['suly', 'Súly'], ['szokas', 'Mai szokások'], ['edzes', 'Edzés'], ['alvas', 'Alvás'], ['naplo', 'Napló'], ['jegyzet', 'Jegyzet'], ['kiszemelt', 'Kiszemelt'], ['esemeny', 'Esemény']];
+$('gyPlusz').addEventListener('click', () => lapNyit(`<div class="lap-fej"><div><h2>Gyors műveletek</h2><span class="mf">Vagy csak írd be, magától felismeri</span></div></div>
+    <div class="tip-racs">${GYORS.map(([k, n]) => `<button type="button" data-gyors="${k}">${ikHtml(k === 'szokas' ? 'szokas' : k)}<span>${esc(n)}</span></button>`).join('')}</div>`));
+
+// a típus / kategória pirula: a felismerés felülbírálása
+const TIPUSOK = ['koltes', 'bevetel', 'suly', 'viz', 'alvas', 'edzes', 'szokas', 'naplo', 'jegyzet', 'kiszemelt', 'esemeny', 'link'];
+let katFo = '';
+function tipusLap(){
+    const v = inp.value.trim(), r = v ? katRa(felismer(v, kTip), kKat) : null;
+    const akt = kTip || (r && r.tip !== 'kerdes' ? r.tip : '');
+    const penz = akt === 'koltes' || akt === 'bevetel', t = akt === 'bevetel' ? 'bev' : 'ki';
+    const kat = tud.kat ? (t === 'bev' ? tud.kat.bevetel : tud.kat.kiadas) || [] : [];
+    // javaslatok: a felismert, aztán a leggyakrabban választottak
+    const db = {}; Object.entries(tud.hist || {}).forEach(([kk, [k, a]]) => { if(kk.startsWith(t + '|')) { const x = k + '\u0000' + (a || ''); db[x] = (db[x] || 0) + 1; } });
+    const jav = []; const add = (k, a) => { if(k && !jav.some(x => x.k === k && x.a === (a || ''))) jav.push({ k, a: a || '' }); };
+    if(r && (r.tip === 'koltes' || r.tip === 'bevetel') && r.tip === akt) add(r.k, r.a);
+    Object.entries(db).sort((a, b) => b[1] - a[1]).slice(0, 6).forEach(([x]) => { const [k, a] = x.split('\u0000'); add(k, a); });
+    const fo = kat.find(x => x.n === katFo);
+    const aktK = kKat || (r && r.tip === akt && penz ? { k: r.k, a: r.a } : null);
+    lapNyit(`<div class="lap-fej"><div><h2>Mi legyen?</h2><span class="mf">${v ? esc(v) : 'Alapból magától felismeri'}</span></div></div>
+        ${penz ? `<p class="ed-cim">Kategória-javaslatok</p>
+            <div class="kat-cs">${jav.length ? jav.map(x => `<button type="button" class="ch${aktK && aktK.k === x.k && (aktK.a || '') === x.a ? ' on' : ''}" data-katval="${esc(x.k)}|${esc(x.a)}">${esc(x.k + (x.a ? ' › ' + x.a : ''))}</button>`).join('') : '<span class="csz">Még nincs javaslat.</span>'}</div>
+            ${kat.length ? `<p class="ed-cim">Minden kategória</p><div class="kat-cs">${kat.map(x => `<button type="button" class="ch${katFo === x.n ? ' on' : ''}" data-katfo="${esc(x.n)}">${esc(x.n)}</button>`).join('')}</div>
+            ${fo ? `<div class="kat-cs"><button type="button" class="ch" data-katval="${esc(fo.n)}|">${esc(fo.n)} (alkategória nélkül)</button>${(fo.al || []).map(a => `<button type="button" class="ch" data-katval="${esc(fo.n)}|${esc(a)}">${esc(a)}</button>`).join('')}</div>` : ''}` : ''}` : ''}
+        ${penz ? '<p class="ed-cim">Típus</p>' : ''}
+        <div class="tip-racs"><button type="button" class="${!kTip ? 'on' : ''}" data-tipval="">${ikHtml('kerdes')}<span>Automatikus</span></button>
+            ${TIPUSOK.map(k => `<button type="button" class="${kTip === k ? 'on' : ''}" data-tipval="${k}">${ikHtml(k)}<span>${esc(T[k].n)}</span></button>`).join('')}</div>
+        <div class="gombok"><button type="button" class="gm" data-lapzar>Kész</button></div>`);
+    $('lapB').onclick = e => {
+        const tv = e.target.closest('[data-tipval]'); if(tv){ kTip = tv.dataset.tipval; if(kTip !== 'koltes' && kTip !== 'bevetel') kKat = null; katFo = ''; tippFrissit();
+            if(kTip === 'koltes' || kTip === 'bevetel') return tipusLap(); lapZar(); inp.focus(); return; }
+        const kf = e.target.closest('[data-katfo]'); if(kf){ katFo = katFo === kf.dataset.katfo ? '' : kf.dataset.katfo; return tipusLap(); }
+        const kv = e.target.closest('[data-katval]'); if(kv){ const [k, a] = kv.dataset.katval.split('|'); kKat = { k, a: a || '' }; if(!kTip) kTip = akt || 'koltes'; katFo = ''; tippFrissit(); lapZar(); inp.focus(); return; }
+        if(e.target.closest('[data-lapzar]')) lapZar();
+    };
+}
+pill.addEventListener('click', tipusLap);
+
+const ELO = { suly: ['', 'pl. 94,2 kg', ' kg'], alvas: ['alvás ', 'pl. alvás 7,5 óra vagy 23:10-6:40', ''], naplo: ['napló: ', 'mi történt ma?', ''], jegyzet: ['jegyzet: ', 'mit jegyezzek fel?', ''],
+    kiszemelt: ['kiszemelt: ', 'pl. kiszemelt: futócipő 32000', ''], esemeny: ['esemény ', 'pl. esemény Péter kávé holnap 10:00', ''] };
 document.addEventListener('click', e => {
     const g = e.target.closest('[data-gyors]');
     if(g){ const k = g.dataset.gyors;
-        if(k === 'viz') return rogzit('+1 víz', 'viz');
         if(k === 'szokas') return szokasLap();
         if(k === 'edzes') return edzesLap(false);
+        lapZar();
+        if(k === 'viz') return rogzit('+1 víz', 'viz');
         const [elo, ph, utan] = ELO[k]; inp.value = elo + utan; inp.placeholder = ph; inp.focus();
         try { inp.setSelectionRange(elo.length, elo.length); } catch(_){}
         tippFrissit(); return; }
@@ -859,12 +930,12 @@ document.addEventListener('click', e => {
     let rec = null;
     gomb.addEventListener('click', () => {
         if(rec){ rec.stop(); return; }
-        if(!SR){ inp.focus(); tipp.className = 'tipp nem'; tipp.textContent = 'Diktálj a billentyűzet mikrofonjával 🎙'; return; }
+        if(!SR){ inp.placeholder = 'Diktálj a billentyűzet mikrofonjával 🎙'; inp.focus(); return; }
         try {
             rec = new SR(); rec.lang = 'hu-HU'; rec.interimResults = true; rec.continuous = false;
             gomb.classList.add('hall'); gomb.setAttribute('aria-label', 'Diktálás leállítása');
             rec.onresult = ev => { let s = ''; for(const r of ev.results) s += r[0].transcript; inp.value = s; tippFrissit(); };
-            rec.onerror = () => { inp.focus(); tipp.className = 'tipp nem'; tipp.textContent = 'Nem sikerült – diktálj a billentyűzet mikrofonjával 🎙'; };
+            rec.onerror = () => { inp.placeholder = 'Diktálj a billentyűzet mikrofonjával 🎙'; inp.focus(); };
             rec.onend = () => { rec = null; gomb.classList.remove('hall'); gomb.setAttribute('aria-label', 'Diktálás'); tippFrissit(); if(inp.value.trim()) inp.focus(); };
             rec.start();
         } catch(e){ rec = null; gomb.classList.remove('hall'); inp.focus(); }
@@ -897,7 +968,7 @@ document.addEventListener('click', e => {
 // ===================== indulás =====================
 // a tegnapról ott ragadt, még nem mentett tételek a mai napra nem kerülnek át
 if(sor.some(x => x.d !== MA)){ sor = sor.filter(x => x.d === MA); sorMent(); }
-rajzNaplo();
+rajzNaplo(); tippFrissit();
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // a Firebase a felület kirajzolása után indul
 requestAnimationFrame(() => setTimeout(() => { sorFeldolgoz(); adatFrissit(); }, 0));
