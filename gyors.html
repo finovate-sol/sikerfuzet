@@ -1069,7 +1069,7 @@ document.addEventListener('click', e => {
     // beszédfelismerője PWA-ban csak egyszer-egyszer működött, ez minden alkalommal.
     const CEL_SR = 16000;
     let ctx = null, stream = null, forras = null, proc = null, darabok = [], megy = false, feldolgoz = false;
-    let beszelt = false, csendKezd = 0, indult = 0, zaj = 0, zajN = 0, ujraT = 0;
+    let beszelt = false, csendKezd = 0, indult = 0, zaj = 0, zajN = 0, ujraT = 0, autoMod = false;
     const jelez = (uz, mp = 4) => { inp.placeholder = uz; clearTimeout(ujraT); ujraT = setTimeout(() => { inp.placeholder = ph; }, mp * 1000); };
     const tartalek = (uz, gesztus) => { jelez(uz, 6); if(window.gyNativBill) window.gyNativBill(gesztus); else if(gesztus) inp.focus(); };
     const gombAll = (all) => { gomb.classList.toggle('hall', all === 'hall'); gomb.classList.toggle('dolgoz', all === 'dolgoz');
@@ -1095,7 +1095,7 @@ document.addEventListener('click', e => {
     async function vege(kuld){
         if(!megy) return; megy = false;
         const sr = ctx ? ctx.sampleRate : 48000; lezar();
-        if(!kuld || !beszelt){ gombAll(''); if(kuld) jelez('Nem hallottam semmit – koppints újra a mikrofonra'); else inp.placeholder = ph; return; }
+        if(!kuld || !beszelt){ gombAll(''); if(kuld && !autoMod) jelez('Nem hallottam semmit – koppints újra a mikrofonra'); else inp.placeholder = ph; return; }
         let hossz = 0; darabok.forEach(d => hossz += d.length);
         const minta = new Float32Array(hossz); let o = 0; darabok.forEach(d => { minta.set(d, o); o += d.length; }); darabok = [];
         feldolgoz = true; gombAll('dolgoz'); inp.placeholder = 'Feldolgozás…';
@@ -1115,18 +1115,30 @@ document.addEventListener('click', e => {
             else jelez(navigator.onLine ? `A diktálás nem sikerült (${k.replace('functions/', '') || 'hiba'}: ${uz.slice(0, 90)})` : 'A diktáláshoz internet kell', 12);
         } finally { feldolgoz = false; gombAll(''); }
     }
-    gomb.addEventListener('click', async () => {
-        if(feldolgoz) return;
-        if(megy){ vege(true); return; }
-        if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !(window.AudioContext || window.webkitAudioContext)) return tartalek('Diktálj a billentyűzet mikrofonjával 🎙', true);
-        megy = true; beszelt = false; darabok = []; zaj = 0; zajN = 0; csendKezd = 0; indult = Date.now();
+    gomb.addEventListener('click', () => { if(feldolgoz) return; if(megy){ vege(true); return; } indul(false); });
+    // auto: az app megnyitásakor magától indul (koppintás nélkül) – ilyenkor előbb a mikrofon,
+    // mert felvétel közben az iPhone koppintás nélkül is elindítja a hangkörnyezetet
+    async function indul(auto){
+        if(megy || feldolgoz) return;
+        const van = navigator.mediaDevices && navigator.mediaDevices.getUserMedia && (window.AudioContext || window.webkitAudioContext);
+        if(!van){ if(!auto) tartalek('Diktálj a billentyűzet mikrofonjával 🎙', true); return; }
+        megy = true; autoMod = !!auto; beszelt = false; darabok = []; zaj = 0; zajN = 0; csendKezd = 0; indult = Date.now();
         gombAll('hall'); inp.placeholder = 'Hallgatlak… (koppints, ha kész)';
+        const kor = () => { if(!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)(); return ctx.state !== 'running' ? ctx.resume() : null; };
         try {
-            // egyetlen hangkörnyezet az oldal életére (az iPhone korlátozza a számukat); a koppintásban ébresztjük fel
-            if(!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
-            if(ctx.state !== 'running') await ctx.resume();
-            stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-            if(!megy){ lezar(); return; }
+            const MIK = { audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } };
+            if(auto){
+                stream = await navigator.mediaDevices.getUserMedia(MIK);
+                if(!megy){ lezar(); return; }
+                await Promise.race([kor(), new Promise(r => setTimeout(r, 800))]);
+                if(ctx.state !== 'running'){ megy = false; lezar(); gombAll(''); jelez('Koppints a mikrofonra a diktáláshoz', 5); return; }
+                indult = Date.now();
+            } else {
+                // egyetlen hangkörnyezet az oldal életére (az iPhone korlátozza a számukat); a koppintásban ébresztjük fel
+                await kor();
+                stream = await navigator.mediaDevices.getUserMedia(MIK);
+                if(!megy){ lezar(); return; }
+            }
             forras = ctx.createMediaStreamSource(stream);
             proc = ctx.createScriptProcessor(4096, 1, 1);
             proc.onaudioprocess = ev => {
@@ -1146,8 +1158,16 @@ document.addEventListener('click', e => {
             megy = false; lezar(); gombAll('');
             console.warn('Gyors: mikrofon', e);
             if(e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) jelez('Engedélyezd a mikrofont (Beállítások → Safari → Mikrofon)', 7);
+            else if(auto) inp.placeholder = ph;
             else tartalek('A mikrofon nem indult el – a billentyűzet mikrofonját használd 🎙', false);
         }
+    }
+    window.gyDiktal = indul;
+    // megnyitáskor és amikor visszatérsz az appba (legalább 5 mp után) magától hallgat
+    let rejtve = 0;
+    document.addEventListener('visibilitychange', () => {
+        if(document.hidden){ rejtve = Date.now(); if(megy) vege(false); return; }
+        if(rejtve && Date.now() - rejtve > 5000 && !$('lap').classList.contains('ny')) setTimeout(() => indul(true), 250);
     });
 })();
 
@@ -1300,7 +1320,10 @@ if('serviceWorker' in navigator && location.protocol === 'https:') navigator.ser
 // a Firebase a felület kirajzolása után indul
 requestAnimationFrame(() => setTimeout(() => { sorFeldolgoz(); adatFrissit(); }, 0));
 // URL-ből érkező szöveg (pl. Siri-parancs: gyors.html?t=spar%202100)
-try { const q = new URLSearchParams(location.search).get('t'); if(q){ history.replaceState(null, '', location.pathname); rogzit(q); } } catch(e){}
+let siri = false;
+try { const q = new URLSearchParams(location.search).get('t'); if(q){ siri = true; history.replaceState(null, '', location.pathname); rogzit(q); } } catch(e){}
+// megnyitáskor egyből hallgat (ha nem Siri-szöveggel érkeztél)
+if(!siri) setTimeout(() => window.gyDiktal && window.gyDiktal(true), 400);
 })();
 </script>
 </body>
