@@ -687,14 +687,16 @@ function rajzPakli(){
             <span class="ert" style="font-size:20px">Még nincs mai rögzítés</span><span class="al">Írd be lent, pl. „spar 2100”, „94 kg” vagy „víz”.</span></div>`;
         return;
     }
-    pk.innerHTML = l.map((c, j) => { const t = T[c.tip] || T.kerdes, poz = j - pkI;
+    // körbeforgó pakli: az utolsó után újra az első jön
+    const n = l.length;
+    pk.innerHTML = l.map((c, j) => { const t = T[c.tip] || T.kerdes; let poz = (j - pkI + n) % n; if(n > 3 && poz === n - 1) poz = -1;
         const st = poz < 0 ? 'transform:translateY(-34px) scale(1.02);opacity:0;pointer-events:none;z-index:6'
             : poz > 2 ? 'transform:translateY(22px) scale(.9);opacity:0;pointer-events:none;z-index:0'
             : `transform:translateY(${poz * 11}px) scale(${1 - poz * 0.05});opacity:${poz === 2 ? .7 : 1};z-index:${5 - poz};${poz ? 'pointer-events:none;' : ''}`;
         return `<button type="button" class="pk-k" data-pk="${j}" style="${st}" aria-label="${esc(`${t.n}: ${c.ert}, ${c.ido || ''}. ${j + 1}. / ${l.length}`)}"${poz ? ' tabindex="-1" aria-hidden="true"' : ''}>
             <span class="s1">${ikHtml(c.tip)}<span class="tip">${esc(t.n)}</span><span class="ido">${esc(c.ido || '')}</span></span>
             <span class="ert">${esc(c.ert)}</span><span class="al">${esc(c.al || '')}</span><span class="db">${j + 1} / ${l.length}</span></button>`; }).join('')
-        + (l.length > 1 ? `<span class="pk-sugo" aria-hidden="true">${pkI < l.length - 1 ? 'húzd felfelé a következőhöz' : 'húzd lefelé az újabbakhoz'}</span>` : '');
+        + (l.length > 1 ? `<span class="pk-sugo" aria-hidden="true">húzd felfelé a következőhöz</span>` : '');
 }
 (() => {   // húzás: fel = következő (régebbi), le = előző (újabb); koppintás = részletek
     const pk = $('pk'); let y0 = null, x0 = 0, t0 = 0;
@@ -703,15 +705,14 @@ function rajzPakli(){
         if(y0 == null) return; const dy = e.clientY - y0, dx = e.clientX - x0; y0 = null;
         const l = pkKartyak().length;
         if(Math.abs(dy) > 28 && Math.abs(dy) > Math.abs(dx)){
-            if(dy < 0 && pkI < l - 1){ pkI++; rezeg(); rajzPakli(); } else if(dy > 0 && pkI > 0){ pkI--; rezeg(); rajzPakli(); }
+            if(l > 1){ pkI = (pkI + (dy < 0 ? 1 : -1) + l) % l; rezeg(); rajzPakli(); }
             return;
         }
         if(Math.abs(dy) < 8 && Math.abs(dx) < 8 && Date.now() - t0 < 500){ const k = e.target.closest('[data-pk]'); if(k) reszletek(pkKartyak()[+k.dataset.pk]); }
     });
     pk.addEventListener('pointercancel', () => { y0 = null; });
     pk.addEventListener('keydown', e => { const l = pkKartyak().length;
-        if(e.key === 'ArrowDown' && pkI < l - 1){ pkI++; rajzPakli(); e.preventDefault(); pk.querySelector('[data-pk="' + pkI + '"]')?.focus(); }
-        if(e.key === 'ArrowUp' && pkI > 0){ pkI--; rajzPakli(); e.preventDefault(); pk.querySelector('[data-pk="' + pkI + '"]')?.focus(); }
+        if((e.key === 'ArrowDown' || e.key === 'ArrowUp') && l > 1){ pkI = (pkI + (e.key === 'ArrowDown' ? 1 : -1) + l) % l; rajzPakli(); e.preventDefault(); pk.querySelector('[data-pk="' + pkI + '"]')?.focus(); }
         if(e.key === 'Enter' || e.key === ' '){ const k = e.target.closest('[data-pk]'); if(k){ e.preventDefault(); reszletek(pkKartyak()[+k.dataset.pk]); } } });
 })();
 function reszletek(c){
