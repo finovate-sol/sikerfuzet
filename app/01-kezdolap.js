@@ -1752,10 +1752,10 @@ async function oiKuldKep(a){
     await window.sfH2C();
     const { targy, adat: x } = oiKuldSzoveg(a);
     const el = document.createElement('div');
-    el.style.cssText = 'position:fixed;left:-10000px;top:0;width:440px;padding:22px;background:#faf8ff;font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:#1f1235;';
+    el.style.cssText = 'position:fixed;left:-10000px;top:0;width:440px;padding:22px;background:#f9fbfe;font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;color:#121d35;';
     el.innerHTML = `<div style="font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#7c6a9a">Magán · Havi vállalás</div>
         <div style="font-size:21px;font-weight:800;margin:4px 0 2px">${esc(targy.replace('Havi vállalásom – ', ''))}</div>
-        <div style="font-size:14px;color:#6b7280;margin-bottom:14px">Összesen <b style="color:#6d28d9">${x.pct}%</b>${x.hlehet ? ` · a héten ${x.hossz}/${x.hlehet} pipa` : ''}</div>
+        <div style="font-size:14px;color:#6b7280;margin-bottom:14px">Összesen <b style="color:#3566cc">${x.pct}%</b>${x.hlehet ? ` · a héten ${x.hossz}/${x.hlehet} pipa` : ''}</div>
         ${x.sor.map(s => { const t = prvTer((OI_VALL.find(v => v[0] === s.k) || [])[2]);
             return `<div style="background:#fff;border-radius:14px;padding:12px 14px;margin-bottom:8px;border-left:4px solid ${t.c}">
                 <div style="display:flex;justify-content:space-between;gap:10px;font-size:12px;font-weight:700;color:${t.c}"><span>${esc(s.n)}</span><span>${s.db}/${x.nap} nap</span></div>
@@ -1764,7 +1764,7 @@ async function oiKuldKep(a){
             || '<div style="font-size:14px;color:#6b7280">Erre a hónapra még nincs vállalás.</div>'}`;
     document.body.appendChild(el);
     try {
-        const c = await window.html2canvas(el, { backgroundColor: '#faf8ff', scale: 2 });
+        const c = await window.html2canvas(el, { backgroundColor: '#f9fbfe', scale: 2 });
         return await new Promise(r => c.toBlob(r, 'image/png'));
     } finally { el.remove(); }
 }
