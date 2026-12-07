@@ -78,7 +78,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-of
 .ch.f{background:var(--kek);border-color:var(--kek);color:#fff}
 .tipp{flex:none;min-height:18px;font-size:12.5px;font-weight:700;color:var(--kek);padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tipp.nem{color:var(--hal);font-weight:600}
-.komp{flex:none;position:relative;z-index:4;transition:transform .3s cubic-bezier(.25,.9,.3,1);will-change:transform;background:#fff;border:1px solid var(--vonal);border-radius:26px;padding:12px 10px 10px 16px;box-shadow:0 2px 12px rgba(15,23,42,.06)}
+.komp{flex:none;position:relative;z-index:4;transition:transform .34s cubic-bezier(.2,.8,.2,1);will-change:transform;background:#fff;border:1px solid var(--vonal);border-radius:26px;padding:12px 10px 10px 16px;box-shadow:0 2px 12px rgba(15,23,42,.06)}
 .komp textarea{display:block;width:100%;border:0;outline:none;resize:none;background:none;font:inherit;font-size:17px;line-height:1.35;color:var(--szov);max-height:124px;padding:2px 6px 12px 0;margin:0}
 .komp textarea::placeholder{color:#8a95ab}
 .komp-al{display:flex;align-items:center;gap:6px}
@@ -943,45 +943,49 @@ document.addEventListener('click', e => {
 })();
 
 // ===================== billentyűzet =====================
-// A billentyűzet nyitásakor az oldal nem megy össze: a fejléc, a pakli és a csevegés a helyén
-// marad, csak a beviteli doboz csúszik fel – a billentyűzettel együtt, egy mozdulattal. A doboz
-// már az érintéskor elindul a (múltkor mért) billentyűzet-magasságra, így az iPhone-nak nem kell
-// feltolnia az oldalt; a valódi magasságot a visualViewport adja, és ahhoz igazítunk.
+// A billentyűzet nyitásakor az oldal nem mozdul: a fejléc, a pakli és a csevegés a helyén marad,
+// csak a beviteli doboz csúszik fel, a billentyűzettel egy ütemben.
+// Az iPhone fókuszkor magától „feltolja” a nézetet, hogy a mező látsszon – ez okozta az ugrálást.
+// Ezt úgy kerüljük el, hogy a fókusz pillanatában a mezőt a képernyő fölé tesszük (ott nincs mit
+// görgetni), majd a billentyűzet megjelenése után visszatesszük a helyére. A doboz közben
+// a (múltkor mért) billentyűzet-magasságra csúszik, a végleges helyet a visualViewport adja.
 (() => {
     const vv = window.visualViewport, gy = $('gy'), komp = $('gyForm'), nl = $('nl'); if(!vv) return;
-    let becs = ls.get('sf_gyors_kb', 0) || Math.round(innerHeight * 0.42), most = -1, nyitva = false;
-    const alkalmaz = (kb, azonnal) => {
+    const ertelmes = v => v >= 200 && v <= innerHeight * 0.65;
+    let becs = ls.get('sf_gyors_kb', 0); if(!ertelmes(becs)) becs = Math.round(innerHeight * 0.4);
+    let most = -1, nyitva = false, rejtve = false, rejtT = 0;
+    const alkalmaz = kb => {
         const pb = parseFloat(getComputedStyle(gy).paddingBottom) || 0, d = kb > 0 ? Math.max(0, Math.round(kb - pb + 8)) : 0;
         if(d === most) return; most = d;
-        if(azonnal){ komp.style.transition = 'none'; }
         komp.style.transform = d ? `translateY(${-d}px)` : '';
-        if(azonnal){ void komp.offsetHeight; komp.style.transition = ''; }
         // üres csevegésnél a középen álló súgó maradjon a helyén; üzeneteknél az alja látsszon a doboz fölött
         nl.style.paddingBottom = d && !nl.querySelector('.nl-ures') ? d + 'px' : '';
         requestAnimationFrame(() => { nl.scrollTop = nl.scrollHeight; });
     };
+    const elohoz = () => { if(!rejtve) return; rejtve = false; clearTimeout(rejtT); inp.style.transform = ''; };
     const meres = vegso => {
-        // ha az iPhone mégis feltolta a nézetet, a felületet visszahúzzuk a látható részbe
         if(window.scrollY || window.scrollX) window.scrollTo(0, 0);
-        gy.style.transform = vv.offsetTop > 1 ? `translateY(${Math.round(vv.offsetTop)}px)` : '';
-        const kb = innerHeight - vv.height;
-        if(kb > 120){ nyitva = true; if(Math.abs(kb - becs) > 2){ becs = kb; ls.set('sf_gyors_kb', Math.round(kb)); } alkalmaz(kb); }
-        // nincs (vagy bezárult) billentyűzet – pl. külső billentyűzet: a doboz visszamegy a helyére
-        else if(nyitva || document.activeElement !== inp || vegso === true){ nyitva = false; alkalmaz(0); }
+        const kb = innerHeight - vv.height - vv.offsetTop;
+        if(kb > 120){
+            nyitva = true; if(ertelmes(kb) && Math.abs(kb - becs) > 2){ becs = Math.round(kb); ls.set('sf_gyors_kb', becs); }
+            alkalmaz(kb); setTimeout(elohoz, 80);
+        } else if(nyitva || document.activeElement !== inp || vegso === true){ nyitva = false; elohoz(); alkalmaz(0); }
     };
-    const elore = azonnal => { if(!nyitva) alkalmaz(becs, azonnal); };
-    // Koppintáskor mi fókuszálunk, görgetés nélkül, és a doboz előtte már a billentyűzet fölött van –
-    // így az iPhone-nak nincs miért feltolnia az oldalt (ez okozta az ugrálást).
+    const fokusz = () => {
+        // a mező egy pillanatra a képernyő fölé kerül: így a fókusz nem görgeti el az oldalt
+        rejtve = true; inp.style.transform = 'translateY(-200vh)';
+        try { inp.focus({ preventScroll: true }); } catch(_){ inp.focus(); }
+        clearTimeout(rejtT); rejtT = setTimeout(elohoz, 700);
+    };
     let t0 = null;
     inp.addEventListener('touchstart', e => { t0 = document.activeElement === inp ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY }; }, { passive: true });
     inp.addEventListener('touchend', e => {
         if(!t0) return; const t = e.changedTouches[0], mozgott = Math.abs(t.clientX - t0.x) > 10 || Math.abs(t.clientY - t0.y) > 10; t0 = null;
         if(mozgott) return;
-        e.preventDefault(); elore(true);
-        try { inp.focus({ preventScroll: true }); } catch(_){ inp.focus(); }
+        e.preventDefault(); fokusz();
     });
-    inp.addEventListener('focus', () => { elore(false); setTimeout(() => meres(true), 600); });
-    inp.addEventListener('blur', () => { setTimeout(() => { if(document.activeElement !== inp){ nyitva = false; alkalmaz(0); } }, 60); });
+    inp.addEventListener('focus', () => { if(!nyitva) alkalmaz(becs); setTimeout(() => meres(true), 650); });
+    inp.addEventListener('blur', () => { setTimeout(() => { if(document.activeElement !== inp){ nyitva = false; elohoz(); alkalmaz(0); } }, 60); });
     vv.addEventListener('resize', () => meres()); vv.addEventListener('scroll', () => meres());
 })();
 
