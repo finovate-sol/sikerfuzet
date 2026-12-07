@@ -87,6 +87,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-of
 .komp-k.kuld{background:var(--kek);color:#fff}
 .komp-k.kuld:disabled{background:#f3f5f8;color:#b6bfcf}
 .komp-k.hall{background:#c4123a;color:#fff;animation:lux 1.2s infinite}
+.komp-k.dolgoz{background:var(--kek-h);color:var(--kek);animation:lux 1.2s infinite}
+.bill-k-lab.hall svg{stroke:#c4123a}
 .komp-pill{height:44px;min-width:0;flex:0 1 auto;padding:0 14px;border-radius:99px;border:0;background:#f3f5f8;box-shadow:inset 0 0 0 2px transparent;transition:box-shadow .18s,background-color .18s;display:flex;align-items:center;gap:6px;font-size:14.5px;white-space:nowrap}
 .komp-pill b{font-weight:600;color:var(--szov);flex:none}
 .komp-pill span{color:var(--hal);overflow:hidden;text-overflow:ellipsis}
@@ -1061,50 +1063,90 @@ document.addEventListener('click', e => {
 // Diktálás: ahol a böngésző tud beszédfelismerést, azt használjuk; iPhone-on egyébként a
 // billentyűzet mikrofonja a legmegbízhatóbb – ilyenkor csak a mezőbe tesszük a kurzort.
 (() => {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition, gomb = $('gyMik');
-    const ph = 'Írd vagy mondd… pl. spar 2100';
-    // Az iPhone-on egy oldalon belül csak az ELSŐ felismerő példány működik megbízhatóan, ezért
-    // egyetlen példányt használunk újra. A csendet mi magunk figyeljük (a Safari sokszor nem
-    // zárja le magától), így a következő koppintásra mindig tiszta állapotból indul.
-    let rec = null, megy = false, kezd = '', csendT = 0, orT = 0, kapott = false, ujraT = 0, ses = 0;
+    const gomb = $('gyMik'), ph = 'Írd vagy mondd… pl. spar 2100';
+    // Diktálás saját felvétellel: a telefon 16 kHz-es mono hangot vesz fel, és a szerver
+    // (beszedFelismer – Google Speech-to-Text) alakítja szöveggé. Az iPhone böngészős
+    // beszédfelismerője PWA-ban csak egyszer-egyszer működött, ez minden alkalommal.
+    const CEL_SR = 16000;
+    let ctx = null, stream = null, forras = null, proc = null, darabok = [], megy = false, feldolgoz = false;
+    let beszelt = false, csendKezd = 0, indult = 0, zaj = 0, zajN = 0, ujraT = 0;
     const jelez = (uz, mp = 4) => { inp.placeholder = uz; clearTimeout(ujraT); ujraT = setTimeout(() => { inp.placeholder = ph; }, mp * 1000); };
     const tartalek = (uz, gesztus) => { jelez(uz, 6); if(window.gyNativBill) window.gyNativBill(gesztus); else if(gesztus) inp.focus(); };
-    const allj = () => { clearTimeout(csendT); clearTimeout(orT); megy = false; gomb.classList.remove('hall'); gomb.setAttribute('aria-label', 'Diktálás'); if(inp.placeholder === 'Hallgatlak…') inp.placeholder = ph; tippFrissit(); };
-    const leallit = () => { if(!rec) return; try { rec.stop(); } catch(_){} clearTimeout(orT); orT = setTimeout(() => { try { rec.abort(); } catch(_){} allj(); }, 900); };
-    function keszit(){
-        const r = new SR(); r.lang = 'hu-HU'; r.interimResults = true; r.continuous = true; r.maxAlternatives = 1;
-        r.onresult = ev => {
-            kapott = true; let sz = ''; for(let i = 0; i < ev.results.length; i++) sz += ev.results[i][0].transcript;
-            inp.value = (kezd ? kezd + ' ' : '') + sz.trim(); tippFrissit();
-            clearTimeout(csendT); csendT = setTimeout(leallit, 1600);   // 1,6 mp csend = vége
-        };
-        r.onerror = ev => {
-            const e = ev && ev.error;
-            if(e === 'not-allowed' || e === 'service-not-allowed' || e === 'audio-capture' || e === 'language-not-supported'){ allj(); tartalek('Koppints a mezőbe, és diktálj a billentyűzet mikrofonjával 🎙', false); }
-            else if(e === 'no-speech') jelez('Nem hallottam semmit – koppints újra a mikrofonra');
-            else if(e === 'network') jelez('A diktáláshoz internet kell');
-        };
-        r.onend = () => allj();
-        return r;
+    const gombAll = (all) => { gomb.classList.toggle('hall', all === 'hall'); gomb.classList.toggle('dolgoz', all === 'dolgoz');
+        gomb.setAttribute('aria-label', all === 'hall' ? 'Diktálás leállítása' : all === 'dolgoz' ? 'Feldolgozás…' : 'Diktálás');
+        document.querySelector('#bill [data-k="mik"]')?.classList.toggle('hall', all === 'hall'); };
+    const lezar = () => {
+        try { proc && proc.disconnect(); } catch(_){} try { forras && forras.disconnect(); } catch(_){}
+        if(stream) stream.getTracks().forEach(t => t.stop());   // a mikrofon-jelzés is eltűnik
+        proc = forras = stream = null;
+    };
+    // lebegőpontos minták → 16 kHz-es, 16 bites PCM (base64)
+    function pcm(minta, sr){
+        const arany = sr / CEL_SR, n = Math.floor(minta.length / arany), ki = new Int16Array(n);
+        for(let i = 0; i < n; i++){
+            const k = Math.floor(i * arany), v = Math.floor((i + 1) * arany); let o = 0, db = 0;
+            for(let j = k; j < v && j < minta.length; j++){ o += minta[j]; db++; }
+            const x = Math.max(-1, Math.min(1, db ? o / db : 0)); ki[i] = x < 0 ? x * 0x8000 : x * 0x7fff;
+        }
+        const b = new Uint8Array(ki.buffer); let s = '';
+        for(let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+        return btoa(s);
     }
-    gomb.addEventListener('click', () => {
-        if(megy){ leallit(); return; }
-        if(!SR) return tartalek('Diktálj a billentyűzet mikrofonjával 🎙', true);
-        if(!rec) rec = keszit();
-        kezd = inp.value.trim(); kapott = false; megy = true;
-        gomb.classList.add('hall'); gomb.setAttribute('aria-label', 'Diktálás leállítása'); inp.placeholder = 'Hallgatlak…';
-        const indit = (masodik) => {
-            try { rec.start(); }
-            catch(e){
-                // még fut az előző (InvalidStateError): leállítjuk és újra próbáljuk – végső esetben új példánnyal
-                if(!masodik){ try { rec.abort(); } catch(_){} setTimeout(() => { if(megy) indit(true); }, 250); return; }
-                try { rec = keszit(); rec.start(); } catch(_){ allj(); tartalek('Diktálj a billentyűzet mikrofonjával 🎙', false); }
-            }
-        };
-        indit(false);
-        // ha 8 mp alatt semmi nem jön, vagy 30 mp után is fut, leállítjuk – a gomb ne ragadjon be
-        clearTimeout(csendT); csendT = setTimeout(() => { if(!kapott) jelez('Nem hallottam semmit – koppints újra a mikrofonra'); leallit(); }, 8000);
-        const ez = ++ses; setTimeout(() => { if(megy && ez === ses) leallit(); }, 30000);
+    async function vege(kuld){
+        if(!megy) return; megy = false;
+        const sr = ctx ? ctx.sampleRate : 48000; lezar();
+        if(!kuld || !beszelt){ gombAll(''); if(kuld) jelez('Nem hallottam semmit – koppints újra a mikrofonra'); else inp.placeholder = ph; return; }
+        let hossz = 0; darabok.forEach(d => hossz += d.length);
+        const minta = new Float32Array(hossz); let o = 0; darabok.forEach(d => { minta.set(d, o); o += d.length; }); darabok = [];
+        feldolgoz = true; gombAll('dolgoz'); inp.placeholder = 'Feldolgozás…';
+        try {
+            await fbBetolt(); if(!belepve) throw Object.assign(new Error('A diktáláshoz lépj be.'), { code: 'unauthenticated' });
+            const fn = await import(FBV + 'firebase-functions.js');
+            const r = (await fn.httpsCallable(fn.getFunctions(F.app, 'europe-west1'), 'beszedFelismer', { timeout: 45000 })({ hang: pcm(minta, sr), sr: CEL_SR })).data;
+            const sz = String((r && r.szoveg) || '').trim();
+            if(sz){ const elo = inp.value.trim(); inp.value = (elo ? elo + ' ' : '') + sz.charAt(0).toLowerCase() + sz.slice(1); tippFrissit(); inp.placeholder = ph; }
+            else jelez('Nem értettem – próbáld újra, kicsit hangosabban');
+        } catch(e){
+            const k = String(e && (e.code || '')); console.warn('Gyors: diktálás', e);
+            if(/not-found/.test(k)) tartalek('A szerveres diktálás még nincs telepítve – a billentyűzet mikrofonját használd 🎙', false);
+            else if(/failed-precondition/.test(k)) tartalek('A Speech-to-Text nincs bekapcsolva – a billentyűzet mikrofonját használd 🎙', false);
+            else if(/unauthenticated|permission/.test(k)) jelez('A diktáláshoz lépj be az appba', 6);
+            else jelez(navigator.onLine ? 'A diktálás most nem sikerült – próbáld újra' : 'A diktáláshoz internet kell', 5);
+        } finally { feldolgoz = false; gombAll(''); }
+    }
+    gomb.addEventListener('click', async () => {
+        if(feldolgoz) return;
+        if(megy){ vege(true); return; }
+        if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !(window.AudioContext || window.webkitAudioContext)) return tartalek('Diktálj a billentyűzet mikrofonjával 🎙', true);
+        megy = true; beszelt = false; darabok = []; zaj = 0; zajN = 0; csendKezd = 0; indult = Date.now();
+        gombAll('hall'); inp.placeholder = 'Hallgatlak… (koppints, ha kész)';
+        try {
+            // egyetlen hangkörnyezet az oldal életére (az iPhone korlátozza a számukat); a koppintásban ébresztjük fel
+            if(!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+            if(ctx.state !== 'running') await ctx.resume();
+            stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+            if(!megy){ lezar(); return; }
+            forras = ctx.createMediaStreamSource(stream);
+            proc = ctx.createScriptProcessor(4096, 1, 1);
+            proc.onaudioprocess = ev => {
+                if(!megy) return;
+                const d = ev.inputBuffer.getChannelData(0); darabok.push(new Float32Array(d));
+                let e = 0; for(let i = 0; i < d.length; i++) e += d[i] * d[i]; const rms = Math.sqrt(e / d.length);
+                const most = Date.now(), eltelt = most - indult;
+                if(eltelt < 350){ zaj += rms; zajN++; return; }                  // az első pillanat: háttérzaj
+                const kuszob = Math.max(0.012, (zajN ? zaj / zajN : 0) * 3);
+                if(rms > kuszob){ beszelt = true; csendKezd = 0; }
+                else if(beszelt){ if(!csendKezd) csendKezd = most; else if(most - csendKezd > 1400) vege(true); }   // 1,4 mp csend = vége
+                if(!beszelt && eltelt > 7000) vege(true);                          // 7 mp alatt semmi
+                if(eltelt > 30000) vege(true);                                      // legfeljebb 30 mp
+            };
+            forras.connect(proc); proc.connect(ctx.destination);
+        } catch(e){
+            megy = false; lezar(); gombAll('');
+            console.warn('Gyors: mikrofon', e);
+            if(e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) jelez('Engedélyezd a mikrofont (Beállítások → Safari → Mikrofon)', 7);
+            else tartalek('A mikrofon nem indult el – a billentyűzet mikrofonját használd 🎙', false);
+        }
     });
 })();
 

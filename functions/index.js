@@ -466,3 +466,61 @@ exports.gcalTorolEmail = onCall(GCAL_OPTS, async req => {
     for(const d of q.docs) await gcalVisszavon(d.ref);
     return { torolve: q.size };
 });
+
+// ============================================================================
+//  DIKTÁLÁS (Gyors rögzítés) – beszéd → szöveg a Google Speech-to-Text-tel
+//
+//  Az iPhone böngészős beszédfelismerője PWA-ban megbízhatatlan (gyakran csak
+//  egyszer működik), ezért a gyors.html maga veszi fel a hangot (16 kHz, mono,
+//  16 bites PCM), és ez a függvény alakítja szöveggé.
+//  A függvény a saját szolgáltatásfiókjával hívja az API-t – kulcs nem kell.
+//
+//  TELEPÍTÉS (egyszer):
+//    1. Google Cloud Console → a Firebase-projekt → APIs & Services →
+//       „Cloud Speech-to-Text API” → Enable
+//    2. firebase deploy --only functions:beszedFelismer
+// ============================================================================
+const BESZED_OPTS = { region: 'europe-west1', maxInstances: 5, timeoutSeconds: 60, memory: '256MiB' };
+const BESZED_SZOK = ['Ft', 'forint', 'kg', 'kiló', 'Spar', 'Lidl', 'Tesco', 'Aldi', 'Auchan', 'Penny', 'víz', 'pohár', 'alvás', 'edzés', 'futás',
+    'feladat', 'jegyzet', 'napló', 'kiszemelt', 'esemény', 'holnap', 'holnapután', 'szülinap', 'névnap', 'teendő'];
+
+async function sajatToken(){
+    // a Cloud Functions saját szolgáltatásfiókjának tokenje a metaadat-szerverről
+    const res = await fetch('http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token',
+        { headers: { 'Metadata-Flavor': 'Google' } });
+    if(!res.ok) throw new HttpsError('internal', 'A szerver nem kapott Google-hozzáférést.');
+    return (await res.json()).access_token;
+}
+
+exports.beszedFelismer = onCall(BESZED_OPTS, async req => {
+    await engedelyezett(req);
+    const hang = req.data && req.data.hang;
+    if(typeof hang !== 'string' || !hang || !/^[A-Za-z0-9+/=]+$/.test(hang.slice(0, 200))) throw new HttpsError('invalid-argument', 'Hiányzó hangfelvétel.');
+    if(hang.length > 2600000) throw new HttpsError('invalid-argument', 'Túl hosszú felvétel (legfeljebb kb. 40 másodperc).');
+    const sr = [8000, 16000, 22050, 24000, 44100, 48000].includes(Number(req.data.sr)) ? Number(req.data.sr) : 16000;
+    let res;
+    try {
+        res = await fetch('https://speech.googleapis.com/v1/speech:recognize', {
+            method: 'POST',
+            headers: { Authorization: 'Bearer ' + await sajatToken(), 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                config: { encoding: 'LINEAR16', sampleRateHertz: sr, audioChannelCount: 1, languageCode: 'hu-HU', maxAlternatives: 1,
+                          speechContexts: [{ phrases: BESZED_SZOK }] },
+                audio: { content: hang }
+            })
+        });
+    } catch(e){
+        if(e instanceof HttpsError) throw e;
+        throw new HttpsError('unavailable', 'A beszédfelismerő most nem érhető el – próbáld újra.');
+    }
+    if(!res.ok){
+        const t = await res.text().catch(() => '');
+        console.error('Speech-to-Text hiba', res.status, t.slice(0, 500));
+        if(res.status === 403 && /disabled|not been used|SERVICE_DISABLED/i.test(t))
+            throw new HttpsError('failed-precondition', 'A Speech-to-Text API nincs bekapcsolva a Google Cloud projektben.');
+        throw new HttpsError('internal', `A beszédfelismerés nem sikerült (${res.status}).`);
+    }
+    const j = await res.json();
+    const szoveg = (j.results || []).map(r => (r.alternatives && r.alternatives[0] && r.alternatives[0].transcript) || '').join(' ').replace(/\s+/g, ' ').trim();
+    return { szoveg };
+});
