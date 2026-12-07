@@ -1108,10 +1108,11 @@ document.addEventListener('click', e => {
             else jelez('Nem értettem – próbáld újra, kicsit hangosabban');
         } catch(e){
             const k = String(e && (e.code || '')); console.warn('Gyors: diktálás', e);
-            if(/not-found/.test(k)) tartalek('A szerveres diktálás még nincs telepítve – a billentyűzet mikrofonját használd 🎙', false);
+            const uz = String(e && e.message || '');
+            if(/not-found/.test(k) || (/internal/.test(k) && /^internal$/i.test(uz))) tartalek('A szerveres diktálás még nincs kitelepítve (beszedFelismer) – addig a billentyűzet mikrofonját használd 🎙', false);
             else if(/failed-precondition/.test(k)) tartalek('A Speech-to-Text nincs bekapcsolva – a billentyűzet mikrofonját használd 🎙', false);
             else if(/unauthenticated|permission/.test(k)) jelez('A diktáláshoz lépj be az appba', 6);
-            else jelez(navigator.onLine ? 'A diktálás most nem sikerült – próbáld újra' : 'A diktáláshoz internet kell', 5);
+            else jelez(navigator.onLine ? `A diktálás nem sikerült (${k.replace('functions/', '') || 'hiba'}: ${uz.slice(0, 90)})` : 'A diktáláshoz internet kell', 12);
         } finally { feldolgoz = false; gombAll(''); }
     }
     gomb.addEventListener('click', async () => {
