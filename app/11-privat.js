@@ -2867,7 +2867,7 @@ function stRRajz(){
     const p = document.querySelector('#stRog .st-rog'); if(!p || !stR) return;
     const S = stR, ma = ezMa(); let h = '';
     if(S.tip === 'fo'){
-        h = stRVaz({ cim: 'Mit rögzítesz?', tart: `
+        h = stRVaz({ cim: 'Mit rögzítesz?', fejJobb: '<a class="st-gyors" href="gyors.html" title="Egy mezős gyors rögzítés – tedd ki a kezdőképernyőre is">Gyors</a>', tart: `
             ${stRFdHero()}
             ${(() => { const nap = stRNapi(), kesz = nap.filter(x => x.ok).length; return `<div class="szek"><span>Minden nap</span><em>${kesz} / ${nap.length} kész</em></div>
             <div class="napi">${nap.map(x => `<button type="button" class="${x.ok ? 'ok' : ''}" data-strtip="${x.k}">${x.ok ? '<s><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></s>' : ''}<i>${sfIkon(ST_R_IK[x.k])}</i><b>${x.n}</b><em>${x.v}</em></button>`).join('')}</div>`; })()}

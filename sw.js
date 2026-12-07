@@ -1,5 +1,5 @@
 // Sikerfüzet / Szem service worker
-// - Oldalak (HTML): hálózat először, rövid várakozással; ha nincs net vagy túl lassú, a legutóbbi mentett változat.
+// - Oldalak (HTML): hálózat először (kivéve a gyors.html-t: az gyorsítótárból azonnal), rövid várakozással; ha nincs net vagy túl lassú, a legutóbbi mentett változat.
 //   Így a frissítés ugyanúgy azonnal megjön (az index.html build-ellenőrzése is működik), de térerő nélkül is megnyílik.
 // - Statikus fájlok (js, képek, ikonok, betűk, CDN-könyvtárak): gyorsítótárból azonnal, háttérben frissítve.
 // - Firebase / Google API hívásokat nem érinti.
@@ -29,6 +29,14 @@ self.addEventListener('fetch', e => {
     if(req.mode === 'navigate' && sajat){
         e.respondWith((async () => {
             const kulcs = new Request(url.origin + url.pathname);
+            // A Gyors rögzítés azonnal kell: gyorsítótárból jön, a frissítés a háttérben töltődik le (a következő megnyitásra).
+            if(url.pathname.endsWith('/gyors.html')){
+                const c = await caches.match(kulcs);
+                const friss = fetch(url.origin + url.pathname, { cache: 'no-cache', credentials: 'same-origin' }).then(r => tarol(kulcs, r)).catch(() => null);
+                if(c){ e.waitUntil(friss); return c; }
+                const r = await friss; if(r) return r;
+                return fetch(req);
+            }
             // cache:'no-cache' – a böngésző HTTP-gyorsítótára (GitHub Pages: 10 perc) se adja a régit
             const halo = fetch(url.href, { cache: 'no-cache', credentials: 'same-origin' }).then(r => r.redirected ? fetch(req) : r).then(r => tarol(kulcs, r));
             const varakozas = new Promise(ok => setTimeout(ok, 3500));
