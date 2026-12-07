@@ -103,6 +103,8 @@ textarea:not(#_k):not(#_k):not(#_k) { border-radius:18px !important; }
 }
 @media (min-width:1061px){ .tk-racs:not(#_k) { grid-template-columns:var(--sf-almenu) minmax(0, 1fr) clamp(300px, 23vw, 330px); } }
 @media (min-width:761px) and (max-width:1060px){ .tk-racs:not(#_k) { grid-template-columns:var(--sf-almenu) minmax(0, 1fr); } }
+/* kanban nézetben nincs almenü: a tábla kitölti a teljes szélességet */
+.tk.tk-kb-mod .tk-racs:not(#_k):not(#_k) { grid-template-columns:minmax(0, 1fr); }
 @container (min-width:861px){ .jg-lay:not(.jg-lay2):not(#_k) { grid-template-columns:var(--sf-almenu) minmax(0, 1fr); } }
 
 
@@ -120,7 +122,7 @@ input:not(#_k):not(#_k),
 select:not(#_k):not(#_k),
 textarea:not(#_k):not(#_k) { font-family:inherit; }
 
-/* 2. Gomb – alap 36px, kicsi 30px; félkövér felirat, kapszula */
+/* 2. Gomb – mindig 36px, 13.5px félkövér felirat, kapszula (a kártyafejlécekben is) */
 .btn:not(#_k):not(#_k),
 .sf-hos-gomb:not(#_k):not(#_k),
 .sb-masol:not(#_k):not(#_k),
@@ -137,7 +139,7 @@ textarea:not(#_k):not(#_k) { font-family:inherit; }
 .sb-g2:not(#_k):not(#_k),
 .eg-ido:not(#_k):not(#_k),
 .hv-rogzit:not(#_k):not(#_k),
-.card-head .btn:not(#_k):not(#_k) { box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; white-space:nowrap; line-height:1; border-radius:999px; box-shadow:none; cursor:pointer; background:var(--card, #fff); color:var(--navy); border:1px solid var(--border, #e3e8ef); height:30px; min-height:30px; padding:0 12px; gap:5px; font-size:12.5px; font-weight:700; }
+.card-head .btn:not(#_k):not(#_k) { box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; white-space:nowrap; line-height:1; border-radius:999px; box-shadow:none; cursor:pointer; background:var(--card, #fff); color:var(--navy); border:1px solid var(--border, #e3e8ef); height:36px; min-height:36px; padding:0 16px; gap:6px; font-size:13.5px; font-weight:700; }
 .btn:hover:not(:disabled):not(#_k):not(#_k),
 .sf-hos-gomb:hover:not(:disabled):not(#_k):not(#_k),
 .sb-masol:hover:not(:disabled):not(#_k):not(#_k),
@@ -309,3 +311,26 @@ html body .pv-ment:not(#_k):not(#_k) { box-sizing:border-box; height:36px; min-h
     background:var(--sf-kek); color:#fff; border:1px solid var(--sf-kek); box-shadow:none; }
 html body .pv-ment:hover:not(:disabled):not(#_k):not(#_k) { background:var(--sf-kek-s); border-color:var(--sf-kek-s); }
 html body .pv-torol:not(#_k):not(#_k) { box-sizing:border-box; height:36px; min-height:36px; font-size:13.5px; font-weight:700; }
+/* prezentáció-kártya: a gombok egy sorban (Indítás kitölti a helyet, a törlés 36px-es kör) */
+html body .pzi-k-gombok:not(#_k):not(#_k) { flex-wrap:nowrap; gap:6px; align-items:center; }
+html body .pzi-k-gombok > .btn:not(#_k):not(#_k) { padding:0 12px; font-size:13px; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+html body .pzi-k-gombok > .btn.primary:not(#_k):not(#_k) { flex:1 1 auto; }
+html body .pzi-k-gombok > .pzi-tor:not(#_k):not(#_k) { flex:none; width:36px; padding:0; margin-left:0; }
+
+/* a Szokások ajánlásai is a közös csipet kapják: 32px, fehér, keretes; a kategória színe a kis ikonon marad */
+html body .sz-javas button:not(#_k):not(#_k) { box-sizing:border-box; height:32px; min-height:32px; padding:0 12px 0 4px; gap:6px; font-size:12.5px; font-weight:700;
+    background:var(--card, #fff); color:var(--navy); border:1px solid var(--border, #e3e8ef); border-radius:999px; white-space:nowrap; }
+html body .sz-javas button:hover:not(#_k):not(#_k) { background:#f3f6fa; }
+html body .sz-javas i:not(#_k):not(#_k) { width:24px; height:24px; background:var(--b); }
+html body .sz-javas svg:not(#_k):not(#_k) { width:13px; height:13px; }
+
+/* a telefonos fülsor (az oldalcím alatt) is a szürke sínes fülválasztó: a kiválasztott fehér */
+@media (max-width:760px){
+    html body .sz-ful-sor:not([hidden]):not(#_k):not(#_k) { gap:2px; padding:3px; margin:2px 16px 14px; background:rgba(15,23,42,.065); border-radius:999px; }
+    html body .sz-ful-sor button:not(#_k):not(#_k) { height:36px; min-width:44px; padding:0 14px; background:none; color:var(--muted); box-shadow:none; font-size:13.5px; font-weight:700; gap:6px; }
+    html body .sz-ful-sor button svg:not(#_k):not(#_k) { width:18px; height:18px; }
+    html body .sz-ful-sor button.on:not(#_k):not(#_k) { background:#fff; color:var(--navy); box-shadow:0 1px 4px rgba(15,23,42,.12); }
+}
+
+/* a kártyák minden megjelenési stílusban fehérek */
+html, html body, html body.sf-privat { --st-kartya:#fff !important; --st-k-ovb:#fff !important; }
