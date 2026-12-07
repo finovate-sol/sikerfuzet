@@ -40,17 +40,17 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-of
 .gy-be a{color:var(--kek);margin-left:auto;white-space:nowrap}
 
 /* kártyapakli */
-.pk{position:relative;height:138px;flex:none;touch-action:none;user-select:none;-webkit-user-select:none}
-.pk-k{position:absolute;left:0;right:0;top:0;height:124px;border:0;text-align:left;background:#fff;border-radius:22px;padding:14px 16px;display:flex;flex-direction:column;gap:6px;transform-origin:50% 0;
+.pk{position:relative;height:112px;flex:none;touch-action:none;user-select:none;-webkit-user-select:none}
+.pk-k{position:absolute;left:0;right:0;top:0;height:96px;border:0;text-align:left;background:#fff;border-radius:20px;padding:10px 14px;display:flex;flex-direction:column;gap:3px;transform-origin:50% 0;
   box-shadow:0 1px 2px rgba(15,23,42,.06),0 8px 24px rgba(15,23,42,.06);transition:transform .38s cubic-bezier(.22,1,.36,1),opacity .2s ease}
 .pk-k .s1{display:flex;align-items:center;gap:10px}
-.pk-k .ik{width:32px;height:32px;border-radius:99px;flex:none;display:grid;place-items:center;font-weight:800;font-size:12px}
-.pk-k .ik svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pk-k .ik{width:26px;height:26px;border-radius:99px;flex:none;display:grid;place-items:center;font-weight:800;font-size:12px}
+.pk-k .ik svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .pk-k .tip{font-size:12.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--hal);flex:1}
 .pk-k .ido{font-size:12.5px;font-weight:700;color:var(--hal)}
-.pk-k .ert{font-size:26px;font-weight:800;letter-spacing:-.01em;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk-k .ert{font-size:22px;font-weight:800;letter-spacing:-.01em;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pk-k .al{font-size:13px;color:var(--hal);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pk-k .db{position:absolute;right:16px;bottom:12px;font-size:11.5px;font-weight:700;color:#9aa5bb}
+.pk-k .db{position:absolute;right:14px;bottom:10px;font-size:11.5px;font-weight:700;color:#9aa5bb}
 .pk-ures{color:var(--hal)}
 
 /* csevegés */
@@ -77,7 +77,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-of
 .ch.f{background:var(--kek);border-color:var(--kek);color:#fff}
 .tipp{flex:none;min-height:18px;font-size:12.5px;font-weight:700;color:var(--kek);padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tipp.nem{color:var(--hal);font-weight:600}
-.komp{flex:none;position:relative;z-index:4;transition:transform .34s cubic-bezier(.2,.8,.2,1);will-change:transform;background:#fff;border:1px solid var(--vonal);border-radius:26px;padding:12px 10px 10px 16px;box-shadow:0 2px 12px rgba(15,23,42,.06)}
+.komp{flex:none;position:relative;margin:0 -9px;z-index:4;transition:transform .34s cubic-bezier(.2,.8,.2,1);will-change:transform;background:#fff;border:1px solid var(--vonal);border-radius:26px;padding:12px 10px 10px 16px;box-shadow:0 2px 12px rgba(15,23,42,.06)}
 .komp textarea{display:block;width:100%;border:0;outline:none;resize:none;background:none;font:inherit;font-size:17px;line-height:1.35;color:var(--szov);max-height:124px;padding:2px 6px 12px 0;margin:0}
 .komp textarea::placeholder{color:#8a95ab}
 .komp-al{display:flex;align-items:center;gap:6px}
@@ -995,18 +995,29 @@ document.addEventListener('click', e => {
 // billentyűzet mikrofonja a legmegbízhatóbb – ilyenkor csak a mezőbe tesszük a kurzort.
 (() => {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition, gomb = $('gyMik');
-    let rec = null;
+    let rec = null, kezd = '', orT = 0;
+    const ph = 'Írd vagy mondd… pl. spar 2100';
+    const vege = () => { clearTimeout(orT); rec = null; gomb.classList.remove('hall'); gomb.setAttribute('aria-label', 'Diktálás'); tippFrissit(); };
+    // ha a böngésző diktálása nem engedélyezett / nem érhető el: az iPhone saját billentyűzete (annak mikrofonja mindig megy)
+    const tartalek = (uz, gesztus) => { inp.placeholder = uz; if(window.gyNativBill) window.gyNativBill(gesztus); else if(gesztus) inp.focus(); setTimeout(() => { inp.placeholder = ph; }, 6000); };
     gomb.addEventListener('click', () => {
-        if(rec){ rec.stop(); return; }
-        if(!SR){ inp.placeholder = 'Diktálj a billentyűzet mikrofonjával 🎙'; inp.focus(); return; }
+        if(rec){ const r = rec; try { r.stop(); } catch(_){} clearTimeout(orT); orT = setTimeout(() => { try { r.abort(); } catch(_){} if(rec === r) vege(); }, 1200); return; }
+        if(!SR) return tartalek('Diktálj a billentyűzet mikrofonjával 🎙', true);
         try {
-            rec = new SR(); rec.lang = 'hu-HU'; rec.interimResults = true; rec.continuous = false;
+            const r = rec = new SR(); r.lang = 'hu-HU'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+            kezd = inp.value.trim(); inp.placeholder = 'Hallgatlak…';
             gomb.classList.add('hall'); gomb.setAttribute('aria-label', 'Diktálás leállítása');
-            rec.onresult = ev => { let s = ''; for(const r of ev.results) s += r[0].transcript; inp.value = s; tippFrissit(); };
-            rec.onerror = () => { inp.placeholder = 'Diktálj a billentyűzet mikrofonjával 🎙'; inp.focus(); };
-            rec.onend = () => { rec = null; gomb.classList.remove('hall'); gomb.setAttribute('aria-label', 'Diktálás'); tippFrissit(); if(inp.value.trim()) inp.focus(); };
-            rec.start();
-        } catch(e){ rec = null; gomb.classList.remove('hall'); inp.focus(); }
+            r.onresult = ev => { let sz = ''; for(const x of ev.results) sz += x[0].transcript; inp.value = (kezd ? kezd + ' ' : '') + sz.trim(); tippFrissit(); };
+            r.onerror = ev => {
+                const e = ev && ev.error;
+                if(e === 'not-allowed' || e === 'service-not-allowed' || e === 'audio-capture' || e === 'network' || e === 'language-not-supported') tartalek('Koppints a mezőbe, és diktálj a billentyűzet mikrofonjával 🎙', false);
+                else if(e === 'no-speech'){ inp.placeholder = 'Nem hallottam semmit – koppints újra a mikrofonra'; setTimeout(() => { inp.placeholder = ph; }, 4000); }
+            };
+            r.onend = () => { if(rec === r) vege(); if(inp.placeholder === 'Hallgatlak…') inp.placeholder = ph; };
+            // ha az iPhone „elfelejti” lezárni a felvételt, a gomb ne ragadjon be
+            orT = setTimeout(() => { try { r.abort(); } catch(_){} if(rec === r) vege(); inp.placeholder = ph; }, 20000);
+            r.start();
+        } catch(e){ vege(); tartalek('Diktálj a billentyűzet mikrofonjával 🎙', true); }
     });
 })();
 
@@ -1072,7 +1083,7 @@ document.addEventListener('click', e => {
         if(adat === 'szam' || adat === 'jel' || adat === 'abc'){ mod = adat; rajz(); return; }
         if(adat === 'mik'){ $('gyMik').click(); return; }
         // földgömb / emoji: átváltás az iPhone saját billentyűzetére (a mező újrafókuszálásával)
-        if(adat === 'nativ'){ nat = true; zar(); inp.removeAttribute('inputmode'); inp.blur(); inp.focus(); return; }
+        if(adat === 'nativ') return nativ();
         if(adat === 'kuld'){ if(inp.value.trim()) $('gyForm').requestSubmit(); kuldFrissit(); return; }
         let s = ekezet || adat;
         if(mod === 'abc' && shift && s.length === 1) s = s.toUpperCase();
@@ -1132,10 +1143,15 @@ document.addEventListener('click', e => {
         nl.style.paddingBottom = d && !nl.querySelector('.nl-ures') ? d + 'px' : '';
         requestAnimationFrame(() => { nl.scrollTop = nl.scrollHeight; });
     };
-    const nyit = () => { if(nyitva || nat) return; nyitva = true; mod = 'abc'; shift = 0; rajz(); B.classList.add('ny'); gy.classList.add('bill-ny'); igazit(); };
+    const nativ = () => { nat = true; zar(); inp.removeAttribute('inputmode'); inp.blur(); inp.focus(); };
+    // gesztus nélkül (pl. diktálási hiba után) az iPhone nem nyit billentyűzetet: a következő koppintásra jön a sajátja
+    let natTart = false;
+    window.gyNativBill = gesztus => { if(gesztus) return nativ(); natTart = true; zar(); inp.removeAttribute('inputmode'); inp.blur(); };
+    inp.addEventListener('focus', () => { if(natTart){ natTart = false; nat = true; } }, true);
+    const nyit = () => { if(nyitva || nat || natTart) return; nyitva = true; mod = 'abc'; shift = 0; rajz(); B.classList.add('ny'); gy.classList.add('bill-ny'); igazit(); };
     const zar = () => { if(!nyitva) return; nyitva = false; B.classList.remove('ny'); gy.classList.remove('bill-ny'); bubZar(); igazit(); };
     inp.addEventListener('focus', nyit);
-    inp.addEventListener('blur', () => setTimeout(() => { if(document.activeElement !== inp){ zar(); if(nat){ nat = false; inp.setAttribute('inputmode', 'none'); } } }, 30));
+    inp.addEventListener('blur', () => setTimeout(() => { if(document.activeElement !== inp){ zar(); if(nat && !natTart){ nat = false; inp.setAttribute('inputmode', 'none'); } } }, 30));
     // máshova koppintva (a csevegésre, a paklira) a billentyűzet lemegy – az iPhone ilyenkor magától nem veszi el a fókuszt
     document.addEventListener('pointerdown', e => {
         if(!nyitva || B.contains(e.target) || e.target === inp) return;
