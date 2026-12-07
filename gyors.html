@@ -136,6 +136,31 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-of
 .csz{font-size:13px;color:var(--hal);margin:0}
 .ed-cim{font-size:15px;font-weight:800;margin:6px 0 0;display:flex;gap:8px;align-items:center}
 .ed-cim .cimke{font-size:11.5px}
+/* saját billentyűzet (érintőképernyőn) – az iPhone-os kiosztás és kinézet mása, kiegészítő sáv nélkül */
+.bill{position:fixed;left:0;right:0;bottom:0;z-index:5;background:#d1d4da;padding:8px 3px calc(env(safe-area-inset-bottom) + 4px);transform:translateY(100%);transition:transform .34s cubic-bezier(.2,.8,.2,1);
+  font-family:-apple-system,'SF Pro Text',system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-touch-callout:none}
+.bill.ny{transform:none}
+.gy.bill-ny .nl-ures{opacity:0;transition:opacity .15s}
+.bill-sor{display:flex;justify-content:center;gap:6px;margin-bottom:11px}
+.bill-sor:last-child{margin-bottom:0}
+.bill-k{flex:0 0 calc((100% - 54px) / 10);height:42px;border:0;border-radius:5px;background:#fff;color:#000;box-shadow:0 1px 0 rgba(0,0,0,.3);font-size:22.5px;font-weight:400;display:grid;place-items:center;padding:0;position:relative}
+.bill-k.sp{background:#abb1ba;font-size:16px}
+.bill-k.sp svg{width:22px;height:22px;fill:none;stroke:#000;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.bill-k.sp.be{background:#fff}.bill-k.sp.be svg{fill:#000}
+.bill-k.sp.lock svg{fill:#000}.bill-k.sp.lock::after{content:'';position:absolute;left:50%;bottom:7px;width:12px;height:2px;margin-left:-6px;background:#000;border-radius:1px}
+.bill-k.le{background:#abb1ba}
+.bill-k.sp.le{background:#fff}
+.bill-k.szk{flex:1 1 auto;font-size:16px}
+.bill-k.kul{flex:0 0 88px;background:#abb1ba;font-size:16px}
+.bill-k.kul.akt{background:#0a84ff;color:#fff}.bill-k.kul.akt svg{stroke:#fff}
+.bill-k.szel{flex:0 0 calc((100% - 54px) / 10 * 1.32)}
+.bill-k.also{flex:0 0 calc((100% - 54px) / 10 * 1.32)}
+.bill-k.hossz{flex:0 0 calc((100% - 54px) / 10 * 1.32 + 0px)}
+.bill-bub{position:fixed;z-index:9;pointer-events:none;background:#fff;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.25);display:flex;align-items:flex-start;justify-content:center;
+  font-family:-apple-system,system-ui,sans-serif;font-size:36px;color:#000;padding-top:4px}
+.bill-bub.ek{gap:0;padding:4px;font-size:24px;align-items:center}
+.bill-bub.ek span{min-width:34px;height:44px;display:grid;place-items:center;border-radius:6px}
+.bill-bub.ek span.v{background:#0a84ff;color:#fff}
 </style>
 </head>
 <body>
@@ -979,50 +1004,136 @@ document.addEventListener('click', e => {
 })();
 
 // ===================== billentyűzet =====================
-// A billentyűzet nyitásakor az oldal nem mozdul: a fejléc, a pakli és a csevegés a helyén marad,
-// csak a beviteli doboz csúszik fel, a billentyűzettel egy ütemben.
-// Az iPhone fókuszkor magától „feltolja” a nézetet, hogy a mező látsszon – ez okozta az ugrálást.
-// Ezt úgy kerüljük el, hogy a fókusz pillanatában a mezőt a képernyő fölé tesszük (ott nincs mit
-// görgetni), majd a billentyűzet megjelenése után visszatesszük a helyére. A doboz közben
-// a (múltkor mért) billentyűzet-magasságra csúszik, a végleges helyet a visualViewport adja.
+// Érintőképernyőn saját billentyűzet jön fel (az iPhone-os kiosztás mása), így nincs fölötte
+// kiegészítő sáv, nem tolódik el az oldal, és a beviteli doboz rögtön a billentyűzet fölött áll.
+// Asztali gépen a valódi billentyűzet marad.
 (() => {
-    const vv = window.visualViewport, gy = $('gy'), komp = $('gyForm'), nl = $('nl'); if(!vv) return;
-    const ertelmes = v => v >= 200 && v <= innerHeight * 0.65;
-    let becs = ls.get('sf_gyors_kb', 0); if(!ertelmes(becs)) becs = Math.round(innerHeight * 0.4);
-    let most = -1, nyitva = false, rejtve = false, rejtT = 0;
-    const alkalmaz = kb => {
-        const pb = parseFloat(getComputedStyle(gy).paddingBottom) || 0, d = kb > 0 ? Math.max(0, Math.round(kb - pb + 8)) : 0;
-        if(d === most) return; most = d;
+    if(!matchMedia('(pointer: coarse)').matches) return;
+    const gy = $('gy'), komp = $('gyForm'), nl = $('nl');
+    inp.setAttribute('inputmode', 'none');
+    const B = document.createElement('div'); B.className = 'bill'; B.id = 'bill'; B.setAttribute('aria-hidden', 'true'); document.body.appendChild(B);
+    const IK = {
+        shift: '<svg viewBox="0 0 24 24"><path d="M12 4 4 12.5h4.5V20h7v-7.5H20z"/></svg>',
+        tor: '<svg viewBox="0 0 24 24"><path d="M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7z"/><path d="m11 9 6 6m0-6-6 6"/></svg>',
+        mik: '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+        kuld: '<svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>'
+    };
+    const ABC = ['qwertzuiop', 'asdfghjkl', 'yxcvbnm'];
+    const SZAM = [['1','2','3','4','5','6','7','8','9','0'], ['-','/',':',';','(',')','Ft','&','@','"'], ['.',',','?','!','\'']];
+    const JEL = [['[',']','{','}','#','%','^','*','+','='], ['_','\\','|','~','<','>','€','$','£','•'], ['.',',','?','!','\'']];
+    const EKEZET = { a: ['á'], e: ['é'], i: ['í'], o: ['ó','ö','ő'], u: ['ú','ü','ű'] };
+    let mod = 'abc', shift = 0, nyitva = false;    // shift: 0 ki, 1 egy betűre, 2 rögzítve
+    const k = (felirat, adat, cls = '') => `<button type="button" tabindex="-1" class="bill-k ${cls}" data-k="${esc(adat)}">${felirat}</button>`;
+    function rajz(){
+        let h = '';
+        if(mod === 'abc'){
+            const nagy = shift > 0;
+            h += `<div class="bill-sor">${[...ABC[0]].map(c => k(nagy ? c.toUpperCase() : c, c)).join('')}</div>`;
+            h += `<div class="bill-sor">${[...ABC[1]].map(c => k(nagy ? c.toUpperCase() : c, c)).join('')}</div>`;
+            h += `<div class="bill-sor">${k(IK.shift, 'shift', 'sp szel' + (shift ? ' be' : '') + (shift === 2 ? ' lock' : ''))}<span style="flex:0 0 6px"></span>${[...ABC[2]].map(c => k(nagy ? c.toUpperCase() : c, c)).join('')}<span style="flex:0 0 6px"></span>${k(IK.tor, 'tor', 'sp szel')}</div>`;
+        } else {
+            const L = mod === 'szam' ? SZAM : JEL;
+            h += `<div class="bill-sor">${L[0].map(c => k(c, c)).join('')}</div>`;
+            h += `<div class="bill-sor">${L[1].map(c => k(c, c, c.length > 1 ? 'ft' : '')).join('')}</div>`;
+            h += `<div class="bill-sor">${k(mod === 'szam' ? '#+=' : '123', mod === 'szam' ? 'jel' : 'szam', 'sp szel')}<span style="flex:0 0 14px"></span>${L[2].map(c => k(c, c, 'hossz')).join('')}<span style="flex:0 0 14px"></span>${k(IK.tor, 'tor', 'sp szel')}</div>`;
+        }
+        const van = !!inp.value.trim();
+        h += `<div class="bill-sor">${k(mod === 'abc' ? '123' : 'ABC', mod === 'abc' ? 'szam' : 'abc', 'sp also')}${k(IK.mik, 'mik', 'sp also')}${k('szóköz', ' ', 'szk')}${k(IK.kuld, 'kuld', 'sp kul' + (van ? ' akt' : ''))}</div>`;
+        B.innerHTML = h;
+    }
+    const kuldFrissit = () => { const g = B.querySelector('[data-k="kuld"]'); if(g) g.classList.toggle('akt', !!inp.value.trim()); };
+    inp.addEventListener('input', kuldFrissit);
+    // beírás a kurzor helyére, úgy, mintha a felhasználó gépelte volna
+    const ir = s => {
+        const a = inp.selectionStart ?? inp.value.length, b = inp.selectionEnd ?? a;
+        if(s === ' ' && a === b && a >= 2 && inp.value[a - 1] === ' ' && /[\p{L}\d]/u.test(inp.value[a - 2])){ inp.setRangeText('. ', a - 1, a, 'end'); }   // dupla szóköz = pont
+        else inp.setRangeText(s, a, b, 'end');
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    const torol = () => {
+        const a = inp.selectionStart ?? inp.value.length, b = inp.selectionEnd ?? a;
+        if(a !== b) inp.setRangeText('', a, b, 'end');
+        else if(a > 0){ const elozo = [...inp.value.slice(0, a)].pop(); inp.setRangeText('', a - elozo.length, a, 'end'); }
+        else return;
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    let utolsoShift = 0;
+    const nyom = (adat, ekezet) => {
+        if(adat === 'shift'){ const most = Date.now(); shift = shift === 0 ? (most - utolsoShift < 300 ? 2 : 1) : (shift === 1 && most - utolsoShift < 300 ? 2 : 0); utolsoShift = most; rajz(); return; }
+        if(adat === 'tor') return torol();
+        if(adat === 'szam' || adat === 'jel' || adat === 'abc'){ mod = adat; rajz(); return; }
+        if(adat === 'mik'){ $('gyMik').click(); return; }
+        if(adat === 'kuld'){ if(inp.value.trim()) $('gyForm').requestSubmit(); kuldFrissit(); return; }
+        let s = ekezet || adat;
+        if(mod === 'abc' && shift && s.length === 1) s = s.toUpperCase();
+        ir(s);
+        if(shift === 1 && mod === 'abc'){ shift = 0; rajz(); }
+        if(mod !== 'abc' && s === ' ') { mod = 'abc'; rajz(); }   // mint az iPhone-on: szóköz után vissza a betűkre
+        if(mod !== 'abc' && s === '\'') { mod = 'abc'; rajz(); }
+    };
+    // nyomás: buborék a gomb fölött; betűnél hosszan nyomva ékezetek; törlés nyomva tartva ismétel
+    const bub = document.createElement('div'); bub.className = 'bill-bub'; bub.hidden = true; document.body.appendChild(bub);
+    let akt = null, hosszT = 0, ismT = 0, ekList = null, ekI = 0, ekX = 0;
+    const bubZar = () => { bub.hidden = true; bub.className = 'bill-bub'; ekList = null; };
+    const gombLe = (g, x) => {
+        const adat = g.dataset.k; akt = g; clearTimeout(hosszT); clearInterval(ismT);
+        if(g.classList.contains('sp') || adat === ' ' || adat === 'kuld'){ g.classList.add('le'); if(adat === 'tor'){ torol(); hosszT = setTimeout(() => { ismT = setInterval(torol, 80); }, 450); } return; }
+        const r = g.getBoundingClientRect();
+        bub.className = 'bill-bub'; bub.textContent = g.textContent; bub.hidden = false;
+        Object.assign(bub.style, { left: (r.left - 8) + 'px', top: (r.top - 58) + 'px', width: (r.width + 16) + 'px', height: (r.height + 54) + 'px' });
+        const ek = EKEZET[adat];
+        if(ek && mod === 'abc') hosszT = setTimeout(() => {
+            ekList = [g.textContent, ...ek.map(c => shift ? c.toUpperCase() : c)]; ekI = 0; ekX = x;
+            bub.className = 'bill-bub ek'; bub.innerHTML = ekList.map((c, i) => `<span class="${i === 0 ? 'v' : ''}">${c}</span>`).join('');
+            const w = ekList.length * 34 + 8, bal = Math.max(4, Math.min(innerWidth - w - 4, r.left - 4));
+            Object.assign(bub.style, { left: bal + 'px', top: (r.top - 58) + 'px', width: w + 'px', height: '52px' });
+        }, 380);
+    };
+    const gombFel = () => {
+        clearTimeout(hosszT); clearInterval(ismT);
+        if(!akt) return; const g = akt; akt = null; g.classList.remove('le');
+        const adat = g.dataset.k;
+        if(adat !== 'tor') nyom(adat, ekList ? ekList[ekI] : '');
+        bubZar();
+    };
+    B.addEventListener('touchstart', e => {
+        e.preventDefault();   // a mező ne veszítse el a fókuszt
+        const t = e.changedTouches[0], g = document.elementFromPoint(t.clientX, t.clientY)?.closest('.bill-k');
+        if(akt) gombFel();
+        if(g) gombLe(g, t.clientX);
+    }, { passive: false });
+    B.addEventListener('touchmove', e => {
+        e.preventDefault(); const t = e.changedTouches[0];
+        if(ekList){ const n = ekList.length, i = Math.max(0, Math.min(n - 1, Math.floor((t.clientX - parseFloat(bub.style.left) - 4) / 34))); if(i !== ekI){ ekI = i; [...bub.children].forEach((s, j) => s.classList.toggle('v', j === i)); } return; }
+        // ujj áthúzása másik betűre (mint az iPhone-on): a buborék követi
+        const g = document.elementFromPoint(t.clientX, t.clientY)?.closest('.bill-k');
+        if(g && g !== akt && akt && !akt.classList.contains('sp') && !g.classList.contains('sp') && g.dataset.k !== ' ' && g.dataset.k !== 'kuld'){ clearTimeout(hosszT); gombLe(g, t.clientX); }
+    }, { passive: false });
+    B.addEventListener('touchend', e => { e.preventDefault(); gombFel(); }, { passive: false });
+    B.addEventListener('touchcancel', () => { clearTimeout(hosszT); clearInterval(ismT); if(akt) akt.classList.remove('le'); akt = null; bubZar(); });
+    // egérrel (pl. tesztelés) is működjön
+    B.addEventListener('mousedown', e => { e.preventDefault(); const g = e.target.closest('.bill-k'); if(g) gombLe(g, e.clientX); });
+    B.addEventListener('mouseup', e => { e.preventDefault(); gombFel(); });
+
+    // nyitás / zárás: a doboz pontosan a billentyűzet fölé csúszik, vele egy ütemben
+    const igazit = () => {
+        const pb = parseFloat(getComputedStyle(gy).paddingBottom) || 0, d = nyitva ? Math.max(0, Math.round(B.offsetHeight - pb + 8)) : 0;
         komp.style.transform = d ? `translateY(${-d}px)` : '';
-        // üres csevegésnél a középen álló súgó maradjon a helyén; üzeneteknél az alja látsszon a doboz fölött
         nl.style.paddingBottom = d && !nl.querySelector('.nl-ures') ? d + 'px' : '';
         requestAnimationFrame(() => { nl.scrollTop = nl.scrollHeight; });
     };
-    const elohoz = () => { if(!rejtve) return; rejtve = false; clearTimeout(rejtT); inp.style.transform = ''; };
-    const meres = vegso => {
-        if(window.scrollY || window.scrollX) window.scrollTo(0, 0);
-        const kb = innerHeight - vv.height - vv.offsetTop;
-        if(kb > 120){
-            nyitva = true; if(ertelmes(kb) && Math.abs(kb - becs) > 2){ becs = Math.round(kb); ls.set('sf_gyors_kb', becs); }
-            alkalmaz(kb); setTimeout(elohoz, 80);
-        } else if(nyitva || document.activeElement !== inp || vegso === true){ nyitva = false; elohoz(); alkalmaz(0); }
-    };
-    const fokusz = () => {
-        // a mező egy pillanatra a képernyő fölé kerül: így a fókusz nem görgeti el az oldalt
-        rejtve = true; inp.style.transform = 'translateY(-200vh)';
-        try { inp.focus({ preventScroll: true }); } catch(_){ inp.focus(); }
-        clearTimeout(rejtT); rejtT = setTimeout(elohoz, 700);
-    };
-    let t0 = null;
-    inp.addEventListener('touchstart', e => { t0 = document.activeElement === inp ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY }; }, { passive: true });
-    inp.addEventListener('touchend', e => {
-        if(!t0) return; const t = e.changedTouches[0], mozgott = Math.abs(t.clientX - t0.x) > 10 || Math.abs(t.clientY - t0.y) > 10; t0 = null;
-        if(mozgott) return;
-        e.preventDefault(); fokusz();
-    });
-    inp.addEventListener('focus', () => { if(!nyitva) alkalmaz(becs); setTimeout(() => meres(true), 650); });
-    inp.addEventListener('blur', () => { setTimeout(() => { if(document.activeElement !== inp){ nyitva = false; elohoz(); alkalmaz(0); } }, 60); });
-    vv.addEventListener('resize', () => meres()); vv.addEventListener('scroll', () => meres());
+    const nyit = () => { if(nyitva) return; nyitva = true; mod = 'abc'; shift = 0; rajz(); B.classList.add('ny'); gy.classList.add('bill-ny'); igazit(); };
+    const zar = () => { if(!nyitva) return; nyitva = false; B.classList.remove('ny'); gy.classList.remove('bill-ny'); bubZar(); igazit(); };
+    inp.addEventListener('focus', nyit);
+    inp.addEventListener('blur', () => setTimeout(() => { if(document.activeElement !== inp) zar(); }, 30));
+    // máshova koppintva (a csevegésre, a paklira) a billentyűzet lemegy – az iPhone ilyenkor magától nem veszi el a fókuszt
+    document.addEventListener('pointerdown', e => {
+        if(!nyitva || B.contains(e.target) || e.target === inp) return;
+        if(e.target.closest('#gyKuld')){ e.preventDefault(); return; }
+        if(e.target.closest('#gyForm') && !e.target.closest('button')){ e.preventDefault(); return; }
+        inp.blur();
+    }, true);
+    window.addEventListener('resize', () => { if(nyitva) igazit(); });
 })();
 
 // ===================== indulás =====================
