@@ -569,7 +569,7 @@ function rdRatingDoboz(r, x, cim){
         <div><b>${cim || 'Rating – mennyire könnyű a találkozó'}</b><span>${x.n ? `${x.pont}/${x.max} pont · ${x.n}/${ossz} szempont kitöltve` : 'Töltsd ki az alábbi mezőket'}${x.n < ossz ? ' · <em>! hiányzó adat</em>' : ''}</span></div></div>
         <div class="rd-rating-sz">${x.reszek.map(([n, p, v]) => `<span class="${p == null ? 'hiany' : ''}">${esc(n)}<b>${p == null ? '–' : p}</b></span>`).join('')}</div></div>`;
 }
-function rdAdatokFields(r, i){
+function rdAdatokFields(r, i, nyit){
     const f = (key,label) => `<div class="rd-field"><label>${label}</label><input data-d="${key}" value="${esc(r.details[key]||'')}"></div>`;
     // Lenyíló lista, de a korábban szabadon beírt, a felsorolásban nem szereplő
     // érték sem vész el – bekerül egy extra, kiválasztott opcióként.
@@ -591,7 +591,7 @@ function rdAdatokFields(r, i){
             <div class="rd-field"><label>Ajánló személy</label><input data-ri="${i}" data-rf="ajanlo" value="${esc(r.ajanlo||'')}"></div>
             <div class="rd-field"><label>Elemzés időpontja</label><input type="date" data-ri="${i}" data-rf="elemzesDatum" value="${esc(r.elemzesDatum||'')}" title="Az előtte lévő napra visszahívás-feladat készül"></div>
         </div></div>
-        <details class="rd-reszl" data-rdreszl="${esc(rdReszlKulcs(r))}"${rdReszlNyitva(r, vanReszlet) ? ' open' : ''}><summary>Részletek <small>rating, tervezett hónap, személyes adatok, megjegyzés</small></summary>
+        <details class="rd-reszl" data-rdreszl="${esc(rdReszlKulcs(r))}"${nyit || rdReszlNyitva(r, vanReszlet) ? ' open' : ''}><summary>Részletek <small>rating, tervezett hónap, személyes adatok, megjegyzés</small></summary>
         <div class="rd-terv${r.tervHo ? ' van' : ''}">
             <span class="rd-terv-ik">${RD_TARGET_IC}</span>
             <label><b>Tervezett hónap és egység</b><span>${r.tervHo ? 'Ebben a hónapban, ennyi egységgel számol a Csapatterv' : 'Állítsd be, hogy a Csapattervben megjelenjen'}</span></label>
@@ -812,13 +812,13 @@ function renderRegTable(matched){
     </div>`;
     const rowHtml = ({r,i})=>{
         const hasName = !!(r.name && r.name.trim());
-        const open = i === regExpandedIdx;
+        const sel = i === regExpandedIdx, open = sel && !adlTablaPanel();
         const ac = hasName ? avatarColor(r.name) : null;
         // Csukott sorban a mezők csak megjelenítenek: a szerkesztés a lenyitott
         // adatlapon történik. Így egy listában görgetve nem lehet véletlenül
         // átírni valakinek a telefonszámát vagy a státuszát.
         const lk = open ? '' : ' disabled';
-        return `<div class="rc${open?' open':''}" data-open="${i}" style="--sc:${regStatusSzin(r.status)}">
+        return `<div class="rc${open?' open':''}${sel && !open?' sel':''}" data-open="${i}" style="--sc:${regStatusSzin(r.status)}">
         <div class="rc-line${open?'':' rc-locked'}">
             <div class="rc-mob"><div class="f"><span class="n${hasName ? '' : ' empty'}">${cliDot(r)}${hasName ? esc(r.name) : 'Nincs név megadva'}</span>
                     ${r.tervHo ? `<span class="t">${sfIkon('celkereszt')}${esc(regTervBadgeSzo(r))}</span>` : '<span class="t ures">nincs terv</span>'}</div>
@@ -2203,7 +2203,7 @@ function rcmAdatlap(o){
         <div class="rcm-k rcm-fej">
             <span class="rcm-av${hasName ? '' : ' empty'}"${ac ? ` style="background:${ac.bg};color:${ac.fg};"` : ''}>${hasName ? esc(regInitials(r.name)) : '?'}</span>
             <div class="rcm-nv"><input class="rcm-nev" ${o.nevAttr} value="${esc(r.name || '')}" placeholder="Nincs név megadva" aria-label="Név"><div class="rcm-pk">${o.pirulak || ''}</div></div>
-            <button type="button" class="rcm-x" id="${o.zarId}" aria-label="Bezárás">${sfIkon('x')}</button>
+            <span class="rcm-fg">${o.panel ? adlSzelesGomb() : ''}<button type="button" class="rcm-x" id="${o.zarId}" aria-label="Bezárás" title="Bezárás (Esc)">${sfIkon('x')}</button></span>
             ${o.lepesek ? `<div class="rcm-lep rc-lepesek">${o.lepesek}</div>` : ''}
             <div class="rcm-ak">${ak}</div></div>
         <div class="rcm-k rcm-info">${rcmRatHtml(o.x, o.ratCim, o.tabAttr)}
@@ -2214,7 +2214,7 @@ function rcmAdatlap(o){
         <div class="rcm-lab">${o.lab || ''}</div>
     </div>`;
 }
-function regCardDetailMobil(i){
+function regCardDetailMobil(i, panel){
     const r = registry[i];
     r.details = r.details || {}; r.celok = r.celok || {};
     const noteN = cliNotes(r).length, histN = (r.kezeloHistory || []).length, ktDone = r.kiertekelo && r.kiertekelo.status === 'elvegezve';
@@ -2222,7 +2222,7 @@ function regCardDetailMobil(i){
     const kitolt = SZ.filter(k => String(r.details[k] || '').trim()).length;
     const inp = (rf, ph) => `<input data-ri="${i}" data-rf="${rf}" value="${esc(r[rf] || '')}" placeholder="${ph || '—'}">`;
     const tervP = r.tervHo ? `<span class="rcm-p kek">${sfIkon('celkereszt')}${esc(regTervBadgeSzo(r))}</span>` : '';
-    return rcmAdatlap({ r, i, attr: 'data-regdetail', nevAttr: 'data-name="1"', zarId: 'rdClose', tabAttr: 'data-rdtab', akt: regDetailTab,
+    return rcmAdatlap({ r, i, panel, attr: 'data-regdetail', nevAttr: 'data-name="1"', zarId: 'rdClose', tabAttr: 'data-rdtab', akt: regDetailTab,
         pirulak: `<span class="rcm-p st">${regStatusSelect(i, r.status, false).replace('class="status-sel', 'class="status-sel szabad')}</span>${tervP}`,
         negyedik: `<button type="button" data-elemzes="${i}" class="${r.elemzofuzet ? 'rcm-ef' : ''}">${sfIkon('lista')}<span>${r.elemzofuzet && !r.elemzofuzet.kesz ? 'Folytatás' : 'Elemzés'}</span></button>`,
         x: regRating(r), ratCim: 'Könnyű találkozó?', lepesek: regLepesek(i, r, false),
@@ -2237,7 +2237,7 @@ function regCardDetailMobil(i){
                 <input type="number" min="0" step="1" inputmode="decimal" data-ri="${i}" data-rf="egyseg" value="${esc(r.egyseg || '')}" placeholder="0" aria-label="Tervezett egység"><em>EH</em></span>` },
         ],
         reszek: [
-            { k: 'adatok', ik: 'ember', szin: 'teal', cim: 'Személyes adatok', al: `${kitolt}/${SZ.length}`, pane: () => rdAdatokFields(r, i) },
+            { k: 'adatok', ik: 'ember', szin: 'teal', cim: 'Személyes adatok', al: `${kitolt}/${SZ.length}`, pane: () => rdAdatokFields(r, i, true) },
             { k: 'celok', ik: 'lista', szin: 'cian', cim: 'Elemzés / Célok', al: '', pane: () => rdCelokFields(r) },
             { k: 'ugyletek', ik: 'aktataska', szin: 'narancs', cim: 'Ügyletek', al: (r.ugyletek || []).length ? String(r.ugyletek.length) : '—', pane: () => ugyletekHtml(i) },
             { k: 'jegyzetek', ik: 'uzenet', szin: 'kek', cim: 'Jegyzetek', al: noteN ? String(noteN) : '—', pont: cliHasUnread(r), pane: () => cliNotesHtml(i, 'reg') },
@@ -2325,28 +2325,59 @@ function renderRegPipeline(matched){
             ${rejt > 0 ? `<button type="button" class="pipe-tobb" data-pipetobb="${esc(c.key)}" title="${esc(l.slice(REG_KANBAN_MAX).map(o => o.r.name || 'Névtelen').join(', '))}">+ ${rejt} további</button>`
                 : tobb && l.length > REG_KANBAN_MAX ? `<button type="button" class="pipe-tobb" data-pipetobb="${esc(c.key)}">Kevesebb</button>` : ''}</div>
     </div>`; }).join('');
-    host.innerHTML = `<div class="pipe-board">${board}</div>${regDrawerHtml(matched)}`;
+    host.innerHTML = `<div class="pipe-board">${board}</div>`;
 }
-// Oldalpanel: a pipeline kártyára kattintva ez nyílik ki az adatlappal.
-function regDrawerHtml(matched){
-    const i = regExpandedIdx;
-    if(i == null || !registry[i] || !matched.some(o => o.i === i)) return '';
-    const r = registry[i];
-    const hasName = !!(r.name && r.name.trim());
-    const ac = hasName ? avatarColor(r.name) : null;
-    return `<div class="drawer-back" data-drawerclose="1"></div>
-    <div class="drawer">
-        <div class="drawer-head">
-            <span class="sv-avatar-lg"${ac?` style="background:${ac.bg};color:${ac.fg};"`:''}>${hasName?esc(regInitials(r.name)):'?'}</span>
-            <div style="min-width:0;">
-                <h3 class="sv-dnm">${hasName?esc(r.name):'Nincs név megadva'}</h3>
-                <div class="sv-dmeta">${esc(r.phone||'nincs telefonszám')}${r.lakhely?' · '+esc(r.lakhely):''}</div>
-            </div>
-            <button class="drawer-close" data-drawerclose="1" title="Bezárás"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
-        </div>
-        <div class="drawer-body">${regDetailHtml(i)}</div>
-    </div>`;
+// ===== EGYSÉGES ÜGYFÉL-ADATLAP – jobb oldali panel =====
+// Mindenhol ugyanaz a kártyás adatlap (ami telefonon is): a Kanbanban, a táblázatban és a kezdőlapról
+// megnyitva jobbról nyíló panelben. A táblázatban a régi lenyíló sor visszakapcsolható
+// (Beállítások → Megjelenés → Ügyfél-adatlap a táblázatban). Telefonon a táblázat sora nyílik le, mint eddig.
+// A panel kiszélesíthető (a választás megmarad: sf_adl_szeles).
+const adlMobil = () => matchMedia('(max-width:760px)').matches;
+const adlLenyit = () => { try { return localStorage.getItem('sf_adl_lenyit') === '1'; } catch(_){ return false; } };
+const adlTablaPanel = () => !adlMobil() && !adlLenyit();
+const adlAlapTab = () => adlMobil() || adlTablaPanel() ? '' : 'adatok';
+let adlSzeles = (() => { try { return localStorage.getItem('sf_adl_szeles') === '1'; } catch(_){ return false; } })();
+const ADL_SZEL_IC = '<svg class="sf-ik" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>';
+const ADL_SZUK_IC = '<svg class="sf-ik" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg>';
+function adlSzelesGomb(){
+    const t = adlSzeles ? 'Keskeny panel' : 'Kiszélesítés';
+    return adlMobil() ? '' : `<button type="button" class="rcm-x rcm-szel" data-adlszeles aria-pressed="${adlSzeles}" title="${t}" aria-label="${t}">${adlSzeles ? ADL_SZUK_IC : ADL_SZEL_IC}</button>`;
 }
+const adlPanelHtml = belso => `<div class="adl${adlSzeles ? ' szeles' : ''}" role="dialog" aria-label="Ügyfél adatlapja"><div class="adl-b">${belso}</div></div>`;
+// a kezdőlapi modálban nyitott adatlap mellett ne legyen még egy ugyanarról a füzet oldalán
+const adlModalban = ket => typeof ugyM !== 'undefined' && !!ugyM && !!ugyM.ket === ket;
+function adlRajz(host, i, kell, attr, html){
+    const a = document.activeElement;
+    // gépelés közben nem rajzoljuk újra (a mező elvesztené a fókuszt)
+    if(kell && a && host.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.type !== 'checkbox' && a.type !== 'date' && host.querySelector(`[${attr}="${i}"]`)) return;
+    const b0 = host.querySelector('.adl-b'), gorg = b0 ? b0.scrollTop : 0, ugyanaz = host.dataset.i === String(i);
+    host.innerHTML = kell ? adlPanelHtml(html()) : ''; host.dataset.i = kell ? String(i) : '';
+    document.body.classList.toggle('adl-nyitva', !!(document.querySelector('#regAdl .adl, #ketAdl .adl')));
+    if(kell && ugyanaz) host.querySelector('.adl-b').scrollTop = gorg;
+}
+function regAdlRajz(){
+    const host = document.getElementById('regAdl'); if(!host) return;
+    const i = regExpandedIdx, kell = i != null && !!registry[i] && !adlModalban(false) && (regView === 'pipeline' || (regView === 'tabla' && adlTablaPanel()));
+    adlRajz(host, i, kell, 'data-regdetail', () => regCardDetailMobil(i, true));
+}
+function ketAdlRajz(){
+    const host = document.getElementById('ketAdl'); if(!host) return;
+    const i = ketorasExpandedIdx, kell = i != null && !!registry[i] && !adlModalban(true) && (ketorasView === 'pipeline' || (ketorasView === 'lista' && adlTablaPanel()));
+    adlRajz(host, i, kell, 'data-tobdetail', () => ketCardDetailMobil(i, true));
+}
+document.addEventListener('click', e => {
+    if(!e.target.closest || !e.target.closest('[data-adlszeles]')) return;
+    adlSzeles = !adlSzeles; try { localStorage.setItem('sf_adl_szeles', adlSzeles ? '1' : ''); } catch(_){}
+    document.querySelectorAll('.adl, .ugy-m').forEach(x => x.classList.toggle('szeles', adlSzeles));
+    document.querySelectorAll('[data-adlszeles]').forEach(b => { b.outerHTML = adlSzelesGomb(); });
+});
+// Esc: a nyitott panel bezárása (ha nincs fölötte felugró ablak)
+document.addEventListener('keydown', e => {
+    if(e.key !== 'Escape' || document.querySelector('.modal-overlay:not([hidden]), .ef-pir2-vetit')) return;
+    const reg = document.getElementById('regAdl'), ket = document.getElementById('ketAdl');
+    if(reg && reg.firstChild && !document.getElementById('page-ugyfelek').hidden){ regExpandedIdx = null; renderRegistry(); }
+    else if(ket && ket.firstChild && !document.getElementById('page-ketoras').hidden){ ketorasExpandedIdx = null; renderKetorasList(); }
+});
 
 // ===== AUTOMATIKUS HÍVÁS-FELADATOK =====
 // Az elemzés (r.elemzesDatum) és a tanácsadás (elemzőfüzet: lp.datum) előtti napra egy-egy feladat kerül
@@ -2842,7 +2873,7 @@ function openRegAddModal(){
                     created:new Date().toISOString(), _localKey:localKey };
         registry.push(r);
         // az új ügyfél kartonja rögtön nyitva, a lista tetején (legújabb elöl, első oldal)
-        regExpandedIdx = registry.indexOf(r); regDetailTab = matchMedia('(max-width:760px)').matches ? '' : 'adatok';
+        regExpandedIdx = registry.indexOf(r); regDetailTab = adlAlapTab();
         store.save('sf_registry', registry); renderRegistry(); refreshMoneyCareer(); rcNyitFelre('#regViews');
         if(typeof window.sfAddClient === 'function'){
             window.sfAddClient(regClientPayload(r)).then(id => {
@@ -3008,7 +3039,7 @@ let regAutoFdT = 0;
         if(tabBtn){ const k = tabBtn.dataset.rdtab; regDetailTab = tabBtn.closest('.rcm') && regDetailTab === k && tabBtn.classList.contains('rcm-sz-f') ? '' : k; renderRegistry();
             if(tabBtn.closest('.rcm')) document.querySelector(`.rcm [data-rdtab="${k}"].rcm-sz-f`)?.scrollIntoView({ block:'nearest', behavior:'smooth' }); return; }
         const nameBtn = e.target.closest('.reg-name[data-open]');
-        if(nameBtn){ const idx=+nameBtn.dataset.open; regExpandedIdx = (regExpandedIdx===idx) ? null : idx; regDetailTab = matchMedia('(max-width:760px)').matches ? '' : 'adatok'; if(regExpandedIdx!=null) cliMarkSeen(regExpandedIdx); renderRegistry(); rcNyitFelre('#regViews'); return; }
+        if(nameBtn){ const idx=+nameBtn.dataset.open; regExpandedIdx = (regExpandedIdx===idx) ? null : idx; regDetailTab = adlAlapTab(); if(regExpandedIdx!=null) cliMarkSeen(regExpandedIdx); renderRegistry(); rcNyitFelre('#regViews'); return; }
         // FIGYELEM: a jegyzet-ágaknak a lenti mező-őr ELŐTT kell állniuk, mert a
         // "Hozzáadás" és a törlés × is gomb – az őr különben kilépne, mielőtt ide
         // érnénk, és a gombok némán nem csinálnának semmit.
@@ -3030,11 +3061,11 @@ let regAutoFdT = 0;
         if(e.target.closest('input, select, textarea, label, button, a')) return;
         // Pipeline kártya → oldalpanel; kétpaneles lista → jobb oldali adatlap.
         const pipeCard = e.target.closest('[data-pipe]');
-        if(pipeCard){ regExpandedIdx = +pipeCard.dataset.pipe; cliMarkSeen(regExpandedIdx); renderRegistry(); return; }
+        if(pipeCard){ const pi = +pipeCard.dataset.pipe; if(regExpandedIdx !== pi) regDetailTab = ''; regExpandedIdx = pi; cliMarkSeen(regExpandedIdx); renderRegistry(); return; }
         // Kártyasor nyitása/zárása – a már kinyitott adatlapon belüli kattintás nem zárja be.
         if(e.target.closest('.rc-detail')) return;
         const row = e.target.closest('.rc[data-open]');
-        if(row){ const idx=+row.dataset.open; regExpandedIdx = (regExpandedIdx===idx) ? null : idx; regDetailTab = matchMedia('(max-width:760px)').matches ? '' : 'adatok'; if(regExpandedIdx!=null) cliMarkSeen(regExpandedIdx); renderRegistry(); rcNyitFelre('#regViews'); }
+        if(row){ const idx=+row.dataset.open; regExpandedIdx = (regExpandedIdx===idx) ? null : idx; regDetailTab = adlAlapTab(); if(regExpandedIdx!=null) cliMarkSeen(regExpandedIdx); renderRegistry(); rcNyitFelre('#regViews'); }
     });
     // --- Nézetváltó ---
     const viewTog = document.getElementById('regViewTog');
@@ -3824,7 +3855,7 @@ const tobLogRows = (arr, kind) => (arr||[]).map((row,ri)=>`<tr>
 </tr>`).join('');
 // A toborzási adatlap mezőcsoportjai – a kártyás nézet fülei és a szekciós
 // adatlap (oldalpanel, kétpaneles nézet) is ezekből épül fel.
-function ketAdatokFields(r, tob){
+function ketAdatokFields(r, tob, nyit){
     r.details = r.details || {};
     const sel = (attr, key, val, label, opts) => `<div class="rd-field"><label>${label} <i class="rd-pt" title="Beleszámít a ratingbe">★</i></label><select ${attr}="${key}"><option value=""${val?'':' selected'}>—</option>${(val && !opts.some(o => o[0] === val)) ? `<option selected>${esc(val)}</option>` : ''}${opts.map(o => `<option value="${esc(o[0])}"${val===o[0]?' selected':''}>${esc(o[0])}</option>`).join('')}</select></div>`;
     const vanReszlet = !!(tob.infoTerv || r.lakhely || tob.minoseg || tob.modja || tob.megjegyzes || tob.munka || tob.motivacio || tob.fellepes || r.details.eletkor || r.details.kapcsolat);
@@ -3837,7 +3868,7 @@ function ketAdatokFields(r, tob){
         <div class="rd-sec">Hol tart a folyamat</div>
         <div class="tob-status-picker">${KET_PIPE_COLS.map(c =>
             `<button type="button" class="tob-status-btn${(tob.status||'')===c.key?' on':''}" data-tobstatus="${esc(c.key)}" style="--sc:${c.color};">${esc(c.nev)}</button>`).join('')}</div>
-        <details class="rd-reszl" data-rdreszl="${esc(rdReszlKulcs(r))}"${rdReszlNyitva(r, vanReszlet) ? ' open' : ''}><summary>Részletek <small>tervezett INFO, rating, település, kapcsolat minősége, megjegyzés</small></summary>
+        <details class="rd-reszl" data-rdreszl="${esc(rdReszlKulcs(r))}"${nyit || rdReszlNyitva(r, vanReszlet) ? ' open' : ''}><summary>Részletek <small>tervezett INFO, rating, település, kapcsolat minősége, megjegyzés</small></summary>
         ${ketInfoTervHtml(r)}
         ${rdRatingDoboz(r, ketRating(r), 'Rating – mennyire jó munkatárs-jelölt')}
         <div class="rd-grid ket-rating-mezok">
@@ -3932,6 +3963,7 @@ function renderKetorasList(){
     if(tog) tog.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.view === ketorasView));
     if(ketorasView === 'pipeline') renderKetorasPipeline(list);
     else renderKetorasRows(list);
+    ketAdlRajz();
 }
 function renderKetorasPipeline(list){
     const host = document.getElementById('ketorasPipeline');
@@ -3963,26 +3995,7 @@ function renderKetorasPipeline(list){
             </div>`;
         }).join('') || '<div class="pipe-empty">Húzz ide kártyát</div>'}</div>
     </div>`).join('');
-    host.innerHTML = `<div class="pipe-board">${board}</div>${ketorasDrawerHtml(list)}`;
-}
-function ketorasDrawerHtml(list){
-    const i = ketorasExpandedIdx;
-    if(i == null || !registry[i] || !list.some(o => o.i === i)) return '';
-    const r = registry[i];
-    const hasName = !!(r.name && r.name.trim());
-    const ac = hasName ? avatarColor(r.name) : null;
-    return `<div class="drawer-back" data-ketdrawerclose="1"></div>
-    <div class="drawer">
-        <div class="drawer-head">
-            <span class="sv-avatar-lg"${ac?` style="background:${ac.bg};color:${ac.fg};"`:''}>${hasName?esc(regInitials(r.name)):'?'}</span>
-            <div style="min-width:0;">
-                <h3 class="sv-dnm">${hasName?esc(r.name):'Nincs név megadva'}</h3>
-                <div class="sv-dmeta">${esc(r.phone||'nincs telefonszám')} · ${esc(ketLastCallTxt(r))}</div>
-            </div>
-            <button class="drawer-close" data-ketdrawerclose="1" title="Bezárás"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
-        </div>
-        <div class="drawer-body">${ketorasDetailHtml(i)}</div>
-    </div>`;
+    host.innerHTML = `<div class="pipe-board">${board}</div>`;
 }
 // Melyik fül aktív a 2 órás kártyás adatlapján.
 let ketDetailTab = 'adatok';
@@ -4007,11 +4020,11 @@ function renderKetorasRows(list){
     const rowHtml = ({r,i})=>{
         const hasName = !!(r.name && r.name.trim());
         const tob = r.toborzas || {};
-        const open = i === ketorasExpandedIdx;
+        const sel = i === ketorasExpandedIdx, open = sel && !adlTablaPanel();
         const ac = hasName ? avatarColor(r.name) : null;
         const lastCall = (tob.hivasok && tob.hivasok.length) ? tob.hivasok[tob.hivasok.length-1] : null;
         const sc = (KET_PIPE_COLS.find(c => c.key === ketStatus(r)) || {}).color || '#cbd5e1';
-        return `<div class="rc${open?' open':''}" data-ketopen="${i}" style="--sc:${sc}">
+        return `<div class="rc${open?' open':''}${sel && !open?' sel':''}" data-ketopen="${i}" style="--sc:${sc}">
             <div class="rc-line kc-line">
                 <div class="reg-person">
                     <span class="reg-avatar${hasName?'':' empty'}"${ac?` style="background:${ac.bg};color:${ac.fg};"`:''}>${hasName?esc(regInitials(r.name)):'?'}</span>
@@ -4052,13 +4065,13 @@ function ketRatingFrissit(i){
     const c = document.querySelector(`#ketorasList [data-ketopen="${i}"] .kc-rating`); if(c) c.innerHTML = regRatingHtml(r, x);
 }
 // Telefonon ugyanaz a kártyás adatlap, mint a 10 percesben (rcmAdatlap).
-function ketCardDetailMobil(i){
+function ketCardDetailMobil(i, panel){
     const r = registry[i];
     const tob = r.toborzas = r.toborzas || { minoseg:'', modja:'', megjegyzes:'', hivasok:[], idopontok:[] };
     r.details = r.details || {};
     const nHiv = (tob.hivasok || []).length, nIdo = (tob.idopontok || []).length, noteN = cliNotes(r).length;
     const utolso = (tob.hivasok || []).filter(h => h && h.datum).slice(-1)[0];
-    return rcmAdatlap({ r, i, attr: 'data-tobdetail', nevAttr: 'data-tobname', zarId: 'tobClose', tabAttr: 'data-kettab', akt: ketDetailTab,
+    return rcmAdatlap({ r, i, panel, attr: 'data-tobdetail', nevAttr: 'data-tobname', zarId: 'tobClose', tabAttr: 'data-kettab', akt: ketDetailTab,
         pirulak: `<span class="rcm-p st">${ketStatusSelect(i, tob.status || '')}</span><span class="rcm-p">${ketQualitySelect(i, tob.minoseg || '')}</span>`,
         negyedik: `<button type="button" data-kettab="hivasok">${sfIkon('ora')}<span>Napló</span></button>`,
         x: ketRating(r), ratCim: 'Jó munkatárs-jelölt?',
@@ -4070,7 +4083,7 @@ function ketCardDetailMobil(i){
             { ik: 'csoport', szin: 'kek', cim: 'Tervezett INFO', szeles: true, html: `<span class="rcm-terv"><select data-tobinfo aria-label="Tervezett INFO">${ketInfoOpts(tob.infoTerv || '')}</select></span>` },
         ],
         reszek: [
-            { k: 'adatok', ik: 'ember', szin: 'teal', cim: 'Jelölt adatai', al: tob.minoseg ? tob.minoseg + ' – ' + ketorasQualityLabel(tob.minoseg) : '', pane: () => ketAdatokFields(r, tob) },
+            { k: 'adatok', ik: 'ember', szin: 'teal', cim: 'Jelölt adatai', al: tob.minoseg ? tob.minoseg + ' – ' + ketorasQualityLabel(tob.minoseg) : '', pane: () => ketAdatokFields(r, tob, true) },
             { k: 'hivasok', ik: 'telefon', szin: 'zold', cim: 'Telefonálás', al: nHiv ? nHiv + ' kísérlet' : '—', pane: () => ketLogFields(tob, 'hivasok') },
             { k: 'idopontok', ik: 'naptar', szin: 'kek', cim: 'Időpontok', al: nIdo ? String(nIdo) : '—', pane: () => ketLogFields(tob, 'idopontok') },
             { k: 'jegyzetek', ik: 'uzenet', szin: 'cian', cim: 'Jegyzetek', al: noteN ? String(noteN) : '—', pont: cliHasUnread(r), pane: () => cliNotesHtml(i, 'ket') },
@@ -4244,7 +4257,6 @@ function ketCardDetailHtml(i){
         if(ketTaskBtn){ openClientTaskModal(+ketTaskBtn.dataset.cltask); return; }
         if(e.target.closest('#tobClose')){ ketorasExpandedIdx = null; renderKetorasList(); return; }
         // Oldalpanel bezárása (pipeline nézet)
-        if(e.target.closest('[data-ketdrawerclose]')){ ketorasExpandedIdx = null; renderKetorasList(); return; }
         // Fülváltás a kártyás adatlapon (a lenti mező-őr előtt, mert ezek gombok)
         const ketTab = e.target.closest('[data-kettab]');
         if(ketTab){ const k = ketTab.dataset.kettab; ketDetailTab = ketTab.closest('.rcm') && ketDetailTab === k && ketTab.classList.contains('rcm-sz-f') ? '' : k; renderKetorasList();
@@ -4268,9 +4280,9 @@ function ketCardDetailHtml(i){
         if(e.target.closest('.rc-detail')) return;
         // Pipeline kártya → oldalpanel; kétpaneles lista → jobb oldali adatlap.
         const pipeCard = e.target.closest('[data-ketpipe]');
-        if(pipeCard){ ketorasExpandedIdx = +pipeCard.dataset.ketpipe; cliMarkSeen(ketorasExpandedIdx); renderKetorasList(); return; }
+        if(pipeCard){ const pi = +pipeCard.dataset.ketpipe; if(ketorasExpandedIdx !== pi) ketDetailTab = ''; ketorasExpandedIdx = pi; cliMarkSeen(ketorasExpandedIdx); renderKetorasList(); return; }
         const o = e.target.closest('[data-ketopen]');
-        if(o){ const idx = +o.dataset.ketopen; ketorasExpandedIdx = (ketorasExpandedIdx === idx) ? null : idx; ketDetailTab = matchMedia('(max-width:760px)').matches ? '' : 'adatok'; if(ketorasExpandedIdx!=null) cliMarkSeen(ketorasExpandedIdx); renderKetorasList(); rcNyitFelre('#ketorasViews'); }
+        if(o){ const idx = +o.dataset.ketopen; ketorasExpandedIdx = (ketorasExpandedIdx === idx) ? null : idx; ketDetailTab = adlAlapTab(); if(ketorasExpandedIdx!=null) cliMarkSeen(ketorasExpandedIdx); renderKetorasList(); rcNyitFelre('#ketorasViews'); }
     });
     const ketArch = document.getElementById('ketArchBtn');
     const ketArchFel = () => { const n = registry.filter(r => r.mt && ketStatus(r) === 'Archív').length;
@@ -4336,7 +4348,7 @@ function ketCardDetailHtml(i){
         const r = { created: new Date().toISOString(), name:'', munkatars:owner.name||'', ajanlo:'', phone:'', lakhely:'', status:'', tp:false, mt:true, karrierTp:false, elemzes:false, portal:false, tanacsadas:false, details:{}, celok:{}, toborzas:{ minoseg:'', modja:'', megjegyzes:'', hivasok:[], idopontok:[] }, ownerUid:owner.uid||'', ownerEmail:owner.email||'', ownerName:owner.name||'', _localKey:localKey };
         registry.push(r);
         store.save('sf_registry', registry);
-        ketorasExpandedIdx = registry.indexOf(r); ketDetailTab = matchMedia('(max-width:760px)').matches ? '' : 'adatok';
+        ketorasExpandedIdx = registry.indexOf(r); ketDetailTab = adlAlapTab();
         if(ketorasView !== 'lista'){ ketorasView = 'lista'; store.save('sf_ketview', ketorasView); }
         renderKetorasList(); rcNyitFelre('#ketorasViews');
         if(typeof window.sfAddClient === 'function'){

@@ -728,6 +728,11 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
                 host.insertAdjacentHTML('beforeend', `<section class="card bl-k"><h3>Lebegő elrendezés <small style="font-weight:600;color:var(--muted)">· teszt</small></h3><p class="bl-megj">A menü, a naptár és a jobb panel külön lebegő kártyák; a Teendők a jobb panel tetejére kerül. Csak gépen, a Sikerfüzet felületén.</p>
                     <div class="zb-temak bl-temak bl-mod">${[['ki', 'Kikapcsolva', '#eef1f5', '#ffffff'], ['be', 'Bekapcsolva', '#dde4f0', '#ffffff']].map(([k, n, bg, kt]) => { const on = (k === 'be') === lb;
                         return `<button type="button" data-bllebego="${k}" class="${on ? 'on' : ''}" aria-pressed="${on}"><i style="background:${bg}"><b style="background:${kt}"></b><b style="background:${kt}"></b></i><span>${n}</span></button>`; }).join('')}</div></section>`); }
+            // Ügyfél-adatlap a táblázatban: jobb oldali panel (mint a Kanbanban) vagy a régi lenyíló sor
+            if(!document.body.classList.contains('sf-privat')){ let le = false; try { le = localStorage.getItem('sf_adl_lenyit') === '1'; } catch(_){}
+                host.insertAdjacentHTML('beforeend', `<section class="card bl-k"><h3>Ügyfél-adatlap a táblázatban</h3><p class="bl-megj">A 10 perces és a 2 órás füzet táblázat nézetében hogyan nyíljon meg az ügyfél adatlapja. A Kanbanban és a kezdőlapon mindig az oldalpanel jelenik meg, telefonon a sor nyílik le.</p>
+                    <div class="zb-temak bl-temak bl-mod">${[['panel', 'Oldalpanel', '#dde4f0', 'linear-gradient(90deg,#eef1f5 62%,#ffffff 62%)'], ['lenyit', 'Lenyíló sor (régi)', '#dde4f0', '#ffffff']].map(([k, n, bg, kt]) => { const on = (k === 'lenyit') === le;
+                        return `<button type="button" data-bladl="${k}" class="${on ? 'on' : ''}" aria-pressed="${on}"><i style="background:${bg}"><b style="background:${kt}"></b><b style="background:${kt}"></b></i><span>${n}</span></button>`; }).join('')}</div></section>`); }
             // az app-ikonok is itt (korábban külön menüpont volt)
             // a Stoa app-ikonja csak a Stoa (privát) beállításaiban állítható, a Sikerfüzet felületén nem
             const stoaBen = false;   // egy app: nincs külön Személyes-ikon
@@ -839,6 +844,11 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
         if(lbg){ const be = lbg.dataset.bllebego === 'be'; document.documentElement.classList.toggle('sf-lebego', be);
             try { localStorage.setItem('sf_lebego', be ? '1' : ''); } catch(_){}
             if(typeof window.sfTeendokRendez === 'function') window.sfTeendokRendez(); window.dispatchEvent(new Event('resize')); window.sfShowBeallitasok(); return; }
+        const adl = e.target.closest('[data-bladl]');
+        if(adl){ try { localStorage.setItem('sf_adl_lenyit', adl.dataset.bladl === 'lenyit' ? '1' : ''); } catch(_){}
+            if(typeof regExpandedIdx !== 'undefined'){ regExpandedIdx = null; ketorasExpandedIdx = null; }
+            if(typeof renderRegistry === 'function') renderRegistry(); if(typeof renderKetorasList === 'function') renderKetorasList();
+            window.sfShowBeallitasok(); return; }
         const so = e.target.closest('[data-blsotet]');
         if(so){ try { localStorage.setItem('sf_sotet', so.dataset.blsotet); } catch(_){} window.sfSotetEllenoriz(true); window.sfShowBeallitasok(); return; }
         const hm = e.target.closest('[data-blhomok]');

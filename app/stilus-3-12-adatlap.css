@@ -1,0 +1,49 @@
+/* ===== Egységes ügyfél-adatlap – jobb oldali panel =====
+   Ugyanaz a kártyás adatlap (.rcm), mint telefonon: a 10 perces és a 2 órás füzet Kanban- és
+   táblázat nézetében (#regAdl, #ketAdl), valamint a kezdőlapról nyitott adatlapon (#ugyModal). */
+.adl { position:fixed; top:0; right:0; bottom:0; z-index:81; width:min(540px, 94vw); background:#eef2f7;
+    box-shadow:-14px 0 36px -10px rgba(15,47,95,.28); animation:adlBe .22s cubic-bezier(.2,.8,.2,1) both; }
+.adl.szeles { width:min(940px, 72vw); }
+@keyframes adlBe { from { transform:translateX(28px); opacity:0; } to { transform:none; opacity:1; } }
+.adl-b { height:100%; overflow-y:auto; overscroll-behavior:contain; padding:14px 14px 22px; box-sizing:border-box; }
+html.sf-sotet .adl { background:#0f1724; }
+
+/* a kártyák a dobozok egységes árnyékával */
+.adl .rcm-k, #ugyModal .rcm-k { box-shadow:0 10px 24px -14px rgba(20,34,42,.35); }
+
+/* fejléc: kiszélesítés + bezárás egymás mellett */
+.rcm-fg { display:flex; gap:6px; align-self:start; }
+.rcm-fg .rcm-x { align-self:auto; }
+.rcm-szel .sf-ik { width:15px; height:15px; }
+
+/* a megnyitott rész: ami fent, az info-kártyán már szerepel, itt nem ismétlődik */
+.rcm-sz-b .rd-doboz:has([data-rf="elemzesDatum"]),
+.rcm-sz-b .rd-field:has(> [data-rf="lakhely"]),
+.rcm-sz-b .rd-field:has(> [data-tobphone]),
+.rcm-sz-b .rd-field:has(> [data-tobajanlo]),
+.rcm-sz-b .rd-field:has(> [data-toblakhely]) { display:none !important; }
+/* a „Részletek” csukható doboz a kártyán belül keret nélkül, mindig nyitva */
+.rcm-sz-b details.rd-reszl { border:0; padding:0; margin:4px 0 0; background:none; box-shadow:none; }
+.rcm-sz-b details.rd-reszl > summary { display:none; }
+
+/* kiszélesítve: több oszlop */
+.adl.szeles .rcm-mezok, #ugyModal .ugy-m.szeles .rcm-mezok { grid-template-columns:repeat(3, minmax(0,1fr)); }
+.adl.szeles .rcm-m.szeles, #ugyModal .ugy-m.szeles .rcm-m.szeles { grid-column:span 2; }
+
+/* a táblázatban a panelen nyitott ügyfél sora kiemelve */
+#regRows .rc.sel, #ketorasList .rc.sel { outline:2px solid var(--blue, #1f5fd0); outline-offset:-2px; }
+
+/* kezdőlapról nyitott adatlap: ugyanaz a jobb oldali panel (telefonon alulról felcsúszó lap) */
+#ugyModal .ugy-m-x { display:none; }
+#ugyModal .modal.ugy-m { background:#eef2f7; }
+html.sf-sotet #ugyModal .modal.ugy-m { background:#0f1724; }
+@media (min-width:761px){
+    #ugyModal.modal-overlay { justify-content:flex-end; align-items:stretch; padding:0; background:rgba(10,37,71,.22); }
+    #ugyModal .modal.ugy-m { width:min(540px, 94vw) !important; max-width:none !important; height:100vh; max-height:100vh; margin:0; border-radius:0;
+        padding:14px 14px 22px; box-sizing:border-box; overflow-y:auto; overscroll-behavior:contain;
+        box-shadow:-14px 0 36px -10px rgba(15,47,95,.28); animation:adlBe .22s cubic-bezier(.2,.8,.2,1) both; }
+    #ugyModal .modal.ugy-m.szeles { width:min(940px, 72vw) !important; }
+}
+/* 2 órás: az „Elérhetőség” blokk mezői (név, telefon, ajánló) mind fent vannak – a címsor sem kell */
+.rcm-sz-b .rd-sec:has(+ .rd-grid [data-tobphone]), .rcm-sz-b .rd-grid:has([data-tobphone]) { display:none !important; }
+.rcm-sz-b .tob-status-picker { margin-bottom:6px; }

@@ -960,8 +960,10 @@ function ugyModalRajz(){
     if(nyitott !== ugyM.gi || !registry[ugyM.gi]){ ugyModalZar(true); return; }   // az adatlapon belül bezárták / átkerült
     const a = document.activeElement; if(a && ov.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return;
     const gorg = ov.querySelector('.ugy-m').scrollTop;
-    reg.innerHTML = ugyM.ket ? '' : regCardDetailHtml(ugyM.gi);
-    ket.innerHTML = ugyM.ket ? ketCardDetailHtml(ugyM.gi) : '';
+    // ugyanaz a kártyás adatlap, mint a füzetek oldalpanelében
+    reg.innerHTML = ugyM.ket ? '' : regCardDetailMobil(ugyM.gi, true);
+    ket.innerHTML = ugyM.ket ? ketCardDetailMobil(ugyM.gi, true) : '';
+    ov.querySelector('.ugy-m').classList.toggle('szeles', typeof adlSzeles !== 'undefined' && adlSzeles);
     ov.querySelector('.ugy-m').scrollTop = gorg;
 }
 function ugyModalNyit(gi){
@@ -969,7 +971,7 @@ function ugyModalNyit(gi){
     if(ugyM) ugyModalZar(true);
     const ket = !!r.mt;
     ugyM = { gi, ket, elozo: ket ? ketorasExpandedIdx : regExpandedIdx };
-    if(ket){ ketorasExpandedIdx = gi; ketDetailTab = 'adatok'; } else { regExpandedIdx = gi; regDetailTab = matchMedia('(max-width:760px)').matches ? '' : 'adatok'; }
+    if(ket){ ketorasExpandedIdx = gi; ketDetailTab = ''; } else { regExpandedIdx = gi; regDetailTab = ''; }
     if(typeof cliMarkSeen === 'function') cliMarkSeen(gi);
     document.getElementById('ugyModal').hidden = false; document.body.classList.add('ugy-m-nyitva');
     ugyModalRajz();

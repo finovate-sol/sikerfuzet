@@ -20,6 +20,7 @@ function renderRegistry(){
     else if(regView === 'ugyletek') renderRegUgyletek(matched);
     else if(regView === 'pipeline') renderRegPipeline(matched);
     else renderRegTable(matched);
+    if(typeof regAdlRajz === 'function') regAdlRajz();
     regUjJegyzetSav();
 }
 
