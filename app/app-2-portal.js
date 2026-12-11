@@ -40,7 +40,7 @@ const tvPortalBizt = nev => { const t = TV_PORTAL_BIZT.find(([re]) => re.test(ne
 async function tvPortalOlvas(pdf, file){
     const lapok = await tvPdfSorok(pdf), sorok = lapok.flat(), szoveg = sorok.map(l => l.sz.map(s => s.s).join(' | ')).join('\n');
     if(/TULAJDONSÁGOK ÖSSZEHASONLÍTÁSA/i.test(szoveg) && /^\s*Tulajdonság\b/m.test(szoveg) && !/Összefoglaló/i.test(szoveg))
-        throw new Error('Ez a portál „Tulajdonságok összehasonlítása” füle. A tervezethez az „Eredmények” fület nyomtasd PDF-be (a termékjellemzők a részletes változatba kerülnek majd).');
+        return tvPortalTulOlvas(pdf, file);
     if(!/Összefoglaló/i.test(szoveg) || !/Visszavásárlási érték/i.test(szoveg))
         throw new Error('A portál kalkulációjában nem találtam az összefoglalót. Az „Eredmények” fület nyomtasd PDF-be, minden résszel együtt.');
     // ---- számítási feltételezések: a felirat alatti érték ugyanabban az oszlopban ----
@@ -171,4 +171,109 @@ function tvPortTajLap(lab){
 function tvOszElteres(l){
     const ert = [['éves díj', ({ a }) => Math.round((a.dij || 0) * (a.gyakSzor || 12))], ['futamidő', ({ a }) => a.ido], ['hozam', ({ a }) => a.hozam], ['díjemelés', ({ a }) => a.emeles || 0]];
     return ert.filter(([, f]) => new Set(l.map(f)).size > 1).map(([n]) => n);
+}
+
+// ===== RÉSZLETES VÁLTOZAT =====
+// a portál „Tulajdonságok összehasonlítása” fülének nyomtatása: termékenként a jellemzők (TKM, futamidő, bónusz, díjszüneteltetés…)
+let tvPortTul = [];   // [{ id, fajl, termekek: [név], sorok: [{ csop, cim, ert: [{ t, csonka }] }] }]
+async function tvPortalTulOlvas(pdf, file){
+    const lapok = await tvPdfSorok(pdf);
+    let osz = null, csop = '', sor = null, vege = false; const sorok = [];
+    for(const L of lapok) for(const l of L){
+        if(vege) break;
+        const c = l.sz[0];
+        if(/^Tulajdonság$/i.test(c.s) && l.sz.length >= 3){ if(!osz) osz = { x: l.sz.slice(1).map(s => s.x), nev: l.sz.slice(1).map(s => s.s) }; continue; }
+        if(!osz || /Kalkulációs eredmény|ibip-comparison/i.test(l.sz.map(s => s.s).join(' '))) continue;
+        const cimR = l.sz.filter(s => s.x < osz.x[0] - 6), ertR = l.sz.filter(s => s.x >= osz.x[0] - 6);
+        if(!ertR.length && cimR.length && /^\d\.\s/.test(cimR[0].s)){ vege = true; break; }   // lábjegyzetek
+        const cim = cimR.map(s => s.s).join(' ').replace(/([a-záéíóöőúüű])\d$/i, '$1');
+        if(cim && !ertR.length){
+            if(sor && /^[a-záéíóöőúüű]/.test(cim)){ sor.cim += ' ' + cim; continue; }   // kétsoros felirat folytatása
+            csop = cim; sor = null; continue; }
+        if(cim && !/^[a-záéíóöőúüű]/.test(cim)){ sor = { csop, cim, ert: osz.x.map(() => ({ t: '', csonka: false })) }; sorok.push(sor); }
+        else if(cim && sor) sor.cim += ' ' + cim;
+        if(!sor) continue;
+        ertR.forEach(s => { let k = 0; osz.x.forEach((x, j) => { if(s.x >= x - 6) k = j; });
+            const e = sor.ert[k]; e.t = e.t ? (/-$/.test(e.t) ? e.t + s.s : e.t + ' ' + s.s) : s.s; e.r = Math.max(e.r || 0, s.x + s.w); });
+    }
+    if(!osz || !sorok.length) throw new Error('A termékjellemzők táblázatát nem találtam ebben a PDF-ben.');
+    // álló nyomtatásnál a lap szélén levágódik az utolsó oszlop: ha az jóval keskenyebb a többinél, a szélig érő cellák csonkák
+    const n = osz.x.length, maxR = Math.max(0, ...sorok.map(r => r.ert[n - 1].r || 0));
+    if(n > 1 && maxR - osz.x[n - 1] < .75 * (osz.x[n - 1] - osz.x[n - 2])) sorok.forEach(r => { const e = r.ert[n - 1]; if(e.r && e.r >= maxR - 5) e.csonka = true; });
+    sorok.forEach(r => r.ert.forEach(e => { e.t = e.t.replace(/(%|\))\d$/, '$1').trim(); delete e.r; }));
+    const id = (sorok.length && (lapok.flat().map(l => l.sz.map(s => s.s).join(' ')).join(' ').match(/ibip-comparison\/([\w-]+)/) || [])[1]) || '';
+    return { portalTul: { id, fajl: file.name, termekek: osz.nev, sorok } };
+}
+// a termékjellemzők sorai a tervezetben (az ügyfélnek érthető, rövid sorok)
+const TV_TUL_SOROK = [['TKM (20 év)', r => r.csop === 'TKM' && /^20 év/.test(r.cim), 'tkm'], ['TKM (15 év)', r => r.csop === 'TKM' && /^15 év/.test(r.cim), 'tkm'],
+    ['Futamidő', r => /^Futamidő/i.test(r.cim)], ['Hűségszámla', r => /^Hűségszámla elnevezése/i.test(r.cim)], ['Kötelező index', r => /^Kötelező index/i.test(r.cim)], ['Minimáldíj', r => /^Minimáldíj \(folyamatos\)/i.test(r.cim)],
+    ['Díjszüneteltetés', r => /^Díjszüneteltetés lehetősége/i.test(r.cim)], ['Részleges kivét költsége', r => /^Részvisszavásárlás költsége/i.test(r.cim)],
+    ['Alapok száma', r => /^Alapok száma/i.test(r.cim)], ['Választható portfóliók', r => /^Elérhető portfóliók/i.test(r.cim)],
+    ['Kiegészítő biztosítások', r => /^Választható kiegészítők/i.test(r.cim)]];
+// a termékekhez tartozó jellemzők (a termék nevével párosítva)
+function tvTulTermek(a){
+    for(const t of tvPortTul){ const j = t.termekek.findIndex(n => n.toLowerCase() === String(a.termek || '').toLowerCase()); if(j >= 0) return { t, j }; }
+    return null;
+}
+function tvTulErtek(e, tipus){
+    if(!e || !e.t || e.t === '-') return { t: '–' };
+    let t = e.t;
+    if(tipus === 'tkm'){ const at = t.match(/átlag:\s*([\d,]+\s*%)/i), sav = t.match(/([\d,]+%)\s*-\s*([\d,]+%)/);
+        if(at) return { t: `átlag ${at[1]}`, al: sav ? `${sav[1]} – ${sav[2]}` : '' };
+        if(sav) return { t: `${sav[1]} – ${sav[2]}` };
+        if(e.csonka) return { t: '', csonka: true }; return { t }; }
+    if(e.csonka) return { t: '', csonka: true };
+    // hosszú szövegnél az első (rövid) mondat, különben ~70 karakter
+    if(t.length > 72){ const m = t.slice(0, 80).match(/^(.{30,}?[a-záéíóöőúüű)]\.)\s+[A-ZÁÉÍÓÖŐÚÜŰ]/); t = m ? m[1] : t.slice(0, 68).replace(/[\s,(]+\S*$/, '') + ' …'; }
+    return { t };
+}
+function tvPortTulLap(k, l, sorszam, lab){
+    l = l.slice(0, 3);
+    const par = l.map(({ a }) => tvTulTermek(a)); if(!par.some(Boolean)) return '';
+    const ajKid = tvOszAjanl[k];
+    const sorok = TV_TUL_SOROK.map(([cim, f, tip]) => ({ cim, ert: par.map(p => { if(!p) return { t: '–' }; const r = p.t.sorok.find(f); return tvTulErtek(r && r.ert[p.j], tip); }) }))
+        .filter(s => s.ert.some(e => e.t && e.t !== '–'));
+    const csonka = sorok.some(s => s.ert.some(e => e.csonka));
+    const tkm = sorok.find(s => s.cim === 'TKM (20 év)'), tkmSz = tkm ? tkm.ert.map(e => tvSzam((e.t.match(/[\d,]+%/) || [''])[0])) : [], tkmMin = tkmSz.filter(x => x != null).length > 1 ? Math.min(...tkmSz.filter(x => x != null)) : null;
+    return `<div class="tvp osz pj pj${l.length}">${tvFej(`${sorszam}. TERMÉKJELLEMZŐK · ${TV_OSZ_TEMA[k].toUpperCase()}`, 'Mit tud a <b>három termék?</b>'.replace('három', l.length === 2 ? 'két' : 'három'))}
+        <table class="pj-t"><thead><tr><th></th>${l.map(({ a }) => `<th${a._kid === ajKid ? ' class="aj"' : ''}>${a.biztosito ? `<small>${esc(a.biztosito)}</small>` : ''}${esc(a.termek)}${a._kid === ajKid ? '<em>AJÁNLOTT</em>' : ''}</th>`).join('')}</tr></thead><tbody>
+        ${sorok.map(s => `<tr${/^TKM/.test(s.cim) ? ' class="tkm"' : ''}><td>${esc(s.cim)}</td>${s.ert.map((e, j) => `<td${s === tkm && tkmSz[j] != null && tkmSz[j] === tkmMin ? ' class="jobb"' : ''}>${e.csonka ? '<i class="pj-cs">a nyomtatásból nem olvasható</i>' : esc(e.t)}${e.al ? `<small>${esc(e.al)}</small>` : ''}</td>`).join('')}</tr>`).join('')}</tbody></table>
+        <p class="pj-m">A TKM (teljes költségmutató) a termék összes költségét egyetlen éves százalékban mutatja – minél kisebb, annál kevesebb költség terheli a megtakarítást. Forrás: OVB Online kalkulátor, a termékek jellemzői.${csonka ? ' Egyes adatok a portál nyomtatásából hiányoznak – fekvő tájolással nyomtatva minden oszlop olvasható.' : ''}</p>
+        ${lab}</div>`;
+}
+// bővebb összehasonlítás (portálos számításnál): feltételek, kártyák mai értékkel, diagram, „Ha korábban kell a pénz”
+function tvPortOszLap(k, l, sorszam, lab){
+    l = l.slice(0, 3);
+    const ajKid = tvOszAjanl[k], n = l.length, f = l[0].a.portal.felt, a0 = l[0].a, pc = v => String(v).replace('.', ',') + '%';
+    const T = l.map(({ a }) => ({ a, bef: tvBefizet(a), veg: a.kifizetes || 0, real: a.portal.vegReal, ado: tvAdoSorok(a).o || 0 }));
+    const felt = [['Díj', a0.dij ? `${tvFt(a0.dij)} Ft/${a0.gyak}` : '–', f.dijEv ? `${tvFt(f.dijEv)} Ft/év` : ''], ['Időtáv', `${a0.ido || '–'} év`, ''], ['Hozam', f.hozam != null ? pc(f.hozam) : '–', 'évente'],
+        ['Indexálás', pc(a0.emeles || 0), 'évente'], f.infl != null ? ['Infláció', pc(f.infl), 'mai értékhez'] : null].filter(Boolean);
+    const logo = a => TV_BIZT_LAP[a.biztosito] && TV_BIZT_LAP[a.biztosito].logo ? `<span class="po-logo" data-kep="${TV_BIZT_LAP[a.biztosito].logo}" style="background-image:url('${TV_BIZT_LAP[a.biztosito].logo}')"></span>` : `<small>${esc(a.biztosito || '')}</small>`;
+    const kart = T.map(({ a, bef, veg, real, ado }) => `<div class="osz-k po-k${a._kid === ajKid ? ' aj' : ''}">${a._kid === ajKid ? '<span class="bb">AJÁNLOTT</span>' : ''}${logo(a)}
+        <h3>${esc(a.termek)}</h3><div class="big">${tvFt(veg)} Ft</div><div class="em">a ${a.ido || ''}. év végén</div>
+        ${real ? `<div class="sor"><span>Mai értéken</span><b>${tvFt(real)} Ft</b></div>` : ''}<div class="sor"><span>Befizetve</span><b>${tvFt(bef)} Ft</b></div>
+        <div class="sor"><span>Többlet</span><b class="p">+${tvFt(Math.max(0, veg - bef))} Ft</b></div>${ado ? `<div class="sor"><span>Adókedvezmény</span><b>+${tvFt(ado)} Ft</b></div>` : ''}</div>`).join('');
+    // diagram: befizetett díj, termékenként névérték és mai érték
+    const W = 499, H = 118, al = 22, mx = Math.max(...T.map(t => t.veg), T[0].bef) * 1.08, rov = s => s.replace(' 2.0 Plusz', ' 2.0+').slice(0, 26);
+    const cs = [{ n: 'Befizetett díj', v: [T[0].bef], c: ['#b8c4d3'] }, ...T.map(t => ({ n: t.a.termek, v: t.real ? [t.veg, t.real] : [t.veg], c: ['#003366', '#009999'] }))];
+    const gw = W / cs.length, sk = v => (H - al - 16) * v / mx;
+    const svgB = cs.map((g, i) => { const bw = g.v.length > 1 ? 34 : 44, x0 = i * gw + (gw - bw * g.v.length - (g.v.length - 1) * 4) / 2;
+        return g.v.map((v, j) => { const h = sk(v), x = x0 + j * (bw + 4), y = H - al - h;
+            return `<rect x="${x}" y="${y}" width="${bw}" height="${h}" fill="${g.c[j]}" rx="2"/><text x="${x + bw / 2}" y="${y - 4}" text-anchor="middle" font-size="8.5" font-weight="700" fill="#003366" font-family="Arial, sans-serif">${(v / 1e6).toFixed(1).replace('.', ',')} M</text>`; }).join('')
+            + `<text x="${i * gw + gw / 2}" y="${H - 6}" text-anchor="middle" font-size="8.5" fill="#6b7280" font-family="Arial, sans-serif">${esc(rov(g.n))}</text>`; }).join('') + `<line x1="0" x2="${W}" y1="${H - al}" y2="${H - al}" stroke="#d6dde6"/>`;
+    const svg = 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${W * 3}" height="${H * 3}" viewBox="0 0 ${W} ${H}">${svgB}</svg>`);
+    // „Ha korábban kell a pénz”: ötévente (hosszú futamidőnél legfeljebb 5 sor)
+    const ido = a0.ido || 20, evek = [...new Set((ido <= 25 ? [5, 10, 15, 20, 25] : [5, 10, 15, 20, 25, 30, 35, 40].filter((x, i, t) => i < 4 || x === Math.floor(ido / 5) * 5)).filter(e => e < ido).concat([ido]))].slice(-5);
+    const megsz = (a, e) => { const s = a.portal.evek.find(x => x.ev === e); return s ? s.megsz : null; };
+    const korai = evek.map(e => ({ e, v: T.map(t => megsz(t.a, e)) })).filter(r => r.v.some(x => x != null));
+    return `<div class="tvp osz osz${n} po">${tvFej(`${sorszam}. ÖSSZEHASONLÍTÁS · ${TV_OSZ_TEMA[k].toUpperCase()}`, n > 2 ? 'Három út <b>ugyanahhoz a célhoz</b>' : 'Két út <b>ugyanahhoz a célhoz</b>')}
+        <div class="po-felt">${felt.map(([c, v, s]) => `<div><small>${c}</small><b>${v}</b>${s ? `<span>${s}</span>` : ''}</div>`).join('')}</div>
+        <div class="osz-kk">${kart}</div>
+        <div class="po-cim">Befizetés és várható érték a ${ido}. év végén<span><i style="background:#b8c4d3"></i>befizetve <i style="background:#003366"></i>névértéken${T.some(t => t.real) ? ' <i style="background:#009999"></i>mai értéken' : ''}</span></div>
+        ${tvKep(svg, 'po-gr', `width:${W}px;height:${H}px`)}
+        ${korai.length ? `<div class="po-cim">Ha korábban kell a pénz – kivehető összeg megszüntetéskor</div>
+        <table class="osz-t po-t"><thead><tr><th></th>${T.map(({ a }) => `<th>${esc(a.termek)}</th>`).join('')}</tr></thead><tbody>
+        ${korai.map(r => { const m = Math.max(...r.v.filter(x => x != null)); return `<tr${r.e === ido ? ' class="f"' : ''}><td>${r.e}. év végén</td>${r.v.map(x => `<td${x === m && r.v.filter(y => y === m).length < r.v.length ? ' class="jobb"' : ''}>${x == null ? '–' : tvFt(x) + ' Ft'}</td>`).join('')}</tr>`; }).join('')}</tbody></table>` : ''}
+        <p class="po-m">OVB Online kalkulátor${f.datum ? ', ' + f.datum : ''} · minden termék ugyanazokkal a feltételekkel számolva. Tájékoztató jellegű példaszámítás.</p>
+        ${lab}</div>`;
 }

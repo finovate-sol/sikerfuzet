@@ -625,6 +625,11 @@ function tvLapok(){
                 ${x.tipus === 'kep' ? `<img src="${x.kep}" alt="" style="position:absolute;left:${h.x}px;top:${h.y}px;width:${h.w}px;height:${h.h}px;object-fit:contain">` : ''}${tvLab(sz())}</div>` }); }));
     // összehasonlítás: témakörönként egy oldal, ha legalább két azonos témakörű kalkuláció van
     if(o.osz) tvOszCsop().forEach(([k, l], j) => { if(tvAlap.oszTema[k] === false) return;
+        // részletes változat, portálos számítással: bővebb összehasonlítás, utána a termékjellemzők
+        if(o.reszl && l.some(x => x.a.forras === 'portal')){
+            L.push({ nev: `Összehasonlítás – ${TV_OSZ_TEMA[k]}`, html: tvPortOszLap(k, l, tvAj.length + j + 1, tvLab(sz())) });
+            const tl = tvPortTulLap(k, l, tvAj.length + j + 1, '%%LAB%%'); if(tl) L.push({ nev: `Termékjellemzők – ${TV_OSZ_TEMA[k]}`, html: tl.replace('%%LAB%%', tvLab(sz())) });
+            return; }
         L.push({ nev: `Összehasonlítás – ${TV_OSZ_TEMA[k]}`, html: tvOszLap(k, l, tvAj.length + j + 1, tvLab(sz())) }); });
     if(o.eszp) L.push({ nev: 'Egészségpénztár', html: `<div class="tvp">${tvFej('EGYÉB TERMÉKEK', 'Prémium Egészségpénztár')}
         <div class="ket"><div><b>CÉGADATOK</b>Alapítás éve: 2002<br>Magyarország legnagyobb egészségpénztára<br>291 000 pénztártag<br>19 000 szolgáltatói partner<br>8 500 kártya-elfogadóhely<br>20% adókedvezmény</div>
@@ -710,7 +715,7 @@ function renderTervezet(){
     const tanSz = tvTanSzerk || !t.nev;
     const el = tvAlap.elemzo || {};
     const K12 = `<div class="tv-kartya"><h3>Mit ajánlasz?</h3>
-        <div class="tvc-racs">${tvAj.map(ajCsempe).join('')}${tvSzb.map(szbCsempe).join('')}
+        <div class="tvc-racs">${tvAj.map(ajCsempe).join('')}${tvSzb.map(szbCsempe).join('')}${tvPortTul.map((x, i) => `<div class="tvc-cs tvc-szb"><button type="button" class="tvc-x" data-tvtulx="${i}" title="Eltávolítás">×</button><span class="tv-szb-ik">PDF</span><small>Termékjellemzők · portál</small><b>${esc(x.termekek.join(', '))}</b><span>${x.sorok.length} jellemző · a részletes változatban</span></div>`).join('')}
             <label class="tvc-cs tvc-uj" id="tvDrop"><span class="tvc-plusz">+</span><b>Kalkuláció</b><small>OVB-s PDF – húzd ide vagy kattints · több is mehet</small><input type="file" id="tvFajl" accept="application/pdf,.pdf" multiple hidden></label>
             ${['kgfb', 'lakasb'].map(f => tvKepek[f].map(x => `<div class="tvc-cs tvc-kepcs"><button type="button" class="tvc-x" data-tvkepx="${f}|${x.id}" title="Eltávolítás">×</button><span class="tvc-kk" style="background-image:url('${x.kep}')"></span><small>Kalkuláció képe</small><b>${TV_KEP_NEV[f]}</b></div>`).join('')).join('')}
             <label class="tvc-cs tvc-uj szb" id="tvSzbDrop"><span class="tvc-ik k">🛡️</span><b>Személybiztosítás</b><small>PDF vagy kép · nem kötelező</small><input type="file" id="tvSzbFajl" accept="application/pdf,.pdf,image/*" multiple hidden></label>
@@ -746,6 +751,7 @@ function renderTervezet(){
         ['celok', '🎯', 't', 'Célok', tvCelDb() ? `${tvCelDb()} kép: ` + tvCelSajat.map(x => x.n || 'saját kép').join(' · ') : 'válassz sablonképeket vagy tölts fel sajátot', 'celok', 'Képek kiválasztása'],
         ['felulv', '💰', 'y', 'Meglévő termékek felülvizsgálata', tvFelulv.length ? `${tvFelulv.length} szerződés · ${tvFt(Math.max(0, tvFelulv.map(tvFvSor).reduce((t, x) => t + (x.m || 0), 0)))} Ft/év megtakarítás` : 'az elemzőfüzet banki, biztosítói oldaláról', 'felulv', 'Táblázat szerkesztése'],
         oszCs.length ? ['osz', '⚖️', 't', 'Összehasonlítás', oszCs.filter(([k]) => tvAlap.oszTema[k] !== false).map(([k, l]) => `${TV_OSZ_TEMA[k]} · ${l.length} termék${l.some(x => x.a.forras === 'portal') ? ' (portál)' : tvOszElteres(l).length ? ' · ⚠ eltérő feltételek' : ''}`).join(', ') || 'nincs téma kiválasztva', 'osz', 'Ajánlott: ' + oszCs.map(([k]) => oszAjNev(k)).join(', ')] : null,
+        ['reszl', '🔍', 'k', 'Részletes változat', tvAj.some(a => a.forras === 'portal') ? `bővebb összehasonlítás${tvPortTul.length ? ' + termékjellemzők' : ' · a termékjellemzőkhöz töltsd fel a portál Tulajdonságok fülét is'}` : 'portálos összehasonlításnál', '', '', !tvAj.some(a => a.forras === 'portal')],
         ['kesobb', '⏳', 'y', '„Ha később indítja”', vanKesobb ? 'a kalkulációból' : 'nincs a kalkulációban', '', '', !vanKesobb],
         ['bizt', '🏢', 'o', 'Biztosító bemutatása', 'Generali, Signal Iduna, UNIQA', 'bizt', '+ díjak, tudnivalók'],
         ['port', '📊', 'k', 'Portfólió, bónuszok', 'eszközalapok, bónuszok'],
@@ -809,7 +815,7 @@ function renderTervezet(){
     const fulek = `<div class="tv-lepesek">${[['1', 'Kalkulációk és ügyfél'], ['2', 'Tartalom'], ['3', 'Előnézet']].map(([n, c], j) => `<button type="button" data-tvlepes="${n}" class="${tvLepes === +n ? 'on' : ''}"><i>${n}</i><span><b>${c}</b><small>${allapot[j]}</small></span></button>`).join('')}</div>`;
     const eloLepes = tvLepes === 3;
     const bal = eloLepes ? '' : `${fulek}<div class="tvc-lepes">${[K12, K3][tvLepes - 1]}</div>${tovabb(tvLepes)}`;
-    host.innerHTML = `<div class="pg-hero"><div class="pg-hero-txt"><h2>Tervezet-készítő V2</h2><p>OVB-s kalkulációból személyes pénzügyi tervezet PDF-ben</p></div></div>
+    host.innerHTML = `<div class="pg-hero"><div class="pg-hero-txt"><h2>Tervezet-készítő V3</h2><p>OVB-s kalkulációból személyes pénzügyi tervezet PDF-ben</p></div></div>
     ${eloLepes ? `<div class="tv-lay tv-n-lepes tv-elo-lepes"><div>${fulek}</div>
     <div class="tv-elo"><div class="tv-elo-fej"><div><h3>Előnézet</h3><p>${tvVan() ? `${lapDb} oldal kerül a PDF-be. Húzd az oldalakat a sorrend módosításához; a ✕ gombbal kihagyhatod őket. A kalkuláció oldalai változtatás nélkül kerülnek bele.` : 'Tölts fel egy kalkulációt az 1. lépésben – vagy kalkuláció nélkül a Tartalom lépésben kapcsold be a Bankszámlát, a Balesetvédelmet vagy az Egészségpénztárat.'}</p></div>
         ${tvSorrend.length ? '<button type="button" class="btn" data-tvsorvissza>↺ Eredeti sorrend</button>' : ''}</div>
@@ -1245,7 +1251,10 @@ async function tvFajlok(files){
     files = [...files].filter(f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)); if(!files.length) return;
     tvHiba = ''; tvFut = 'Kalkuláció olvasása…'; renderTervezet();
     for(const f of files){
-        try { const lista = [].concat(await tvKalkOlvas(f)), a = lista[0]; tvAj.push(...lista);
+        try { const r = await tvKalkOlvas(f);
+            // a portál termékjellemzői (Tulajdonságok összehasonlítása): a részletes változat oldalához
+            if(r && r.portalTul){ tvPortTul = tvPortTul.filter(x => !(r.portalTul.id && x.id === r.portalTul.id)).concat(r.portalTul); continue; }
+            const lista = [].concat(r), a = lista[0]; tvAj.push(...lista);
             if(a.tan.nev && !tvAlap.tan.nev) tvAlap.tan = { ...a.tan };
             else if(a.tan.nev === tvAlap.tan.nev) ['mnb', 'tel', 'email'].forEach(k => { if(!tvAlap.tan[k]) tvAlap.tan[k] = a.tan[k]; });
             if(!tvAlap.ugyfel && a.ugyfel) tvAlap.ugyfel = a.ugyfel;
@@ -1333,6 +1342,7 @@ document.addEventListener('click', e => {
     const sb = e.target.closest('[data-tvsab]'); if(sb){ const k = sb.dataset.tvsab; if(tvCelSajat.some(x => x.sab === k)) tvCelSajat = tvCelSajat.filter(x => x.sab !== k); else { tvSabAdd(k); tvAlap.opc.celok = true; } renderTervezet(); return; }
     const fx = e.target.closest('[data-tvfvx]'); if(fx){ tvFelulv.splice(+fx.dataset.tvfvx, 1); renderTervezet(); return; }
     if(e.target.closest('[data-tvfvtolt]')){ tvFelulv = tvFelulvBetolt(); renderTervezet(); return; }
+    const tx = e.target.closest('[data-tvtulx]'); if(tx){ tvPortTul.splice(+tx.dataset.tvtulx, 1); renderTervezet(); return; }
     const sx = e.target.closest('[data-tvszbx]'); if(sx){ tvSzb = tvSzb.filter(x => x.id !== sx.dataset.tvszbx); renderTervezet(); return; }
     if(e.target.closest('#tvLetolt')){ if(tvjZarolt()){ tvjFigyelmeztet(); return; } tvLetolt(); }
     if(e.target.closest('[data-tvjkuld]')){ tvjKuld(); return; }
