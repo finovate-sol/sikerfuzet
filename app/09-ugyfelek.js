@@ -2351,7 +2351,10 @@ function adlRajz(host, i, kell, attr, html){
     // gépelés közben nem rajzoljuk újra (a mező elvesztené a fókuszt)
     if(kell && a && host.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.type !== 'checkbox' && a.type !== 'date' && host.querySelector(`[${attr}="${i}"]`)) return;
     const b0 = host.querySelector('.adl-b'), gorg = b0 ? b0.scrollTop : 0, ugyanaz = host.dataset.i === String(i);
-    host.innerHTML = kell ? adlPanelHtml(html()) : ''; host.dataset.i = kell ? String(i) : '';
+    // a már nyitott panelnek csak a tartalma cserélődik – így a beúszás nem indul újra minden kattintásra
+    if(kell && b0){ b0.innerHTML = html(); host.firstElementChild.classList.toggle('szeles', adlSzeles); }
+    else host.innerHTML = kell ? adlPanelHtml(html()) : '';
+    host.dataset.i = kell ? String(i) : '';
     document.body.classList.toggle('adl-nyitva', !!(document.querySelector('#regAdl .adl, #ketAdl .adl')));
     if(kell && ugyanaz) host.querySelector('.adl-b').scrollTop = gorg;
 }
