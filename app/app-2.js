@@ -993,24 +993,91 @@ function tvjAllapotRajz(){ const h = document.getElementById('tvjAll'); if(h) h.
 function tvjFigyelmeztet(){ tvjAllapotRajz(); const h = document.getElementById('tvjAll'); if(h){ h.scrollIntoView({ block: 'center', behavior: 'smooth' }); h.classList.remove('rezeg'); void h.offsetWidth; h.classList.add('rezeg'); } }
 async function tvjKuld(){ tvjKuldes = true; try { await tvLetolt(true); } finally { tvjKuldes = false; } }
 // a kész PDF oldalait képként (pdf.js) feltöltjük, hogy a vezető pontosan azt lássa, ami a PDF-be kerül
+// a kész PDF oldalai JPEG-képként (pdf.js) – a Firestore-ba oldalanként egy dokumentum (≤ ~900 kB)
+async function tvPdfKepek(blob, ir){
+    const pdfjs = await regPdfJs(), pdf = await pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise, L = [];
+    for(let n = 1; n <= pdf.numPages; n++){
+        if(ir) ir(n, pdf.numPages);
+        const page = await pdf.getPage(n), v0 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: 1100 / v0.width });
+        const cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height;
+        await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+        let q = .72, kep = cv.toDataURL('image/jpeg', q); while(kep.length > 900000 && q > .3){ q -= .12; kep = cv.toDataURL('image/jpeg', q); }
+        L.push(kep);
+    }
+    return L;
+}
 async function tvjFeltolt(blob, db){
     const all = document.getElementById('tvAllapot'); const ir = t => { if(all) all.textContent = t; };
     try {
-        const h = tvjHash(), pdfjs = await regPdfJs(), pdf = await pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
-        for(let n = 1; n <= pdf.numPages; n++){
-            ir(`Küldés a vezetődnek… ${n} / ${pdf.numPages}`);
-            const page = await pdf.getPage(n), v0 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: 1100 / v0.width });
-            const cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height;
-            await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
-            let q = .72, kep = cv.toDataURL('image/jpeg', q); while(kep.length > 900000 && q > .3){ q -= .12; kep = cv.toDataURL('image/jpeg', q); }
-            await window.sfTvjIr(`tvjkp_${h}_${n}`, { col: 'tvjkp', hash: h, n, kep });
-        }
+        const h = tvjHash(), kepek = await tvPdfKepek(blob, (n, m) => ir(`Küldés a vezetődnek… ${n} / ${m}`));
+        for(let n = 1; n <= kepek.length; n++){ ir(`Küldés a vezetődnek… ${n} / ${kepek.length}`); await window.sfTvjIr(`tvjkp_${h}_${n}`, { col: 'tvjkp', hash: h, n, kep: kepek[n - 1] }); }
         const ugyfel = tvAlap.ugyfel || (tvAj[0] && tvAj[0].ugyfel) || '';
-        await window.sfTvjIr(`tvjk_${h}`, { col: 'tvjk', hash: h, db: pdf.numPages, ugyfel, nev: (window.sfCurrentUser || {}).name || '', ido: Date.now() });
+        await window.sfTvjIr(`tvjk_${h}`, { col: 'tvjk', hash: h, db: kepek.length, ugyfel, nev: (window.sfCurrentUser || {}).name || '', ido: Date.now() });
         ir('Elküldve jóváhagyásra.');
         await tvjFrissit(true); tvjAllapotRajz();
     } catch(e){ ir(''); alert('Nem sikerült elküldeni: ' + (e.message || e)); }
 }
+// ---- a letöltött tervezet mentése az ügyfélhez (10 perces füzet: TV lépés + „Tervezet” fül) ----
+// Az oldalak képként kerülnek a Firestore-ba ({uid}_tvu_{hash}_{n}), az ügyfélrekordba csak a lista
+// (r.tervezetek: [{ h, db, ido, uid, nev }], legfeljebb 5, a legújabb elöl) és a lépés pipája (r.tervezet).
+const tvNevNorm = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+function tvUgyfelIdx(){
+    if(tvUgyfelI >= 0 && registry[tvUgyfelI]) return tvUgyfelI;
+    const n = tvNevNorm(tvAlap.ugyfel || (tvAj[0] && tvAj[0].ugyfel)); if(!n) return -1;
+    return registry.findIndex(r => r && r.name && tvNevNorm(r.name) === n);
+}
+let tvMentveHash = '';
+async function tvUgyfelhezMent(blob){
+    const all = document.getElementById('tvAllapot'); const ir = t => { if(all) all.textContent = t; };
+    const idx = tvUgyfelIdx();
+    if(idx < 0){ ir('A PDF elkészült. Ügyfélhez nincs mentve: válaszd ki az ügyfelet az 1. lépésben (A nyilvántartásból).'); return; }
+    const r = registry[idx], h = tvjHash(), en = (window.sfCurrentUser || {}).uid || '';
+    if(typeof window.sfTvjIr !== 'function' || !en){ ir(''); return; }
+    try {
+        const volt = (r.tervezetek || []).find(x => x.h === h && x.uid === en);
+        let db = volt ? volt.db : 0;
+        if(!volt && tvMentveHash !== h){
+            const kepek = await tvPdfKepek(blob, (n, m) => ir(`Mentés az ügyfélhez (${r.name})… ${n} / ${m}`));
+            for(let n = 1; n <= kepek.length; n++) await window.sfTvjIr(`tvu_${h}_${n}`, { col: 'tvu', hash: h, n, kep: kepek[n - 1] });
+            db = kepek.length; tvMentveHash = h;
+        }
+        r.tervezetek = [{ h, db, ido: Date.now(), uid: en, nev: (window.sfCurrentUser || {}).name || '' }].concat((r.tervezetek || []).filter(x => !(x.h === h && x.uid === en))).slice(0, 5);
+        r.tervezet = true;
+        store.save('sf_registry', registry); if(typeof persistReg === 'function') persistReg(idx);
+        if(typeof renderRegistry === 'function') try { renderRegistry(); } catch(e){}
+        ir(`Mentve az ügyfélhez: ${r.name} (10 perces füzet → Tervezet).`);
+    } catch(e){ ir('A PDF elkészült, de az ügyfélhez mentés nem sikerült: ' + (e.message || e)); }
+}
+// mentett tervezet megnyitása az ügyfél adatlapjáról: oldalak képként + letöltés PDF-ként
+async function tvuNezo(i, h){
+    const r = registry[i], t = r && (r.tervezetek || []).find(x => x.h === h); if(!t) return;
+    const ov = document.createElement('div'); ov.className = 'modal-overlay tv-pdf-ov';
+    const datum = new Date(t.ido).toLocaleString('hu-HU', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    ov.innerHTML = `<div class="tv-pdf-d" role="dialog" aria-modal="true"><div class="tv-pdf-f"><b>${esc(r.name || 'Tervezet')}</b><span>Tervezet · ${datum} · ${t.db || ''} oldal</span>
+        <button type="button" class="btn primary" data-tvuletolt disabled>PDF letöltése</button><button type="button" class="tv-pdf-x" data-tvuzar title="Bezárás">✕</button></div>
+        <div class="tv-pdf-lapok"><div class="tv-pdf-tolt"><div class="tv-spin"></div>Oldalak betöltése…</div></div></div>`;
+    document.body.appendChild(ov); document.body.classList.add('ugy-m-nyitva');
+    const zar = () => { ov.remove(); document.body.classList.remove('ugy-m-nyitva'); };
+    const kepek = [];
+    ov.addEventListener('click', async e => {
+        if(e.target.closest('[data-tvuzar]')) return zar();
+        const g = e.target.closest('[data-tvuletolt]'); if(!g || !kepek.length) return;
+        g.disabled = true; g.textContent = 'PDF készül…';
+        try { const PDFLib = await tvPdfLib(), doc = await PDFLib.PDFDocument.create();
+            for(const k of kepek){ const im = await doc.embedJpg(k), p = doc.addPage([595.28, 595.28 * im.height / im.width]); p.drawImage(im, { x: 0, y: 0, width: p.getWidth(), height: p.getHeight() }); }
+            const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([await doc.save()], { type: 'application/pdf' }));
+            a.download = `${String(r.name || 'Ugyfel').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '_')}_Tervezet.pdf`;
+            document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        } catch(err){ alert('Nem sikerült a PDF: ' + (err.message || err)); }
+        g.disabled = false; g.textContent = 'PDF letöltése';
+    });
+    const host = ov.querySelector('.tv-pdf-lapok');
+    for(let n = 1; n <= (t.db || 40); n++){ const d = await window.sfAktivitasOlvas(`${t.uid}_tvu_${h}_${n}`).catch(() => null); if(!d){ if(!t.db) break; continue; } kepek.push(d.kep); }
+    if(!ov.isConnected) return;
+    host.innerHTML = kepek.length ? kepek.map((src, j) => `<div class="tv-pdf-lap"><img src="${src}" alt="" style="width:min(720px, 100%);display:block"><span>${j + 1} / ${kepek.length}</span></div>`).join('') : '<p class="sb-tipp" style="padding:20px;color:#fff">Az oldalak nem tölthetők be.</p>';
+    const g = ov.querySelector('[data-tvuletolt]'); if(g) g.disabled = !kepek.length;
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-tvunyit]'); if(!b) return; e.preventDefault(); e.stopPropagation(); const [i, h] = b.dataset.tvunyit.split('|'); tvuNezo(+i, h); }, true);
 // ---- vezetői oldal: kezdőlapi sáv + jóváhagyó ablak ----
 function tvjVaroLista(){
     const u = tvjEn(); if(!u) return [];
@@ -1111,7 +1178,7 @@ async function tvLetolt(megnez){
         munka.remove();
         const nev = (tvAlap.ugyfel || (tvAj[0] && tvAj[0].ugyfel) || 'Ugyfel').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '_');
         const blob = new Blob([await doc.save()], { type: 'application/pdf' });
-        const letolt = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${nev}_Tervezet.pdf`; document.body.appendChild(a); a.click(); a.remove();
+        const letolt = () => { tvUgyfelhezMent(blob); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${nev}_Tervezet.pdf`; document.body.appendChild(a); a.click(); a.remove();
             setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
         tolt.remove(); ir(`Kész: ${lapok.length} oldal`);
         if(tvjKuldes){ tolt.remove(); await tvjFeltolt(blob, lapok.length); return; }

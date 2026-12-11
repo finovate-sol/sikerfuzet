@@ -438,14 +438,17 @@ function cliRefreshBadges(){
 }
 window.sfRefreshCliBadges = cliRefreshBadges;
 
-// A folyamat lépései a sorban (TP → EL → P → KT → TA), összekötve; a KT a kiértékelő telefon (csak kijelzés).
+// A folyamat lépései a sorban (TP → EL → TV → P → KT → TA), összekötve.
+// TV: a Tervezet – a Tervezet-készítőben az ügyfélnek letöltött PDF automatikusan bepipálja.
+// KT: a kiértékelő telefon. Ha a vezető rögzítette (Kiértékelő telefon oldal), csak kijelzés;
+// különben kézzel is bepipálható (pl. régen, az app előtt volt meg) – ez r.kiertekelo.kezi.
 // A lépések a sor kinyitása nélkül is kattinthatók (a többi mező csak a nyitott sorban szerkeszthető).
 function regLepesek(i, r, locked){
-    const kt = !!(r.kiertekelo && r.kiertekelo.status === 'elvegezve');
-    const l = [['tp','TP','Telefonos partner',!!r.tp],['elemzes','EL','Elemzés',!!r.elemzes],['portal','P','Portálon fent',!!r.portal],['kt','KT','Kiértékelő telefon',kt],['tanacsadas','TA','Tanácsadás',!!r.tanacsadas]];
-    return l.map(([f, n, cim, on], j) => (j ? `<i class="lp-v${on ? ' on' : ''}"></i>` : '') + (f === 'kt'
-        ? `<span class="lp${on ? ' on' : ''}" title="${cim}${on ? ': elvégezve' : ''}">${n}</span>`
-        : `<label class="lp${on ? ' on' : ''}" title="${cim}"><input type="checkbox" data-ri="${i}" data-rf="${f}"${on ? ' checked' : ''}${locked ? ' disabled' : ''}><span>${n}</span></label>`)).join('');
+    const k = r.kiertekelo || null, kt = !!(k && k.status === 'elvegezve'), ktVez = kt && !k.kezi;
+    const l = [['tp','TP','Telefonos partner',!!r.tp],['elemzes','EL','Elemzés',!!r.elemzes],['tervezet','TV','Tervezet',!!r.tervezet],['portal','P','Portálon fent',!!r.portal],['kt','KT','Kiértékelő telefon',kt],['tanacsadas','TA','Tanácsadás',!!r.tanacsadas]];
+    return l.map(([f, n, cim, on], j) => (j ? `<i class="lp-v${on ? ' on' : ''}"></i>` : '') + (f === 'kt' && ktVez
+        ? `<span class="lp on" title="${cim}: elvégezve">${n}</span>`
+        : `<label class="lp${f === 'kt' ? ' kt' : ''}${on ? ' on' : ''}" title="${cim}${f === 'kt' ? (on ? ': elvégezve (kézzel jelölve)' : ' – kattints, ha már megvolt') : ''}"><input type="checkbox" data-ri="${i}" data-rf="${f}"${on ? ' checked' : ''}${locked ? ' disabled' : ''}><span>${n}</span></label>`)).join('');
 }
 const flagChip = (i,field,label,checked,locked) => `<label class="flagchip" title="${label}"><input type="checkbox" data-ri="${i}" data-rf="${field}" ${checked?'checked':''}${locked?' disabled':''}><span>${label}</span></label>`;
 let regExpandedIdx = null;   // a kinyitott / kiválasztott ügyfél indexe (mindhárom nézetben)
@@ -751,7 +754,7 @@ const RC_CHEV_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const OSZL = {
     reg: { host: 'regRows', cols: [['nev', 'Résztvevő', 'minmax(180px,1fr)', 180, 1], ['kt', 'Kezelő / Tanácsadó', 'minmax(205px,1.15fr)', 205], ['ajanlo', 'Ajánló', 'minmax(105px,.8fr)', 105],
         ['tel', 'Telefon', '118px', 118], ['hely', 'Település', 'minmax(90px,.75fr)', 90], ['stat', 'Státusz', '150px', 150], ['ajanl', 'Ajánlások száma', '56px', 56],
-        ['lep', 'Lépések (jelölők)', '168px', 168], ['rating', 'Rating', '54px', 54], ['akc', '', '74px', 74, 1]] },
+        ['lep', 'Lépések (jelölők)', '204px', 204], ['rating', 'Rating', '54px', 54], ['akc', '', '74px', 74, 1]] },
     ket: { host: 'ketorasList', cols: [['nev', 'Jelölt', '300px', 300, 1], ['tel', 'Telefon', 'minmax(110px,1fr)', 110], ['ajanlo', 'Ajánló', '150px', 150], ['tp', 'TP', '50px', 50],
         ['hivas', 'Utolsó hívás', 'minmax(110px,1fr)', 110], ['stat', 'Státusz', '168px', 168], ['min', 'Minőség', '92px', 92], ['rating', 'Rating', '112px', 112], ['akc', '', '56px', 56, 1]] }
 };
@@ -2121,6 +2124,7 @@ function regCardDetailHtml(i){
         ['ugyletek', 'Ügyletek', (r.ugyletek || []).length ? String(r.ugyletek.length) : ''],
         ['jegyzetek', 'Jegyzetek', noteN ? String(noteN) : '', cliHasUnread(r)],
         ['feladatok', 'Feladatok', regUfFdDb(r)],
+        ['tervezet', 'Tervezet', (r.tervezetek || []).length ? String(r.tervezetek.length) : ''],
         ['kiertekelo', 'Kiértékelő', ktDone ? '1' : ''],
         ['hazi', 'Házi feladat', r.hazifeladat ? '1' : ''],
         ['elozmenyek', 'Előzmények', histN ? String(histN) : ''],
@@ -2131,6 +2135,7 @@ function regCardDetailHtml(i){
     else if(regDetailTab === 'ugyletek') pane = ugyletekHtml(i);
     else if(regDetailTab === 'jegyzetek') pane = cliNotesHtml(i, 'reg');
     else if(regDetailTab === 'feladatok') pane = regUfFdHtml(r, i);
+    else if(regDetailTab === 'tervezet') pane = regTervezetHtml(r, i);
     else if(regDetailTab === 'kiertekelo') pane = kiertekeloSummaryHtml(r.kiertekelo, i) || '<div class="rc-pane-empty">Még nincs kiértékelő telefon rögzítve.</div>';
     else if(regDetailTab === 'elozmenyek') pane = kezeloHistoryHtml(r.kezeloHistory) || '<div class="rc-pane-empty">Még nincs kezelő-váltás.</div>';
     else if(regDetailTab === 'hazi') pane = hfKartonHtml(r, i);
@@ -2227,6 +2232,7 @@ function regCardDetailMobil(i){
             { k: 'ugyletek', ik: 'aktataska', szin: 'narancs', cim: 'Ügyletek', al: (r.ugyletek || []).length ? String(r.ugyletek.length) : '—', pane: () => ugyletekHtml(i) },
             { k: 'jegyzetek', ik: 'uzenet', szin: 'kek', cim: 'Jegyzetek', al: noteN ? String(noteN) : '—', pont: cliHasUnread(r), pane: () => cliNotesHtml(i, 'reg') },
             { k: 'feladatok', ik: 'pipadoboz', szin: 'indigo', cim: 'Feladatok', al: regUfFdDb(r) || '—', pane: () => regUfFdHtml(r, i) },
+            { k: 'tervezet', ik: 'lista', szin: 'indigo', cim: 'Tervezet', al: (r.tervezetek || []).length ? String(r.tervezetek.length) : '—', pane: () => regTervezetHtml(r, i) },
             { k: 'kiertekelo', ik: 'pipadoboz', szin: 'zold', cim: 'Kiértékelő', al: ktDone ? 'kész' : '—', pane: () => kiertekeloSummaryHtml(r.kiertekelo, i) || '<div class="rc-pane-empty">Még nincs kiértékelő telefon rögzítve.</div>' },
             { k: 'hazi', ik: 'lista', szin: 'teal', cim: 'Házi feladat', al: r.hazifeladat ? 'határidő ' + hfDatSzo(r.hazifeladat.hatarido).split(',')[0] : '—', pane: () => hfKartonHtml(r, i) },
             { k: 'elozmenyek', ik: 'ora', szin: 'acel', cim: 'Előzmények', al: histN ? String(histN) : '—', pane: () => kezeloHistoryHtml(r.kezeloHistory) || '<div class="rc-pane-empty">Még nincs kezelő-váltás.</div>' },
@@ -2331,6 +2337,12 @@ function regDrawerHtml(matched){
     </div>`;
 }
 
+// A Tervezet-készítőben az ügyfélnek letöltött tervezetek (app-2.js: tvUgyfelhezMent / tvuNezo)
+function regTervezetHtml(r, i){
+    const l = r.tervezetek || [];
+    if(!l.length) return '<div class="rc-pane-empty">Még nincs mentett tervezet. A Tervezet-készítőben válaszd ki az ügyfelet, és a PDF letöltésekor ide mentődik.</div>';
+    return `<div class="rd-sec">Tervezetek</div><div class="tvu-lista">${l.map(t => `<button type="button" class="tvu-elem" data-tvunyit="${i}|${esc(t.h)}"><b>${new Date(t.ido).toLocaleString('hu-HU', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</b><span>${t.db || '?'} oldal${t.nev ? ' · ' + esc(t.nev) : ''}</span><em>Megnyitás ›</em></button>`).join('')}</div>`;
+}
 // A vezető által a Kiértékelő telefon oldalon adott állapot/visszajelzés
 // megjelenítése az ügyfél adatlapján (a munkatársnál).
 function kiertekeloSummaryHtml(k, i){
@@ -2343,6 +2355,8 @@ function kiertekeloSummaryHtml(k, i){
             <button class="kt-skip-undo" data-ktundo="${i == null ? '' : i}">Mégis kell</button>
         </div>`;
     const isDone = k.status === 'elvegezve';
+    if(isDone && k.kezi && !k.advisor && !k.topic) return `<div class="rd-sec">Kiértékelő telefon</div>
+        <div class="kt-summary"><span class="kt-status-badge done">Elvégezve</span> <span class="kt-sum-at">kézzel jelölve${k.kesz ? ' · ' + esc(ktDateLabel(k.kesz)) : ''} – a 10 perces füzet KT körével vonható vissza</span></div>`;
     const er = k.eredmeny || {};
     const hasEr = !!(er.pont || er.tema || er.osszeg);
     // Két oldal, szándékosan külön: amit a munkatárs beküldött, és amit a
@@ -2740,7 +2754,13 @@ function openRegAddModal(){
         const idx=+t.dataset.ri;
         if(t.type==='checkbox'){
             const field=t.dataset.rf;
-            registry[idx][field]=t.checked; store.save('sf_registry', registry); refreshMoneyCareer();
+            if(field==='kt'){   // kiértékelő telefon kézi jelölése (ha már korábban megvolt)
+                const r = registry[idx], k = r.kiertekelo;
+                if(t.checked) r.kiertekelo = { ...(k || {}), status: 'elvegezve', kezi: true, elozo: k ? (k.status || '') : '', kesz: new Date().toISOString() };
+                else if(k && k.kezi){ if(k.elozo) r.kiertekelo = { ...k, status: k.elozo, kezi: false }; else delete r.kiertekelo; }
+            }
+            else registry[idx][field]=t.checked;
+            store.save('sf_registry', registry); refreshMoneyCareer();
             persistReg(idx);
             // a sor lépéssora azonnal kövesse (kör és a hozzá vezető vonal)
             const lp = t.closest('.lp'); if(lp){ lp.classList.toggle('on', t.checked); const v = lp.previousElementSibling; if(v && v.classList.contains('lp-v')) v.classList.toggle('on', t.checked); }

@@ -476,7 +476,8 @@
         const list = isConfigured ? await getClients() : store.load("sf_registry", []);
         window.sfAllClients = list;
         if (typeof window.sfRefreshCliBadges === "function") window.sfRefreshCliBadges();   // a menü számlálója is frissül
-        const all = list.filter(c => c.kiertekelo && c.kiertekelo.status !== 'nem_kell');
+        // a munkatárs által kézzel (utólag) elvégzettnek jelölt, kérés nélküli telefonok nem a vezető listájába valók
+        const all = list.filter(c => c.kiertekelo && c.kiertekelo.status !== 'nem_kell' && !(c.kiertekelo.kezi && !c.kiertekelo.advisor && !c.kiertekelo.topic && c.kiertekelo.status === 'elvegezve'));
         const kesz = c => c.kiertekelo.status === "elvegezve";
         const doneN = all.filter(kesz).length, openN = all.length - doneN;
         const kulcs = c => ktNorm([c.kiertekelo.name, c.name, c.ownerName, c.munkatars, c.kiertekelo.advisor, c.kiertekelo.topic, c.kiertekelo.contact].join(" "));
