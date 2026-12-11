@@ -286,7 +286,7 @@ function gstListaHtml(adat){
             ${iddBorito(v, 'idd-bor')}${kesz[v.id] ? '<span class="gst-jel">✓ Megy</span>' : ''}<div class="idd-k-test"><b>${esc(v.n)}</b></div></button>`).join('')}</div>`;
     }
     const db = adat.filter(v => kesz[v.id]).length;
-    return sfLapFej('GST vizsga', `Tananyag és beszélgetés-forgatókönyvek · ${adat.length} anyag · ${db} már megy`, vizsgaValto('gst')) + `
+    return sfLapFej('GST vizsga', `Tananyag és beszélgetés-forgatókönyvek · ${adat.length} anyag · ${db} már megy`, vizsgaValto('gst')) + gstPdfKartyak() + `
         <div class="idd-szur"><label class="idd-kereso">${IDD_KERESO_IKON}<input type="search" class="sb-in" data-gstkeres placeholder="Keresés a teljes GST tananyagban…" value="${esc(gstKeres)}" autocomplete="off"></label></div>${tartalom}`;
 }
 function gstReszletHtml(v){
@@ -303,7 +303,7 @@ async function renderGst(){
     const host = document.getElementById('gstBody'); if(!host) return;
     if(!window.SF_GST || !PRV.gst) host.innerHTML = sfVaz();
     let adat;
-    try { [adat] = await Promise.all([gstAdatBetolt(), prvBetolt('gst')]); }
+    try { [adat] = await Promise.all([gstAdatBetolt(), prvBetolt('gst'), gstPdfMetaBetolt()]); }
     catch(e){ host.innerHTML = '<div class="card pv-ures">Nem sikerült betölteni a GST tananyagot. Ellenőrizd a netkapcsolatot, és nyisd meg újra.</div>'; return; }
     if(!prvLap('gst')) return;
     if(!PRV.gst.kesz || typeof PRV.gst.kesz !== 'object') PRV.gst.kesz = {};
@@ -330,3 +330,131 @@ document.addEventListener('click', e => {
     if(k && gstNyit){ const m = PRV.gst.kesz, on = !m[gstNyit]; if(on) m[gstNyit] = 1; else delete m[gstNyit]; prvMent('gst');
         k.classList.toggle('on', on); k.textContent = on ? '✓ Megy' : 'Megy már?'; }
 });
+
+// ===== GST – PDF-anyagok (pl. LD mappa) védett tárolással és lapozható nézővel =====
+// A PDF nem a (nyilvános) weboldal része: darabolva a Firestore config gyűjteményébe kerül
+// (config/gst_pdfek = lista, config/gstpdf_{id}_{n} = ~900 kB-os base64 darabok). A config-ot minden
+// bejelentkezett munkatárs olvassa, írni csak az admin tudja (firestore.rules). A letöltött PDF a
+// böngésző gyorsítótárában (Cache Storage) marad, így másodszorra már azonnal nyílik.
+let gstPdfek = null, gstPdfToltve = 0;
+const GST_PDF_DARAB = 675000;   // bájt / darab → 900 000 base64 karakter
+async function gstPdfMetaBetolt(eroltet){
+    if(!eroltet && gstPdfek && Date.now() - gstPdfToltve < 300000) return gstPdfek;
+    try { const d = typeof window.sfGetConfigDoc === 'function' ? await window.sfGetConfigDoc('gst_pdfek') : null; gstPdfek = (d && Array.isArray(d.l)) ? d.l : []; }
+    catch(e){ console.warn('GST PDF-lista:', e); gstPdfek = gstPdfek || []; }
+    gstPdfToltve = Date.now(); return gstPdfek;
+}
+const gstPdfMeret = b => b > 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.round(b / 1024) + ' kB';
+function gstPdfKartyak(){
+    const l = gstPdfek || [], admin = !!window.sfIsAdmin;
+    if(!l.length && !admin) return '';
+    const hol = id => { const n = +localStorage.getItem('sf_gstpdf_lap_' + id) || 0; return n > 1 ? ` · itt tartasz: ${n}. oldal` : ''; };
+    return `<div class="gst-pdfek">${l.map(x => `<div class="card gst-pdf">
+            <span class="gst-pdf-ik">PDF</span><div class="gst-pdf-t"><b>${esc(x.nev)}</b><small>${x.oldal || '?'} oldal · ${gstPdfMeret(x.meret || 0)}${hol(x.id)}</small></div>
+            <button type="button" class="btn primary" data-gstpdf="${esc(x.id)}">Megnyitás</button>
+            ${admin ? `<button type="button" class="btn" data-gstpdftorol="${esc(x.id)}" title="Törlés (csak admin)">Törlés</button>` : ''}</div>`).join('')}
+        ${admin ? `<label class="card gst-pdf gst-pdf-uj"><span class="gst-pdf-ik">+</span><div class="gst-pdf-t"><b>PDF feltöltése a GST anyagokhoz</b><small>csak admin · a munkatársak bejelentkezve, a beépített nézőben lapozhatják – nyilvánosan nem érhető el</small></div><input type="file" accept="application/pdf,.pdf" data-gstpdffel hidden></label>` : ''}</div>`;
+}
+function gstToltoAblak(cim){
+    const o = document.createElement('div'); o.className = 'modal-overlay tv-tolt';
+    o.innerHTML = `<div class="tv-tolt-d"><div class="tv-spin"></div><b>${cim}</b><span class="tv-tolt-sz">Előkészítés</span><div class="tv-tolt-sav"><i></i></div></div>`;
+    document.body.appendChild(o);
+    return { ir: (t, p) => { const sz = o.querySelector('.tv-tolt-sz'); if(sz) sz.textContent = t; const b = o.querySelector('.tv-tolt-sav i'); if(b && p != null) b.style.width = Math.round(p) + '%'; }, zar: () => o.remove() };
+}
+const gstB64 = blob => new Promise((ok, hiba) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => hiba(r.error); r.readAsDataURL(blob); });
+async function gstPdfFeltolt(fajl){
+    if(!window.sfIsAdmin || typeof window.sfSaveConfigDoc !== 'function') return alert('A feltöltéshez admin jogosultság és bejelentkezés kell.');
+    if(!/pdf$/i.test(fajl.type) && !/\.pdf$/i.test(fajl.name)) return alert('Csak PDF tölthető fel.');
+    const nev = prompt('Milyen néven jelenjen meg a munkatársaknak?', fajl.name.replace(/\.pdf$/i, '').replace(/^[0-9a-f]{8}-/, '').replace(/_/g, ' '));
+    if(nev === null) return;
+    const t = gstToltoAblak('PDF feltöltése…');
+    try {
+        const id = Date.now().toString(36), db = Math.ceil(fajl.size / GST_PDF_DARAB);
+        let oldal = 0;
+        try { const pdfjs = await regPdfJs(); oldal = (await pdfjs.getDocument({ data: new Uint8Array(await fajl.arrayBuffer()) }).promise).numPages; } catch(e){}
+        for(let n = 0; n < db; n++){
+            t.ir(`${n + 1} / ${db} rész feltöltése`, n / db * 100);
+            await window.sfSaveConfigDoc(`gstpdf_${id}_${n}`, { d: await gstB64(fajl.slice(n * GST_PDF_DARAB, (n + 1) * GST_PDF_DARAB)) });
+        }
+        const l = (await gstPdfMetaBetolt(true)).concat([{ id, nev: (nev || fajl.name).trim(), db, meret: fajl.size, oldal, ido: Date.now() }]);
+        await window.sfSaveConfigDoc('gst_pdfek', { l });
+        gstPdfek = l; renderGst();
+    } catch(e){ alert('Nem sikerült feltölteni: ' + (e.message || e)); }
+    finally { t.zar(); }
+}
+async function gstPdfTorol(id){
+    const x = (gstPdfek || []).find(y => y.id === id); if(!x || !confirm(`Törlöd a(z) „${x.nev}” anyagot a GST anyagok közül?`)) return;
+    try { const l = (await gstPdfMetaBetolt(true)).filter(y => y.id !== id); await window.sfSaveConfigDoc('gst_pdfek', { l });
+        for(let n = 0; n < (x.db || 0); n++) await window.sfSaveConfigDoc(`gstpdf_${id}_${n}`, { d: '' });   // a darabok kiürítése
+        try { const c = await caches.open('sf-gstpdf'); await c.delete('/gstpdf/' + id); } catch(e){}
+        gstPdfek = l; renderGst(); } catch(e){ alert('Nem sikerült törölni: ' + (e.message || e)); }
+}
+// a PDF bájtjai: először a böngésző gyorsítótárából, különben a darabokból összerakva
+async function gstPdfBajtok(x, ir){
+    const kulcs = '/gstpdf/' + x.id;
+    try { const c = await caches.open('sf-gstpdf'), m = await c.match(kulcs); if(m) return new Uint8Array(await m.arrayBuffer()); } catch(e){}
+    const reszek = [];
+    for(let n = 0; n < x.db; n++){
+        ir(`Letöltés… ${n + 1} / ${x.db}`, n / x.db * 100);
+        const d = await window.sfGetConfigDoc(`gstpdf_${x.id}_${n}`); if(!d || !d.d) throw new Error('hiányzó rész (' + (n + 1) + ')');
+        const bin = atob(d.d), u = new Uint8Array(bin.length); for(let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); reszek.push(u);
+    }
+    const ossz = new Uint8Array(reszek.reduce((a, u) => a + u.length, 0)); let p = 0; reszek.forEach(u => { ossz.set(u, p); p += u.length; });
+    try { const c = await caches.open('sf-gstpdf'); await c.put(kulcs, new Response(ossz.slice(), { headers: { 'Content-Type': 'application/pdf' } })); } catch(e){}
+    return ossz;
+}
+async function gstPdfNezo(id){
+    const x = (gstPdfek || []).find(y => y.id === id); if(!x) return;
+    const t = gstToltoAblak(x.nev);
+    let pdf;
+    try { const pdfjs = await regPdfJs(), b = await gstPdfBajtok(x, t.ir); t.ir('Megnyitás…', 100); pdf = await pdfjs.getDocument({ data: b }).promise; }
+    catch(e){ t.zar(); alert('Nem sikerült megnyitni: ' + (e.message || e)); return; }
+    t.zar();
+    const ov = document.createElement('div'); ov.className = 'modal-overlay tv-pdf-ov gst-nezo';
+    ov.innerHTML = `<div class="tv-pdf-d" role="dialog" aria-modal="true"><div class="tv-pdf-f"><b>${esc(x.nev)}</b>
+        <span class="gst-nz-lap"><button type="button" class="btn" data-nz="-1" title="Előző oldal">‹</button><input type="number" min="1" max="${pdf.numPages}" value="1" data-nzlap aria-label="Oldal"><em>/ ${pdf.numPages}</em><button type="button" class="btn" data-nz="1" title="Következő oldal">›</button></span>
+        <span class="gst-nz-zoom"><button type="button" class="btn" data-nzz="-1" title="Kicsinyítés">−</button><button type="button" class="btn" data-nzz="1" title="Nagyítás">+</button></span>
+        <button type="button" class="tv-pdf-x" data-nzzar title="Bezárás">✕</button></div><div class="tv-pdf-lapok gst-nz-lapok"></div></div>`;
+    document.body.appendChild(ov); document.body.classList.add('ugy-m-nyitva');
+    const host = ov.querySelector('.gst-nz-lapok'), lapIn = ov.querySelector('[data-nzlap]');
+    let zoom = +localStorage.getItem('sf_gstpdf_zoom') || 1;
+    const v0 = (await pdf.getPage(1)).getViewport({ scale: 1 });
+    const szel = () => Math.min(host.clientWidth - 24, 900) * zoom;
+    const keszek = new Map();
+    const rajzol = async (n, div) => {
+        if(keszek.get(n) === zoom) return; keszek.set(n, zoom);
+        const page = await pdf.getPage(n), w = szel(), vp = page.getViewport({ scale: w / page.getViewport({ scale: 1 }).width * Math.min(devicePixelRatio || 1, 2) });
+        const cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height; cv.style.width = w + 'px';
+        await page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+        if(keszek.get(n) !== zoom) return;
+        div.querySelector('.gst-nz-v').replaceChildren(cv);
+    };
+    const epit = () => {
+        keszek.clear(); const w = szel(), h = w * v0.height / v0.width;
+        host.innerHTML = Array.from({ length: pdf.numPages }, (_, i) => `<div class="tv-pdf-lap" data-n="${i + 1}"><div class="gst-nz-v" style="width:${w}px;height:${h}px"></div><span>${i + 1} / ${pdf.numPages}</span></div>`).join('');
+        host.querySelectorAll('.tv-pdf-lap').forEach(d => io.observe(d));
+    };
+    const io = new IntersectionObserver(es => es.forEach(e => { if(e.isIntersecting) rajzol(+e.target.dataset.n, e.target); }), { root: host, rootMargin: '600px 0px' });
+    let aktLap = 1;
+    const ugrik = (n, sima) => { n = Math.max(1, Math.min(pdf.numPages, n)); const d = host.querySelector(`[data-n="${n}"]`); if(d) host.scrollTo({ top: d.offsetTop - 8, behavior: sima ? 'smooth' : 'auto' }); };
+    host.addEventListener('scroll', () => { const k = host.scrollTop + host.clientHeight / 3; let n = 1;
+        for(const d of host.children){ if(d.offsetTop <= k) n = +d.dataset.n; else break; }
+        if(n !== aktLap){ aktLap = n; lapIn.value = n; localStorage.setItem('sf_gstpdf_lap_' + x.id, n); } }, { passive: true });
+    epit();
+    const mentett = +localStorage.getItem('sf_gstpdf_lap_' + x.id) || 1; if(mentett > 1) requestAnimationFrame(() => ugrik(mentett));
+    const zar = () => { io.disconnect(); ov.remove(); document.body.classList.remove('ugy-m-nyitva'); document.removeEventListener('keydown', bill); pdf.destroy(); if(document.querySelector('#page-gst:not([hidden])')) renderGst(); };
+    const bill = e => { if(e.target.matches && e.target.matches('input')) return; if(e.key === 'Escape') zar(); else if(e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); ugrik(aktLap + 1, true); } else if(e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); ugrik(aktLap - 1, true); } };
+    document.addEventListener('keydown', bill);
+    ov.addEventListener('click', e => {
+        if(e.target.closest('[data-nzzar]')) return zar();
+        const b = e.target.closest('[data-nz]'); if(b) return ugrik(aktLap + +b.dataset.nz, true);
+        const z = e.target.closest('[data-nzz]'); if(z){ const most = aktLap; zoom = Math.max(.5, Math.min(2.5, Math.round((zoom + +z.dataset.nzz * .25) * 100) / 100)); localStorage.setItem('sf_gstpdf_zoom', zoom); epit(); requestAnimationFrame(() => ugrik(most)); }
+    });
+    lapIn.addEventListener('change', () => ugrik(+lapIn.value || 1));
+}
+document.addEventListener('click', e => {
+    if(!e.target.closest) return;
+    const b = e.target.closest('[data-gstpdf]'); if(b){ gstPdfNezo(b.dataset.gstpdf); return; }
+    const t = e.target.closest('[data-gstpdftorol]'); if(t){ gstPdfTorol(t.dataset.gstpdftorol); }
+});
+document.addEventListener('change', e => { const t = e.target; if(t.matches && t.matches('input[data-gstpdffel]')){ const f = t.files && t.files[0]; t.value = ''; if(f) gstPdfFeltolt(f); } });
