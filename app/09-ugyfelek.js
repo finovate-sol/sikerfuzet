@@ -2462,8 +2462,9 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-taer
 // A Tervezet-készítőben az ügyfélnek letöltött tervezetek (app-2.js: tvUgyfelhezMent / tvuNezo)
 function regTervezetHtml(r, i){
     const l = r.tervezetek || [];
-    if(!l.length) return '<div class="rc-pane-empty">Még nincs mentett tervezet. A Tervezet-készítőben válaszd ki az ügyfelet, és a PDF letöltésekor ide mentődik.</div>';
-    return `<div class="rd-sec">Tervezetek</div><div class="tvu-lista">${l.map(t => `<button type="button" class="tvu-elem" data-tvunyit="${i}|${esc(t.h)}"><b>${new Date(t.ido).toLocaleString('hu-HU', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</b><span>${t.db || '?'} oldal${t.nev ? ' · ' + esc(t.nev) : ''}</span><em>Megnyitás ›</em></button>`).join('')}</div>`;
+    const fel = `<label class="btn tvu-fel" title="Máshol elkészült tervezet (PDF) hozzáadása">+ Tervezet feltöltése<input type="file" accept="application/pdf,.pdf" data-tvufel="${i}" hidden></label>`;
+    if(!l.length) return `<div class="rc-pane-empty">Még nincs mentett tervezet. A Tervezet-készítőben válaszd ki az ügyfelet, és a PDF letöltésekor ide mentődik – vagy töltsd fel utólag.<div style="margin-top:10px">${fel}</div></div>`;
+    return `<div class="tvu-fej"><div class="rd-sec">Tervezetek</div>${fel}</div><div class="tvu-lista">${l.map(t => `<button type="button" class="tvu-elem" data-tvunyit="${i}|${esc(t.h)}"><b>${new Date(t.ido).toLocaleString('hu-HU', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</b><span>${t.db || '?'} oldal${t.feltoltve ? ' · feltöltve' + (t.fajl ? ': ' + esc(t.fajl) : '') : ''}${t.nev ? ' · ' + esc(t.nev) : ''}</span><em>Megnyitás ›</em></button>`).join('')}</div>`;
 }
 // A vezető által a Kiértékelő telefon oldalon adott állapot/visszajelzés
 // megjelenítése az ügyfél adatlapján (a munkatársnál).

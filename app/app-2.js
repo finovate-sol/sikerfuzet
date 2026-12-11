@@ -1061,6 +1061,31 @@ async function tvUgyfelhezMent(blob){
         ir(`Mentve az ügyfélhez: ${r.name} (10 perces füzet → Tervezet).`);
     } catch(e){ ir('A PDF elkészült, de az ügyfélhez mentés nem sikerült: ' + (e.message || e)); }
 }
+// utólag feltöltött (máshol elkészült) tervezet-PDF mentése az ügyfélhez – ugyanúgy oldalképekként
+async function tvuFeltolt(i, fajl){
+    const r = registry[i], en = (window.sfCurrentUser || {}).uid || '';
+    if(!r || !fajl) return;
+    if(!/pdf$/i.test(fajl.type) && !/\.pdf$/i.test(fajl.name)){ alert('Csak PDF tölthető fel.'); return; }
+    if(typeof window.sfTvjIr !== 'function' || !en){ alert('A feltöltéshez be kell jelentkezni.'); return; }
+    const tolt = document.createElement('div'); tolt.className = 'modal-overlay tv-tolt';
+    tolt.innerHTML = '<div class="tv-tolt-d"><div class="tv-spin"></div><b>Tervezet feltöltése…</b><span class="tv-tolt-sz">Előkészítés</span><div class="tv-tolt-sav"><i></i></div></div>';
+    document.body.appendChild(tolt);
+    const ir = (n, m) => { const sz = tolt.querySelector('.tv-tolt-sz'); if(sz) sz.textContent = `${n} / ${m} oldal`; const b = tolt.querySelector('.tv-tolt-sav i'); if(b) b.style.width = Math.round(n / m * 100) + '%'; };
+    try {
+        const buf = new Uint8Array(await fajl.arrayBuffer());
+        let h1 = 5381, h2 = 52711; for(let k = 0; k < buf.length; k += 7){ h1 = ((h1 << 5) + h1 + buf[k]) >>> 0; h2 = ((h2 << 5) + h2 ^ buf[k]) >>> 0; }
+        const h = 'f' + h1.toString(36) + h2.toString(36) + buf.length.toString(36);
+        const kepek = await tvPdfKepek(new Blob([buf], { type: 'application/pdf' }), ir);
+        for(let n = 1; n <= kepek.length; n++) await window.sfTvjIr(`tvu_${h}_${n}`, { col: 'tvu', hash: h, n, kep: kepek[n - 1] });
+        r.tervezetek = [{ h, db: kepek.length, ido: Date.now(), uid: en, nev: (window.sfCurrentUser || {}).name || '', fajl: fajl.name, feltoltve: true }]
+            .concat((r.tervezetek || []).filter(x => !(x.h === h && x.uid === en))).slice(0, 5);
+        r.tervezet = true;
+        store.save('sf_registry', registry); if(typeof persistReg === 'function') persistReg(i);
+        if(typeof renderRegistry === 'function') try { renderRegistry(); } catch(e){}
+    } catch(e){ alert('Nem sikerült feltölteni: ' + (e.message || e)); }
+    finally { tolt.remove(); }
+}
+document.addEventListener('change', e => { const t = e.target; if(!t.matches || !t.matches('input[data-tvufel]')) return; const f = t.files && t.files[0]; const i = +t.dataset.tvufel; t.value = ''; if(f) tvuFeltolt(i, f); });
 // mentett tervezet megnyitása az ügyfél adatlapjáról: oldalak képként + letöltés PDF-ként
 async function tvuNezo(i, h){
     const r = registry[i], t = r && (r.tervezetek || []).find(x => x.h === h); if(!t) return;
