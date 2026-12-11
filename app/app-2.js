@@ -140,6 +140,19 @@ function tvFelulvBetolt(){
         const x = { t: n, tars, regi: tvEvesDij(dij, alap), uj: null }; x.n = tvFvNev(x); L.push(x); }));
     return L;
 }
+// A kiválasztott ügyfél kiértékelő telefonjának eredménye (a vezető rögzítette) – ebből dolgozik a tervezet
+function tvKtHtml(){
+    const r = tvUgyfelI >= 0 ? registry[tvUgyfelI] : null, k = r && r.kiertekelo;
+    if(!k || !k.status || k.status === 'nem_kell') return '';
+    const er = k.eredmeny || {}, kesz = k.status === 'elvegezve';
+    const sor = (n, v) => v ? `<div><small>${n}</small><b>${esc(v)}</b></div>` : '';
+    const vez = sor('Értékelés', er.pont) + sor('Téma', er.tema) + sor('Összeg', er.osszeg), bek = sor('Téma', k.topic) + sor('Összeg', k.amount);
+    return `<div class="tvc-kt${kesz ? ' kesz' : ''}"><div class="tvc-kt-f"><b>Kiértékelő telefon</b><span>${kesz ? (k.kezi && !k.advisor && !k.topic ? 'elvégezve (kézzel jelölve)' : 'elvégezve') : 'még nem volt meg'}</span></div>
+        ${vez ? `<div class="tvc-kt-r"><em>A vezető eredménye${er.byName ? ' · ' + esc(er.byName) : ''}</em>${vez}</div>` : ''}
+        ${k.feedback ? `<p class="tvc-kt-m">„${esc(k.feedback)}”</p>` : ''}
+        ${!vez && !k.feedback && bek ? `<div class="tvc-kt-r"><em>Amit beküldtél</em>${bek}</div>` : ''}
+        ${!vez && !k.feedback && !bek ? '<p class="tvc-kt-m nincs">Nincs rögzített visszajelzés.</p>' : ''}</div>`;
+}
 function tvUgyfelValaszt(i){
     tvUgyfelI = i; const r = registry[i]; if(!r) return;
     tvAlap.ugyfel = r.name || tvAlap.ugyfel; tvFelulv = tvFelulvBetolt();
@@ -699,7 +712,7 @@ function renderTervezet(){
                 const v = l.filter(ef).sort(nevr), m = l.filter(x => !ef(x)).sort(nevr);
                 return (v.length ? `<optgroup label="Kitöltött elemzőfüzettel">${v.map(opt).join('')}</optgroup>` : '') + (m.length ? `<optgroup label="Többi ügyfél">${m.map(opt).join('')}</optgroup>` : ''); })()}</select></label>
             <label>Név<input data-tvalap="ugyfel" value="${esc(tvAlap.ugyfel || (tvAj[0] && tvAj[0].ugyfel) || '')}"></label>
-            <label>Helyszín<input data-tvalap="hely" value="${esc(tvAlap.hely)}"></label></div></div>
+            <label>Helyszín<input data-tvalap="hely" value="${esc(tvAlap.hely)}"></label></div>${tvKtHtml()}</div>
         <div class="tvc-szem"><div class="tvc-szc">Tanácsadó</div>${tanSz ? `<div class="tv-mezok egy">
             <label>Név<input data-tvtan="nev" value="${esc(t.nev)}"></label><label>MNB reg. szám<input data-tvtan="mnb" value="${esc(t.mnb)}"></label>
             <label>Telefon<input data-tvtan="tel" value="${esc(t.tel)}"></label><label>E-mail<input data-tvtan="email" value="${esc(t.email)}"></label></div>
