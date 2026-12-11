@@ -206,7 +206,7 @@ function tvKepLap(fajta, x, k, n, lab){
     return `<div class="tvp">${tvFej(`EGYÉB TERMÉKEK${n > 1 ? ` · ${k + 1}/${n}` : ''}`, TV_KEP_NEV[fajta])}${k === 0 ? `<div class="szov"><p>${TV_KEP_SZOV[fajta]}</p></div>` : ''}
         <img src="${x.kep}" alt="" class="kk-kep" style="left:${b.x + Math.round((b.w - w) / 2)}px;top:${b.y}px;width:${w}px;height:${h}px">${lab}</div>`;
 }
-const tvVan = () => tvAj.length > 0 || tvSzb.length > 0 || tvKepek.kgfb.length > 0 || tvKepek.lakasb.length > 0 || ['bank', 'baleset', 'eszp'].some(k => tvAlap.opc[k])
+const tvVan = () => tvAj.length > 0 || tvSzb.length > 0 || tvKepek.kgfb.length > 0 || (typeof tvKgfbVan === 'function' && tvKgfbVan()) || tvKepek.lakasb.length > 0 || ['bank', 'baleset', 'eszp'].some(k => tvAlap.opc[k])
     || (tvAlap.opc.celok && tvCelDb() > 0) || (tvAlap.opc.felulv && tvFelulv.length > 0);
 const tvBankVal = () => (tvAlap.bankok || []).map(id => TV_BANK.find(b => b.id === id)).filter(Boolean).slice(0, 3);
 function tvBankLap(lab){
@@ -652,6 +652,7 @@ function tvLapok(){
     if(o.baleset && balS) L.push({ nev: 'Balesetvédelem – SIGNAL', html: tvSignalLap(tvLab(sz())) });
     if(o.baleset && balB === 'mind') L.push({ nev: 'Balesetvédelem – összehasonlítás', html: tvBalOszLap(tvLab(sz())) });
     if(o.bank && tvBankVal().length) L.push({ nev: 'Bankszámla', html: tvBankLap(tvLab(sz())) });
+    if(o.kgfb && typeof tvKgfbVan === 'function' && tvKgfbVan()) L.push({ nev: 'KGFB – ajánlatok', html: tvKgfbLap(tvLab(sz())) });
     ['lakasb', 'kgfb'].forEach(f => { if(!o[f]) return; const l = tvKepek[f]; l.forEach((x, k) => L.push({ nev: `${TV_KEP_NEV[f]}${l.length > 1 ? ` ${k + 1}/${l.length}` : ''}`, html: tvKepLap(f, x, k, l.length, tvLab(sz())) })); });
     if(o.zarszo) L.push({ nev: 'Zárszó', html: `<div class="tvp">${tvFej('ZÁRSZÓ', 'Köszönöm a bizalmát!')}<div class="szov">
         <p>Feltételezzük, hogy korábban nem volt része hasonló tanácsadásban. Mint ahogyan az orvosi szakmában, úgy a mi szakmánkban is rendkívül fontos az egymás iránti bizalom és lojalitás.</p>
@@ -719,7 +720,7 @@ function renderTervezet(){
             <label class="tvc-cs tvc-uj" id="tvDrop"><span class="tvc-plusz">+</span><b>Kalkuláció</b><small>OVB-s PDF – húzd ide vagy kattints · több is mehet</small><input type="file" id="tvFajl" accept="application/pdf,.pdf" multiple hidden></label>
             ${['kgfb', 'lakasb'].map(f => tvKepek[f].map(x => `<div class="tvc-cs tvc-kepcs"><button type="button" class="tvc-x" data-tvkepx="${f}|${x.id}" title="Eltávolítás">×</button><span class="tvc-kk" style="background-image:url('${x.kep}')"></span><small>Kalkuláció képe</small><b>${TV_KEP_NEV[f]}</b></div>`).join('')).join('')}
             <label class="tvc-cs tvc-uj szb" id="tvSzbDrop"><span class="tvc-ik k">🛡️</span><b>Személybiztosítás</b><small>PDF vagy kép · nem kötelező</small><input type="file" id="tvSzbFajl" accept="application/pdf,.pdf,image/*" multiple hidden></label>
-            ${[['kgfb', '🚗', 'KGFB'], ['lakasb', '🏠', 'Lakásbiztosítás']].map(([f, ik, n]) => `<label class="tvc-cs tvc-uj szb" data-tvkepfel="${f}"><span class="tvc-ik o">${ik}</span><b>${n}</b><small>kalkuláció képe (képernyőkép) · nem kötelező</small><input type="file" data-tvkepfajl="${f}" accept="image/*" multiple hidden></label>`).join('')}</div>
+            ${[['kgfb', '🚗', 'KGFB'], ['lakasb', '🏠', 'Lakásbiztosítás']].map(([f, ik, n]) => `<label class="tvc-cs tvc-uj szb" data-tvkepfel="${f}"><span class="tvc-ik o">${ik}</span><b>${n}</b><small>kalkuláció képe (képernyőkép) · nem kötelező</small><input type="file" data-tvkepfajl="${f}" accept="image/*" multiple hidden></label>`).join('')}${typeof tvKgfbCsempe === 'function' ? tvKgfbCsempe() : ''}</div>
         ${tvFut ? `<div class="tv-allapot">${esc(tvFut)}</div>` : ''}${tvHiba ? `<div class="tv-hiba">${esc(tvHiba)}</div>` : ''}
         ${nyitI >= 0 ? `<div class="tvc-reszl"><div class="tvc-reszl-f"><b>${esc(tvAj[nyitI].biztosito)} – ${esc(tvAj[nyitI].termek)}</b><button type="button" class="btn" data-tvajnyit="${nyitI}">Bezárás</button></div>${ajHtml(tvAj[nyitI], nyitI)}</div>` : ''}
         ${!tvAj.length ? `<div class="tv-nelkul">Kalkuláció nem kötelező: ha csak <b>személybiztosítást</b>, <b>bankszámlát</b>, <b>balesetvédelmet</b> vagy <b>egészségpénztárat</b> viszel, töltsd ki lent az adatokat, és a Tartalom lépésben kapcsold be őket.</div>` : ''}</div>
@@ -759,7 +760,8 @@ function renderTervezet(){
         ['baleset', '🛡️', 'r', 'Balesetvédelem', { uniqa: 'UNIQA BodyGuard · ' + TV_BG.csomagok[tvCsomagIdx()], signal: 'SIGNAL · ' + TV_BAL.signal.csomagok[tvSigIdx()], mind: 'UNIQA és SIGNAL összehasonlítás' }[tvBalBizt()], 'baleset', 'Csomag módosítása'],
         ['bank', '🏦', 'k', 'Bankszámla', bankV.length ? bankV.map(b => b.bank).join(', ') + (bankV.some(b => b.id === tvAlap.bankAj) ? ' · ajánlott: ' + bankV.find(b => b.id === tvAlap.bankAj).bank : '') : 'válassz számlacsomagot', 'bank', 'Csomagok módosítása'],
         ['lakasb', '🏠', 'k', 'Lakásbiztosítás', tvKepek.lakasb.length ? `${tvKepek.lakasb.length} kép a kalkulációról` : 'tölts fel képet az 1. lépésben', '', '', !tvKepek.lakasb.length],
-        ['kgfb', '🚗', 'o', 'KGFB', tvKepek.kgfb.length ? `${tvKepek.kgfb.length} kép a kalkulációról` : 'tölts fel képet az 1. lépésben', '', '', !tvKepek.kgfb.length],
+        (() => { const kv = typeof tvKgfbVan === 'function' && tvKgfbVan(), n = tvKepek.kgfb.length;
+            return ['kgfb', '🚗', 'o', 'KGFB', [kv ? `${tvKgfb.eredmeny.ajanlatok.length} ajánlat a kalkulátorból` : '', n ? `${n} kép a kalkulációról` : ''].filter(Boolean).join(' + ') || 'KGFB kalkuláció vagy kép az 1. lépésben', '', '', !n && !kv]; })(),
         ['zarszo', '👋', 'l', 'Zárszó', 'a neveddel és az elérhetőségeddel']
     ].filter(Boolean);
     const reszCsempe = ([k, ik, sz, cim, al, pop, popSz, tilt]) => { const on = !!o[k] && !tilt;

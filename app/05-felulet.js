@@ -751,6 +751,12 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
                 <div class="bl-ej-m"><label>E-mail<input type="email" id="blEjEmail" autocomplete="off" value="${esc(ej ? ej.email : '')}" placeholder="pl. nev@ovb.hu"></label>
                 <label>Jelszó<input type="password" id="blEjJelszo" autocomplete="new-password" value="${esc(ej ? ej.jelszo : '')}" placeholder="••••••••"></label></div>
                 <div class="bl-ej-g"><button type="button" class="btn primary" data-blejment>Mentés</button>${ej ? '<button type="button" class="btn" data-blejtorol>Törlés</button>' : ''}<span class="bl-ej-uzi" role="status">${ej ? 'Megadva ✓' : ''}</span></div></section>`);
+            // KGFB / Casco kalkulátor – a tanácsadó saját linkje (a Tervezet-készítő ezt nyitja meg, a bővítmény ott tölt ki)
+            const kl = window.sfKgfbLink ? window.sfKgfbLink.olvas() : '';
+            host.insertAdjacentHTML('beforeend', `<section class="card bl-k bl-kgfb"><h3>KGFB / Casco kalkulátor</h3>
+                <p class="bl-megj">A saját kalkulátor-linked (biztositasbazis.net). A Tervezet-készítő KGFB kalkulációja ezt nyitja meg, és a Chrome-bővítmény ott tölti ki az ügyfél adatait, majd visszahozza az ajánlatokat.</p>
+                <div class="bl-ej-m egy"><label>Kalkulátor link<input type="url" id="blKgfbLink" autocomplete="off" value="${esc(kl)}" placeholder="https://biztositasbazis.net/ovb-kgfb-casco/start?name=…"></label></div>
+                <div class="bl-ej-g"><button type="button" class="btn primary" data-blkgfbment>Mentés</button>${kl ? '<button type="button" class="btn" data-blkgfbtorol>Törlés</button>' : ''}<span class="bl-ej-uzi" id="blKgfbUzi" role="status">${kl ? 'Megadva ✓' : ''}</span></div></section>`);
             // Erfolgsjournal típus-párosítás
             const EJT = ['Elemzés', 'Tanácsadás', 'Szerviz', 'FI', 'TOB', 'PG', 'Info', 'Interjú', 'Kávés találkozó', 'Telefonparti', 'MAG-nap', 'Tréning', 'Egyéb'];
             const tab = window.sfEjTipusTabla ? window.sfEjTipusTabla() : {}, sft = window.sfEjOvbTipusok ? window.sfEjOvbTipusok() : Object.keys(tab);
@@ -868,6 +874,11 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
             const em = (document.getElementById('blEjEmail').value || '').trim(), js = document.getElementById('blEjJelszo').value || '', u = document.querySelector('#beallBody .bl-ej-uzi');
             if(!em || !js){ if(u) u.textContent = 'Add meg az e-mailt és a jelszót.'; return; }
             window.sfEjBelep.ment(em, js); window.sfShowBeallitasok(); return; }
+        if(e.target.closest('[data-blkgfbment]')){
+            const v = (document.getElementById('blKgfbLink').value || '').trim(), u = document.getElementById('blKgfbUzi');
+            if(!window.sfKgfbLink.ervenyes(v)){ if(u) u.textContent = 'Ez nem egy biztositasbazis.net-es link (https://biztositasbazis.net/…).'; return; }
+            window.sfKgfbLink.ment(v); window.sfShowBeallitasok(); return; }
+        if(e.target.closest('[data-blkgfbtorol]')){ window.sfKgfbLink.ment(''); window.sfShowBeallitasok(); return; }
         if(e.target.closest('[data-blejtorol]')){ window.sfEjBelep.ment('', ''); window.sfShowBeallitasok(); return; }
         if(e.target.closest('[data-blnko]')){ try { await window.sfNaptarKapcs.osszekot(); window.sfShowBeallitasok(); } catch(err){ uzi('Az összekötés nem sikerült: ' + (err.message || err)); } return; }
         if(e.target.closest('[data-blnle]')){

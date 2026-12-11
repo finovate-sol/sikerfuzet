@@ -1,4 +1,4 @@
-# Sikerfüzet → Erfolgsjournal (Chrome-bővítmény)
+# Sikerfüzet Chrome-bővítmény (Erfolgsjournal, KGFB)
 
 A `chrome/` mappa egy Chrome / Edge bővítmény (Manifest V3). Az Erfolgsjournal oldalán fut:
 
@@ -17,6 +17,17 @@ A `chrome/` mappa egy Chrome / Edge bővítmény (Manifest V3). Az Erfolgsjourna
 - A panel jobb felül látszik; a heti oldalon egy kiválasztott hét kézzel is kitölthető.
 
 A mezőket a feliratuk alapján keresi, nem az Erfolgsjournal belső kódja alapján.
+
+## KGFB / Casco kalkulátor (`kgfb.js`)
+- A tanácsadó saját kalkulátor-linkje (biztositasbazis.net) a Sikerfüzet *Beállítások → Kapcsolatok* részében adható meg.
+- A Tervezet-készítő *KGFB kalkuláció* ablakában a forgalmi és a jogosítvány fotójából szövegfelismeréssel (a böngészőben)
+  kitöltjük az adatokat; a *Kalkuláció indítása* átadja őket a bővítménynek (`jelzo.js` → `sfkgfbAdat`) és megnyitja a linket.
+- A `kgfb.js` a kalkulátor oldalán a mezők **felirata** alapján tölt ki (szövegmező, dátum, lenyíló, Igen/Nem, csempe),
+  és a *TOVÁBB* gombbal halad; a **nyilatkozatoknál megáll** (azokat a tanácsadó fogadja el), és ahol nem tud kitölteni
+  egy kötelező mezőt, pirossal keretezi és vár. A panelen ki lehet kapcsolni az automatikus továbblépést.
+- A *Tarifálás eredménye* oldalról kiolvassa az indexdíjat, a bónuszt és az ajánlatokat (biztosító, éves díj, logó),
+  és visszaküldi (`sfkgfbEredmeny` → `jelzo.js` → a Sikerfüzet lapja) – ebből készül a tervezet KGFB-oldala.
+- *Napló másolása*: mit töltött ki és milyen feliratokat látott az oldalon – ha valami nem illeszkedik, ezzel javítható.
 
 ## Terjesztés
 A GitHub Pages kiadás (`.github/workflows/deploy-pages.yml`) minden alkalommal `bovitmeny/sikerfuzet-ej.zip`-be

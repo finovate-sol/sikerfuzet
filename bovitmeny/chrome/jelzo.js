@@ -18,3 +18,17 @@ function mentes(e, o) {
   else if ('belep' in e.data) { try { chrome.storage.local.remove('sfejBelep'); } catch (_) {} }
   try { chrome.storage.local.set(o); } catch (_) {}
 }
+
+// ---- KGFB / Casco kalkulátor (biztositasbazis.net) ----
+// A Tervezet-készítő átadja a kitöltendő adatokat (sfkgfbInd) – a kgfb.js a kalkulátor oldalán olvassa;
+// a kalkulátor eredményét (sfkgfbEredmeny) visszaadjuk a Sikerfüzet lapjának, amíg át nem veszi (sfkgfbAtvett).
+window.addEventListener('message', e => {
+  if (e.source !== window || !e.data) return;
+  if (e.data.sfkgfbInd) { try { chrome.storage.local.set({ sfkgfbAdat: Object.assign({}, e.data.sfkgfbInd, { ido: Date.now(), indul: true }) }); } catch (_) {} }
+  if (e.data.sfkgfbAtvett) { try { chrome.storage.local.get('sfkgfbEredmeny').then(r => { if (r.sfkgfbEredmeny && r.sfkgfbEredmeny.ido === e.data.sfkgfbAtvett) chrome.storage.local.remove('sfkgfbEredmeny'); }); } catch (_) {} }
+  if (e.data.sfkgfbKer) kgfbAtad();
+});
+function kgfbAtad() { try { chrome.storage.local.get('sfkgfbEredmeny').then(r => { if (r.sfkgfbEredmeny) window.postMessage({ sfkgfbEredmeny: r.sfkgfbEredmeny }, location.origin); }); } catch (_) {} }
+try { chrome.storage.onChanged.addListener((ch, ter) => { if (ter === 'local' && ch.sfkgfbEredmeny && ch.sfkgfbEredmeny.newValue) kgfbAtad(); }); } catch (_) {}
+window.addEventListener('load', () => setTimeout(kgfbAtad, 1500));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') kgfbAtad(); });
