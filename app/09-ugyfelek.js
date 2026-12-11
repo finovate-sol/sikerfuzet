@@ -2207,7 +2207,7 @@ function rcmAdatlap(o){
             ${o.lepesek ? `<div class="rcm-lep rc-lepesek">${o.lepesek}</div>` : ''}
             <div class="rcm-ak">${ak}</div></div>
         <div class="rcm-k rcm-info">${rcmRatHtml(o.x, o.ratCim, o.tabAttr)}
-            <div class="rcm-mezok">${o.mezok.map(m => `<label class="rcm-m${m.szeles ? ' szeles' : ''}">${sfIkonLap(m.ik, m.szin)}<span><small>${m.cim}</small>${m.html}</span></label>`).join('')}</div></div>
+            <div class="rcm-mezok">${o.mezok.map(m => `<label class="rcm-m${m.szeles ? ' szeles' : ''}">${sfIkonLap(m.ik, m.szin)}<span><small>${m.cim}</small>${m.html}</span></label>`).join('')}</div>${o.kiemelt || ''}</div>
         <div class="rcm-k rcm-lst">${o.reszek.map(x => { const ny = o.akt === x.k;
             return `<div class="rcm-sz${ny ? ' ny' : ''}"><button type="button" class="rcm-sz-f" ${o.tabAttr}="${x.k}">${sfIkonLap(x.ik, x.szin)}<b>${x.cim}${x.pont ? '<span class="cli-dot"></span>' : ''}</b><small>${x.al || ''}</small>${sfIkon('jobbra')}</button>
                 ${ny ? `<div class="rcm-sz-b">${x.pane()}</div>` : ''}</div>`; }).join('')}</div>
@@ -2226,6 +2226,11 @@ function regCardDetailMobil(i, panel){
         pirulak: `<span class="rcm-p st">${regStatusSelect(i, r.status, false).replace('class="status-sel', 'class="status-sel szabad')}</span>${tervP}`,
         negyedik: `<button type="button" data-elemzes="${i}" class="${r.elemzofuzet ? 'rcm-ef' : ''}">${sfIkon('lista')}<span>${r.elemzofuzet && !r.elemzofuzet.kesz ? 'Folytatás' : 'Elemzés'}</span></button>`,
         x: regRating(r), ratCim: 'Könnyű találkozó?', lepesek: regLepesek(i, r, false),
+        // a tervezett hónap és egység kiemelve, mint a lenyitott soron
+        kiemelt: `<div class="rd-terv rcm-terv-k${r.tervHo ? ' van' : ''}"><span class="rd-terv-ik">${RD_TARGET_IC}</span>
+            <label><b>Tervezett hónap és egység</b><span>${r.tervHo ? 'Ebben a hónapban, ennyi egységgel számol a Csapatterv' : 'Állítsd be, hogy a Csapattervben megjelenjen'}</span></label>
+            <select data-ri="${i}" data-rf="tervHo" aria-label="Tervezett hónap">${regTervHoOpts(r.tervHo)}</select>
+            <span class="rd-terv-eh"><input type="number" min="0" step="1" inputmode="decimal" data-ri="${i}" data-rf="egyseg" value="${esc(r.egyseg || '')}" placeholder="0" aria-label="Tervezett egység (EH)"><em>EH</em></span></div>`,
         mezok: [
             { ik: 'telefon', szin: 'zold', cim: 'Telefon', html: inp('phone') },
             { ik: 'csoport', szin: 'kek', cim: 'Ajánló', html: inp('ajanlo') },
@@ -2233,8 +2238,6 @@ function regCardDetailMobil(i, panel){
             { ik: 'ember', szin: 'teal', cim: 'Tanácsadó', html: inp('munkatars') },
             { ik: 'aktataska', szin: 'acel', cim: 'Kezelő', html: regKezeloControl(i, r, false) },
             { ik: 'naptar', szin: 'cian', cim: 'Elemzés időpontja', html: `<input type="date" data-ri="${i}" data-rf="elemzesDatum" value="${esc(r.elemzesDatum || '')}" aria-label="Elemzés időpontja" title="Az előtte lévő napra visszahívás-feladat készül">` },
-            { ik: 'celkereszt', szin: 'kek', cim: 'Tervezett hónap · egység', szeles: true, html: `<span class="rcm-terv"><select data-ri="${i}" data-rf="tervHo" aria-label="Tervezett hónap">${regTervHoOpts(r.tervHo)}</select>
-                <input type="number" min="0" step="1" inputmode="decimal" data-ri="${i}" data-rf="egyseg" value="${esc(r.egyseg || '')}" placeholder="0" aria-label="Tervezett egység"><em>EH</em></span>` },
         ],
         reszek: [
             { k: 'adatok', ik: 'ember', szin: 'teal', cim: 'Személyes adatok', al: `${kitolt}/${SZ.length}`, pane: () => rdAdatokFields(r, i, true) },
