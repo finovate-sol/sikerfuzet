@@ -63,7 +63,11 @@ function regSetStatus(r, val){
     if(val === 'Lezárt – Ügyfél'){
         if(was !== 'Lezárt – Ügyfél'){
             const n = regLezNaplo(r);
-            n.push(Object.assign({ d: most, honnan: was || '' }, was === 'Szerviz' && r.szervizTol ? { szTol: r.szervizTol } : {}));
+            // a terv pillanatképe (tervezett hónap + EH) – a tényleges egység később felülírja az Egység mezőt,
+            // ezért itt mentjük el; terv nélküli lezárásnál nincs (az nem számít bele a terv–tény eltérésbe)
+            const tervES = parseFloat(String(r.egyseg || '').replace(',', '.'));
+            const terv = regTervHoOk(r.tervHo) && tervES > 0 ? { tervHo: r.tervHo, tervES } : {};
+            n.push(Object.assign({ d: most, honnan: was || '' }, terv, was === 'Szerviz' && r.szervizTol ? { szTol: r.szervizTol } : {}));
             r.lezarasok = n; delete r.szervizTol; r.lezartAt = most;
         } else if(!r.lezartAt) r.lezartAt = most;
     } else if(was === 'Lezárt – Ügyfél'){
@@ -2413,7 +2417,7 @@ function regTaEredmenyModal(idx){
     const t = r.taEredmeny || {};
     const ov = regModal(`TA eredménye – ${esc(r.name || 'ügyfél')}`, `
         <div class="ta-er">${TA_ERED.map(([k, n]) => `<label class="ta-er-o"><input type="radio" name="taEr" value="${k}"${(t.e || 'siker') === k ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div>
-        <div class="ta-es"><label for="taEs">Hány egység (ES)?</label><input id="taEs" type="number" min="0" step="0.5" inputmode="decimal" value="${esc(t.es != null ? t.es : (r.egyseg || ''))}" placeholder="0"></div>
+        <div class="ta-es">${regTervHoOk(r.tervHo) && parseFloat(String(r.egyseg || '').replace(',', '.')) > 0 && !regIsClosed(r.status) ? `<p class="ta-terv">Tervezett: <b>${esc(r.egyseg)} EH</b> (${esc(regHoSzo(r.tervHo))})</p>` : ''}<label for="taEs">Hány egység (ES)?</label><input id="taEs" type="number" min="0" step="0.5" inputmode="decimal" value="${esc(t.es != null ? t.es : '')}" placeholder="0"></div>
         <div><label for="taMegj">Megjegyzés</label><input id="taMegj" type="text" value="${esc(t.megj || '')}" placeholder="pl. mit kötött, mikor hívjuk vissza"></div>
         <label class="ta-st"><input type="checkbox" id="taStat" checked><span></span></label>`,
         `<button class="btn" data-tax>Mégse</button><button class="btn primary" data-taok>Mentés</button>`);
@@ -2432,29 +2436,57 @@ function regTaEredmenyModal(idx){
         r.taEredmeny = { e: e2, es: e2 === 'siker' ? +es : null, megj: ov.querySelector('#taMegj').value.trim(), d: new Date().toISOString() };
         r.tanacsadas = true;
         const cel = e2 === 'siker' ? 'Lezárt – Ügyfél' : e2 === 'nem' ? 'Lezárt – Nem ügyfél' : '';
-        if(e2 === 'siker') r.egyseg = es;
-        if(cel && !ov.querySelector('.ta-st').hidden && ov.querySelector('#taStat').checked) regSetStatus(r, cel);
+        if(cel && !ov.querySelector('.ta-st').hidden && ov.querySelector('#taStat').checked) regSetStatus(r, cel);   // előbb a lezárás (ez menti a tervet)
+        if(e2 === 'siker'){ r.egyseg = es; regTenyJelol(r); }
         store.save('sf_registry', registry); refreshMoneyCareer(); persistReg(idx); renderRegistry(); zar();
     });
 }
+// a legutóbbi lezárás tényleges egysége rögzítve (TA eredménye / egységkérdés / az Egység mező kézi átírása lezárt ügyfélnél)
+function regTenyJelol(r){
+    if(regStatusNorm(r.status) !== 'Lezárt – Ügyfél') return;
+    const n = regLezNaplo(r), u = n[n.length - 1]; if(!u) return;
+    u.esOk = true; r.lezarasok = n;
+}
+const regHoSzo = v => regTervHoOk(v) ? v.slice(0, 4) + '. ' + REG_HO_ROV[+v.slice(5) - 1] : '';
+// terv–tény sorok lezárásonként: csak ahol volt terv és a tényleges egységet megadták
+function regTervTeny(r){
+    const n = regLezNaplo(r), lezart = regStatusNorm(r.status) === 'Lezárt – Ügyfél';
+    return n.map((z, j) => {
+        if(!z || !(z.tervES > 0)) return null;
+        const elo = j === n.length - 1 && lezart && z.es == null;
+        const van = z.es != null ? +z.es : elo ? (parseFloat(String(r.egyseg || '').replace(',', '.')) || 0) : null;
+        return { d: z.d, tervHo: z.tervHo, terv: +z.tervES, van, ok: !!z.esOk && van != null, honnan: z.honnan || '' };
+    }).filter(Boolean);
+}
+window.sfRegTervTeny = regTervTeny;
+function regTervTenyHtml(r){
+    const l = regTervTeny(r); if(!l.length) return '';
+    const fmt = v => String(Math.round(v * 10) / 10).replace('.', ',');
+    return `<div class="rd-sec">Terv és megvalósulás</div><table class="tt-tabla"><thead><tr><th>Tervezett hónap</th><th>Terv</th><th>Megvalósult</th><th>Eltérés</th></tr></thead><tbody>${l.map(x => {
+        const k = x.ok ? x.van - x.terv : null, p = x.ok && x.terv ? k / x.terv * 100 : null;
+        return `<tr><td>${esc(regHoSzo(x.tervHo))}${x.honnan === 'Szerviz' ? ' <small>szerviz</small>' : ''}</td><td>${fmt(x.terv)} EH</td><td>${x.ok ? fmt(x.van) + ' EH' : '<span class="tt-nincs">nincs megadva</span>'}</td>
+            <td class="${k == null ? '' : k >= 0 ? 'tt-plusz' : 'tt-minusz'}">${k == null ? '—' : (k > 0 ? '+' : '') + fmt(k) + ' EH (' + (p > 0 ? '+' : '') + fmt(p) + '%)'}</td></tr>`; }).join('')}</tbody></table>`;
+}
 function regTaEredmenyHtml(r, i){
     const t = r.taEredmeny;
-    if(!t) return `<div class="rc-pane-empty">Még nincs rögzítve a tanácsadás eredménye. <button type="button" class="btn" data-taer="${i}">Rögzítés</button></div>`;
+    if(!t) return `<div class="rc-pane-empty">Még nincs rögzítve a tanácsadás eredménye. <button type="button" class="btn" data-taer="${i}">Rögzítés</button></div>${regTervTenyHtml(r)}`;
     const n = (TA_ERED.find(x => x[0] === t.e) || [, '—'])[1];
     return `<div class="rd-sec">Tanácsadás eredménye</div><div class="kt-summary"><span class="kt-status-badge${t.e === 'siker' ? ' done' : ''}">${esc(n)}</span>
         <div class="kt-summary-grid"><div><label>Egység</label><span>${t.es != null ? esc(t.es) + ' ES' : '—'}</span></div><div><label>Rögzítve</label><span>${esc(ktDateLabel(t.d))}</span></div><div><label>Megjegyzés</label><span>${esc(t.megj || '—')}</span></div></div>
-        <button type="button" class="btn" data-taer="${i}" style="margin-top:10px">Módosítás</button></div>`;
+        <button type="button" class="btn" data-taer="${i}" style="margin-top:10px">Módosítás</button></div>${regTervTenyHtml(r)}`;
 }
 // Lezárt – Ügyfél státuszra váltáskor (pl. Szervizből újra ügyfél lett) rákérdez az egységre
 function regLezEgysegKerdes(idx, was){
     const r = registry[idx]; if(!r || regStatusNorm(r.status) !== 'Lezárt – Ügyfél' || was === 'Lezárt – Ügyfél') return;
     const szerviz = was === 'Szerviz';
-    const ov = regModal(`${esc(r.name || 'Az ügyfél')} ügyfél lett`, `<p class="ta-kerd">${szerviz ? 'Szervizből lett újra ügyfél. Hány egységgel (ES)?' : 'Hány egységgel (ES) lett ügyfél?'}</p>
-        <div><label for="lzEs">Egység (ES)</label><input id="lzEs" type="number" min="0" step="0.5" inputmode="decimal" value="${esc(szerviz ? '' : (r.taEredmeny && r.taEredmeny.es != null ? r.taEredmeny.es : (r.egyseg || '')))}" placeholder="0"></div>`,
+    const u = regLezNaplo(r).slice(-1)[0] || {};
+    const tervSor = u.tervES ? `<p class="ta-terv">Tervezett: <b>${esc(u.tervES)} EH</b> (${esc(regHoSzo(u.tervHo))})</p>` : '<p class="ta-terv nincs">Nem volt tervezett egység – a terv–tény összevetésbe nem számít bele.</p>';
+    const ov = regModal(`${esc(r.name || 'Az ügyfél')} ügyfél lett`, `<p class="ta-kerd">${szerviz ? 'Szervizből lett újra ügyfél. Hány egységgel (ES)?' : 'Hány egységgel (ES) lett ügyfél?'}</p>${tervSor}
+        <div><label for="lzEs">Egység (ES)</label><input id="lzEs" type="number" min="0" step="0.5" inputmode="decimal" value="${esc(szerviz ? '' : (r.taEredmeny && r.taEredmeny.es != null ? r.taEredmeny.es : ''))}" placeholder="0"></div>`,
         `<button class="btn" data-lzx>Később</button><button class="btn primary" data-lzok>Mentés</button>`);
     setTimeout(() => { const i = ov.querySelector('#lzEs'); if(i){ i.focus(); i.select(); } }, 50);
     const ment = () => { const es = regEsSzam(ov.querySelector('#lzEs').value); if(es === ''){ alert('Add meg az egységet (0 is lehet).'); return; }
-        r.egyseg = es; store.save('sf_registry', registry); refreshMoneyCareer(); persistReg(idx); renderRegistry(); ov.remove(); };
+        r.egyseg = es; regTenyJelol(r); store.save('sf_registry', registry); refreshMoneyCareer(); persistReg(idx); renderRegistry(); ov.remove(); };
     ov.addEventListener('click', e => { if(e.target === ov || e.target.closest('[data-lzx]')) return ov.remove(); if(e.target.closest('[data-lzok]')) ment(); });
     ov.addEventListener('keydown', e => { if(e.key === 'Enter') ment(); });
 }
@@ -2855,7 +2887,9 @@ let regAutoFdT = 0;
         const t=e.target;
         if(t.dataset.ri!==undefined && t.type!=='checkbox'){
             const idx=+t.dataset.ri;
-            registry[idx][t.dataset.rf]=t.value; store.save('sf_registry', registry); refreshMoneyCareer();
+            registry[idx][t.dataset.rf]=t.value;
+            if(t.dataset.rf === 'egyseg') regTenyJelol(registry[idx]);   // lezárt ügyfélnél ez a tényleges egység
+            store.save('sf_registry', registry); refreshMoneyCareer();
             persistReg(idx);
             if(t.dataset.rf === 'elemzesDatum'){ clearTimeout(regAutoFdT); regAutoFdT = setTimeout(() => regAutoFeladatok(idx), 900); }
             return;

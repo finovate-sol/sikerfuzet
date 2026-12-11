@@ -243,6 +243,9 @@ const ST_M = [
     { k: 'egyseg', cs: 'Tanácsadás', n: 'Egység / kötés', r: 'Egység', me: 'EH', ir: 'sav', hi: 60, lo: 25,
         info: 'A „Lezárt – Ügyfél” lezárásoknál rögzített egység, kötésenként (csak ahol volt egység).',
         jav: 'a predesztinált és a kötött egység összevetése a tanácsadáson' },
+    { k: 'elteres', cs: 'Tanácsadás', n: 'Terv–tény eltérés (egység)', r: 'Terv–tény', me: '%', ir: 'sav', lo: -10, hi: 100, tized: 1,
+        info: 'Lezárásonként a tervezett egység (tervezett hónap + EH, a lezáráskor mentve) és a ténylegesen kötött egység eltérése a tervhez képest, átlagolva. A szervizből újrakötés külön sor a saját tervével; a terv nélküli és a régi lezárások nem számítanak bele.',
+        jav: 'a tervezett egység pontosítása az elemzésen és a tervezetben' },
     { k: 'kitolt', cs: '10 perces', n: 'Ügyféladatok kitöltöttsége', r: 'Kitöltöttség', me: '%', ir: 'sav', hi: 100, lo: 75,
         info: 'A felhívott ügyfelek személyes adatainak kitöltöttsége (életkor, település, miért gondolt rá, lakáshelyzet, családi állapot, kapcsolat, honnan ismeri, foglalkozás, vagyoni helyzet, gyerekek, legkisebb gyerek, megjegyzés).',
         jav: 'közös 10 perces átnézés – hívás előtt a személyes adatok pótlása' },
@@ -347,6 +350,13 @@ function stSzamol(uid, s, e, ugyf, pill){
             const es = z.es != null ? +z.es : (j === n.length - 1 && regStatusNorm(r.status) === 'Lezárt – Ügyfél' ? parseFloat(String(r.egyseg || '').replace(',', '.')) || 0 : 0);
             kot.push({ r, es, d: z.d, honnan: z.honnan }); }); });
     m.egyseg = stAtl(kot.filter(x => x.es > 0).map(x => x.es));
+    // terv–tény: a lezáráskor mentett terv (tervezett hónap + EH) és a megadott tényleges egység eltérése, %-ban
+    // (a régi, terv-pillanatkép nélküli lezárások és a terv nélküliek nem számítanak bele)
+    const tt = [];
+    sajat.forEach(r => { if(typeof regTervTeny !== 'function') return; regTervTeny(r).forEach(x => { if(x.ok && x.terv > 0 && bent(x.d)) tt.push(x); }); });
+    m.elteres = tt.length ? stAtl(tt.map(x => (x.van - x.terv) / x.terv * 100)) : null;
+    m.elteresEH = tt.length ? stAtl(tt.map(x => x.van - x.terv)) : null;
+    m.elteresDb = tt.length;
     // 10 perces: a felhívottak (telefonparty) adatai
     const byId = new Map(sajat.map(r => [r.id, r]));
     const hivott = tp.map(x => ({ ...x, r: byId.get(x.id) || null }));
@@ -723,7 +733,7 @@ async function renderStatMutatok(host){
             stMtOvb(stIdoOssz(pill[i], s, e)),
             typeof ctrlAlakKartya === 'function' ? ctrlAlakKartya(e0.uid) : '',
             stMtCsoport('g10', '☎', '#0369a1', '10 perces', 'hívások és ügyféladatok', ['eleres', 'idopontar', 'kitolt'], x, xs, atl, cols),
-            stMtCsoport('gido', '✓', '#0f766e', 'Időpontok és tanácsadás', 'lemondás, TA időzítés, kötések', ['lemondas', 'lebesz', 'megval', 'egyseg'], x, xs, atl, cols),
+            stMtCsoport('gido', '✓', '#0f766e', 'Időpontok és tanácsadás', 'lemondás, TA időzítés, kötések', ['lemondas', 'lebesz', 'megval', 'egyseg', 'elteres'], x, xs, atl, cols),
             stMtCsoport('gelemz', '▦', '#7c3aed', 'Elemzés', 'találkozó, füzet, költségvetés, termékek, ajánlás', ['talalkozo', 'fuzet', 'ajanlasi', 'koltseg', 'termek', 'ajanlas', 'szabad'], x, xs, atl, cols),
             stMtEgyeb(x, pz[i]),
             stAtlagUles(x, csOldal) || `<div class="st2-kar"><h3>Átlagos találkozó – időbélyegekkel</h3><p class="st2-ures">Ebben az időszakban nincs mért találkozó.</p></div>`,
