@@ -231,7 +231,10 @@ function tvBankLap(lab){
 }
 
 // az azonos témakörű kalkulációk (legalább kettő) – ezek hasonlíthatók össze
-const tvOszCsop = () => { const g = { megt: [], nyugd: [] }; tvAj.forEach((a, i) => g[tvTipusK(a)].push({ a, i })); return Object.entries(g).filter(([, l]) => l.length >= 2); };
+// ha egy témában portálos összehasonlítás is van, az összehasonlító oldal csak annak termékeit mutatja (azonos feltételekkel számolt)
+const tvOszCsop = () => { const g = { megt: [], nyugd: [] }; tvAj.forEach((a, i) => g[tvTipusK(a)].push({ a, i }));
+    Object.keys(g).forEach(k => { const p = g[k].find(x => x.a.forras === 'portal'); if(p) g[k] = g[k].filter(x => x.a.pid === p.a.pid); });
+    return Object.entries(g).filter(([, l]) => l.length >= 2); };
 // Összehasonlító oldal: fent a termékek kártyái (B), alattuk a részletes táblázat a jobb érték kiemelésével és az előnyök pipával (A)
 function tvOszLap(k, l, sorszam, lab){
     l = l.slice(0, 3);
@@ -455,6 +458,9 @@ async function tvKalkOlvas(file){
     const bytes = new Uint8Array(await file.arrayBuffer());
     const pdfjs = await regPdfJs();
     const pdf = await pdfjs.getDocument({ data: bytes.slice() }).promise;
+    // az OVB Online portál összehasonlító kalkulációja (több termék egy PDF-ben): külön beolvasó (app-2-portal.js)
+    const elso = (await (await pdf.getPage(1)).getTextContent()).items.map(i => i.str).join(' ');
+    if(typeof tvPortalE === 'function' && tvPortalE(elso)) return tvPortalOlvas(pdf, file);
     // a kalkulátor rejtett ékezet-mintasora („öüóúőáű…”) kimarad
     const nfc = s => String(s || '').normalize('NFKC').replace(/[\u200b\u00ad]/g, '').replace(/[öüóúőáűíéÍÉÁŰÚŐÓÜÖ]{4,}/g, '').replace(/\s+/g, ' ').trim();
     const sorok = [], vagas = [];
@@ -509,6 +515,9 @@ async function tvKalkOlvas(file){
     a.emeles = tvSzam(mezo(/^Éves díjemelés/i)) || 0;
     a.hozam = tvSzam(mezo(/^Hozam/i));
     a.befizetett = tvSzam(mezo(/^Összes (nyugdíjcélú )?foly\. díj/i));
+    // az eseti befizetés a lejárati összegben benne van (eseti VV), ezért a befizetett díjhoz is hozzá kell adni
+    a.esetiDij = tvSzam(mezo(/^Összes eseti (befizetett )?díj|^Összes eseti befizetés/i)) || 0;
+    if(a.befizetett != null && a.esetiDij) a.befizetett += a.esetiDij;
     // nyugdíjbiztosítás: a termék nevéből (pl. „SIGNAL NYUGDÍJ TERV PLUSZ”), az adójóváírás a kalkulációból
     if(/nyugd/i.test(termU)) a.tipus = 'Nyugdíj';
     const aj = tvSzam(mezo(/^Összes adójóváírás/i)), ajz = tvSzam(mezo(/^Adójóváírás záró/i));
@@ -603,7 +612,8 @@ function tvLapok(){
         if(o.bizt && TV_BIZT_LAP[a.biztosito]) L.push({ nev: `Biztosító – ${ajNev(a)}`, html: tvBiztLap(a.biztosito, `${i + 1}. A BIZTOSÍTÓ`) + `${tvLab(sz())}</div>` });
         if(o.port && TV_PORT[a.biztosito]) L.push({ nev: `Portfólió – ${ajNev(a)}`, html: tvPortLap(a, `${i + 1}. PORTFÓLIÓ, ESZKÖZALAPOK, BÓNUSZOK`) + `${tvLab(sz())}</div>` });
         const logo = TV_BIZT_LAP[a.biztosito] && TV_BIZT_LAP[a.biztosito].logo ? `<span class="blogo" data-kep="${TV_BIZT_LAP[a.biztosito].logo}" style="background-image:url('${TV_BIZT_LAP[a.biztosito].logo}')"></span>` : '';
-        const csop = tvKalkCsop(a);
+        const csop = a.forras === 'portal' ? [] : tvKalkCsop(a);
+        if(a.forras === 'portal') L.push({ nev: `Kalkuláció – ${ajNev(a)}`, html: tvPortKalkLap(a, i, nev, logo, tvLab(sz())) });
         csop.forEach((lapok, k) => L.push({ nev: `Kalkuláció – ${ajNev(a)}${csop.length > 1 ? ` ${k + 1}/${csop.length}` : ''}`, kalk: { aj: i, reszek: tvKalkHely(a, lapok) },
             html: `<div class="tvp kalk">${tvFej(`${i + 1}. KALKULÁCIÓ${csop.length > 1 ? ` · ${k + 1}/${csop.length}` : ''}`, esc(`${a.biztosito} – ${a.termek}`), logo)}<p class="kalk-al">${esc(nev)} részére · OVB kalkulátor</p>${tvLab(sz())}</div>` }));
         L.slice(elso).forEach(l => { l.aj = a._kid; });
@@ -648,6 +658,7 @@ function tvLapok(){
             const k = [t.nev ? kartya(t, 'pénzügyi tanácsadó') : '', e.nev ? kartya(e, 'elemző') : ''].filter(Boolean);
             return k.length ? `<div class="nevj${k.length > 1 ? ' ketto' : ''}">${k.join('')}</div>` : ''; })()}
         ${tvLab(sz())}</div>` });
+    if(tvAj.some(a => a.forras === 'portal')) L.push({ nev: 'Tájékoztató a mintaszámításról', html: tvPortTajLap(tvLab(sz())) });
     // oldalkulcs (ismétlődő név esetén sorszámmal), kihagyás jelölése, oldalszámok
     const db = {}; let n = 0;
     // ajánlat oldalainál a kulcs: azonosító + oldaltípus (a megjelenő név változhat)
@@ -678,7 +689,8 @@ function renderTervezet(){
         // összecsukva csak a fejléc a fő számokkal; több kalkulációnál alapból csukva, egynél nyitva
         const nyit = a._nyit === true;
         return `<div class="tv-aj${nyit ? ' nyit' : ''}"><div class="tv-aj-f" data-tvajnyit="${i}" title="${nyit ? 'Összecsukás' : 'Részletek'}">${sfIkonLap('trend', ['narancs', 'teal', 'kek', 'indigo'][i % 4])}<div><b>${esc(a.biztosito)} – ${esc(a.termek)}</b><small>${tvFt(a.dij)} Ft/${esc(a.gyak)} · ${a.ido || '–'} év · a végén <b class="tv-aj-o">${tvFt(a.kifizetes)} Ft</b></small></div><span class="tv-aj-ny">${nyit ? '˄' : '˅'}</span><button type="button" class="tv-x" data-tvtorol="${i}" title="Eltávolítás">×</button></div>
-        ${nyit ? `<div class="tv-aj-b"><div class="tv-aj-fajl">${esc(a.fajl)} · ${a.lapok} oldal · ${a.tabla.length} éves számlatábla</div><div class="tv-mezok tv-ro">${m('Biztosító', esc(a.biztosito))}${m('Termék', esc(a.termek))}${m('Típus', esc(a.tipus || '–'))}${m(`Díj (Ft / ${esc(a.gyak)})`, tvFt(a.dij))}${m('Futamidő', `${a.ido || '–'} év`)}${m('Éves díjemelés', pc(a.emeles))}${m('Hozam', pc(a.hozam))}${m('Összes befizetett díj', tvFt(tvBefizet(a)) + ' Ft')}${m(`A ${a.ido || ''}. év végén`, tvFt(a.kifizetes) + ' Ft')}</div>
+        ${nyit ? `<div class="tv-aj-b"><div class="tv-aj-fajl">${a.forras === 'portal' ? `Portál-összehasonlítás · ${esc(a.fajl)} · ${a.portal.db} termék azonos feltételekkel` : `${esc(a.fajl)} · ${a.lapok} oldal · ${a.tabla.length} éves számlatábla`}</div>
+        ${a.forras === 'portal' ? `<label class="tv-aj-bz"${a.biztosito ? '' : ' data-hiany'}>Biztosító${a.biztosito ? '' : ' <b>– a portál nem írja ki, válaszd ki</b>'}<select data-tvajbizt="${i}"><option value="">– válassz –</option>${TV_PORTAL_BIZT_NEVEK.map(n => `<option${a.biztosito === n ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}<div class="tv-mezok tv-ro">${m('Biztosító', esc(a.biztosito))}${m('Termék', esc(a.termek))}${m('Típus', esc(a.tipus || '–'))}${m(`Díj (Ft / ${esc(a.gyak)})`, tvFt(a.dij))}${m('Futamidő', `${a.ido || '–'} év`)}${m('Éves díjemelés', pc(a.emeles))}${m('Hozam', pc(a.hozam))}${a.esetiDij ? m('Ebből eseti díj', tvFt(a.esetiDij) + ' Ft') : ''}${m('Összes befizetett díj', tvFt(tvBefizet(a)) + ' Ft')}${a.portal && a.portal.vegReal ? m('Mai értéken a végén', tvFt(a.portal.vegReal) + ' Ft') : ''}${m(`A ${a.ido || ''}. év végén`, tvFt(a.kifizetes) + ' Ft')}</div>
         ${(() => { const t = tvAdoSorok(a); return `<div class="tv-ado">${t.sorok.map(([n, v]) => `<div><small>${n}</small><b>+${tvFt(v)} Ft</b></div>`).join('')}<div><small>${a.adojov ? 'Adójóváírásból összesen' : 'Összes adókedvezmény'}</small><b>+${tvFt(t.o)} Ft</b></div></div>`; })()}
         <div class="tv-el"><div class="tv-el-f"><b>Előnyök</b><span class="tv-csomag">${[['megt', 'Megtakarítás'], ['nyugd', 'Nyugdíj']].map(([k, n]) => `<button type="button" data-tvelalap="${i}" data-k="${k}" class="${tk === k ? 'on' : ''}">${n} alap</button>`).join('')}</span></div>
             <div class="tv-el-l">${a.elony.map((e, j) => `<span class="${alap.includes(e) ? 'alap' : ''}">${esc(e)}${alap.includes(e) ? '' : `<button type="button" data-tveltor="${i}" data-j="${j}" aria-label="Törlés">×</button>`}</span>`).join('')}</div>
@@ -690,7 +702,7 @@ function renderTervezet(){
     const nyitI = tvAj.findIndex(a => a._nyit === true);
     const ajCsempe = (a, i) => `<div class="tvc-cs${nyitI === i ? ' on' : ''}" data-tvajnyit="${i}" title="${nyitI === i ? 'Részletek bezárása' : 'Részletek, előnyök'}">
         <button type="button" class="tvc-x" data-tvtorol="${i}" title="Eltávolítás">×</button>${sfIkonLap('trend', ['narancs', 'teal', 'kek', 'indigo'][i % 4])}
-        <small>${esc(a.biztosito)}</small><b>${esc(a.termek)}</b><strong>${tvFt(a.kifizetes)} Ft</strong><span>${tvFt(a.dij)} Ft/${esc(a.gyak)} · ${a.ido || '–'} év</span>
+        <small>${a.biztosito ? esc(a.biztosito) : '<span class="tvc-hiany">biztosító?</span>'}${a.forras === 'portal' ? ' · portál' : ''}</small><b>${esc(a.termek)}</b><strong>${tvFt(a.kifizetes)} Ft</strong><span>${tvFt(a.dij)} Ft/${esc(a.gyak)} · ${a.ido || '–'} év</span>
         <em>${nyitI === i ? 'Részletek ˄' : 'Részletek ˅'}</em></div>`;
     const szbCsempe = x => `<div class="tvc-cs tvc-szb"><button type="button" class="tvc-x" data-tvszbx="${x.id}" title="Eltávolítás">×</button>
         <span class="tv-szb-ik">${x.tipus === 'pdf' ? 'PDF' : 'KÉP'}</span><small>Személybiztosítás · ${x.meretek.length} oldal</small>
@@ -733,7 +745,7 @@ function renderTervezet(){
         ['eloszo', '📝', 'l', 'Előszó', 'a fő üzenetek kiemelve'],
         ['celok', '🎯', 't', 'Célok', tvCelDb() ? `${tvCelDb()} kép: ` + tvCelSajat.map(x => x.n || 'saját kép').join(' · ') : 'válassz sablonképeket vagy tölts fel sajátot', 'celok', 'Képek kiválasztása'],
         ['felulv', '💰', 'y', 'Meglévő termékek felülvizsgálata', tvFelulv.length ? `${tvFelulv.length} szerződés · ${tvFt(Math.max(0, tvFelulv.map(tvFvSor).reduce((t, x) => t + (x.m || 0), 0)))} Ft/év megtakarítás` : 'az elemzőfüzet banki, biztosítói oldaláról', 'felulv', 'Táblázat szerkesztése'],
-        oszCs.length ? ['osz', '⚖️', 't', 'Összehasonlítás', oszCs.filter(([k]) => tvAlap.oszTema[k] !== false).map(([k, l]) => `${TV_OSZ_TEMA[k]} · ${l.length} termék`).join(', ') || 'nincs téma kiválasztva', 'osz', 'Ajánlott: ' + oszCs.map(([k]) => oszAjNev(k)).join(', ')] : null,
+        oszCs.length ? ['osz', '⚖️', 't', 'Összehasonlítás', oszCs.filter(([k]) => tvAlap.oszTema[k] !== false).map(([k, l]) => `${TV_OSZ_TEMA[k]} · ${l.length} termék${l.some(x => x.a.forras === 'portal') ? ' (portál)' : tvOszElteres(l).length ? ' · ⚠ eltérő feltételek' : ''}`).join(', ') || 'nincs téma kiválasztva', 'osz', 'Ajánlott: ' + oszCs.map(([k]) => oszAjNev(k)).join(', ')] : null,
         ['kesobb', '⏳', 'y', '„Ha később indítja”', vanKesobb ? 'a kalkulációból' : 'nincs a kalkulációban', '', '', !vanKesobb],
         ['bizt', '🏢', 'o', 'Biztosító bemutatása', 'Generali, Signal Iduna, UNIQA', 'bizt', '+ díjak, tudnivalók'],
         ['port', '📊', 'k', 'Portfólió, bónuszok', 'eszközalapok, bónuszok'],
@@ -764,7 +776,10 @@ function renderTervezet(){
             </tbody></table><div class="tvc-fv-l"><select class="tvc-fv-uj" data-tvfvuj aria-label="Termék hozzáadása"><option value="">+ Termék hozzáadása…</option>${TV_FV_CSOP.map(([cs, pre]) => `<optgroup label="${cs}">${TV_FV_T.find(y => y[0] === pre)[2].map(([, n]) => `<option>${esc(n)}</option>`).join('')}</optgroup>`).join('')}<optgroup label="Egyéb"><option>Egyéb</option></optgroup></select>${tvEfA() ? '<button type="button" class="btn" data-tvfvtolt>↺ Újratöltés az elemzőfüzetből</button>' : '<span class="tvc-pop-al">Ügyfél kiválasztásával (1. lépés) az elemzőfüzetből töltődik.</span>'}</div>`],
         osz: ['Összehasonlítás', oszCs.map(([k, l]) => `<div class="tv-osz-sor">
                 <button type="button" class="tv-osz-tema${tvAlap.oszTema[k] !== false ? ' on' : ''}" data-tvosz="${k}">${tvAlap.oszTema[k] !== false ? '✓ ' : ''}${TV_OSZ_TEMA[k]} · ${l.length} termék</button>
-                ${tvAlap.oszTema[k] !== false ? `<span class="tv-osz-aj">Ajánlott:</span><span class="tv-csomag">${l.slice(0, 3).map(({ a, i }) => `<button type="button" data-tvoszaj="${k}" data-i="${i}" class="${tvOszAjanl[k] && tvOszAjanl[k] === a._kid ? 'on' : ''}">${esc(tvAj.filter(x => x.biztosito === a.biztosito).length > 1 ? a.biztosito + ' ' + a.termek : a.biztosito)}</button>`).join('')}<button type="button" data-tvoszaj="${k}" data-i="-1" class="${!tvOszAjanl[k] ? 'on' : ''}">nincs</button></span>` : ''}</div>`).join('')],
+                ${tvAlap.oszTema[k] !== false ? `<span class="tv-osz-aj">Ajánlott:</span><span class="tv-csomag">${l.slice(0, 3).map(({ a, i }) => `<button type="button" data-tvoszaj="${k}" data-i="${i}" class="${tvOszAjanl[k] && tvOszAjanl[k] === a._kid ? 'on' : ''}">${esc(tvAj.filter(x => x.biztosito === a.biztosito).length > 1 ? a.biztosito + ' ' + a.termek : a.biztosito)}</button>`).join('')}<button type="button" data-tvoszaj="${k}" data-i="-1" class="${!tvOszAjanl[k] ? 'on' : ''}">nincs</button></span>` : ''}</div>
+                ${(() => { if(l.some(x => x.a.forras === 'portal')){ const kim = tvAj.filter(a => tvTipusK(a) === k && !l.some(x => x.a === a)).length;
+                    return `<div class="tv-osz-info">✓ Portálos összehasonlítás: minden termék ugyanazokkal a feltételekkel számolva.${kim ? ` A többi ${kim} kalkuláció saját oldalain szerepel, az összehasonlításba nem kerül.` : ''}</div>`; }
+                    const e = tvOszElteres(l); return e.length ? `<div class="tv-osz-figy">⚠ A kalkulációk eltérő feltételekkel készültek (${e.join(', ')}), ezért a számok nem egymáshoz mérhetők. Készíts összehasonlítást az OVB Online portálon, és töltsd fel azt – vagy kapcsold ki ezt a témát.</div>` : ''; })()}`).join('')],
         bizt: ['Biztosítói oldal kiegészítése', `<p class="tvc-pop-al">Díjak, elismerések, további tudnivalók${window.sfIsAdmin ? ' – <b>közös: mindenkinél megjelenik</b>' : ''}</p>` + Object.keys(TV_BIZT_LAP).map(n => { const ex = tvBiztExtra[n] || {}; return `<div class="tv-bx-b"><b>${esc(n)}</b>
                 <label>Díjak, elismerések <small>soronként egy – pl. „Az Év Biztosítója – 2024”</small><textarea rows="3" data-tvbx="${esc(n)}|dijak">${esc(ex.dijak || '')}</textarea></label>
                 <label>További tudnivalók <small>soronként egy pont</small><textarea rows="3" data-tvbx="${esc(n)}|info">${esc(ex.info || '')}</textarea></label></div>`; }).join('')],
@@ -1230,11 +1245,11 @@ async function tvFajlok(files){
     files = [...files].filter(f => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)); if(!files.length) return;
     tvHiba = ''; tvFut = 'Kalkuláció olvasása…'; renderTervezet();
     for(const f of files){
-        try { const a = await tvKalkOlvas(f); tvAj.push(a);
+        try { const lista = [].concat(await tvKalkOlvas(f)), a = lista[0]; tvAj.push(...lista);
             if(a.tan.nev && !tvAlap.tan.nev) tvAlap.tan = { ...a.tan };
             else if(a.tan.nev === tvAlap.tan.nev) ['mnb', 'tel', 'email'].forEach(k => { if(!tvAlap.tan[k]) tvAlap.tan[k] = a.tan[k]; });
             if(!tvAlap.ugyfel && a.ugyfel) tvAlap.ugyfel = a.ugyfel;
-            if(!tvCelKezi && tvAj.length === 1) tvAlap.cel = tvCelBecsles(a);
+            if(!tvCelKezi && tvAj.length === lista.length) tvAlap.cel = tvCelBecsles(a);
             tvMent();
         } catch(e){ tvHiba = `${f.name}: ${e.message || e}`; }
     }
@@ -1243,6 +1258,7 @@ async function tvFajlok(files){
 window.sfShowTervezet = function(){ renderTervezet(); };
 document.addEventListener('change', e => {
     if(e.target.id === 'tvFajl'){ tvFajlok(e.target.files); e.target.value = ''; return; }
+    if(e.target.dataset && e.target.dataset.tvajbizt != null){ const a = tvAj[+e.target.dataset.tvajbizt]; if(a){ a.biztosito = e.target.value; renderTervezet(); } return; }
     if(e.target.id === 'tvSzbFajl'){ tvSzbFajlok(e.target.files); e.target.value = ''; return; }
     if(e.target.id === 'tvKepFajl'){ const f = e.target.files[0]; e.target.value = ''; if(!f) return;
         // a saját kép kicsinyítve (900 px), hogy elférjen a böngészőben és gyors legyen a PDF
