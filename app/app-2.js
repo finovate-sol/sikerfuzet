@@ -1017,7 +1017,7 @@ async function tvjFeltolt(blob, db){
         await tvjFrissit(true); tvjAllapotRajz();
     } catch(e){ ir(''); alert('Nem sikerült elküldeni: ' + (e.message || e)); }
 }
-// ---- a letöltött tervezet mentése az ügyfélhez (10 perces füzet: TV lépés + „Tervezet” fül) ----
+// ---- a letöltött tervezet mentése az ügyfélhez (10 perces füzet: T lépés + „Tervezet” fül) ----
 // Az oldalak képként kerülnek a Firestore-ba ({uid}_tvu_{hash}_{n}), az ügyfélrekordba csak a lista
 // (r.tervezetek: [{ h, db, ido, uid, nev }], legfeljebb 5, a legújabb elöl) és a lépés pipája (r.tervezet).
 const tvNevNorm = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();

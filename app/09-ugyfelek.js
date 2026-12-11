@@ -438,14 +438,14 @@ function cliRefreshBadges(){
 }
 window.sfRefreshCliBadges = cliRefreshBadges;
 
-// A folyamat lépései a sorban (TP → EL → TV → P → KT → TA), összekötve.
-// TV: a Tervezet – a Tervezet-készítőben az ügyfélnek letöltött PDF automatikusan bepipálja.
+// A folyamat lépései a sorban (TP → EL → P → KT → T → TA), összekötve.
+// T: a Tervezet – a Tervezet-készítőben az ügyfélnek letöltött PDF automatikusan bepipálja.
 // KT: a kiértékelő telefon. Ha a vezető rögzítette (Kiértékelő telefon oldal), csak kijelzés;
 // különben kézzel is bepipálható (pl. régen, az app előtt volt meg) – ez r.kiertekelo.kezi.
 // A lépések a sor kinyitása nélkül is kattinthatók (a többi mező csak a nyitott sorban szerkeszthető).
 function regLepesek(i, r, locked){
     const k = r.kiertekelo || null, kt = !!(k && k.status === 'elvegezve'), ktVez = kt && !k.kezi;
-    const l = [['tp','TP','Telefonos partner',!!r.tp],['elemzes','EL','Elemzés',!!r.elemzes],['tervezet','TV','Tervezet',!!r.tervezet],['portal','P','Portálon fent',!!r.portal],['kt','KT','Kiértékelő telefon',kt],['tanacsadas','TA','Tanácsadás',!!r.tanacsadas]];
+    const l = [['tp','TP','Telefonos partner',!!r.tp],['elemzes','EL','Elemzés',!!r.elemzes],['portal','P','Portálon fent',!!r.portal],['kt','KT','Kiértékelő telefon',kt],['tervezet','T','Tervezet',!!r.tervezet],['tanacsadas','TA','Tanácsadás',!!r.tanacsadas]];
     return l.map(([f, n, cim, on], j) => (j ? `<i class="lp-v${on ? ' on' : ''}"></i>` : '') + (f === 'kt' && ktVez
         ? `<span class="lp on" title="${cim}: elvégezve">${n}</span>`
         : `<label class="lp${f === 'kt' ? ' kt' : ''}${on ? ' on' : ''}" title="${cim}${f === 'kt' ? (on ? ': elvégezve (kézzel jelölve)' : ' – kattints, ha már megvolt') : ''}"><input type="checkbox" data-ri="${i}" data-rf="${f}"${on ? ' checked' : ''}${locked ? ' disabled' : ''}><span>${n}</span></label>`)).join('');
