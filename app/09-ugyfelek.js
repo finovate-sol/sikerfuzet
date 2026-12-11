@@ -483,7 +483,7 @@ function regTervBadge(r){
     const cls = v === most ? 'most' : v < most ? 'mult' : '';
     const nev = v.slice(0, 4) + '. ' + REG_HO_ROV[+v.slice(5) - 1];
     const eh = parseFloat(String(r.egyseg || '').replace(',', '.')) || 0;
-    return `<span class="reg-terv-badge ${cls}" title="Tervezett hónap: ${esc(v.slice(0, 4) + '. ' + HU_MONTHS_FULL[+v.slice(5) - 1].toLowerCase())}${eh ? ' · ' + eh + ' EH' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/></svg>${esc(nev)}${eh ? ` · ${eh} EH` : ''}</span>`;
+    return `<span class="reg-terv-badge ${cls}" title="Tervezett hónap: ${esc(v.slice(0, 4) + '. ' + HU_MONTHS_FULL[+v.slice(5) - 1].toLowerCase())}${eh ? ' · ' + eh + ' EH' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>${esc(nev)}${eh ? ` · ${eh} EH` : ''}</span>`;
 }
 // a tervezett hónap röviden, pirulába (pl. „okt. · 72 EH”)
 function regTervBadgeSzo(r){
@@ -754,9 +754,9 @@ const RC_CHEV_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 // ===== OSZLOPVÁLASZTÓ (10 perces és 2 órás füzet sorai) =====
 // [kulcs, név, rács-szélesség, legkisebb szélesség px, kötelező]
 const OSZL = {
-    reg: { host: 'regRows', cols: [['nev', 'Résztvevő', 'minmax(180px,1fr)', 180, 1], ['kt', 'Kezelő / Tanácsadó', 'minmax(205px,1.15fr)', 205], ['ajanlo', 'Ajánló', 'minmax(105px,.8fr)', 105],
-        ['tel', 'Telefon', '118px', 118], ['hely', 'Település', 'minmax(90px,.75fr)', 90], ['stat', 'Státusz', '150px', 150], ['ajanl', 'Ajánlások száma', '56px', 56],
-        ['lep', 'Lépések (jelölők)', '204px', 204], ['rating', 'Rating', '54px', 54], ['akc', '', '74px', 74, 1]] },
+    reg: { host: 'regRows', cols: [['nev', 'Résztvevő', 'minmax(180px,1.2fr)', 180, 1], ['kt', 'Kezelő / Tanácsadó', 'minmax(132px,1fr)', 132], ['ajanlo', 'Ajánló', 'minmax(92px,.8fr)', 92],
+        ['tel', 'Telefon', '134px', 134], ['hely', 'Település', 'minmax(88px,.75fr)', 88], ['stat', 'Státusz', '130px', 130], ['ajanl', 'Ajánlások száma', '40px', 40],
+        ['lep', 'Lépések (jelölők)', '172px', 172], ['rating', 'Rating', '56px', 56], ['akc', '', '76px', 76, 1]] },
     ket: { host: 'ketorasList', cols: [['nev', 'Jelölt', '300px', 300, 1], ['tel', 'Telefon', 'minmax(110px,1fr)', 110], ['ajanlo', 'Ajánló', '150px', 150], ['tp', 'TP', '50px', 50],
         ['hivas', 'Utolsó hívás', 'minmax(110px,1fr)', 110], ['stat', 'Státusz', '168px', 168], ['min', 'Minőség', '92px', 92], ['rating', 'Rating', '112px', 112], ['akc', '', '56px', 56, 1]] }
 };
