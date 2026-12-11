@@ -960,7 +960,8 @@ function tvPdfMegjelenit(blob, fajlnev, db, letolt){
 // tartalmából számolt ujjlenyomat azonosítja). Tárolás: activity_timers – kérés {uid}_tvjk_{hash} (+ oldalképek
 // {uid}_tvjkp_{hash}_{n}), döntés {vezető}_tvjd_{mt}_{hash}; mindenki csak a saját kulcsa alá ír.
 let tvjKuldes = false, tvjDontesek = [], tvjKeresek = [], tvjToltve = 0, tvjFut = null;
-const tvjMap = () => window.sfAccessMap || {};
+// a csapatokon átívelő (összefésült) térkép: a felettes lehet másik csapatban
+const tvjMap = () => window.sfLathatoMap || window.sfAccessMap || {};
 const tvjSzint = uid => { const sz = ((window._admCfg && window._admCfg.szintek) || {})[uid]; return sz || (Object.values(tvjMap()).includes(uid) ? 'vezeto' : 'mt'); };
 const tvjLanc = uid => { const m = tvjMap(), l = []; let f = m[uid], n = 0; while(f && !l.includes(f) && n++ < 20){ l.push(f); f = m[f]; } return l; };
 const tvjEn = () => (window.sfCurrentUser || {}).uid;

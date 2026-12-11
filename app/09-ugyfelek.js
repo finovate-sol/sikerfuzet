@@ -5435,7 +5435,7 @@ const vdRegRec = id => (typeof registry !== 'undefined' && registry.find(r => r.
 // a vezetői lánc a hozzáférés-térképből (ugyanaz, mint a firestore.rules isManagerOf-ja)
 function vdVezetoje(owner){
     if(window.sfIsAdmin || window.sfIsTeamAdmin) return true;
-    const m = window.sfAccessMap || {}, en = vdEn().uid; let x = owner;
+    const m = window.sfLathatoMap || window.sfAccessMap || {}, en = vdEn().uid; let x = owner;
     for(let i = 0; i < 5 && x; i++){ x = m[x] || ''; if(x && x === en) return true; }
     return false;
 }

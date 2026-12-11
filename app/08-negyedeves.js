@@ -220,7 +220,7 @@ async function incListaBetolt(){ const li = await incOlvas('inc_lista'); incList
 // csapat = a kiíró közvetlen (nem vezető) beosztottjai, igazgatói = a kiíró teljes alárendelt fája, országos = mindenki.
 const incEn = () => (window.sfCurrentUser && window.sfCurrentUser.uid) || '';
 const incEnNev = () => { const u = window.sfCurrentUser || {}; return u.displayName || u.email || ''; };
-function incFelettesek(uid){ const m = window.sfAccessMap || {}, l = []; let u = m[uid]; while(u && !l.includes(u) && l.length < 20){ l.push(u); u = m[u]; } return l; }
+function incFelettesek(uid){ const m = window.sfLathatoMap || window.sfAccessMap || {}, l = []; let u = m[uid]; while(u && !l.includes(u) && l.length < 20){ l.push(u); u = m[u]; } return l; }
 function incLathato(x){
     if(!x) return false; if(!window.sfIsConfigured) return true;
     const en = incEn(), t = x.tulaj;
