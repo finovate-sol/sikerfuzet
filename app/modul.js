@@ -126,15 +126,19 @@
             // a meghíváskor megadott felettes / szint azoknál, akik azóta beléptek (csak admin / csapat-admin írhatja a térképet)
             if ((window.sfIsAdmin || window.sfIsTeamAdmin) && typeof window.sfFuggoFelettes === "function")
                 setTimeout(() => window.sfFuggoFelettes().catch(e => console.warn("Függő felettesek:", e)), 4000);
-            if (typeof window.sfApplyPageAccess === "function") window.sfApplyPageAccess();
+            // egy oldaljog-hiba se akassza el a vezető-felismerést (szem ikon, Telefonparty, Kiértékelő)
+            try { if (typeof window.sfApplyPageAccess === "function") window.sfApplyPageAccess(); } catch(e){ console.warn("Oldaljogok:", e); }
             // Csapatokon átívelő lánc: a más csapatban lévő beosztottak (és az ő csapatuk) is látszanak –
             // attól, hogy valakinek saját csapata van, a felettese továbbra is látja őt és a csapatát.
             // A szerkeszthető (saját csapat) térkép a window.sfAccessMap marad; a láthatóság az összefésültből jön.
             let lathatoMap = accessMap;
             window.sfKulsoTagok = new Map(); window.sfKulsoEmps = []; window.sfKulsoFelettesek = [];
+            const diag = window.sfLatDiag = { csapat: getMyTeamInfo().team, sajatTerkep: Object.keys(accessMap || {}).length, hibak: [] };
             try {
-                const [o, sajatEmL] = await Promise.all([getOsszesAccess(), getEmployees().catch(() => [])]), sajatT = getMyTeamInfo().team;
+                const [o, sajatEmL] = await Promise.all([getOsszesAccess(), getEmployees().catch(e => { diag.hibak.push("saját csapat: " + (e.message || e)); return []; })]), sajatT = getMyTeamInfo().team;
+                diag.terkepek = Object.keys(o.maps || {}).length; diag.sajatCsapatTag = (sajatEmL || []).length;
                 const sz = lathatoSzamol(user.uid, sajatT, accessMap, new Set((sajatEmL || []).map(e => e.uid)), o.maps || {});
+                diag.beosztott = sz.beosztottak.size; diag.masCsapatban = sz.kt.size;
                 const valodiT = sz.valodiT, kt = sz.kt; lathatoMap = sz.lathatoMap;
                 // a más csapatban lévő felettes(ek) neve a „felettes” kapcsolathoz
                 const fel = []; let f = lathatoMap[user.uid], lep = 0;
@@ -145,8 +149,9 @@
                     em.forEach(e => { e.team = kt.get(e.uid) || valodiT[e.uid] || e.team || "alap"; e.kulso = true; });
                     window.sfKulsoEmps = em.filter(e => kt.has(e.uid));
                     window.sfKulsoFelettesek = em.filter(e => !kt.has(e.uid));
+                    diag.masCsapatProfil = window.sfKulsoEmps.length;
                 }
-            } catch(e){ console.warn("A más csapatban lévő beosztottak betöltése sikertelen:", e); }
+            } catch(e){ console.warn("A más csapatban lévő beosztottak betöltése sikertelen:", e); diag.hibak.push("lánc: " + (e.message || e)); }
             window.sfLathatoMap = lathatoMap;
             const leader = isLeaderByAccess(user, lathatoMap);
             window.sfIsLeader = leader;
@@ -173,8 +178,22 @@
                     const sajatEm = await getEmployees(), vanEm = new Set(sajatEm.map(e => e.uid));
                     window.sfEmployeesList = sajatEm.concat((window.sfKulsoEmps || []).filter(e => !vanEm.has(e.uid))).filter(e => e.email)
                         .sort((a, b) => String(a.name || a.email).localeCompare(String(b.name || b.email), "hu"));
-                } catch(e){ console.warn("Munkatárslista:", e); }
-                setupViewAsSwitcher();
+                } catch(e){ console.warn("Munkatárslista:", e); diag.hibak.push("munkatárslista: " + (e.message || e)); }
+                try { setupViewAsSwitcher(); } catch(e){ diag.hibak.push("választó: " + (e.message || e)); }
+            }
+            diag.vezeto = leader; diag.lista = (window.sfEmployeesList || []).length; diag.szem = !(document.getElementById("viewAsBtn") || {}).hidden;
+            diag.tpTiltva = !!(window.sfBlockedPages && window.sfBlockedPages.has("telefonparty"));
+            // ?diag=1 – a munkatárs gépén is látszik, mit számolt az app (képernyőképhez)
+            if (/[?&]diag=1/.test(location.search)) {
+                const d = document.createElement("div"); d.style.cssText = "position:fixed;left:12px;right:12px;top:12px;z-index:99999;background:#fff;border:2px solid #2f55a4;border-radius:14px;padding:14px 16px;font:14px/1.5 system-ui,sans-serif;color:#1b2a4a;box-shadow:0 10px 30px rgba(0,0,0,.2)";
+                const sor = (k, v) => `<div><b>${k}:</b> ${escM(String(v))}</div>`;
+                d.innerHTML = `<div style="font-weight:800;margin-bottom:6px">Ránézés – állapot ezen az eszközön</div>`
+                    + sor("Csapat", diag.csapat) + sor("Saját csapat felettes-listája", diag.sajatTerkep + " bejegyzés") + sor("Betöltött csapat-listák", diag.terkepek ?? "–")
+                    + sor("Saját csapat tagjai", diag.sajatCsapatTag ?? "–") + sor("Beosztottak (lánc)", diag.beosztott ?? "–") + sor("Ebből más csapatban", diag.masCsapatban ?? "–")
+                    + sor("Más csapatból betöltött profil", diag.masCsapatProfil ?? 0) + sor("Vezető", diag.vezeto ? "igen" : "nem") + sor("Ránézhető munkatárs", diag.lista)
+                    + sor("Szem ikon", diag.szem ? "látszik" : "rejtve") + sor("Telefonparty oldal tiltva", diag.tpTiltva ? "igen" : "nem")
+                    + sor("Hibák", diag.hibak.join(" | ") || "nincs") + `<button type="button" style="margin-top:10px;padding:8px 14px;border:0;border-radius:10px;background:#2f55a4;color:#fff;font-weight:700">Bezárás</button>`;
+                d.querySelector("button").onclick = () => d.remove(); document.body.appendChild(d);
             }
             // a fő admin minden csapat tagjára ránézhet – a lista csapatonként csoportosítva
             // (csak aki a belépési listán is rajta van – a korábban eltávolítottak nem)
@@ -184,7 +203,8 @@
                 window.sfAdminMindenki = (e || []).filter(x => x.email && (!bent || bent.has(String(x.email).toLowerCase())))
                     .map(x => bent ? Object.assign({}, x, { team: bent.get(String(x.email).toLowerCase()) }) : x);
                 window.sfAdminCsapatok = t || []; setupViewAsSwitcher(); }).catch(() => {});
-        });
+        }).catch(e => { console.warn("Vezető-felismerés:", e);
+            if (/[?&]diag=1/.test(location.search)) alert("Ránézés – a vezető-felismerés megszakadt: " + (e && e.message || e)); });
     });
     let currentConfig = {};
 
@@ -11894,6 +11914,7 @@ Vállalkozás nyitásának átbeszélése`, '']
             const sz = lathatoSzamol(luid, t, maps[t] || {}, sajatEm, maps);
             const kulcsT = u => Object.entries(maps).filter(([, m]) => u in m).map(([tt]) => tt);
             const gond = [], en = emB.get(luid);
+            if(tiltott(luid).has('telefonparty')) gond.push('A Telefonparty oldal ki van kapcsolva neki a Hozzáférésekben (fent, a chipek között).');
             if(en && (en.team || 'alap') !== t) gond.push(`A profiljában más csapat áll (${tNev(en.team || 'alap')}), mint a belépési listán (${tNev(t)}) – lépjen ki és be újra.`);
             const sorok = [...sz.beosztottak].map(b => { const e = emB.get(b), p = [];
                 if(!e) p.push('nincs profilja – még nem lépett be'); else { if(e.torolve) p.push('„eltávolított” jelölésű'); if(!e.email) p.push('a profiljában nincs e-mail'); }
