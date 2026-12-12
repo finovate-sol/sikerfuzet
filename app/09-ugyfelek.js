@@ -157,6 +157,16 @@ function renderRegActive(){
     const cl = host.querySelector('[data-fclear]');
     if(cl) cl.addEventListener('click', regFilterClearAll);
 }
+const REG_MOB_SEL = [['regGroupSel', 'Csoportosítás'], ['regRendSel', 'Rendezés']];
+let regMobSelek = null;
+function regMobSelAthelyez(bar){
+    const tools = document.querySelector('#page-ugyfelek .reg-tools');
+    if(!bar || !tools) return;
+    if(!regMobSelek) regMobSelek = REG_MOB_SEL.map(([id, n]) => { const s = document.getElementById(id); return s ? [s.closest('label'), n] : null; }).filter(Boolean);
+    if(matchMedia('(max-width:760px)').matches){
+        regMobSelek.forEach(([l, n]) => { const sor = document.createElement('div'); sor.className = 'reg-fp-sor reg-fp-mob'; sor.innerHTML = `<span>${n}</span>`; sor.appendChild(l); bar.appendChild(sor); });
+    } else regMobSelek.forEach(([l]) => { if(!tools.contains(l)) tools.insertBefore(l, tools.querySelector('[data-oszlvalaszt]')); });
+}
 function renderRegFilters(){
     renderRegActive();
     // A bekapcsolt archív-nézet is eltérés az alapállapottól, ezért beleszámít
@@ -199,6 +209,8 @@ function renderRegFilters(){
     bar.querySelectorAll('[data-fsel]').forEach(s => s.addEventListener('change', () => csere(s.dataset.fsel, s.value)));
     bar.querySelector('[data-fflag]').addEventListener('change', e => { regFilters = regFilters.filter(f => !REG_QUICK_FLAGS.includes(f.field)); if(e.target.value) regFilters.push({ field: e.target.value, value: 'true' }); renderRegFilters(); renderRegistry(); });
     bar.querySelector('[data-fclear2]')?.addEventListener('click', () => { regFilters = []; regLive.value = ''; regShowArchived = false; renderRegFilters(); renderRegistry(); });
+    // Telefonon a csoportosítás és a rendezés a Szűrők panelbe költözik – így az eszköztár egy sor marad.
+    regMobSelAthelyez(bar);
     const archBtn = document.getElementById('regFArch');
     if(archBtn) archBtn.addEventListener('change', ()=>{ regShowArchived = archBtn.checked; renderRegFilters(); renderRegistry(); });
     const fieldSel = document.getElementById('regFField');

@@ -2173,7 +2173,7 @@ async function renderGardrob(){
         <div class="gdr-szem" role="tablist">${GDR_SZEM.map(([k, n]) => `<button type="button" role="tab" class="${k === gdrSzem ? 'on' : ''}" data-gdrszem="${k}"><i style="background:${avatarColor(n).bg};color:${avatarColor(n).fg}">${esc(n[0])}</i>${esc(n)}<span>${d.lista.filter(x => gdrSzemOf(x) === k).length}</span></button>`).join('')}</div>
         <div class="gdr-fej">
             <div class="pv-chipek gdr-ful">${GDR_KAT.map(([k, n]) => chip('data-gdrkat', k, `${n} <span>${d.lista.filter(x => (x.kat || 'cipo') === k && gdrSzemOf(x) === gdrSzem).length}</span>`, k === kat[0])).join('')}</div>
-            <div class="gdr-gombok">
+            <div class="gdr-gombok"${sajat.length ? '' : ' hidden'}>
                 ${sajat.length > 1 ? `<button type="button" class="gdr-tomeg gdr-jelgomb${gdrJelol ? ' on' : ''}" data-gdrjelol title="Tömeges szerkesztés">${gdrJelol ? '✕ <span>Kijelölés vége</span><em>Kész</em>' : '☑ <span>Tömeges szerkesztés</span><em>Szerkesztés</em>'}</button>` : ''}
                 <label class="gdr-tomeg${gdrFel ? ' fut' : ''}" title="Több fotó kiválasztása egyszerre – az adatokat utána egyenként töltheted ki">📷 <span>Több fotó egyszerre</span><em>Több fotó</em><input type="file" accept="image/*" multiple data-gdrtomeg hidden${gdrFel ? ' disabled' : ''}></label>
                 <button type="button" class="pv-kapsz gdr-uj" data-gdruj>＋ <span>${kat[3]}</span><em>Új</em></button>
