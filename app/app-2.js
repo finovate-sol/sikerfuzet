@@ -155,11 +155,20 @@ function tvKtHtml(){
 }
 function tvUgyfelValaszt(i){
     tvUgyfelI = i; const r = registry[i]; if(!r) return;
-    tvAlap.ugyfel = r.name || tvAlap.ugyfel; tvFelulv = tvFelulvBetolt();
+    tvAlap.ugyfel = r.name || tvAlap.ugyfel; tvFelulv = tvFelulvBetolt(); tvFvToltve = tvFelulv.length ? i : -1;
     if(!tvCelSajat.length) tvCelokAuto().forEach(k => TV_CEL_SAB[k] && tvSabAdd(TV_CEL_SAB[k]));
     if(tvCelSajat.length) tvAlap.opc.celok = true;
     if(tvFelulv.length) tvAlap.opc.felulv = true;
     tvMent(); renderTervezet();
+}
+// Ha az ügyfél neve (kézzel beírva vagy a kalkulációból) egyezik egy nyilvántartott ügyféllel, azt választjuk ki
+// automatikusan: így a meglévő termékek felülvizsgálata az elemzés „Banki, biztosítói kapcsolatok” oldalából töltődik.
+let tvUgyfelKezi = false;   // a listában kézzel „– válassz ügyfelet –” lett: nem kapcsolunk vissza magától
+let tvFvToltve = -1;        // melyik ügyfél termékeit töltöttük már be (ha utána kitörlöd a sorokat, nem jönnek vissza maguktól)
+function tvUgyfelAuto(){
+    if(!(tvUgyfelI >= 0 && registry[tvUgyfelI])){ if(tvUgyfelKezi) return; const i = tvUgyfelIdx(); if(i < 0) return; tvUgyfelI = i; }
+    // a táblázat üres, és ennek az ügyfélnek még nem töltöttük be: az elemzés közben felvitt termékek is bekerülnek
+    if(!tvFelulv.length && tvFvToltve !== tvUgyfelI){ tvFelulv = tvFelulvBetolt(); if(tvFelulv.length){ tvFvToltve = tvUgyfelI; tvAlap.opc.felulv = true; tvMent(); } }
 }
 async function tvKepFel(fajta, files){
     for(const f of [...(files || [])]){
@@ -682,6 +691,7 @@ function tvLapok(){
 
 // ---- az oldal (űrlap + élő előnézet) ----
 function renderTervezet(){
+    tvUgyfelAuto();
     tvBiztExtraBetolt();
     if(tvjKell()) tvjFrissit().then(tvjAllapotRajz);
     const host = document.getElementById('tervezetBody'); if(!host) return;
@@ -1279,7 +1289,7 @@ document.addEventListener('change', e => {
             URL.revokeObjectURL(im.src); tvAlap.cel = 'sajat'; tvCelKezi = true; tvMent(); renderTervezet(); };
         im.src = URL.createObjectURL(f); return; }
     if(e.target.matches && e.target.matches('[data-tvelem="nev"]')){ renderTervezet(); return; }
-    if(e.target.matches && e.target.matches('[data-tvugyf]')){ const i = +e.target.value; if(i >= 0) tvUgyfelValaszt(i); else { tvUgyfelI = -1; tvFelulv = []; renderTervezet(); } return; }
+    if(e.target.matches && e.target.matches('[data-tvugyf]')){ const i = +e.target.value; tvUgyfelKezi = i < 0; if(i >= 0) tvUgyfelValaszt(i); else { tvUgyfelI = -1; tvFelulv = []; renderTervezet(); } return; }
     if(e.target.dataset && /\|(regi|uj)$/.test(e.target.dataset.tvfv || '')){ const x = tvFelulv[+e.target.dataset.tvfv.split('|')[0]], k = e.target.dataset.tvfv.split('|')[1]; if(x && x[k] != null) e.target.value = tvFt(x[k]); return; }
     if(e.target.matches && e.target.matches('select[data-tvfvuj]')){ const t = e.target.value; if(!t) return; const x = { t, tars: '', regi: null, uj: null }; x.n = tvFvNev(x); tvFelulv.push(x); tvAlap.opc.felulv = true; renderTervezet();
         setTimeout(() => { const l = document.querySelectorAll('[data-tvfv$="|tars"]'); l[l.length - 1]?.focus(); }, 0); return; }
