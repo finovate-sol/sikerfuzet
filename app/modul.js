@@ -134,19 +134,8 @@
             window.sfKulsoTagok = new Map(); window.sfKulsoEmps = []; window.sfKulsoFelettesek = [];
             try {
                 const [o, sajatEmL] = await Promise.all([getOsszesAccess(), getEmployees().catch(() => [])]), sajatT = getMyTeamInfo().team;
-                // Egy uid több csapat térképében is kulcs lehet (pl. áthelyezés után a régi csapat térképében
-                // bent maradt bejegyzés). A felettesét mindig a valódi csapata térképéből vesszük: aki a saját
-                // csapatom profiljai között van, annak a saját térképből, a többieknek egy másik csapatéból.
-                const sajatEm = new Set((sajatEmL || []).map(e => e.uid)), maps = o.maps || {};
-                const valodiT = {};
-                Object.entries(maps).forEach(([t, m]) => Object.keys(m).forEach(u => {
-                    if (sajatEm.has(u)) { if (t === sajatT || !valodiT[u]) valodiT[u] = t; }
-                    else if (t !== sajatT || !valodiT[u]) valodiT[u] = t; }));
-                Object.keys(accessMap).forEach(u => { if (!valodiT[u]) valodiT[u] = sajatT; });
-                lathatoMap = {};
-                Object.entries(valodiT).forEach(([u, t]) => { const v = t === sajatT ? accessMap[u] : (maps[t] || {})[u]; if (v) lathatoMap[u] = v; });
-                const kt = new Map();
-                getSubordinateUids(user.uid, lathatoMap).forEach(u => { const t = valodiT[u]; if (t && t !== sajatT) kt.set(u, t); });
+                const sz = lathatoSzamol(user.uid, sajatT, accessMap, new Set((sajatEmL || []).map(e => e.uid)), o.maps || {});
+                const valodiT = sz.valodiT, kt = sz.kt; lathatoMap = sz.lathatoMap;
                 // a más csapatban lévő felettes(ek) neve a „felettes” kapcsolathoz
                 const fel = []; let f = lathatoMap[user.uid], lep = 0;
                 while (f && lep < 10 && !fel.includes(f)){ if (valodiT[f] && valodiT[f] !== sajatT) fel.push(f); f = lathatoMap[f]; lep++; }
@@ -353,6 +342,22 @@
     // ügyfelek (Firestore), Havi/Éves terv (Firestore), Naptár (ha a munkatárs
     // valóban megosztotta Google Naptárát a vezető fiókjával). A PG Modul
     // (Google Tasks) nem támogat fiókok közötti megosztást, ott letiltjuk.
+    // Csapatokon átívelő láthatóság: kiket lát (ránézésben) a uid. Egy uid több csapat térképében is kulcs lehet
+    // (pl. áthelyezés után a régi csapat térképében bent maradt bejegyzés) – a felettesét mindig a valódi csapata
+    // térképéből vesszük: aki a saját csapat profiljai között van, annak a saját térképből, a többieknek egy másikéból.
+    // maps: { csapat: { uid: felettes } }, sajatMap: a saját csapat (szerkeszthető) térképe, sajatEm: a saját csapat uid-jai.
+    function lathatoSzamol(uid, sajatT, sajatMap, sajatEm, maps){
+        const valodiT = {};
+        Object.entries(maps || {}).forEach(([t, m]) => Object.keys(m || {}).forEach(u => {
+            if (sajatEm.has(u)) { if (t === sajatT || !valodiT[u]) valodiT[u] = t; }
+            else if (t !== sajatT || !valodiT[u]) valodiT[u] = t; }));
+        Object.keys(sajatMap || {}).forEach(u => { if (!valodiT[u]) valodiT[u] = sajatT; });
+        const lathatoMap = {};
+        Object.entries(valodiT).forEach(([u, t]) => { const v = t === sajatT ? (sajatMap || {})[u] : ((maps || {})[t] || {})[u]; if (v) lathatoMap[u] = v; });
+        const kt = new Map();
+        getSubordinateUids(uid, lathatoMap).forEach(u => { const t = valodiT[u]; if (t && t !== sajatT) kt.set(u, t); });
+        return { valodiT, lathatoMap, kt, beosztottak: getSubordinateUids(uid, lathatoMap) };
+    }
     function setupViewAsSwitcher(){
         const wrap = document.getElementById("sidebarViewAs");
         const lista = document.getElementById("viewAsLista");
@@ -11849,7 +11854,8 @@ Vállalkozás nyitásának átbeszélése`, '']
                     ${[['ovb', 'Sikerfüzet'], ['mind', 'Közös'], ['priv', 'Magán']].map(([t, cim]) => { const l = lapok.filter(x => x[2] === t && !String(x[0]).startsWith('lk_')); return l.length ? `<div class="adm-page-csop"><span>${cim}</span><div class="adm-page-chips">${l.map(chip).join('')}</div></div>` : ''; }).join('')}
                     ${lapok.some(x => String(x[0]).startsWith('lk_')) ? `<div class="adm-page-csop"><span>Linkek</span><div class="adm-page-chips">${lapok.filter(x => String(x[0]).startsWith('lk_')).map(chip).join('')}</div></div>` : ''}
                     ${pziLista.length ? `<div class="adm-page-csop"><span>Prezentációk</span><div class="adm-page-chips">${pziLista.map(chip).join('')}</div></div>` : ''}`; }
-            else h += `<p class="adm-fh-mh">Meghívva, még nem lépett be. A felettesét és a szintjét már most beállíthatod a sorában – az első belépésekor életbe lép; a hozzáféréseit a belépése után.</p>`;
+            if(uid && fo) h += `<div class="adm-fh-lat" data-fhlat="${uid}" data-fhlatcs="${escM(u.team || 'alap')}"><b>Ránézés – kiket lát</b><span>Ellenőrzés…</span></div>`;
+            if(!uid) h += `<p class="adm-fh-mh">Meghívva, még nem lépett be. A felettesét és a szintjét már most beállíthatod a sorában – az első belépésekor életbe lép; a hozzáféréseit a belépése után.</p>`;
             if(uid && u.zarolva) h += `<div class="adm-fh-kilep"><b>🔒 Zárolva</b><span>Kilépett – az adatai megmaradtak. <em data-fhatadinfo>Bejegyzések betöltése…</em></span>
                 <select class="adm-fh-sel" data-fhatadcel>${csEmp.filter(x => x.uid !== uid && !csUsers.some(y => y.zarolva && y.email === String(x.email).toLowerCase())).map(x => `<option value="${x.uid}"${x.uid === (accessMap[uid] || enUid) ? ' selected' : ''}>${escM(x.name || x.email)}${x.uid === accessMap[uid] ? ' (felettese)' : ''}</option>`).join('')}</select>
                 <select class="adm-fh-sel" data-fhataddtip><option value="mind">10 perces és 2 órás</option><option value="10p">Csak 10 perces</option><option value="2o">Csak 2 órás</option></select>
@@ -11869,6 +11875,26 @@ Vállalkozás nyitásának átbeszélése`, '']
         </div></div>`;
         const ujra = () => renderAdmFh(cont);
         const hiba = e => alert('Nem sikerült: ' + (e.message || e));
+        // Ránézés-ellenőrző (fő admin): ugyanazzal a számítással, mint a munkatárs gépe, kiket lát ránézésben, és mi akadályozza
+        const latEl = cont.querySelector('[data-fhlat]');
+        if(latEl) (async () => {
+            const luid = latEl.dataset.fhlat, t = latEl.dataset.fhlatcs, o = await getOsszesAccess(), maps = o.maps || {};
+            const emB = new Map((employees || []).map(e => [e.uid, e]));
+            const nev = x => { const e = x && emB.get(x); return e ? (e.name || e.email || '?') : (x ? 'ismeretlen munkatárs' : '—'); };
+            const sajatEm = new Set((employees || []).filter(e => (e.team || 'alap') === t && !e.torolve).map(e => e.uid));
+            const sz = lathatoSzamol(luid, t, maps[t] || {}, sajatEm, maps);
+            const kulcsT = u => Object.entries(maps).filter(([, m]) => u in m).map(([tt]) => tt);
+            const gond = [], en = emB.get(luid);
+            if(en && (en.team || 'alap') !== t) gond.push(`A profiljában más csapat áll (${tNev(en.team || 'alap')}), mint a belépési listán (${tNev(t)}) – lépjen ki és be újra.`);
+            const sorok = [...sz.beosztottak].map(b => { const e = emB.get(b), p = [];
+                if(!e) p.push('nincs profilja – még nem lépett be'); else { if(e.torolve) p.push('„eltávolított” jelölésű'); if(!e.email) p.push('a profiljában nincs e-mail'); }
+                const kt = kulcsT(b); if(kt.length > 1) p.push(`több csapat felettes-listájában is szerepel: ${kt.map(tNev).join(', ')}`);
+                return `<li><b>${escM(nev(b))}</b> <small>${escM(tNev(sz.valodiT[b] || t))} · felettese: ${escM(nev(sz.lathatoMap[b]))}</small>${p.length ? ` <em>⚠ ${escM(p.join('; '))}</em>` : ''}</li>`; });
+            const lathato = [...sz.beosztottak].filter(b => { const e = emB.get(b); return e && e.email && !e.torolve; }).length;
+            latEl.innerHTML = `<b>Ránézés – kiket lát</b>
+                <span>${lathato ? `A szem ikon megjelenik nála; ${lathato} munkatársra nézhet rá.` : '<em>⚠ Nála nem jelenik meg a szem ikon: senki sincs alatta, akire ránézhet.</em>'}${gond.length ? ` <em>⚠ ${escM(gond.join(' '))}</em>` : ''}</span>
+                ${sorok.length ? `<ul>${sorok.join('')}</ul>` : `<small>Senkinek sem ő a felettese (közvetlenül vagy közvetve). Állítsd be a beosztottjainál a Felettes oszlopban – akár másik csapatban is.</small>`}`;
+        })().catch(e => { latEl.querySelector('span').textContent = 'Az ellenőrzés nem sikerült: ' + (e.message || e); });
         const $ = s => cont.querySelector(s), $$ = s => cont.querySelectorAll(s);
         // sor lenyitása (a vezérlőkre kattintás nem nyit)
         $$('[data-fhsor]').forEach(tr => tr.addEventListener('click', ev => { if(ev.target.closest('select, button, input, a')) return; admFhNyit = admFhNyit === tr.dataset.fhsor ? null : tr.dataset.fhsor; ujra(); }));
