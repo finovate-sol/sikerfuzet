@@ -3524,6 +3524,8 @@ const TD_TK_SVG = {
     harang: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>', kuka: '<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/>',
     x: '<path d="M6 6l12 12M18 6 6 18"/>', pipa: '<path d="m6 12.5 4 4 8-9"/>' };
 const tdIk = (k, sw) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw || 1.9}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TD_TK_SVG[k]}</svg>`;
+// telefon: a fejléc „Nézet és szűrés” gombja (a #tdBody-n kívül van)
+document.addEventListener('click', e => { if(!e.target.closest || !e.target.closest('#stFej .szu[data-tdszlap]')) return; tdSzLap = !tdSzLap; tdUjLap = false; renderTeendok(); });
 const TD_TK_NEZET = [['ma', 'Ma'], ['kozelgo', 'Közelgő'], ['aktiv', 'Mind'], ['lejart', 'Lejárt'], ['kesz', 'Kész']];
 const TD_PR = { 3: ['Magas', '#e5484d'], 2: ['Közepes', '#f5a524'], 1: ['Alacsony', '#3b82f6'] };
 const tdKeszE = (x, ma) => !!x.kesz || (x.kl || []).includes(ma);
@@ -3573,7 +3575,7 @@ function tdTkHtml(d, listak, MIC){
     const szLap = !tdSzLap ? '' : `<div class="tk-szl-h" data-tdszlap></div><div class="tk-szl" role="dialog" aria-label="Nézet és szűrés"><span class="tk-szl-fog" aria-hidden="true"></span>
         <div class="tk-szl-fej"><b>Nézet és szűrés</b>${tdSzuro ? '<button type="button" class="tk-szl-x" data-tdnezet="aktiv">Szűrés törlése</button>' : ''}</div>
         <h4>Rendezés</h4><div class="tk-szl-cs">${[['datum', 'Dátum'], ['prio', 'Prioritás'], ['nev', 'Név']].map(([k, n]) => szl(`data-tdrendg="${k}"`, tdRend === k, n)).join('')}</div>
-        <h4>Lista</h4><div class="tk-szl-cs">${szl('data-tdnezet="aktiv"', !tdSzuro, 'Összes')}${listak.map(l => szl(`data-tdszuro="${esc(l)}"`, tdSzuro === l, `<i class="tk-lp" style="background:${tdSzin(l)}"></i>${esc(l)}`)).join('')}${szl('data-tdujlista', false, '+ Új lista')}</div>
+        <h4>Lista</h4><div class="tk-szl-cs">${szl('data-tdnezet="aktiv"', !tdSzuro && tdNezet !== 'kesz', 'Összes')}${listak.map(l => szl(`data-tdszuro="${esc(l)}"`, tdSzuro === l, `<i class="tk-lp" style="background:${tdSzin(l)}"></i>${esc(l)}`)).join('')}${szl('data-tdnezet="kesz"', !tdSzuro && tdNezet === 'kesz', '✓ Kész')}${szl('data-tdujlista', false, '+ Új lista')}</div>
         ${tdSzuro ? `<div class="tk-szl-m"><label class="tk-szl-szin">A(z) „${esc(tdSzuro)}” lista színe<button type="button" class="tk-szin" data-tdszin="${esc(tdSzuro)}" aria-label="Lista színe" style="background:${tdSzin(tdSzuro)}"></button></label></div>` : ''}
         <button type="button" class="btn primary tk-szl-ok" data-tdszlap>${fulDb[tab]} feladat mutatása</button></div>`;
     return `<div class="tk tk-stoa${ot ? ' tk-nyitott' : ''}${tdUjLap ? ' td-uj' : ''}">${szLap}
@@ -3587,11 +3589,10 @@ function tdTkHtml(d, listak, MIC){
         </div>
         <div class="tk-racs">
         <nav class="tk-bal" aria-label="Feladat-nézetek">
-            <button type="button" class="tk-bal-szuro${tdSzuro || tdRend !== 'datum' ? ' jel' : ''}${tdSzLap ? ' on' : ''}" data-tdszlap aria-label="Nézet és szűrés" aria-expanded="${tdSzLap}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
             <section class="tk-doboz"><div class="tk-bal-c"><span>Nézetek</span></div><div class="tk-doboz-b">
-            ${TD_TK_NEZET.map(([k, n]) => { const c = dbN(k); return `<button type="button" class="tk-bg${!tdSzuro && tdNezet === k ? ' on' : ''}${k === 'lejart' ? ' lej' : ''}" data-tdnezet="${k}"><span class="tk-bg-ik">${tdIk(k)}</span><span class="tk-bg-n">${n}</span>${c ? `<em>${c}</em>` : ''}</button>`; }).join('')}
+            ${TD_TK_NEZET.map(([k, n]) => { const c = dbN(k); return `<button type="button" class="tk-bg${!tdSzuro && tdNezet === k ? ' on' : ''}${k === 'lejart' ? ' lej' : ''}${k === 'kesz' ? ' tk-bg-kesz' : ''}" data-tdnezet="${k}"><span class="tk-bg-ik">${tdIk(k)}</span><span class="tk-bg-n">${n}</span>${c ? `<em>${c}</em>` : ''}</button>`; }).join('')}
             </div></section>
-            <section class="tk-doboz"><div class="tk-bal-c"><span>Listák</span><button type="button" class="tk-ujlista" data-tdujlista title="Új lista" aria-label="Új lista">${tdIk('plusz', 2.2)}</button></div><div class="tk-doboz-b">
+            <section class="tk-doboz tk-doboz-lista"><div class="tk-bal-c"><span>Listák</span><button type="button" class="tk-ujlista" data-tdujlista title="Új lista" aria-label="Új lista">${tdIk('plusz', 2.2)}</button></div><div class="tk-doboz-b">
             ${listak.map(l => { const n = d.lista.filter(x => x.l === l && !tdKeszE(x, ma)).length;
                 return `<button type="button" class="tk-bg${tdSzuro === l ? ' on' : ''}" data-tdszuro="${esc(l)}" title="${esc(l)}"><span class="tk-bg-ik"><i class="tk-lp" style="background:${tdSzin(l)}"></i></span><span class="tk-bg-n">${esc(l)}</span>${n ? `<em>${n}</em>` : ''}</button>`; }).join('')}
             ${listak.length ? '' : '<div class="tk-doboz-ures">Még nincs lista</div>'}</div></section>
@@ -4478,6 +4479,11 @@ function stFejFrissit(){
       const mon = ((u.name || u.email || 'S').trim()[0] || 'S').toUpperCase();
       if(en && !k.dataset.stfiok){ k.dataset.stfiok = '1'; k.classList.add('av'); k.removeAttribute('data-stkeres'); k.setAttribute('aria-label', 'Fiók'); k.textContent = mon; }
       if(!en && k.dataset.stfiok){ delete k.dataset.stfiok; k.classList.remove('av'); k.setAttribute('data-stkeres', ''); k.setAttribute('aria-label', 'Keresés'); k.innerHTML = KER; } }
+    // Feladatok: a „Nézet és szűrés” gomb a kereső előtt (szűrő · keresés · ＋)
+    { let g = fej.querySelector('.szu'); if(!g){ g = document.createElement('button'); g.type = 'button'; g.className = 'szu'; g.setAttribute('data-tdszlap', ''); g.setAttribute('aria-label', 'Nézet és szűrés');
+          g.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>'; fej.querySelector('.ker').before(g); }
+      const kell = lap === 'teendok'; g.hidden = !kell;
+      if(kell){ g.classList.toggle('jel', !!(tdSzuro || tdRend !== 'datum')); g.classList.toggle('on', !!tdSzLap); g.setAttribute('aria-expanded', String(!!tdSzLap)); } }
     // ＋ a kereső mellett – ott, ahol a lapnak van saját „Új …” művelete a fejlécben (Feladatok)
     { let u = fej.querySelector('.plu'); if(!u){ u = document.createElement('button'); u.type = 'button'; u.className = 'plu'; u.setAttribute('data-stuj', '');
           u.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>'; fej.querySelector('.sor').appendChild(u); }

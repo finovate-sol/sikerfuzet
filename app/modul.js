@@ -6455,7 +6455,8 @@
                 <div class="tk-szl-fej"><b>Nézet és szűrés</b>${tkSzDb ? `<button type="button" class="tk-szl-x" data-tkszurox>Szűrők törlése</button>` : ""}</div>
                 <h4>Nézet</h4><div class="sf-seg tk-szl-seg" role="tablist" aria-label="Nézet"><button type="button" role="tab" class="${tkKanban ? "" : "on"}" data-tkkanban="0" aria-selected="${!tkKanban}">Lista</button><button type="button" role="tab" class="${tkKanban ? "on" : ""}" data-tkkanban="1" aria-selected="${tkKanban}">Kanban</button></div>
                 ${tkKanban ? "" : `<h4>Rendezés</h4><div class="tk-szl-cs">${[["datum", "Dátum"], ["prio", "Prioritás"], ["nev", "Név"]].map(([k, n]) => cs(`data-tksort="${k}"`, tkSort === k, n)).join("")}</div>`}
-                <h4>Lista</h4><div class="tk-szl-cs">${cs('data-fdfilter="aktiv"', !fdListSel, "Összes")}${sorrend.map(l => cs(`data-fdlist="${escM(l.id)}"`, fdListSel === l.id, `<i class="tk-lp" style="background:${fdListColor(l.id)}"></i>${escM(l.title)}`)).join("")}${cs("data-tkujlista", false, "+ Új lista")}</div>
+                <h4>Lista</h4><div class="tk-szl-cs">${cs('data-fdfilter="aktiv" data-fxful="sajat"', !mt && !fdListSel && fdFilter !== "kesz", "Összes")}${sorrend.map(l => cs(`data-fdlist="${escM(l.id)}" data-fxful="sajat"`, !mt && fdListSel === l.id, `<i class="tk-lp" style="background:${fdListColor(l.id)}"></i>${escM(l.title)}`)).join("")}${cs('data-fdfilter="kesz" data-fxful="sajat"', !mt && !fdListSel && fdFilter === "kesz", "✓ Kész")}${cs("data-tkujlista", false, "+ Új lista")}</div>
+                ${fxVanMt() ? `<h4>Csapat</h4><div class="tk-szl-cs">${cs('data-fxful="mt" data-fxmtsz=""', mt && !fxMtSz, `Akcióterv MT-knek${mtNyitott ? ` · ${mtNyitott}` : ""}`)}${fxAkMunkatarsak().slice().sort((x, y) => String(x.name || x.email).localeCompare(String(y.name || y.email), "hu")).map(e => cs(`data-fxful="mt" data-fxmtsz="${escM(e.uid)}"`, mt && fxMtSz === e.uid, escM(e.name || e.email || ""))).join("")}</div>` : ""}
                 <h4>Prioritás</h4><div class="tk-szl-cs">${["", ...FD_PRIOS.slice().reverse()].map(o => cs(`data-tkprio="${escM(o)}"`, fdPrio === o, o ? escM(o) : "Mind")).join("")}</div>
                 ${c.length ? `<h4>Címke</h4><div class="tk-szl-cs">${["", ...c].map(x => cs(`data-tktag="${escM(x)}"`, fdTag === x, x ? "#" + escM(x) : "Mind")).join("")}</div>` : ""}
                 <div class="tk-szl-m"><button type="button" data-tkfrissit>Frissítés a Google Tasksból</button><a href="https://tasks.google.com/" target="_blank" rel="noopener">Megnyitás a Google Tasksban ↗</a></div>
@@ -6477,19 +6478,18 @@
                     <button type="button" class="tk-uj" data-fdfab>${tkIk("plusz", 2.6)}<span>Új feladat</span></button>
                 </div>`}
             </div>
-            ${!mt && fdMobSzuro && telon ? tkSzLapHtml() : ""}
+            ${fdMobSzuro && telon ? tkSzLapHtml() : ""}
             <div class="tk-racs">
             <nav class="tk-bal" aria-label="Feladat-nézetek">
-                ${mt ? "" : `<button type="button" class="tk-bal-szuro${tkSzDb ? " jel" : ""}${fdMobSzuro ? " on" : ""}" data-fdmszuro aria-label="Nézet és szűrés" aria-expanded="${fdMobSzuro}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>`}
-                <section class="tk-doboz"><div class="tk-bal-c"><span>Nézetek</span></div><div class="tk-doboz-b">
+                <section class="tk-doboz tk-doboz-nez"><div class="tk-bal-c"><span>Nézetek</span></div><div class="tk-doboz-b">
                 ${TK_NEZET.map(([k, n]) => { const c = k === "kesz" ? 0 : db(k);
-                    return `<button type="button" class="tk-bg${!mt && !fdListSel && fdFilter === k ? " on" : ""}${k === "lejart" ? " lej" : ""}" data-fdfilter="${k}" data-fxful="sajat"><span class="tk-bg-ik">${tkIk(k)}</span><span class="tk-bg-n">${n}</span>${c ? `<em>${c}</em>` : ""}</button>`; }).join("")}
+                    return `<button type="button" class="tk-bg${!mt && !fdListSel && fdFilter === k ? " on" : ""}${k === "lejart" ? " lej" : ""}${k === "kesz" ? " tk-bg-kesz" : ""}" data-fdfilter="${k}" data-fxful="sajat"><span class="tk-bg-ik">${tkIk(k)}</span><span class="tk-bg-n">${n}</span>${c ? `<em>${c}</em>` : ""}</button>`; }).join("")}
                 </div></section>
-                <section class="tk-doboz"><div class="tk-bal-c"><span>Listák</span><button type="button" class="tk-ujlista" data-tkujlista title="Új lista" aria-label="Új lista">${tkIk("plusz", 2.2)}</button></div><div class="tk-doboz-b">
+                <section class="tk-doboz tk-doboz-lista"><div class="tk-bal-c"><span>Listák</span><button type="button" class="tk-ujlista" data-tkujlista title="Új lista" aria-label="Új lista">${tkIk("plusz", 2.2)}</button></div><div class="tk-doboz-b">
                 ${sorrend.map(l => { const n = gtTasks.filter(t => t.listId === l.id && !taskIsDone(t)).length;
                     return `<button type="button" class="tk-bg${!mt && fdListSel === l.id ? " on" : ""}" data-fdlist="${escM(l.id)}" data-fxful="sajat" data-fdgroup="${escM(l.id)}" title="${escM(l.title)}"><span class="tk-bg-ik"><i class="tk-lp" style="background:${fdListColor(l.id)}"></i></span><span class="tk-bg-n">${escM(l.title)}</span>${n ? `<em>${n}</em>` : ""}</button>`; }).join("")}
                 </div></section>
-                ${fxVanMt() ? `<section class="tk-doboz"><div class="tk-bal-c"><span>Csapat</span></div><div class="tk-doboz-b">
+                ${fxVanMt() ? `<section class="tk-doboz tk-doboz-cs"><div class="tk-bal-c"><span>Csapat</span></div><div class="tk-doboz-b">
                     <button type="button" class="tk-bg${mt && !fxMtSz ? " on" : ""}" data-fxful="mt" data-fxmtsz=""><span class="tk-bg-ik">${tkIk("csoport")}</span><span class="tk-bg-n">Akcióterv MT-knek</span>${mtNyitott ? `<em>${mtNyitott}</em>` : ""}</button>
                     ${fxAkMunkatarsak().slice().sort((x, y) => String(x.name || x.email).localeCompare(String(y.name || y.email), "hu")).map(e => { const n = pgAkciok.filter(a => a.leaderUid === pgOwnUid() && a.mtUid === e.uid && !a.done).length;
                         return `<button type="button" class="tk-bg tk-bg-mt${fxMtSz === e.uid ? " on" : ""}" data-fxful="mt" data-fxmtsz="${escM(e.uid)}"><span class="tk-bg-ik"><i class="tk-av">${escM(fxMono(e.name || e.email))}</i></span><span class="tk-bg-n">${escM(e.name || e.email || "")}</span>${n ? `<em>${n}</em>` : ""}</button>`; }).join("")}</div></section>` : ""}
@@ -6654,11 +6654,9 @@
     // a fejléc szűrő gombja (kereső mellett) a Prioritás / Címke választót nyitja; aktív szűrőnél pötty
     document.addEventListener("click", e => { if(!e.target.closest || !e.target.closest("#mbSzuro")) return; fdMobSzuro = !fdMobSzuro; renderFeladatok(); });
     const fxSzuroGomb = () => { const g = document.getElementById("mbSzuro"); if(!g) return;
-        g.hidden = !document.querySelector("#page-feladatok:not([hidden])") || !!document.querySelector("#page-feladatok .tk"); g.classList.toggle("jel", !!(fdPrio || fdTag)); g.classList.toggle("on", fdMobSzuro); };
+        const h = !document.querySelector("#page-feladatok:not([hidden])"); if (g.hidden !== h) g.hidden = h;
+        g.classList.toggle("jel", !!(fdPrio || fdTag || fdListSel || (fdFilter === "kesz") || (typeof tkSort !== "undefined" && tkSort && tkSort !== "datum"))); g.classList.toggle("on", fdMobSzuro); };
     setInterval(fxSzuroGomb, 400);
-    // telefonon a „Feladatok” címre koppintva is a listaválasztó nyílik
-    document.addEventListener("click", e => { if(!e.target.closest || !e.target.closest("#mbTitle") || !document.querySelector("#page-feladatok:not([hidden])") || !matchMedia("(max-width:760px)").matches) return;
-        if(document.querySelector("#page-feladatok .tk")) fdMobSzuro = true; else fxListLap = true; renderFeladatok(); });
     function fdMobFel(){ if(window.matchMedia && matchMedia("(max-width:760px)").matches) window.scrollTo(0, 0); }
     // A Feladatok oldal a képernyő magasságát tölti ki: a lap nem görög, csak a feladatlista (és a részletek).
     function fxMeret(){
