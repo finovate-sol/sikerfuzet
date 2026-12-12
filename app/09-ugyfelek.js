@@ -2461,21 +2461,24 @@ function regModal(cim, torzs, gombok){
     document.body.appendChild(ov); return ov;
 }
 const regEsSzam = v => { const n = parseFloat(String(v || '').replace(',', '.')); return isNaN(n) ? '' : String(n); };
-function regTaEredmenyModal(idx){
+function regTaEredmenyModal(idx, opt){
     const r = registry[idx]; if(!r) return;
-    const t = r.taEredmeny || {};
-    const ov = regModal(`TA eredménye – ${esc(r.name || 'ügyfél')}`, `
+    opt = opt || {};
+    // státuszváltásból nyitva: az eredmény a választott lezárásból jön; szerviz után új eredmény (a régi egység nem öröklődik)
+    const t = opt.e ? Object.assign({}, opt.uj ? {} : (r.taEredmeny || {}), { e: opt.e }) : (r.taEredmeny || {});
+    const ov = regModal(`TA eredménye – ${esc(r.name || 'ügyfél')}`, `${opt.alcim ? `<p class="ta-kerd">${esc(opt.alcim)}</p>` : ''}
         <div class="ta-er">${TA_ERED.map(([k, n]) => `<label class="ta-er-o"><input type="radio" name="taEr" value="${k}"${(t.e || 'siker') === k ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div>
-        <div class="ta-es">${regTervHoOk(r.tervHo) && parseFloat(String(r.egyseg || '').replace(',', '.')) > 0 && !regIsClosed(r.status) ? `<p class="ta-terv">Tervezett: <b>${esc(r.egyseg)} EH</b> (${esc(regHoSzo(r.tervHo))})</p>` : ''}<label for="taEs">Hány egység (ES)?</label><input id="taEs" type="number" min="0" step="0.5" inputmode="decimal" value="${esc(t.es != null ? t.es : '')}" placeholder="0"></div>
+        <div class="ta-es">${opt.terv || ''}${regTervHoOk(r.tervHo) && parseFloat(String(r.egyseg || '').replace(',', '.')) > 0 && !regIsClosed(r.status) ? `<p class="ta-terv">Tervezett: <b>${esc(r.egyseg)} EH</b> (${esc(regHoSzo(r.tervHo))})</p>` : ''}<label for="taEs">Hány egység (ES)?</label><input id="taEs" type="number" min="0" step="0.5" inputmode="decimal" value="${esc(t.es != null ? t.es : '')}" placeholder="0"></div>
         <div><label for="taMegj">Megjegyzés</label><input id="taMegj" type="text" value="${esc(t.megj || '')}" placeholder="pl. mit kötött, mikor hívjuk vissza"></div>
         <label class="ta-st"><input type="checkbox" id="taStat" checked><span></span></label>`,
-        `<button class="btn" data-tax>Mégse</button><button class="btn primary" data-taok>Mentés</button>`);
+        `<button class="btn" data-tax>${opt.e ? 'Később' : 'Mégse'}</button><button class="btn primary" data-taok>Mentés</button>`);
     const er = () => (ov.querySelector('input[name="taEr"]:checked') || {}).value || 'siker';
     const frissit = () => { const e = er(), cel = e === 'siker' ? 'Lezárt – Ügyfél' : e === 'nem' ? 'Lezárt – Nem ügyfél' : '';
         ov.querySelector('.ta-es').hidden = e !== 'siker';
         const st = ov.querySelector('.ta-st'); st.hidden = !cel || regStatusNorm(r.status) === cel;
         st.querySelector('span').textContent = `Státusz átállítása: ${cel}`; };
     ov.addEventListener('change', frissit); frissit();
+    if(opt.e === 'siker') setTimeout(() => { const i = ov.querySelector('#taEs'); if(i){ i.focus(); i.select(); } }, 50);
     const zar = () => ov.remove();
     ov.addEventListener('click', e => {
         if(e.target === ov || e.target.closest('[data-tax]')) return zar();
@@ -2524,20 +2527,18 @@ function regTaEredmenyHtml(r, i){
         <div class="kt-summary-grid"><div><label>Egység</label><span>${t.es != null ? esc(t.es) + ' ES' : '—'}</span></div><div><label>Rögzítve</label><span>${esc(ktDateLabel(t.d))}</span></div><div><label>Megjegyzés</label><span>${esc(t.megj || '—')}</span></div></div>
         <button type="button" class="btn" data-taer="${i}" style="margin-top:10px">Módosítás</button></div>${regTervTenyHtml(r)}`;
 }
-// Lezárt – Ügyfél státuszra váltáskor (pl. Szervizből újra ügyfél lett) rákérdez az egységre
+// Lezáró státuszra váltáskor (csak a státusz átállításával is) rákérdez a TA eredményére – Szerviz után is,
+// mert a szerviz előtt már volt tanácsadás. Ügyfél lett → egység is; Nem lett ügyfél → csak a megjegyzés.
 function regLezEgysegKerdes(idx, was){
-    const r = registry[idx]; if(!r || regStatusNorm(r.status) !== 'Lezárt – Ügyfél' || was === 'Lezárt – Ügyfél') return;
+    const r = registry[idx]; if(!r) return;
+    const most = regStatusNorm(r.status), cel = most === 'Lezárt – Ügyfél' ? 'siker' : most === 'Lezárt – Nem ügyfél' ? 'nem' : '';
+    if(!cel || was === most) return;
     const szerviz = was === 'Szerviz';
+    // a lezáráskor elmentett terv (a státuszváltás már lezárta, ezért a naplóból)
     const u = regLezNaplo(r).slice(-1)[0] || {};
-    const tervSor = u.tervES ? `<p class="ta-terv">Tervezett: <b>${esc(u.tervES)} EH</b> (${esc(regHoSzo(u.tervHo))})</p>` : '<p class="ta-terv nincs">Nem volt tervezett egység – a terv–tény összevetésbe nem számít bele.</p>';
-    const ov = regModal(`${esc(r.name || 'Az ügyfél')} ügyfél lett`, `<p class="ta-kerd">${szerviz ? 'Szervizből lett újra ügyfél. Hány egységgel (ES)?' : 'Hány egységgel (ES) lett ügyfél?'}</p>${tervSor}
-        <div><label for="lzEs">Egység (ES)</label><input id="lzEs" type="number" min="0" step="0.5" inputmode="decimal" value="${esc(szerviz ? '' : (r.taEredmeny && r.taEredmeny.es != null ? r.taEredmeny.es : ''))}" placeholder="0"></div>`,
-        `<button class="btn" data-lzx>Később</button><button class="btn primary" data-lzok>Mentés</button>`);
-    setTimeout(() => { const i = ov.querySelector('#lzEs'); if(i){ i.focus(); i.select(); } }, 50);
-    const ment = () => { const es = regEsSzam(ov.querySelector('#lzEs').value); if(es === ''){ alert('Add meg az egységet (0 is lehet).'); return; }
-        r.egyseg = es; regTenyJelol(r); store.save('sf_registry', registry); refreshMoneyCareer(); persistReg(idx); renderRegistry(); ov.remove(); };
-    ov.addEventListener('click', e => { if(e.target === ov || e.target.closest('[data-lzx]')) return ov.remove(); if(e.target.closest('[data-lzok]')) ment(); });
-    ov.addEventListener('keydown', e => { if(e.key === 'Enter') ment(); });
+    const terv = cel !== 'siker' ? '' : u.tervES ? `<p class="ta-terv">Tervezett: <b>${esc(u.tervES)} EH</b> (${esc(regHoSzo(u.tervHo))})</p>` : '<p class="ta-terv nincs">Nem volt tervezett egység – a terv–tény összevetésbe nem számít bele.</p>';
+    return regTaEredmenyModal(idx, { e: cel, uj: szerviz, terv,
+        alcim: szerviz ? 'Szervizből zárult – a szerviz előtt már volt tanácsadás. Mi lett az eredménye?' : 'Lezártad – mi lett a tanácsadás eredménye?' });
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-taer]'); if(b){ e.preventDefault(); regTaEredmenyModal(+b.dataset.taer); } });
 // A Tervezet-készítőben az ügyfélnek letöltött tervezetek (app-2.js: tvUgyfelhezMent / tvuNezo)
