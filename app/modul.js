@@ -133,17 +133,27 @@
             let lathatoMap = accessMap;
             window.sfKulsoTagok = new Map(); window.sfKulsoEmps = []; window.sfKulsoFelettesek = [];
             try {
-                const o = await getOsszesAccess(), sajatT = getMyTeamInfo().team;
-                lathatoMap = Object.assign({}, o.map, accessMap);
+                const [o, sajatEmL] = await Promise.all([getOsszesAccess(), getEmployees().catch(() => [])]), sajatT = getMyTeamInfo().team;
+                // Egy uid több csapat térképében is kulcs lehet (pl. áthelyezés után a régi csapat térképében
+                // bent maradt bejegyzés). A felettesét mindig a valódi csapata térképéből vesszük: aki a saját
+                // csapatom profiljai között van, annak a saját térképből, a többieknek egy másik csapatéból.
+                const sajatEm = new Set((sajatEmL || []).map(e => e.uid)), maps = o.maps || {};
+                const valodiT = {};
+                Object.entries(maps).forEach(([t, m]) => Object.keys(m).forEach(u => {
+                    if (sajatEm.has(u)) { if (t === sajatT || !valodiT[u]) valodiT[u] = t; }
+                    else if (t !== sajatT || !valodiT[u]) valodiT[u] = t; }));
+                Object.keys(accessMap).forEach(u => { if (!valodiT[u]) valodiT[u] = sajatT; });
+                lathatoMap = {};
+                Object.entries(valodiT).forEach(([u, t]) => { const v = t === sajatT ? accessMap[u] : (maps[t] || {})[u]; if (v) lathatoMap[u] = v; });
                 const kt = new Map();
-                getSubordinateUids(user.uid, lathatoMap).forEach(u => { const t = o.teamOf[u]; if (t && t !== sajatT && !(u in accessMap)) kt.set(u, t); });
+                getSubordinateUids(user.uid, lathatoMap).forEach(u => { const t = valodiT[u]; if (t && t !== sajatT) kt.set(u, t); });
                 // a más csapatban lévő felettes(ek) neve a „felettes” kapcsolathoz
                 const fel = []; let f = lathatoMap[user.uid], lep = 0;
-                while (f && lep < 10 && !fel.includes(f)){ if (o.teamOf[f] && o.teamOf[f] !== sajatT) fel.push(f); f = lathatoMap[f]; lep++; }
+                while (f && lep < 10 && !fel.includes(f)){ if (valodiT[f] && valodiT[f] !== sajatT) fel.push(f); f = lathatoMap[f]; lep++; }
                 setKulsoTagok(kt); window.sfKulsoTagok = kt;
                 if (kt.size || fel.length){
                     const em = await getEmployeesByUids([...kt.keys(), ...fel]);
-                    em.forEach(e => { e.team = kt.get(e.uid) || o.teamOf[e.uid] || e.team || "alap"; e.kulso = true; });
+                    em.forEach(e => { e.team = kt.get(e.uid) || valodiT[e.uid] || e.team || "alap"; e.kulso = true; });
                     window.sfKulsoEmps = em.filter(e => kt.has(e.uid));
                     window.sfKulsoFelettesek = em.filter(e => !kt.has(e.uid));
                 }

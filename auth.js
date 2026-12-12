@@ -360,7 +360,21 @@ export async function csapatIgazitas(){
         atS.docs.forEach(d => { const x = d.data() || {}, t = uidTeam.get(d.id.split("_")[0]); if(t && x.team !== t) irasok.push([d.ref, { team: t }]); }); }
     catch(e){ console.warn("A számlálók csapatjelölése kimaradt:", e); }
     for(let i = 0; i < irasok.length; i += 400){ const b = writeBatch(db); irasok.slice(i, i + 400).forEach(([r, v]) => b.set(r, v, { merge: true })); await b.commit(); }
-    return { iras: irasok.length, ugyfel };
+    // Hozzáférés-térképek: minden uid csak a saját csapata térképében lehet kulcs. Áthelyezés után a régi
+    // csapat térképében bent maradt bejegyzés a felettesnél összekeveri a láncot (nem látja a beosztottját).
+    // A bejegyzés átkerül a valódi csapat térképébe (ha ott még nincs), a régiből törlődik.
+    let terkep = 0;
+    try {
+        const taS = await getDocs(collection(db, "team_access")), maps = {};
+        taS.docs.forEach(d => { maps[d.id] = Object.assign({}, d.data() || {}); });
+        const valt = new Set();
+        Object.entries(maps).forEach(([t, m]) => Object.keys(m).forEach(u => {
+            const igazi = uidTeam.get(u); if(!igazi || igazi === t || !maps[igazi]) return;
+            if(!(u in maps[igazi]) && m[u] && m[u] !== u){ maps[igazi][u] = m[u]; valt.add(igazi); }
+            delete m[u]; valt.add(t); terkep++; }));
+        for(const t of valt) await setDoc(doc(db, "team_access", t), maps[t]);
+    } catch(e){ console.warn("A hozzáférés-térképek igazítása kimaradt:", e); }
+    return { iras: irasok.length + terkep, ugyfel, terkep };
 }
 export async function getClients(){
     if(!isConfigured || !db) return [];
@@ -479,9 +493,9 @@ export async function getAccessMap(team){
 // összefésüljük (uid → felettes uid; minden uid csak a saját csapata térképében kulcs), és a
 // teamOf megmondja, melyik uid melyik csapat térképében szerepel kulcsként.
 export async function getOsszesAccess(){
-    if(!isConfigured || !db) return { map: {}, teamOf: {} };
-    const map = {}, teamOf = {};
-    const tesz = (t, m) => Object.entries(m || {}).forEach(([k, v]) => { if(typeof v !== "string") return; map[k] = v; teamOf[k] = t; });
+    if(!isConfigured || !db) return { map: {}, teamOf: {}, maps: {} };
+    const map = {}, teamOf = {}, maps = {};
+    const tesz = (t, m) => { maps[t] = {}; Object.entries(m || {}).forEach(([k, v]) => { if(typeof v !== "string") return; map[k] = v; teamOf[k] = t; maps[t][k] = v; }); };
     let csapatok = [];
     try { csapatok = (await getDocs(collection(db, "teams"))).docs.map(d => d.id); } catch(e){}
     if(!csapatok.includes(ALAP_CSAPAT)) csapatok.push(ALAP_CSAPAT);
@@ -492,7 +506,7 @@ export async function getOsszesAccess(){
             if(t === ALAP_CSAPAT){ const r = await getDoc(doc(db, "config", "access")); if(r.exists()) tesz(t, r.data()); }
         } catch(e){ /* nincs jogosultság vagy nincs térkép – kimarad */ }
     }));
-    return { map, teamOf };
+    return { map, teamOf, maps };
 }
 // A más csapatban lévő beosztottak (uid → csapat). A modul.js állítja be a belépéskor; az ügyfél- és
 // számlálólisták ezekkel bővülnek, hogy a csapaton kívüli felettes is lássa őket.
