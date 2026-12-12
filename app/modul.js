@@ -164,9 +164,18 @@
                 getSubordinateUids(user.uid, lathatoMap).forEach(u => { const e = byUid.get(u); if (e && e.email && u !== user.uid) kap.push({ uid: u, nev: e.name || e.email, email: e.email, rel: lathatoMap[u] === user.uid ? "beosztott" : "beosztott+" }); });
                 window.sfStrukturaKapcsolatok = kap;
             } catch(e){ window.sfStrukturaKapcsolatok = []; } })();
-            await loadAndDistributeClients();
+            // az ügyfelek betöltésének hibája ne vigye el a ránézés-választót (szem ikon) is
+            try { await loadAndDistributeClients(); } catch(e){ console.warn("Ügyfelek betöltése:", e); }
             try { if (typeof window.sfTpCiklusEllenoriz === "function") window.sfTpCiklusEllenoriz(); } catch(e){}
-            if (leader) setupViewAsSwitcher();
+            if (leader){
+                // a munkatárslista a betöltés közben készül; ha az elakadt, itt pótoljuk
+                if (!(window.sfEmployeesList || []).length) try {
+                    const sajatEm = await getEmployees(), vanEm = new Set(sajatEm.map(e => e.uid));
+                    window.sfEmployeesList = sajatEm.concat((window.sfKulsoEmps || []).filter(e => !vanEm.has(e.uid))).filter(e => e.email)
+                        .sort((a, b) => String(a.name || a.email).localeCompare(String(b.name || b.email), "hu"));
+                } catch(e){ console.warn("Munkatárslista:", e); }
+                setupViewAsSwitcher();
+            }
             // a fő admin minden csapat tagjára ránézhet – a lista csapatonként csoportosítva
             // (csak aki a belépési listán is rajta van – a korábban eltávolítottak nem)
             if (window.sfIsAdmin) Promise.all([getAllEmployees(), getTeams().catch(() => []), listTeamUsers(null).catch(() => null)]).then(([e, t, al]) => {
