@@ -575,7 +575,7 @@ async function renderTelefonparty(){
                 <span>${celOssz ? `EL + TA időpont · ${pct(ok, celOssz)}% teljesítve` : 'a Havi tervekből'}</span><div class="ct3-sav"><s style="width:${celOssz ? pct(ok, celOssz) : 0}%;background:#7c3aed"></s></div></div>
         </div>
         <div class="pv-chipek tp-szuro">${[['mind', 'Mind'], ['ok', '✓ Lebeszélve'], ['no', '✕ Nem sikerült'], ['pending', 'Még nem']].map(([k, n]) => `<button type="button" data-tpszur="${k}" class="${tpSzuro === k ? 'on' : ''}">${n}</button>`).join('')}</div></div>
-        <div class="tp-gorg"><div class="tp-racs">${vanTag.length ? vanTag.map(t => { const l = szurt(t.l), cel = t.cel ? t.cel.ossz : 0;
+        <div class="tp-gorg"><div class="tp-racs">${tagok.length ? [...vanTag, ...uresTag].map(t => { const l = szurt(t.l), cel = t.cel ? t.cel.ossz : 0;
             const nv = String(t.nev).replace(/ \(te\)$/, ''), av = avatarColor(nv), p = pct(t.ok, cel || t.l.length);
             return `<section class="tp3-mt"><div class="tp3-mt-f"><span class="tp3-av" style="background:${av.bg};color:${av.fg}">${esc(initialsTt(nv))}</span>
                     <div class="t"><b>${esc(t.nev)}</b><small>${t.l.length} TP-s ügyfél${cel ? ` · jövő heti cél: EL ${t.cel.el} + TA ${t.cel.ta}` : t.cel ? ' · a jövő hétre nincs EL / TA cél' : ' · nincs havi terv a hónapra'}</small></div>
@@ -586,7 +586,6 @@ async function renderTelefonparty(){
                 ${l.length ? `<div class="tp3-lista">${l.map(sor).join('')}</div>`
                     : `<div class="hv-ures-sz" style="padding:8px 2px">${t.l.length ? 'Nincs a szűrésnek megfelelő ügyfél.' : 'Nincs TP-vel jelölt ügyfele.'}</div>`}
             </section>`; }).join('') : `<div class="card"><div class="card-body hv-ures-sz">Még senkinél nincs TP-vel jelölt ügyfél.</div></div>`}</div>
-        ${uresTag.length ? `<p class="tp-lab">Nincs TP-s ügyfele és jövő heti terve: ${uresTag.map(t => esc(t.nev)).join(', ')}</p>` : ''}
         ${kint.size ? `<div class="tp-kint">Nincs jelen (kivéve a héten):${[...kint].map(uid => `<button type="button" data-tpbe="${esc(uid)}" title="Visszavétel">↩ ${esc(nevek.get(uid) || 'Ismeretlen')}</button>`).join('')}</div>` : ''}</div>`;
     tpMagassag(); fulKot();
     const gorgUj = host.querySelector('.tp-gorg'); if(gorgUj && gorgVolt) gorgUj.scrollTop = gorgVolt;
