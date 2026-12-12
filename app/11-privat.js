@@ -5017,6 +5017,19 @@ window.sfShowEn = function(){
     let utY = window.scrollY;
     window.addEventListener('scroll', () => { const y = window.scrollY, d = y - utY;
         if(Math.abs(d) > 8){ fab.classList.toggle('halvany', d > 0 && y > 80); utY = y; } }, { passive: true });
+    // az alsó sávon oldalra húzva vált a Sikerfüzet (céges) és a Magán rész között – csak akinek mindkettő elérhető
+    // (balra: Magán, jobbra: Sikerfüzet, mint a menüben)
+    (function(){ let s = null;
+        nav.addEventListener('touchstart', e => { s = null; const box = document.getElementById('sfTerBox');
+            if(e.touches.length !== 1 || szSavSzerk || !box || box.hidden || typeof window.sfTerValt !== 'function') return;
+            s = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() }; }, { passive: true });
+        nav.addEventListener('touchend', e => { if(!s) return; const t = e.changedTouches[0], dx = t.clientX - s.x, dy = t.clientY - s.y, ido = Date.now() - s.t; s = null;
+            if(Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5 || ido > 800) return;
+            const cel = dx < 0 ? 'priv' : 'ovb'; if(cel === window.sfTer) return;
+            if(navigator.vibrate) try { navigator.vibrate(8); } catch(_){}
+            window.sfTerValt(cel); }, { passive: true });
+        nav.addEventListener('touchcancel', () => { s = null; }, { passive: true });
+    })();
     szAlsoFrissit();
     new MutationObserver(() => { szFanNyit(false); szAlsoFrissit(); }).observe(document.querySelector('.main') || document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
     (function var1(){ if(ezUid()) szAlsoFrissit(); else setTimeout(var1, 500); })();
