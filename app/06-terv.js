@@ -814,10 +814,21 @@ window.sfTpCiklusEllenoriz = async function(){
         const hatar = new Date(veg); hatar.setDate(hatar.getDate() - 1); hatar.setHours(0, 0, 0, 0);
         const uj = (l, r) => (r[TP_IDO[l]] || 0) >= hatar.getTime();
         const sor = (l, r) => { const m = HET_MEZO[l]; return { id: r.id || '', name: r.name || '', phone: r.phone || '', c: r[m.c] || '', t: r[m.t] || '', j: r[m.j] || '', e: r[m.e] || 'pending' }; };
-        const pill = { penz: hetSorok('penz').filter(({ r }) => !uj('penz', r)).map(({ r }) => sor('penz', r)), karr: hetSorok('karr').filter(({ r }) => !uj('karr', r)).map(({ r }) => sor('karr', r)), mentve: Date.now() };
+        // a maradók közül akinek már van eredménye vagy jegyzete, az is bekerül a lezárt hét listájába (ne vesszen el)
+        const ertek = (l, r) => { const m = HET_MEZO[l]; return (r[m.e] && r[m.e] !== 'pending') || !!r[m.j]; };
+        const menti = (l, r) => !uj(l, r) || ertek(l, r);
+        const pill = { penz: hetSorok('penz').filter(({ r }) => menti('penz', r)).map(({ r }) => sor('penz', r)), karr: hetSorok('karr').filter(({ r }) => menti('karr', r)).map(({ r }) => sor('karr', r)), mentve: Date.now() };
         if(pill.penz.length || pill.karr.length) d.hetek[d.ciklus] = pill;
+        // Új hét: az eredmény (✓ / ✕) és a hívás-jegyzet mindenkinél törlődik – a következő hétre átmenő jelölteknél is.
+        // A jegyzet nem vész el: a lezárt hét listájában és az ügyfél adatlapjának jegyzetei között megmarad; a
+        // jegyzet-azonosító (…jId) törlésével a következő heti jegyzet új bejegyzés lesz, nem írja felül a régit.
         ['penz', 'karr'].forEach(l => { const m = HET_MEZO[l];
-            hetSorok(l).forEach(({ r, gi }) => { if(uj(l, r)) return; r[m.tp] = false; delete r[m.e]; delete r[m.j]; delete r[m.t]; delete r[m.c]; persistReg(gi); }); });
+            hetSorok(l).forEach(({ r, gi }) => {
+                if(uj(l, r)){ if(!ertek(l, r) && !r[m.j + 'Id']) return; delete r[m.e]; delete r[m.j]; delete r[m.j + 'Id']; persistReg(gi); return; }
+                r[m.tp] = false; delete r[m.e]; delete r[m.j]; delete r[m.j + 'Id']; delete r[m.t]; delete r[m.c]; persistReg(gi); });
+            // a hét közben levett (már nem jelölt) emberek ottmaradt eredménye / jegyzete se jöjjön vissza egy újabb felvételkor
+            registry.forEach((r, gi) => { if(!r || r[m.tp] || !(m.e in r || m.j in r || (m.j + 'Id') in r)) return;
+                delete r[m.e]; delete r[m.j]; delete r[m.j + 'Id']; delete r[m.t]; delete r[m.c]; persistReg(gi); }); });
         store.save('sf_registry', registry);
         d.ciklus = most; prvMent('tp_hetek');
         if(typeof renderMoney === 'function'){ renderMoney(); renderCareer(); }
