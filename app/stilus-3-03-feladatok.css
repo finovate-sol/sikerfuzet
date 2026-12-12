@@ -200,7 +200,7 @@
     .tk-fej-t { display:none; }
     .tk-eszk { width:100%; }
     .tk-ker { flex:1; width:auto; }
-    .tk-eszk [data-fdmszuro], .tk-eszk .tk-uj { display:none; }
+    .tk-eszk [data-fdmszuro], .tk-eszk .tk-uj { display:none !important; }
     .tk-bal { flex-direction:row; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; padding:0; gap:4px; }
     .tk-bal::-webkit-scrollbar { display:none; }
     .tk .tk-bg { width:auto; flex:none; background:#fff; border:1px solid var(--tk-v); padding:0 10px; gap:6px; }
@@ -453,3 +453,45 @@ html body.sf-privat .tk .tk-be { margin-top:8px; flex:none; }
 .tk .tk-szpop .tk-gy-ik svg { width:15px; height:15px; }
 .tk .tk-szpop .jg-gy.on .tk-gy-ik { color:var(--tk-a); }
 .tk .tk-szpop .jg-evek { padding:0 6px; }
+
+/* ===== Telefon: egy fejléc, egy vezérlősor (Feladatok) =====
+   A keresés és az Új feladat a fejlécben van, a Lista / Kanban, rendezés, szűrés a „Nézet és szűrés” lapon
+   (a nézet-chipek előtti gombról). Az összegző sáv („Mind · 8 feladat”) nem ismétli a chipeket. */
+.tk-bal-szuro, .tk-szl, .tk-szl-h, .td-uj-x { display:none; }
+@media (max-width:760px){
+    .tk > .tk-fej { display:none; }
+    .tk .tk-kfej > :is(.tk-kfej-ik, b, em, .tk-szin, .tk-rend) { display:none; }
+    .tk .tk-kfej:not(:has(.tk-fulek:not(.tk-rejt))) { display:none; }
+    /* Magán: az új feladat sora csak a fejléc ＋ gombjára jelenik meg, felül, a billentyűzet fölött */
+    .tk.tk-stoa .tk-be { display:none; }
+    .tk.tk-stoa.td-uj .tk-be:not(#_k) { display:flex; position:fixed; z-index:91; left:12px; right:12px; top:calc(env(safe-area-inset-top) + 84px); margin:0;
+        box-shadow:0 18px 50px rgba(15,23,42,.28); }
+    .td-uj-h { position:fixed; inset:0; z-index:90; background:rgba(15,23,42,.35); }
+    .tk.tk-stoa .td-uj-x { flex:none; width:40px; height:40px; border:0; border-radius:999px; background:none; color:var(--tk-mute); display:grid; place-items:center; cursor:pointer; padding:0; }
+    .tk.tk-stoa .td-uj-x svg { width:18px; height:18px; }
+    .tk-bal-szuro { display:grid; place-items:center; position:relative; flex:none; align-self:center; width:40px; height:40px; padding:0; border-radius:999px;
+        border:1px solid var(--tk-v); background:#fff; color:var(--tk-t); cursor:pointer; }
+    .tk-bal-szuro svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
+    .tk-bal-szuro.on { border-color:var(--tk-a); background:#eef3ff; color:var(--tk-a); }
+    .tk-bal-szuro.jel::after { content:""; position:absolute; top:5px; right:5px; width:8px; height:8px; border-radius:50%; background:var(--tk-a); border:2px solid #fff; }
+    .tk-szl-h { display:block; position:fixed; inset:0; z-index:90; background:rgba(15,23,42,.35); }
+    .tk-szl { display:flex; flex-direction:column; position:fixed; z-index:91; left:0; right:0; bottom:0; max-height:86vh; overflow-y:auto; box-sizing:border-box;
+        padding:8px 18px calc(18px + env(safe-area-inset-bottom)); background:#fff; border-radius:24px 24px 0 0; box-shadow:0 -10px 40px rgba(15,23,42,.2); }
+    .tk-szl > * { flex-shrink:0; }
+    .tk-szl-fog { align-self:center; width:40px; height:5px; border-radius:9px; background:#cfd6e2; margin-bottom:8px; }
+    .tk-szl-fej { display:flex; align-items:center; justify-content:space-between; min-height:44px; }
+    .tk-szl-fej b { font-size:19px; color:var(--tk-t); }
+    .tk-szl-x { border:0; background:none; color:var(--tk-a); font:inherit; font-size:14px; font-weight:700; padding:10px 0; cursor:pointer; }
+    .tk-szl h4 { margin:14px 0 8px; font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--tk-mute); }
+    .tk-szl .tk-szl-seg:not(#_k):not(#_k):not(#_k) { display:grid; grid-template-columns:1fr 1fr; width:100%; max-width:none; height:auto; padding:4px; }
+    .tk-szl .tk-szl-seg:not(#_k):not(#_k):not(#_k) > button { height:40px; font-size:14px; }
+    body:has(.tk-szl) :is(.szm-also, .szm-gomb, .szm-fab, .szm-fatyol) { display:none !important; }
+    .tk-szl-cs { display:flex; flex-wrap:wrap; gap:8px; }
+    #page-feladatok .tk-szl-c, #page-teendok .tk-szl-c { display:inline-flex; align-items:center; gap:6px; height:40px; padding:0 15px; border-radius:999px; border:1px solid var(--tk-v); background:#fff;
+        color:var(--tk-t); font:inherit; font-size:14px; font-weight:700; cursor:pointer; }
+    #page-feladatok .tk-szl-c.on, #page-teendok .tk-szl-c.on { background:#111827; border-color:#111827; color:#fff; }
+    .tk-szl-c .tk-lp { width:9px; height:9px; border-radius:50%; flex:none; }
+    .tk-szl-m { display:flex; flex-direction:column; margin-top:14px; padding-top:6px; border-top:1px solid var(--tk-v); }
+    #page-feladatok .tk-szl-m > *, #page-teendok .tk-szl-m > * { display:flex; align-items:center; min-height:44px; border:0; background:none; padding:0; font:inherit; font-size:14px; font-weight:600; color:var(--tk-t); text-align:left; text-decoration:none; cursor:pointer; }
+    .tk-szl .tk-szl-ok { margin-top:12px; width:100%; height:50px; font-size:15px; }
+}

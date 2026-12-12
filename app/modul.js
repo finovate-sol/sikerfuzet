@@ -6404,6 +6404,18 @@
                 ${(() => { const c = fdAllTags(); return c.length ? `<h4>Címke</h4><div class="jg-evek">${["", ...c].map(x => `<button type="button" class="jg-ev${fdTag === x ? " on" : ""}" data-tktag="${escM(x)}">${x ? "#" + escM(x) : "Mind"}</button>`).join("")}</div>` : ""; })()}
             </nav><div class="jg-szlab">${fdPrio || fdTag || fdListSel ? `<button type="button" class="jg-szx" data-tkszurox>Szűrők törlése</button>` : "<span></span>"}<button type="button" class="btn primary" data-fdmszuro>${mt ? "Kész" : `${fulDb[tab]} feladat mutatása`}</button></div></div>`;
         const mtNyitott = fxVanMt() ? pgAkciok.filter(a => a.leaderUid === pgOwnUid() && a.mtUid !== pgOwnUid() && !a.done).length : 0;
+        // Telefonon a „Nézet és szűrés” alsó lap: minden beállítás egy helyen (a fejléc alatti sor elején lévő gombról nyílik)
+        const tkSzLapHtml = () => { const cs = (attr, on, cim) => `<button type="button" class="tk-szl-c${on ? " on" : ""}" ${attr}>${cim}</button>`;
+            const c = fdAllTags();
+            return `<div class="tk-szl-h" data-fdmszuro></div><div class="tk-szl" role="dialog" aria-label="Nézet és szűrés"><span class="tk-szl-fog" aria-hidden="true"></span>
+                <div class="tk-szl-fej"><b>Nézet és szűrés</b>${tkSzDb ? `<button type="button" class="tk-szl-x" data-tkszurox>Szűrők törlése</button>` : ""}</div>
+                <h4>Nézet</h4><div class="sf-seg tk-szl-seg" role="tablist" aria-label="Nézet"><button type="button" role="tab" class="${tkKanban ? "" : "on"}" data-tkkanban="0" aria-selected="${!tkKanban}">Lista</button><button type="button" role="tab" class="${tkKanban ? "on" : ""}" data-tkkanban="1" aria-selected="${tkKanban}">Kanban</button></div>
+                ${tkKanban ? "" : `<h4>Rendezés</h4><div class="tk-szl-cs">${[["datum", "Dátum"], ["prio", "Prioritás"], ["nev", "Név"]].map(([k, n]) => cs(`data-tksort="${k}"`, tkSort === k, n)).join("")}</div>`}
+                <h4>Lista</h4><div class="tk-szl-cs">${cs('data-fdfilter="aktiv"', !fdListSel, "Összes")}${sorrend.map(l => cs(`data-fdlist="${escM(l.id)}"`, fdListSel === l.id, `<i class="tk-lp" style="background:${fdListColor(l.id)}"></i>${escM(l.title)}`)).join("")}${cs("data-tkujlista", false, "+ Új lista")}</div>
+                <h4>Prioritás</h4><div class="tk-szl-cs">${["", ...FD_PRIOS.slice().reverse()].map(o => cs(`data-tkprio="${escM(o)}"`, fdPrio === o, o ? escM(o) : "Mind")).join("")}</div>
+                ${c.length ? `<h4>Címke</h4><div class="tk-szl-cs">${["", ...c].map(x => cs(`data-tktag="${escM(x)}"`, fdTag === x, x ? "#" + escM(x) : "Mind")).join("")}</div>` : ""}
+                <div class="tk-szl-m"><button type="button" data-tkfrissit>Frissítés a Google Tasksból</button><a href="https://tasks.google.com/" target="_blank" rel="noopener">Megnyitás a Google Tasksban ↗</a></div>
+                <button type="button" class="btn primary tk-szl-ok" data-fdmszuro>${fulDb[tab]} feladat mutatása</button></div>`; };
         return `
         ${taskMetaError ? `<div class="card jg-err"><div class="card-body"><b>A prioritás és az ismétlődés nem érhető el.</b> A feladatok címe és határideje a Google Tasksból rendben megjön, de a prioritást, az időpontot és az ismétlődést az app a saját táblájában tárolja – azt most nem sikerült beolvasni: ${escM(taskMetaError)}</div></div>` : ""}
         <div class="fx tk${ot ? " tk-nyitott" : ""}${tkKanban && !mt ? " tk-kb-mod" : ""}">
@@ -6421,9 +6433,10 @@
                     <button type="button" class="tk-uj" data-fdfab>${tkIk("plusz", 2.6)}<span>Új feladat</span></button>
                 </div>`}
             </div>
-            ${!mt && fdMobSzuro && telon ? `<div class="tk-szuro">${szuroBel}</div>` : ""}
+            ${!mt && fdMobSzuro && telon ? tkSzLapHtml() : ""}
             <div class="tk-racs">
             <nav class="tk-bal" aria-label="Feladat-nézetek">
+                ${mt ? "" : `<button type="button" class="tk-bal-szuro${tkSzDb ? " jel" : ""}${fdMobSzuro ? " on" : ""}" data-fdmszuro aria-label="Nézet és szűrés" aria-expanded="${fdMobSzuro}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>`}
                 <section class="tk-doboz"><div class="tk-bal-c"><span>Nézetek</span></div><div class="tk-doboz-b">
                 ${TK_NEZET.map(([k, n]) => { const c = k === "kesz" ? 0 : db(k);
                     return `<button type="button" class="tk-bg${!mt && !fdListSel && fdFilter === k ? " on" : ""}${k === "lejart" ? " lej" : ""}" data-fdfilter="${k}" data-fxful="sajat"><span class="tk-bg-ik">${tkIk(k)}</span><span class="tk-bg-n">${n}</span>${c ? `<em>${c}</em>` : ""}</button>`; }).join("")}
@@ -6597,11 +6610,11 @@
     // a fejléc szűrő gombja (kereső mellett) a Prioritás / Címke választót nyitja; aktív szűrőnél pötty
     document.addEventListener("click", e => { if(!e.target.closest || !e.target.closest("#mbSzuro")) return; fdMobSzuro = !fdMobSzuro; renderFeladatok(); });
     const fxSzuroGomb = () => { const g = document.getElementById("mbSzuro"); if(!g) return;
-        g.hidden = !document.querySelector("#page-feladatok:not([hidden])"); g.classList.toggle("jel", !!(fdPrio || fdTag)); g.classList.toggle("on", fdMobSzuro); };
+        g.hidden = !document.querySelector("#page-feladatok:not([hidden])") || !!document.querySelector("#page-feladatok .tk"); g.classList.toggle("jel", !!(fdPrio || fdTag)); g.classList.toggle("on", fdMobSzuro); };
     setInterval(fxSzuroGomb, 400);
     // telefonon a „Feladatok” címre koppintva is a listaválasztó nyílik
     document.addEventListener("click", e => { if(!e.target.closest || !e.target.closest("#mbTitle") || !document.querySelector("#page-feladatok:not([hidden])") || !matchMedia("(max-width:760px)").matches) return;
-        fxListLap = true; renderFeladatok(); });
+        if(document.querySelector("#page-feladatok .tk")) fdMobSzuro = true; else fxListLap = true; renderFeladatok(); });
     function fdMobFel(){ if(window.matchMedia && matchMedia("(max-width:760px)").matches) window.scrollTo(0, 0); }
     // A Feladatok oldal a képernyő magasságát tölti ki: a lap nem görög, csak a feladatlista (és a részletek).
     function fxMeret(){
@@ -6684,6 +6697,7 @@
                 const id = (e.dataTransfer && e.dataTransfer.getData("text/plain")) || ""; if(id) tkAllapotAllit(id, col.dataset.tkkbcol); });
         });
         body.querySelector("#tkSort")?.addEventListener("change", e => { tkSort = e.target.value; store.save("sf_tk_sort", tkSort); renderFeladatok(); });
+        body.querySelectorAll("[data-tksort]").forEach(b => b.addEventListener("click", () => { tkSort = b.dataset.tksort; store.save("sf_tk_sort", tkSort); renderFeladatok(); }));
         body.querySelectorAll("[data-tkcsuk]").forEach(b => b.addEventListener("click", () => { const k = b.dataset.tkcsuk;
             if(tkCsuk.has(k)) tkCsuk.delete(k); else tkCsuk.add(k); store.save("sf_tk_csuk", [...tkCsuk]); renderFeladatok(); }));
         body.querySelector("[data-tktobb]")?.addEventListener("click", e => { e.stopPropagation(); tkTobb = !tkTobb; renderFeladatok(); });
