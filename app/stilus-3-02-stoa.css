@@ -1486,6 +1486,61 @@ html body.sf-privat.sf-privat .sidebar :is(.sidebar-extlinks, .sidebar-user, .si
     body.pz-sb-aktiv #pzNaplo .pz-b-lay, body.pz-sb-aktiv #pzNaplo .pz-b-lay.fk { grid-template-columns:minmax(0,1fr) !important; }
     body.pz-sb-aktiv #pzNaplo .pz-b-lay.fk.reszlet { grid-template-columns:minmax(0,1fr) 340px !important; }
 }
+/* Pénzügyek gépen: egységes fejléc a teljes szélességben (cím + alcím, jobbra a vezérlők és a gombok),
+   alatta az almenü és a tartalom; a fejléc fent marad, az almenü az aljáig ér. */
+@media (min-width:761px){
+    body.pz-sb-aktiv #page-penzugyek > .page-wrap > #pzFej { grid-column:1 / -1; grid-row:1; position:sticky; top:0; z-index:30;
+        display:grid; grid-template-columns:minmax(140px, 1fr) auto auto; align-items:center; gap:0 10px; margin:0 !important; padding:12px 0 12px !important; border-radius:0 !important; background:var(--st-bg, #dde4f0) !important; }
+    body.pz-sb-aktiv #page-penzugyek > .page-wrap { padding-top:0 !important; }
+    body.pz-sb-aktiv #page-penzugyek > .page-wrap > #pzSbMenu { grid-row:2 / span 60; top:var(--pz-fejh, 72px); height:calc(100vh - var(--pz-fejh, 72px) - 12px); max-height:none; }
+    /* cím + alcím balra egy oszlopban, a vezérlők és a gombok jobbra */
+    body.pz-sb-aktiv #page-penzugyek #pzFej .pz-fej-cim { grid-column:1; grid-row:1; margin:0 !important; font:700 21px/1.4 'DM Sans',sans-serif; letter-spacing:0; color:#1b2a4a; }
+    body.pz-sb-aktiv #page-penzugyek #pzFej .pz-fej-al { grid-column:1; grid-row:2; margin:0; min-width:0; overflow:hidden; text-overflow:ellipsis; font-size:12px; line-height:1.4; color:#8e9ab0; white-space:nowrap; }
+    body.pz-sb-aktiv #page-penzugyek #pzFej .pz-fej-ve { grid-column:2; grid-row:1 / span 2; justify-self:end; max-width:100%; display:flex; align-items:center; flex-wrap:nowrap; justify-content:flex-end; gap:8px; min-width:0; }
+    body.pz-sb-aktiv #page-penzugyek #pzFej .pz-fej-gombok { grid-column:3; grid-row:1 / span 2; display:flex; align-items:center; gap:8px; margin:0; }
+    body.pz-sb-aktiv #page-penzugyek #pzFej .pz-fej-val, body.pz-sb-aktiv #page-penzugyek #pzFej .pz-fej-ho,
+    body.pz-sb-aktiv #page-penzugyek #pzFej .pz-fej-mcim, body.pz-sb-aktiv #page-penzugyek #pzFej .pz-fej-burger,
+    body.pz-sb-aktiv #page-penzugyek #pzFej #pzFejMhok { display:none !important; }
+    /* a fejlécbe került vezérlők egységes, 40 px magas formája */
+    html body.sf-privat.pz-sb-aktiv #pzFej .pz-fej-ve .st-hovalto { margin:0 !important; padding:3px; }
+    body.pz-sb-aktiv #pzFej .pz-fej-ve .st-hovalto button { height:32px; padding:0 12px; font-size:13px; }
+    body.pz-sb-aktiv #pzFej .pz-fej-ve .st-hovalto button.tobb { flex:0 0 32px; padding:0; }
+    body.pz-sb-aktiv #pzFej .pz-fej-ve .st-nezet { margin:0 !important; padding:3px; align-self:center; }
+    body.pz-sb-aktiv #pzFej .pz-fej-ve .st-nezet button { height:32px; padding:0 12px; display:inline-flex; align-items:center; gap:6px; }
+    body.pz-sb-aktiv #pzFej .pz-fej-ve > * { flex-shrink:0; } body.pz-sb-aktiv #pzFej .pz-fej-ve > .pz-ker-mezo { flex-shrink:1; }
+    body.pz-sb-aktiv #pzFej .pz-fej-ve .pz-ker-mezo { display:flex !important; align-items:center; gap:8px; flex:0 1 220px; width:220px; min-width:120px; height:40px; padding:0 14px; border-radius:999px; background:#fff !important; border:1px solid #e1e8eb !important; box-shadow:none; color:#6b7894; }
+    body.pz-sb-aktiv #pzFej .pz-fej-ve .pz-ker-mezo:focus-within { border-color:#2f55a4 !important; }
+    body.pz-sb-aktiv #pzFej .pz-fej-ve .pz-ker-mezo input { height:38px; border:0 !important; background:transparent !important; font:inherit; font-size:13.5px; flex:1; min-width:0; outline:none; box-shadow:none !important; padding:0 !important; }
+    body.pz-sb-aktiv #pzFej .pz-fej-ve .pz-ker-mezo svg { width:17px; height:17px; }
+    body.pz-sb-aktiv #pzFej .pz-fej-ve .pz-ker-ik { position:relative; display:inline-grid !important; place-items:center; width:40px; min-width:40px; height:40px; padding:0 !important; border-radius:12px !important; background:#fff !important; border:1px solid #e1e8eb !important; box-shadow:none; color:#1b2a4a; }
+    body.pz-sb-aktiv #pzFej .pz-fej-ve .pz-ker-ik span { display:none; }
+    body.pz-sb-aktiv #pzFej .pz-fej-ve .pz-ker-ik svg { width:18px; height:18px; color:currentColor; stroke:currentColor; }
+    body.pz-sb-aktiv #pzFej .pz-fej-ve .pz-ker-ik.on { background:#1b2a4a !important; border-color:#1b2a4a !important; color:#fff; }
+    body.pz-sb-aktiv #pzFej .pz-fej-ve .pz-ker-ik b { position:absolute; top:-6px; right:-6px; background:#2f55a4; color:#fff; border-radius:999px; font-size:10px; padding:1px 6px; }
+    body.pz-sb-aktiv #pzFej .pz-fej-ve #pzYearSeg { display:flex; gap:2px; margin:0; padding:3px; border-radius:999px; background:#fff; border:1px solid #e1e8eb; box-shadow:none; }
+    body.pz-sb-aktiv #pzFej .pz-fej-ve #pzYearSeg button { height:32px; padding:0 14px; border:0; border-radius:999px; background:none; font:inherit; font-size:13px; font-weight:700; color:#6b7894; cursor:pointer; box-shadow:none; }
+    body.pz-sb-aktiv #pzFej .pz-fej-ve #pzYearSeg button.active, body.pz-sb-aktiv #pzFej .pz-fej-ve #pzYearSeg button.on { background:#1b2a4a; color:#fff; }
+    body.pz-sb-aktiv #pzFej .pz-fej-ve .pz-kezdo { margin:0 !important; display:flex; align-items:center; gap:8px; height:40px; padding:0 4px 0 14px; border-radius:999px; background:#fff; border:1px solid #e1e8eb; font-size:12.5px; font-weight:600; color:#6b7894; }
+    body.pz-sb-aktiv #pzFej .pz-fej-ve .pz-kezdo input { height:32px; width:110px; border:0; border-radius:999px; background:#f1f4f8; padding:0 10px; font:inherit; font-size:13px; color:#1b2a4a; }
+    body.pz-sb-aktiv #pzFej .pz-fej-g { display:inline-flex; align-items:center; height:40px; padding:0 16px; border:1px solid #e1e8eb; border-radius:999px; background:#fff; color:#1b2a4a; font:600 13px 'DM Sans',sans-serif; cursor:pointer; white-space:nowrap; }
+    body.pz-sb-aktiv #pzFej .pz-fej-g:hover { box-shadow:0 4px 12px rgba(20,30,60,.1); }
+    body.pz-sb-aktiv #pzFej .pz-fej-g.fo { background:#2f55a4; border-color:#2f55a4; color:#fff; box-shadow:0 2px 6px rgba(47,85,164,.3); }
+    /* szűkebb képernyőn a Lista / Naptár csak ikon, a hónapválasztó tömörebb */
+    @media (max-width:1360px){
+        body.pz-sb-aktiv #pzFej .pz-fej-ve .st-nezet button { font-size:0; gap:0; padding:0 10px; }
+        body.pz-sb-aktiv #pzFej .pz-fej-ve .st-nezet button svg { width:16px; height:16px; }
+        html body.sf-privat.pz-sb-aktiv #pzFej .pz-fej-ve .st-hovalto button:not(.tobb) { padding:0 9px; font-size:12.5px; }
+    }
+    @media (max-width:1220px){
+        html body.sf-privat.pz-sb-aktiv #pzFej .pz-fej-ve .st-hovalto button:not(.on):not(.tobb) { display:none !important; }
+        body.pz-sb-aktiv #pzFej .pz-fej-ve { flex-wrap:wrap; }
+    }
+    @media (max-width:1000px){ body.pz-sb-aktiv #page-penzugyek #pzFej .pz-fej-al { display:none; } }
+    /* ami a fejlécbe került, a tartalomban már nem kell */
+    body.pz-sb-aktiv #pzTorzs .pz-nyilvseg, body.pz-sb-aktiv #pzTorzs > .pz-kbar, body.pz-sb-aktiv #pzTorzs .st-nyfej .g,
+    body.pz-sb-aktiv #pzTerv .pz-terv-fej, body.pz-sb-aktiv #pzNaplo .pz-akpi-ho, body.pz-sb-aktiv #pzNaplo .pz-ker-fo { display:none !important; }
+    body.pz-sb-aktiv #pzNaplo .pz-b-lay.fk .pz-akpi, body.pz-sb-aktiv #pzNaplo .pz-b-lay.fk.reszlet .pz-akpi { grid-template-columns:repeat(4, minmax(0, 1fr)); margin-top:0; }
+}
 .pz-evgraf { padding:14px 18px 8px; margin-bottom:12px; }
 .pz-evgraf-f { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; font-size:14px; }
 .pz-evgraf-f span { display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600; color:#7d8d96; }

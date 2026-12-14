@@ -3471,6 +3471,7 @@ function renderPzFej(){
     pzMobHokGorget('pzFejMhok');
     sfMbCim('penzugyek', pzAloldalNev());
     if(typeof pzSbRajz === 'function') pzSbRajz();
+    if(typeof pzFejVezerlok === 'function') pzFejVezerlok();
 }
 // ===== Stoa – Tranzakciók: bevételek és kiadások havonta (Spendee-minta) =====
 // A betöltött hónapok tételeiből számol (átutalás és kimutatásból kihagyott tétel nélkül);
@@ -3532,8 +3533,7 @@ function pzSbRajz(){
     const elofDb = pzTorzsData ? (pzTorzsGet().elofiz || []).length : 0;
     const ossz = tarcak.reduce((x, w) => x + (w.o || 0), 0);
     const pont = (k, c, db) => `<button type="button" class="pz-sb-p${on(k) ? ' on' : ''}" data-pzsb="${k}">${pzSbIk(k)}<span>${c}</span>${db ? `<em>${db}</em>` : ''}</button>`;
-    m.innerHTML = `<div class="pz-sb-cim"><i>${pzSbIk('penz')}</i>Pénzügyek</div>
-        <nav class="pz-sb-l">${pont('attek', 'Összkép')}${pont('naplo', 'Tranzakciók')}${pont('honap', 'Hónap · keretek')}${pont('tarca', 'Tárcák', tarcak.length)}
+    m.innerHTML = `<nav class="pz-sb-l">${pont('attek', 'Összkép')}${pont('naplo', 'Tranzakciók')}${pont('honap', 'Hónap · keretek')}${pont('tarca', 'Tárcák', tarcak.length)}
             ${pont('elofiz', 'Előfizetések', elofDb)}${pont('vagyon', 'Nettó vagyon')}${pont('kint', 'Kintlévőségek')}${pont('cel', 'Célok')}${pont('kivan', 'Kívánságlista')}
             ${pont('terv', 'Tervező')}${pont('beall', 'Beállítások')}</nav>
         ${tarcak.length ? `<div class="pz-sb-v"><div class="pz-sb-vf"><span>Vagyon</span><b>${pzFt(ossz)} Ft</b></div>
@@ -3559,6 +3559,90 @@ document.addEventListener('click', e => {
 (() => { const pg = document.getElementById('page-penzugyek');
     if(pg) new MutationObserver(() => { if(pg.hidden) pzSbFo = false; pzSbRajz(); }).observe(pg, { attributes: true, attributeFilter: ['hidden'] }); })();
 addEventListener('resize', () => pzSbRajz());
+// ===== Gépen (almenüvel): egységes fejléc – bal oldalt az aloldal neve és egy rövid alcím,
+// jobbra minden, ami a tartalmat szűri vagy váltja (kereső, hónapválasztó, Lista/Naptár,
+// évválasztó …) és a lap gombjai. A fejléc a teljes szélességet kapja, alatta kezdődik
+// az almenü és a tartalom. A vezérlőket a tartalomból áthelyezzük (a kezelőik a lapon
+// figyelnek, így ott is működnek); a sima gombokból „helyettes” gomb lesz, ami az eredetit nyomja meg.
+const PZ_PANEL = { honap:'pzHonap', naplo:'pzNaplo', attek:'pzAttek', terv:'pzTerv', nyilv:'pzTorzs', beall:'pzBeall' };
+let pzFv = [], pzFvFut = false, pzFvMo = null;
+function pzFvValasz(){                 // a jelenlegi aloldal vezérlői: [elem, 'mozgat' | 'helyettes']
+    const pan = document.getElementById(PZ_PANEL[pzView]); if(!pan || pan.hidden) return [];
+    const q = s => [...pan.querySelectorAll(s)];
+    if(pzView === 'naplo') return [...q('.pz-ker-fo .pz-ker-mezo'), ...q('.pz-kereso .st-hovalto'), ...q('.pz-kereso .st-nezet'), ...q('#pzSzGomb'), ...q('#pzJelolBtn')].map(e => [e, 'mozgat']);
+    if(pzView === 'attek' || pzView === 'honap') return q('.st-hovalto').slice(0, 1).map(e => [e, 'mozgat']);
+    if(pzView === 'terv') return [...q('#pzYearSeg'), ...q('#pzKezdoWrap')].map(e => [e, 'mozgat']);
+    if(pzView === 'nyilv') return [...q('.pz-kbar-jobb > button'), ...q('.st-nyfej .g > button')].map(e => [e, 'helyettes']);
+    return [];
+}
+function pzFvAlcim(){
+    const pan = document.getElementById(PZ_PANEL[pzView]);
+    const ho = typeof pzHoNev === 'function' ? pzHoNev(pzTHo) : pzTHo;
+    if(pzView === 'naplo'){ const db = (pzTranz[pzTHo] || []).length; return pzKerHat === 'ho' ? `${ho.toLowerCase()} · ${db} tétel` : 'Bevételek és kiadások'; }
+    if(pzView === 'attek') return ho.toLowerCase() + ' · a hónap pénzügyei egy helyen';
+    if(pzView === 'honap') return ho.toLowerCase() + ' · havi keretek és költések';
+    if(pzView === 'terv') return 'Éves terv és tény, hónapról hónapra';
+    if(pzView === 'beall') return 'Elrendezés, keretek, kategóriák és importálás';
+    if(pzView === 'nyilv' && (pzNyilv === 'vagyon' || pzNyilv === 'hitel')) return 'Eszközök és tartozások';
+    const n = pan && pan.querySelector('.pz-kbar .pz-sec-note');
+    return n ? n.textContent.replace(/\s+/g, ' ').trim() : '';
+}
+function pzFejVezerlok(){
+    if(pzFvFut) return;
+    const fej = document.getElementById('pzFej');
+    const gep = document.body.classList.contains('pz-sb-aktiv') && !!fej;
+    const aktPan = PZ_PANEL[pzView];
+    const ervenyes = x => x.pan === aktPan && x.hely.isConnected && (x.tip === 'mozgat' || x.orig.isConnected) && x.el.isConnected && fej && fej.contains(x.el);
+    const uj = gep ? pzFvValasz().filter(([e, tip]) => tip === 'mozgat' ? !fej.contains(e) : !pzFv.some(x => x.orig === e)) : [];
+    if(gep && !uj.length && pzFv.every(ervenyes)){ pzFvKeret(fej); return; }
+    pzFvFut = true;
+    // az áthelyezés elveszi a fókuszt: a gépelés közbeni újrarajzolás után a mező (azonos azonosítóval) visszakapja
+    const fa = document.activeElement, faId = fa && fa.id && fa.closest && fa.closest('#page-penzugyek') ? fa.id : '';
+    const faPoz = faId && fa.selectionStart != null ? [fa.selectionStart, fa.selectionEnd] : null;
+    try {
+        // a korábban áthelyezett vezérlők vissza a helyükre (ha a helyük még megvan), a helyettesek törlése
+        for(const x of pzFv){
+            if(x.tip === 'mozgat' && x.hely.isConnected) x.hely.replaceWith(x.el);
+            else { x.el.remove(); if(x.hely.isConnected) x.hely.remove(); }
+        }
+        pzFv = [];
+        if(!gep){ document.querySelectorAll('#pzFej .pz-fej-ve, #pzFej .pz-fej-al').forEach(e => e.remove()); return; }
+        const ve = pzFvKeret(fej);
+        for(const [e, tip] of pzFvValasz()){
+            const hely = document.createElement('i'); hely.hidden = true; hely.className = 'pz-fv-hely';
+            if(tip === 'mozgat'){ e.replaceWith(hely); ve.appendChild(e); pzFv.push({ el:e, hely, tip, pan:aktPan }); }
+            else {
+                const b = document.createElement('button'); b.type = 'button';
+                b.className = 'pz-fej-g' + (e.classList.contains('primary') || /^\+/.test(e.textContent.trim()) ? ' fo' : '');
+                b.textContent = e.textContent.trim(); if(e.title) b.title = e.title;
+                b.addEventListener('click', ev => { ev.stopPropagation(); e.click(); });
+                e.after(hely); ve.appendChild(b); pzFv.push({ el:b, orig:e, hely, tip, pan:aktPan });
+            }
+        }
+    } finally {
+        if(faId && document.activeElement !== document.getElementById(faId)){ const u = document.getElementById(faId);
+            if(u){ u.focus(); if(faPoz) try { u.setSelectionRange(faPoz[0], faPoz[1]); } catch(_){} } }
+        if(pzFvMo) pzFvMo.takeRecords(); pzFvFut = false;
+    }
+}
+function pzFvKeret(fej){                // a cím alá az alcím, a gombok elé a vezérlők helye
+    const cim = fej.querySelector('.pz-fej-cim');
+    let al = fej.querySelector('.pz-fej-al');
+    if(cim && !al){ al = document.createElement('p'); al.className = 'pz-fej-al'; cim.after(al); }
+    if(al){ const t = pzFvAlcim(); if(al.textContent !== t) al.textContent = t; }
+    let ve = fej.querySelector('.pz-fej-ve');
+    if(!ve){ ve = document.createElement('div'); ve.className = 'pz-fej-ve'; const g = fej.querySelector('.pz-fej-gombok'); g ? g.before(ve) : fej.appendChild(ve); }
+    return ve;
+}
+window.pzFejVezerlok = pzFejVezerlok;
+(() => {
+    let fut = false;
+    pzFvMo = new MutationObserver(() => { if(pzFvFut || fut) return; fut = true; queueMicrotask(() => { fut = false; pzFejVezerlok(); }); });
+    for(const id of Object.values(PZ_PANEL)){ const el = document.getElementById(id); if(el) pzFvMo.observe(el, { childList:true, subtree:true, attributes:true, attributeFilter:['hidden'] }); }
+    // az almenü a fejléc alatt indul: a fejléc magassága CSS-változóba
+    const fej = document.getElementById('pzFej'), pg = document.getElementById('page-penzugyek');
+    if(fej && pg && window.ResizeObserver) new ResizeObserver(() => pg.style.setProperty('--pz-fejh', fej.offsetHeight + 'px')).observe(fej);
+})();
 const pzAloldalNev = () => (window.stoaAktiv && window.stoaAktiv() && pzView === 'attek') ? 'Összkép' : (window.stoaAktiv && window.stoaAktiv() && pzView === 'nyilv' && (pzNyilv === 'vagyon' || pzNyilv === 'hitel')) ? 'Nettó vagyon' : (window.stoaAktiv && window.stoaAktiv() && pzView === 'nyilv' && pzNyilv === 'tarca') ? 'Tárcák' : pzView === 'beall' ? 'Beállítások' : pzView === 'nyilv' ? (PZ_NYILV.find(([k]) => k === pzNyilv) || [, 'Nyilvántartások'])[1] : (PZ_TABS.find(([k]) => k === pzView) || [, 'Pénzügyek'])[1];
 // Telefonon a felső sáv helyett a lap saját fejlécében van a menügomb; a valódi gombot nyomja meg.
 const pzBurgerHtml = () => `<button type="button" class="pz-fej-burger" data-sfburger aria-label="Menü megnyitása"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>`;
