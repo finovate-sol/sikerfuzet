@@ -1492,7 +1492,7 @@ html body.sf-privat.sf-privat .sidebar :is(.sidebar-extlinks, .sidebar-user, .si
     body.pz-sb-aktiv #page-penzugyek > .page-wrap > #pzFej { grid-column:1 / -1; grid-row:1; position:sticky; top:0; z-index:30;
         display:grid; grid-template-columns:minmax(140px, 1fr) auto auto; align-items:center; gap:0 10px; margin:0 !important; padding:12px 0 12px !important; border-radius:0 !important; background:var(--st-bg, #dde4f0) !important; }
     body.pz-sb-aktiv #page-penzugyek > .page-wrap { padding-top:0 !important; }
-    body.pz-sb-aktiv #page-penzugyek > .page-wrap > #pzSbMenu { grid-row:2 / span 60; top:var(--pz-fejh, 72px); height:calc(100vh - var(--pz-fejh, 72px) - 12px); max-height:none; }
+    body.pz-sb-aktiv #page-penzugyek > .page-wrap > #pzSbMenu { grid-row:2 / span 60; top:var(--pz-fejh, 72px); height:calc(100vh - var(--pz-fejh, 72px) - var(--pz-alja, 12px)); max-height:none; }
     /* cím + alcím balra egy oszlopban, a vezérlők és a gombok jobbra */
     body.pz-sb-aktiv #page-penzugyek #pzFej .pz-fej-cim { grid-column:1; grid-row:1; margin:0 !important; font:700 21px/1.4 'DM Sans',sans-serif; letter-spacing:0; color:#1b2a4a; }
     body.pz-sb-aktiv #page-penzugyek #pzFej .pz-fej-al { grid-column:1; grid-row:2; margin:0; min-width:0; overflow:hidden; text-overflow:ellipsis; font-size:12px; line-height:1.4; color:#8e9ab0; white-space:nowrap; }
@@ -1536,6 +1536,13 @@ html body.sf-privat.sf-privat .sidebar :is(.sidebar-extlinks, .sidebar-user, .si
         body.pz-sb-aktiv #pzFej .pz-fej-ve { flex-wrap:wrap; }
     }
     @media (max-width:1000px){ body.pz-sb-aktiv #page-penzugyek #pzFej .pz-fej-al { display:none; } }
+    /* a + gomb fent van a fejlécben: a lebegő gomb gépen nem kell */
+    body.pz-sb-aktiv #pzFab { display:none !important; }
+    /* Tranzakciók: csak a tételek – a bevétel/kiadás grafikon és az összegző kártyák az Összképen vannak */
+    body.pz-sb-aktiv #pzNaplo .pz-evgraf, body.pz-sb-aktiv #pzNaplo .pz-akpi { display:none !important; }
+    body.pz-sb-aktiv #pzNaplo .pz-kereso .st-aktiv { display:none !important; }   /* az aktív szűrők egyszer, a saját sávjukban látszanak */
+    /* a részletek doboza a fejléc alatt indul és a főmenü aljáig ér */
+    html body.sf-privat.pz-sb-aktiv #pzNaplo .pz-b-lay.fk .pz-reszlet { top:var(--pz-fejh, 72px); height:calc(100vh - var(--pz-fejh, 72px) - var(--pz-alja, 12px)); max-height:none; box-sizing:border-box; }
     /* ami a fejlécbe került, a tartalomban már nem kell */
     body.pz-sb-aktiv #pzTorzs .pz-nyilvseg, body.pz-sb-aktiv #pzTorzs > .pz-kbar, body.pz-sb-aktiv #pzTorzs .st-nyfej .g,
     body.pz-sb-aktiv #pzTorzs .pz-egy-gombok, body.pz-sb-aktiv #pzTerv .pz-terv-fej, body.pz-sb-aktiv #pzNaplo .pz-akpi-ho, body.pz-sb-aktiv #pzNaplo .pz-ker-fo { display:none !important; }
@@ -1563,3 +1570,28 @@ html body.sf-privat .td-be:has(input:not(:placeholder-shown)) .mic { display:non
 /* Telefon: ne legyen dupla gomb (fejléc 🔍 nyitja a napló keresőjét; üres gardróbnál a kártya gombjai elegek) */
 .gdr-gombok[hidden] { display:none !important; }
 @media (max-width:760px){ #page-enaplo .nl-fej .nl-ker-g { display:none !important; } }
+
+/* Pénzügyek: a fejléc gombjai alatt lenyíló panelek (hónapválasztó, szűrők) – a 10 perces füzet szűrőjének mintájára */
+.pz-pop { position:fixed; z-index:9000; width:300px; max-width:calc(100vw - 24px); max-height:calc(100vh - 90px); overflow-y:auto; padding:12px 14px 14px;
+    background:#fff; border:1px solid #e3e8ef; border-radius:14px; box-shadow:0 12px 32px rgba(15,23,42,.16); font-family:'DM Sans',sans-serif; color:#1b2a4a;
+    display:flex; flex-direction:column; gap:9px; animation:pzPopBe .14s ease; }
+@keyframes pzPopBe { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:none; } }
+.pz-pop-cim { display:flex; align-items:center; justify-content:space-between; } .pz-pop-cim b { font-size:13px; font-weight:800; }
+.pz-pop-tor, .pz-pop-link { border:0; background:none; font:inherit; font-size:12px; font-weight:700; color:#2f55a4; cursor:pointer; padding:2px 4px; }
+.pz-pop-sor { display:flex; flex-direction:column; gap:4px; }
+.pz-pop-sor > span { font-size:10px; font-weight:800; color:#6b7894; text-transform:uppercase; letter-spacing:.45px; }
+.pz-pop select, .pz-pop input[type=text], .pz-pop input[type=date] { width:100%; min-width:0; height:34px; border:1px solid #dfe5ee; border-radius:9px; padding:0 10px; font:inherit; font-size:13px; color:#1b2a4a; background-color:#fff; box-sizing:border-box; }
+.pz-pop-ket { display:flex; gap:6px; } .pz-pop-ket > * { flex:1; }
+.pz-pop-kapcs { margin-top:3px; }
+.pz-pop-ho { width:264px; }
+.pz-pop-fej { display:flex; align-items:center; justify-content:space-between; }
+.pz-pop-fej b { font-size:15px; font-weight:800; }
+.pz-pop-fej button { width:32px; height:32px; border:0; border-radius:50%; background:#f1f4f8; color:#1b2a4a; font-size:18px; line-height:1; cursor:pointer; }
+.pz-pop-fej button:disabled { opacity:.35; cursor:default; }
+.pz-pop-hok { display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; }
+.pz-pop-hok button { height:36px; border:0; border-radius:10px; background:#f5f7fa; color:#1b2a4a; font:600 13px 'DM Sans',sans-serif; cursor:pointer; }
+.pz-pop-hok button:hover:not(:disabled) { background:#e8edf4; }
+.pz-pop-hok button.ma { box-shadow:inset 0 0 0 1.5px #2f55a4; }
+.pz-pop-hok button.on { background:#1b2a4a; color:#fff; }
+.pz-pop-hok button:disabled { opacity:.35; cursor:default; }
+.pz-pop-link { align-self:center; }
