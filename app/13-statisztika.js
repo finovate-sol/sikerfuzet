@@ -181,6 +181,44 @@ function stIdoCsapat(emb, idoL){
         return `<tr data-stmt="${esc(x.uid)}" title="Részletek: ${esc(x.name)}"><th>${esc(x.name)}</th><td class="sv">${stIdoSav(o, ossz)}</td>${ST_IDO_KAT.map(([k]) => `<td>${stOraSz(o[k] / o.nap * 7)}</td>`).join('')}<td><b>${tev ? Math.round(o.ovb / tev * 100) : 0}%</b></td></tr>`; }).join('')}</tbody></table></div>
         <div class="mt2-jav">A naptár alapján. Szabad idő: ${ST_IDO_ABLAK[0]}–${ST_IDO_ABLAK[1]} óra között, amikor nincs semmi a naptárban. OVB arány: az OVB a naptárban lévő összes idő arányában.</div>`;
 }
+// ===== Oktatás és tréning részvétel (a naptár alapján) =====
+const ST_KEPZES = [['O', 'Oktatás', '#039be5'], ['T', 'Tréning', '#7c3aed']];
+function stKepzesTip(x){
+    const tip = String(x.tip || ''), cim = String(x.cim || '');
+    if(/^oktatás$/i.test(tip) || /oktatás/i.test(cim)) return 'O';
+    if(/^(training|tréning)$/i.test(tip) || /training|tréning/i.test(cim)) return 'T';
+    return '';
+}
+// [s, e) időszak: típusonként hányszor vett részt (✅), hány maradt el (❌), és hány elmúlt jelöletlen
+function stKepzesOssz(pill, s, e){
+    const o = { van: false, O: { ok: 0, no: 0, ny: 0 }, T: { ok: 0, no: 0, ny: 0 }, l: [] }, most = Date.now(), latott = new Set();
+    (pill || []).forEach(p => { if(p && Array.isArray(p.kepzes)) o.van = true; ((p && p.kepzes) || []).forEach(k => {
+        const d = new Date(k.nap); if(!(d >= s && d < e) || !o[k.t]) return;
+        const kul = k.nap + '|' + k.cim; if(latott.has(kul)) return; latott.add(kul);
+        if(k.all === 'yes') o[k.t].ok++; else if(k.all === 'no') o[k.t].no++; else if(+d < most) o[k.t].ny++; else return;
+        o.l.push(k); }); });
+    o.l.sort((a, b) => a.nap < b.nap ? -1 : 1);
+    return o;
+}
+const stKepzesCella = v => `<b>${v.ok}</b>${v.no || v.ny ? `<small>${v.no ? ` · ${v.no} elmaradt` : ''}${v.ny ? ` · ${v.ny} jelöletlen` : ''}</small>` : ''}`;
+function stKepzesCsapat(emb, kl){
+    const sorok = emb.map((x, i) => ({ x, o: kl[i] })).filter(y => y.o && y.o.van);
+    if(!sorok.length) return `<p class="ctrl-megj">Még nincs adat az oktatásokról és tréningekről. Akkor jön meg, amikor a munkatársak legközelebb megnyitják a Sikerfüzetet összekötött naptárral.</p>`;
+    sorok.sort((a, b) => (b.o.O.ok + b.o.T.ok) - (a.o.O.ok + a.o.T.ok));
+    return `<div class="st2-mk-tk"><table class="st-ido-t cs st-kepz-t"><thead><tr><th>Munkatárs</th>${ST_KEPZES.map(([, n, c]) => `<th><i style="background:${c}"></i>${n}<small>részvétel</small></th>`).join('')}<th>Összesen</th></tr></thead><tbody>${sorok.map(({ x, o }) =>
+        `<tr data-stmt="${esc(x.uid)}" title="Részletek: ${esc(x.name)}"><th>${esc(x.name)}</th>${ST_KEPZES.map(([k]) => `<td>${stKepzesCella(o[k])}</td>`).join('')}<td><b>${o.O.ok + o.T.ok}</b></td></tr>`).join('')}</tbody></table></div>
+        <div class="mt2-jav">A naptár alapján: részvétel = ✅ megtörtént jelölésű oktatás / tréning (az esemény típusa vagy címe szerint). Az elmaradt (❌) és a már elmúlt, de jelöletlen alkalmak külön látszanak.</div>`;
+}
+function stMtKepzes(o){
+    const fej = stMkFej('★', '#039be5', 'Oktatás és tréning', 'részvétel a naptár alapján (✅ megtörtént)', '');
+    if(!o.van) return `<div class="st2-mk egy mt2-blokk">${fej}<p class="mt2-ures">Még nincs adat. Akkor jön meg, amikor a munkatárs legközelebb megnyitja a Sikerfüzetet összekötött naptárral.</p></div>`;
+    const nap = k => new Date(k.nap).toLocaleDateString('hu-HU', { month: 'short', day: 'numeric' });
+    const jel = k => k.all === 'yes' ? '✅' : k.all === 'no' ? '❌' : '○';
+    return `<div class="st2-mk egy mt2-blokk">${fej}
+        <div class="st-ido-kpi">${ST_KEPZES.map(([k, n]) => `<div><b>${o[k].ok}</b><small>${k === 'O' ? 'oktatáson' : 'tréningen'} vett részt${o[k].no ? ` · ${o[k].no} elmaradt` : ''}${o[k].ny ? ` · ${o[k].ny} jelöletlen` : ''}</small></div>`).join('')}<div><b>${o.O.ok + o.T.ok}</b><small>összesen</small></div></div>
+        ${o.l.length ? `<div class="st-kepz-l">${o.l.map(k => `<div class="st-kepz-s${k.all === 'yes' ? ' ok' : k.all === 'no' ? ' no' : ''}"><span class="j">${jel(k)}</span><span class="d">${esc(nap(k))}</span><span class="c">${esc(k.cim.replace(/^(✅|❌)\s*/, ''))}</span><span class="t">${k.t === 'O' ? 'Oktatás' : 'Tréning'}</span></div>`).join('')}</div>` : '<p class="mt2-ures">Ebben az időszakban nem volt oktatás vagy tréning a naptárban.</p>'}
+    </div>`;
+}
 let stPubFut = false;
 async function stPublikal(eroltetett){
     if(stPubFut || imMas() || !window.sfCurrentUser || typeof window.sfStatIr !== 'function') return;
@@ -196,6 +234,9 @@ async function stPublikal(eroltetett){
             if(Array.isArray(esem)) adat.ido = stIdoNapok(esem, d, vege);
             if(Array.isArray(esem)) adat.naptar = esem.filter(x => ['E', 'TA', 'SZ'].includes(x.tip) && x.nap)
                 .map(x => ({ nap: new Date(x.nap).toISOString(), tip: x.tip, all: x.all || '', cim: String(x.cim || '').slice(0, 90) }));
+            // oktatás / tréning részvétel: az esemény típusa vagy címe alapján, a megvalósulás jelölésével (✅ / ❌)
+            if(Array.isArray(esem)) adat.kepzes = esem.map(x => ({ x, t: stKepzesTip(x) })).filter(y => y.t)
+                .map(({ x, t }) => ({ nap: new Date(x.nap).toISOString(), t, all: x.all || '', cim: String(x.cim || '').slice(0, 90) }));
             const t = {}; Object.entries(tp).forEach(([ck, l]) => { if(ck.slice(0, 7) === ho && l.length) t[ck] = l; });
             if(Object.keys(t).length) adat.tp = t;
             if(Object.keys(adat).length) await window.sfStatIr(ho, adat);
@@ -715,6 +756,7 @@ async function renderStatMutatok(host){
                 typeof ctrlLapHtml === 'function' ? (ctrlPreziOsszesito(emb, pz) + ctrlLapHtml(emb, la)).replace(/ezen a héten/g, idoSzov) : '')
             + stDet('ido', 'Időfelhasználás', 'OVB, főállás, sport, egyéb és a szabad idő a naptár alapján – heti átlag', stIdoCsapat(emb, emb.map((x, i) => stIdoOssz(pill[i], s, e))))
             + stDet('ovbido', 'OVB-idő tevékenységenként', 'mennyi idő ment ügyfélmunkára, csapatépítésre, képzésre – heti átlag', stOvbCsapat(emb, emb.map((x, i) => stIdoOssz(pill[i], s, e))))
+            + stDet('kepzes', 'Oktatás és tréning', 'ki hányszor vett részt oktatáson és tréningen – a naptár alapján (✅ megtörtént)', stKepzesCsapat(emb, emb.map((x, i) => stKepzesOssz(pill[i], s, e))))
             + stDet('alak', 'Havi alakulás', 'a saját Havi terved „Van” számai, utolsó 12 hónap', typeof ctrlAlakKartya === 'function' ? ctrlAlakKartya() : '');
         const nincs = emb.filter((x, i) => adat[i] && !adat[i].vanPill).map(x => x.name.replace(/ \(te\)$/, ''));
         if(nincs.length) html += `<p class="ctrl-megj">Naptár- és telefonparty-adat még nincs: ${esc(nincs.join(', '))}. Ez akkor jön meg, amikor az illető legközelebb megnyitja a Sikerfüzetet (összekötött naptárral).</p>`;
@@ -731,6 +773,7 @@ async function renderStatMutatok(host){
             stMtTolcser(x.funnel, fc),
             stMtIdo(stIdoOssz(pill[i], s, e)),
             stMtOvb(stIdoOssz(pill[i], s, e)),
+            stMtKepzes(stKepzesOssz(pill[i], s, e)),
             typeof ctrlAlakKartya === 'function' ? ctrlAlakKartya(e0.uid) : '',
             stMtCsoport('g10', '☎', '#0369a1', '10 perces', 'hívások és ügyféladatok', ['eleres', 'idopontar', 'kitolt'], x, xs, atl, cols),
             stMtCsoport('gido', '✓', '#0f766e', 'Időpontok és tanácsadás', 'lemondás, TA időzítés, kötések', ['lemondas', 'lebesz', 'megval', 'egyseg', 'elteres'], x, xs, atl, cols),
