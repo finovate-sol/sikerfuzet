@@ -4527,13 +4527,66 @@ function pvFejFrissit(){
     // gombok: a hős blokk gombjai, vagy ha nincs, a lap „Új …” művelete
     let src = hos ? [...hos.querySelectorAll('.sf-hos-gomb')] : [];
     if(!src.length && PV_FEJ_UJ[lap] && SZ_UJ[lap]){ const u = pg.querySelector(SZ_UJ[lap]); if(u) src = [u]; }
+    const sajatG = PV_FEJ_GOMB[lap] ? [...pg.querySelectorAll(PV_FEJ_GOMB[lap])].filter(b => !fej.contains(b)) : [];
+    if(sajatG.length) src = sajatG;
     fej._src = src;
     const PL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
-    const gombok = src.map((b, i) => { const uj = i === 0 && (!hos || /^(\+|＋)?\s*Új/i.test(tx(b)) || b.matches('[data-szuj],[data-kvuj],[data-emuj],[data-ezuj],[data-cluj],[data-nluj]'));
-        const svg = b.querySelector('svg'), felirat = hos ? tx(b) : PV_FEJ_UJ[lap];
+    const gombok = src.map((b, i) => { const uj = (i === 0 && (!hos || /^(\+|＋)?\s*Új/i.test(tx(b)) || b.matches('[data-szuj],[data-kvuj],[data-emuj],[data-ezuj],[data-cluj],[data-nluj]'))) || (src.length > 1 && /^(\+|＋)?\s*Új/i.test(tx(b)));
+        const svg = b.querySelector('svg'), felirat = hos || sajatG.length ? tx(b) : PV_FEJ_UJ[lap];
         return `<button type="button" class="pv-fej-g${uj ? ' fo' : ''}" data-pvfejg="${i}"${b.title ? ` title="${esc(b.title)}"` : ''}>${uj ? PL : (svg ? svg.outerHTML : '')}<span>${esc(felirat.replace(/^(\+|＋)\s*/, ''))}</span></button>`; }).join('');
-    const html = `<div class="pv-fej-t"><h1>${esc(cim)}</h1>${al ? `<p>${esc(al)}</p>` : ''}</div>${gombok ? `<div class="pv-fej-gombok">${gombok}</div>` : ''}`;
-    if(fej._h !== html){ fej.innerHTML = html; fej._h = html; }
+    // a fejléc három része külön frissül, hogy a vezérlők másolatai (és a bennük lévő fókusz) megmaradjanak
+    let t = fej.querySelector(':scope > .pv-fej-t'), ve = fej.querySelector(':scope > .pv-fej-ve'), g = fej.querySelector(':scope > .pv-fej-gombok');
+    if(!t){ fej.innerHTML = '<div class="pv-fej-t"></div><div class="pv-fej-ve"></div><div class="pv-fej-gombok"></div>'; t = fej.children[0]; ve = fej.children[1]; g = fej.children[2]; pvFejVeKezelo(ve); }
+    const th = `<h1>${esc(cim)}</h1>${al ? `<p>${esc(al)}</p>` : ''}`;
+    if(t._h !== th){ t.innerHTML = th; t._h = th; }
+    if(g._h !== gombok){ g.innerHTML = gombok; g._h = gombok; } g.hidden = !gombok;
+    pvFejVeFrissit(pg, fej, ve, lap);
+}
+// A tartalmat szűrő / váltó vezérlők (fülek, chipek, hónapléptető, kereső) gépen a fejlécbe kerülnek:
+// a fejlécben a másolatuk áll, ami az eredetit nyomja meg (az eredeti a lapon rejtve marad, a lap
+// saját kezelői így változatlanul működnek). A „sor” lapokon sok a vezérlő: ott a cím alatti sorba kerülnek.
+const PV_FEJ_VE = { celok: ['.cl-tabs', '.cl-szuro'], gardrob: ['.gdr-szem', '.gdr-ful'], onismeret: ['.oi-fulek'], enaplo: ['.nl-tabok', '.nl-fej'],
+    edzes: ['.ez-tabok'], emberek: ['.em-szuro'], kiszemelt: ['.ksz-chipek'], mentesek: ['.mt-szur'] };
+const PV_FEJ_SOR = ['celok'];
+const PV_FEJ_GOMB = { celok: '#clNotion, #clNew' };
+const pvUt = (gyoker, el) => { const u = []; while(el && el !== gyoker){ const p = el.parentElement; if(!p) return null; u.unshift([...p.children].indexOf(el)); el = p; } return el === gyoker ? u : null; };
+const pvUtKovet = (gyoker, u) => u.reduce((e, i) => e && e.children[i], gyoker);
+function pvFejVeFrissit(pg, fej, ve, lap){
+    const sel = PV_FEJ_VE[lap] || [];
+    ve.classList.toggle('sor', PV_FEJ_SOR.includes(lap));
+    const eredetik = sel.map(s => [...pg.querySelectorAll(s)].find(e => !fej.contains(e))).filter(Boolean);
+    const kulcs = eredetik.map(e => e.outerHTML).join('\u0001');
+    if(ve._k === kulcs && ve._lap === lap) return;
+    // fókusz a másolatban: az újrarajzolás után ugyanoda kerül vissza
+    const fa = document.activeElement, fu = ve.contains(fa) ? pvUt(ve, fa) : null, fs = fu && fa.selectionStart != null ? [fa.selectionStart, fa.selectionEnd] : null;
+    ve.innerHTML = '';
+    eredetik.forEach((e, i) => { const c = e.cloneNode(true); c.removeAttribute('id'); c.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
+        c.querySelectorAll('input, select, textarea').forEach((x, j) => { const o = e.querySelectorAll('input, select, textarea')[j]; if(o) x.value = o.value; });
+        c.dataset.pvve = i; ve.appendChild(c); });
+    ve._k = kulcs; ve._lap = lap; ve._sel = sel; ve._pg = pg;
+    ve.hidden = !eredetik.length;
+    if(fu){ const u = pvUtKovet(ve, fu); if(u){ u.focus(); if(fs) try { u.setSelectionRange(fs[0], fs[1]); } catch(_){} } }
+}
+function pvFejVeKezelo(ve){
+    const eredeti = el => {     // a másolat egy eleméhez az eredeti (mindig a lap mostani állapotából)
+        const gy = el.closest('[data-pvve]'); if(!gy || !ve._pg) return null;
+        const s = (ve._sel || [])[+gy.dataset.pvve]; const fej = ve.closest('.pv-fej');
+        const o = s && [...ve._pg.querySelectorAll(s)].find(e => !fej.contains(e)); if(!o) return null;
+        const u = pvUt(gy, el); return u ? pvUtKovet(o, u) : null;
+    };
+    ve.addEventListener('click', e => {
+        if(e.target.closest('input, select, textarea')) return;
+        let el = e.target;
+        while(el && el !== ve && !(el.matches('button, a, label, [role="tab"]') || [...el.attributes].some(a => a.name.startsWith('data-') && a.name !== 'data-pvve'))) el = el.parentElement;
+        if(!el || el === ve) return;
+        e.preventDefault(); e.stopPropagation();   // a lap saját kezelője csak az eredetin fusson le, egyszer
+        const o = eredeti(el); if(o) o.click();
+    });
+    const tovabb = tip => e => { const t = e.target; if(!t.matches('input, select, textarea')) return; const o = eredeti(t); if(!o) return;
+        o.value = t.value; o.dispatchEvent(new Event(tip, { bubbles: true })); };
+    ve.addEventListener('input', tovabb('input'));
+    ve.addEventListener('change', tovabb('change'));
+    ve.addEventListener('keydown', e => { if(e.key !== 'Enter' && e.key !== 'Escape') return; const t = e.target; if(!t.matches('input')) return; const o = eredeti(t); if(o) o.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, bubbles: true })); });
 }
 window.pvFejFrissit = pvFejFrissit;
 (function(){ let t = 0; const fut = () => { clearTimeout(t); t = setTimeout(() => { try { pvFejFrissit(); } catch(_){} }, 90); };
