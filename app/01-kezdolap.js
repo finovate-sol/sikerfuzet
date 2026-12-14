@@ -1430,10 +1430,12 @@ window.addEventListener('popstate', e => {
         if(p === 'mentesek' && typeof window.sfShowMentesek === 'function') window.sfShowMentesek();
         if(p === 'kiszemelt' && typeof window.sfShowKiszemelt === 'function') window.sfShowKiszemelt();
         if(p === 'gardrob' && typeof window.sfShowGardrob === 'function') window.sfShowGardrob();
+        if(p === 'teendok' && typeof window.tdMaNezet === 'function') window.tdMaNezet();
         if(p === 'teendok' && typeof window.renderTeendok === 'function') window.renderTeendok();
         if(p === 'emberek' && typeof window.sfShowEmberek === 'function') window.sfShowEmberek();
         if(p === 'konyvek' && typeof window.sfShowKonyvek === 'function') window.sfShowKonyvek();
         if(p === 'enaplo' && typeof window.sfShowNaplo === 'function') window.sfShowNaplo();
+        if(p === 'feladatok' && typeof window.sfFdMa === 'function') window.sfFdMa();
         if(p === 'feladatok' && typeof window.sfShowFeladatok === 'function') window.sfShowFeladatok();
         if(p === 'admin' && typeof window.sfShowBeallitasok === 'function') window.sfShowBeallitasok();
         const mbt = document.getElementById('mbTitle');

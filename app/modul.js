@@ -5774,8 +5774,12 @@
             .sort((a, b) => (a.ymd || "9999").localeCompare(b.ymd || "9999"));
     };
     window.sfFeladatKesz = (id, kesz) => pgToggle(id, !!kesz);
+    let fdMegnyitas = false;
     window.sfFeladatMegnyit = id => { fdOpenId = id; fdListSel = ""; fdFilter = "aktiv"; fxFul = "sajat";
-        const a = document.querySelector('[data-page="feladatok"]'); if(a) a.click(); setTimeout(() => renderFeladatok(), 0); };
+        fdMegnyitas = true; const a = document.querySelector('[data-page="feladatok"]'); if(a) a.click(); fdMegnyitas = false; setTimeout(() => renderFeladatok(), 0); };
+    // a Feladatok menüpontra koppintva mindig a „Ma” nézet nyílik (gépen és telefonon is)
+    window.sfFdMa = () => { if(fdMegnyitas) return; fdFilter = "ma"; fdListSel = ""; fdOpenId = null; fdMobSzuro = false; fdPrio = ""; fdTag = ""; fdSearch = "";
+        if(fxFul !== "sajat"){ fxFul = "sajat"; store.save("sf_fx_ful", fxFul); } };
     function refreshPGViews(){
         sfJelvenyFrissit(); renderSbFd(); renderMai();
         if (typeof window.sfUgyfelFeladatFrissit === "function") window.sfUgyfelFeladatFrissit();
@@ -5844,7 +5848,7 @@
         pipa:'<path d="M6 12.5l4 4 8-9"/>',
     };
     const FD_LIST_COLORS = ["#007aff","#ff9500","#34c759","#ff3b30","#af52de","#a2845e","#ff2d55","#5ac8fa","#ffcc00"];
-    let fdFilter = "aktiv", fdPrio = "", fdTag = "", fdSearch = "", fdOpenId = null, fdAddListId = "", fdBusy = false, fdListSel = "";
+    let fdFilter = "ma", fdPrio = "", fdTag = "", fdSearch = "", fdOpenId = null, fdAddListId = "", fdBusy = false, fdListSel = "";
     // Telefonon (mint az iPhone Emlékeztetők): előbb az áttekintő (csempék + listák), koppintásra a lista részletei.
     let fdMobReszlet = false, fdMobKeres = false, fdMobSzuro = false, fdMobUj = false, fxListLap = false;
     // Az összecsukott listák a böngészőben megmaradnak – különben minden

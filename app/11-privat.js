@@ -3509,7 +3509,7 @@ async function tdImport(d){
 // --- lista ---
 // ===== Feladatok – új elrendezés (ugyanaz, mint a Sikerfüzetben): nézetek + listák · fejléc · Mind / Aktív / Kész · csoportok · részletek =====
 let tdUjLap = false, tdSzLap = false;   // telefon: az új feladat sora és a „Nézet és szűrés” lap nyitva
-let tdUjListak = new Set(), tdNezet = 'aktiv', tdTab = 'mind', tdRend = 'datum', tdNyitId = '', tdKer = '', tdCsuk = new Set();
+let tdUjListak = new Set(), tdNezet = 'ma', tdTab = 'mind', tdRend = 'datum', tdNyitId = '', tdKer = '', tdCsuk = new Set();
 try { const m = JSON.parse(localStorage.getItem('sf_tdtk') || '{}'); tdTab = m.tab || 'mind'; tdRend = m.rend || 'datum'; tdCsuk = new Set(m.csuk || []); } catch(_){}
 const tdTkMent = () => { try { localStorage.setItem('sf_tdtk', JSON.stringify({ tab: tdTab, rend: tdRend, csuk: [...tdCsuk] })); } catch(_){} };
 const TD_TK_SVG = {
@@ -3696,6 +3696,8 @@ async function renderTeendok(){
     window.tdBadge && window.tdBadge();
 }
 window.renderTeendok = renderTeendok;
+// a Feladatok menüpontra koppintva mindig a „Ma” nézet nyílik (gépen és telefonon is)
+window.tdMaNezet = () => { tdNezet = 'ma'; tdSzuro = ''; tdNyitId = ''; tdKer = ''; tdSzLap = false; tdUjLap = false; if(tdTab === 'kesz') tdTab = 'mind'; };
 // Ma oldal, mai edzés: „Strava ellenőrzés” – lekéri a friss Strava-aktivitásokat, és megmondja, teljesült-e
 document.addEventListener('click', async e => {
     const b = e.target.closest('[data-mastrava]'); if(!b) return;
