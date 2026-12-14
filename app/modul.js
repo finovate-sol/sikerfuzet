@@ -867,12 +867,22 @@
     // is szerepel (pl. "Training" címmel mentett esemény átváltva "Munká"-ra).
     // Csak ha a colorId hiányzik/idegen (a típus-rendszer előtti esemény), esünk
     // vissza a szabad szöveges kulcsszó-felismerésre.
+    // Az esemény Sikerfüzet-típusa – EGY helyen, hogy a naptár színe és az Erfolgsjournal-átvitel ugyanazt lássa.
+    // Sorrend: a mentéskor választott típus (sfTipus) → a cím kódja „(TA)” → a típus-szín (colorId) → kulcsszó a címben → Egyéb.
+    // A naptár (amelyikben az esemény van) NEM számít.
+    function esemTipusa(ev, cleanTitle){
+        const p = ev && ev.extendedProperties && ev.extendedProperties.private && ev.extendedProperties.private.sfTipus;
+        const mentett = p && EVENT_TYPES.find(t => t.label === p); if (mentett) return mentett;
+        const sp = splitEventTitle(cleanTitle || ""); if (sp.type) return sp.type;
+        const szin = ev && ev.colorId && EVENT_TYPES.find(t => t.colorId === ev.colorId); if (szin) return szin;
+        return detectEventType(cleanTitle) || EVENT_TYPES.find(t => t.label === "Egyéb");
+    }
+    // saját naptár-e (Saját csoport) – a más emberek átfedő naptárai megtartják a naptár színét, hogy látszódjon, kié
+    const evSajatNaptar = ev => { if (!ev._kulso) return true; try { const c = (calLista || []).find(x => x.id === ev._kulso); return !!c && calCsopOf(c) === "sajat"; } catch(_){ return false; } };
+    // A szín MINDIG a típusból jön (a saját naptáraknál is) – egységesen a Sikerfüzetben és az Erfolgsjournalban
     function eventColorHex(ev, cleanTitle){
-        if (ev._szin) return ev._szin;          // átfedő (másik) naptár eseménye
-        if (ev.colorId && EVENT_TYPES.some(t => t.colorId === ev.colorId)) return GCAL_HEX[ev.colorId] || DEFAULT_EVENT_HEX;
-        const type = detectEventType(cleanTitle);
-        if (type) return GCAL_HEX[type.colorId] || DEFAULT_EVENT_HEX;
-        return GCAL_HEX[ev.colorId] || DEFAULT_EVENT_HEX;
+        if (ev._szin && !evSajatNaptar(ev)) return ev._szin;          // más ember átfedő naptára
+        return GCAL_HEX[esemTipusa(ev, cleanTitle).colorId] || DEFAULT_EVENT_HEX;
     }
 
     // Google Meet – link kiolvasása egy eseményből, illetve új konferencia-kérés generálása
@@ -3843,15 +3853,17 @@
         // a Saját oldal többi bekapcsolt naptára is (Sport, Munka, Események…) – ezek „Egyéb”-ként mennek, ha a címükből nem derül ki a típus
         try { if (!calLista) calListaMentett();
             const masok = (calLista || []).filter(c => !calFoE(c) && calBe(c) && calCsopOf(c) === "sajat");
-            const tobbi = await Promise.all(masok.map(c => fetchEvents(token, tol, ig, c.id).then(l => l.map(ev => ({ ...ev, __nt: c.nev, ...(ev.colorId ? {} : { _szin: c.szin }) }))).catch(() => [])));
+            const tobbi = await Promise.all(masok.map(c => fetchEvents(token, tol, ig, c.id).catch(() => [])));
             const van = new Set(items.map(x => x.id)); for (const l of tobbi) for (const ev of l) if (!van.has(ev.id)){ van.add(ev.id); items.push(ev); }
         } catch(_){}
         const p2 = n => String(n).padStart(2, "0"), tipusa = t => EVENT_TYPES.find(x => x.label === t);
         return items.filter(ev => ev.status !== "cancelled" && ev.start && ev.start.dateTime).map(ev => {
             const { clean, status } = parseValidation(ev.summary || "");
             const sp = splitEventTitle(clean), low = clean.toLowerCase();
-            // a cím kódja / kulcsszava; plusz néhány gyakori írásmód, amit a naptár-színezés nem ismer
-            let t = sp.type || (/mt\s*nyerő|mag-?nap/.test(low) ? tipusa("Munkatársnyerő") : /pg\b/.test(low) ? tipusa("PG") : null);
+            // a típus ugyanaz, amit a Sikerfüzet naptára mutat (esemTipusa); a naptár nem számít.
+            // + két gyakori írásmód (MAG-nap, „pg” szó végén), ha a közös felismerés Egyébnek látná
+            let t = esemTipusa(ev, clean);
+            if (t.label === "Egyéb" && !ev.colorId) t = /mt\s*nyerő|mag-?nap/.test(low) ? tipusa("Munkatársnyerő") : /pg\b/.test(low) ? tipusa("PG") : t;
             // minden időpont átkerül: amit nem ismerünk fel (vagy nem OVB-s), „Egyéb” lesz; ami a párosításban „ne kerüljön át”, kimarad
             const TAB = window.sfEjTipusTabla();
             if (t && t.ovb && TAB[t.label] === "") return null;
@@ -3862,13 +3874,7 @@
             const k = new Date(ev.start.dateTime), v = new Date(ev.end && ev.end.dateTime || ev.start.dateTime);
             // a szín a típusból jön: OVB-s típusnál maga a típus, egyéb időpontnál a fajtája (Munka / Sport / Egyéb);
             // a Journal-szín NEVE a párosítás táblájából (Beállítások → Kapcsolatok), így pontosan az megy át, ami ott látszik
-            const szinTip = (() => { try {
-                if (t && t.ovb) return t.label;
-                const tn = String(ev.__nt || "").toLowerCase();
-                return (t && (t.label === "Munka" || t.label === "Sport")) ? t.label
-                    : ev.colorId === "8" ? "Munka" : ev.colorId === "3" ? "Sport"
-                    : /sport|edzés|futás|gym|fitness/.test(tn) ? "Sport" : /munka|work|kft|otp|iroda|office/.test(tn) ? "Munka" : "Egyéb";
-            } catch(_){ return "Egyéb"; } })();
+            const szinTip = t.label;
             const SZT = window.sfEjSzinTabla();
             return { id: ev.id, tip, cim, d: `${k.getFullYear()}-${p2(k.getMonth() + 1)}-${p2(k.getDate())}`,
                 k: `${p2(k.getHours())}:${p2(k.getMinutes())}`, v: `${p2(v.getHours())}:${p2(v.getMinutes())}`, hol: ev.location || "", ...(jegyzet ? { jegyzet } : {}),
