@@ -812,6 +812,11 @@
         const yiq = (r*299 + g*587 + b*114) / 1000;
         return yiq >= 150 ? "#3a2e00" : "#ffffff";
     }
+    // Google Naptár („Telt szín”) stílus: fehér szöveg, a világos Banánon sötét; az elmúlt esemény halványabb
+    // (a Google „múltbeli események fényerejének csökkentése” alapbeállítása szerint)
+    const gTextColor = (hex, mult) => { const h = String(hex || "#000").replace("#", ""); const yiq = (parseInt(h.substr(0,2),16)*299 + parseInt(h.substr(2,2),16)*587 + parseInt(h.substr(4,2),16)*114) / 1000;
+        return yiq >= 150 ? (mult ? "rgba(31,31,31,.72)" : "#1f1f1f") : (mult ? "rgba(255,255,255,.92)" : "#ffffff"); };
+    const gMultHex = hex => calSotet() ? mixHex(hex, CAL_SOTET_ALAP, .45) : mixHex(hex, "#ffffff", .35);
     // Két szín keverése (t = a második szín aránya) – a "világos" esemény-stílushoz.
     function mixHex(hex, to, t){
         const p = h => [parseInt(h.substr(1,2),16), parseInt(h.substr(3,2),16), parseInt(h.substr(5,2),16)];
@@ -1531,9 +1536,9 @@
                         // "split"-nél egy egysoros chipen nincs hely két sávra –
                         // itt a telt színnel egyezik meg.
                         chip.style.background = hex;
-                        chip.style.color = contrastTextColor(hex);
+                        chip.style.color = calStyle === "solid" ? gTextColor(hex) : contrastTextColor(hex);
                     }
-                    chip.style.fontWeight = "600";
+                    chip.style.fontWeight = calStyle === "solid" ? "500" : "600";
                     chip.draggable = true;
                     chip.dataset.eventId = ev.id || "";
                     chip.dataset.title = ev.summary || "";
@@ -1585,17 +1590,20 @@
 
         const colPct = 100 / n;
         const INDENT = calStyle === "apple" ? 10 : 14;   // behúzás átfedésenként (px)
-        const TITLE_LINE_H = 14;                 // a cím egy sorának magassága (11px × 1.25)
-        const LOC_LINE_H = 13;                   // a helyszín-sor magassága (10px × 1.2 + margó)
+        const GST = calStyle === "solid";        // Google-stílus: 12px betű, 16px sor
+        const TITLE_LINE_H = GST ? 16 : 14;      // a cím egy sorának magassága (11px × 1.25)
+        const LOC_LINE_H = GST ? 16 : 13;        // a helyszín-sor magassága (10px × 1.2 + margó)
+        const TIME_LINE_H = GST ? 16 : 13;
         const LOC_MIN_W = 54;                    // ennél keskenyebb blokkon a helyszín olvashatatlanul csonkolódna
         timed.forEach(t => {
             const indent = t.depth * INDENT;
-            const pad = calStyle === "apple" ? 4 + indent : 6 + indent + t.depth * 4;   // teljes vízszintes levonás
+            // Google-stílus: a blokk a nap bal szélétől indul, jobb oldalt 12px szabadon marad (oda lehet új időpontért kattintani)
+            const pad = calStyle === "apple" ? 4 + indent : GST ? 13 + indent : 6 + indent + t.depth * 4;   // teljes vízszintes levonás
             const slotW = `((${colPct}% - ${pad}px) / ${t.slots})`;
-            const left = `calc(${t.idx*colPct}% + ${(calStyle === "apple" ? 2 : 3) + indent}px + ${slotW} * ${t.slot})`;
+            const left = `calc(${t.idx*colPct}% + ${(calStyle === "apple" ? 2 : GST ? 1 : 3) + indent}px + ${slotW} * ${t.slot})`;
             const width = `calc(${slotW}${t.slots > 1 ? " - 3px" : ""})`;
             const hh = pad2(t.s.getHours()) + ":" + pad2(t.s.getMinutes());
-            const hhKiir = calStyle === "apple" && !t.folyt ? `${t.s.getHours()}:${pad2(t.s.getMinutes())}–${t.e.getHours()}:${pad2(t.e.getMinutes())}` : hh;
+            const hhKiir = (calStyle === "apple" || calStyle === "solid") && !t.folyt ? `${t.s.getHours()}:${pad2(t.s.getMinutes())}–${t.e.getHours()}:${pad2(t.e.getMinutes())}` : hh;
             const div = document.createElement("div");
             const isTask = t.kind === "task";
             // A feladatoknak (isTask) saját, calStyle-tól független megjelenésük
@@ -1625,15 +1633,21 @@
             } else if (mode === "gradient"){
                 div.style.background = `linear-gradient(135deg, ${gradTopHex(t.hex)} 0%, ${t.hex} 55%, ${gradBotHex(t.hex)} 100%)`;
                 div.style.color = "#ffffff";
-            } else {   // "solid" és "split" – teli alapszín (a "split" az alsó sávban sötétít)
+            } else if (mode === "solid"){
+                // Google Naptár: teli típusszín, fehér szöveg (a világos Banánon sötét); a már elmúlt esemény halványabb
+                const mult = t.e < new Date();
+                div.style.background = mult ? gMultHex(t.hex) : t.hex;
+                div.style.color = gTextColor(t.hex, mult);
+                if (mult) div.classList.add("wk-g-mult");
+            } else {   // "split" – teli alapszín, az alsó sávban sötétít
                 div.style.background = t.hex;
-                div.style.color = mode === "split" ? "#ffffff" : contrastTextColor(t.hex);
+                div.style.color = "#ffffff";
             }
             // Az átfedésben felül lévő blokk fehér kerettel válik el az alatta lévőtől.
             const kor = calSotet() ? "#111a26" : "#fff";
             const ring = t.depth > 0 ? `0 0 0 2px ${kor}, ` : "";
             div.style.boxShadow =
-                mode === "apple" ? `0 0 0 1px ${kor}`
+                mode === "apple" || mode === "solid" ? `0 0 0 1px ${kor}`
                 : mode === "task" ? ring + (calSotet() ? "inset 0 0 0 1px #33435a" : "inset 0 0 0 1px #dbe3ee") + (t.depth > 0 ? ", 0 3px 10px rgba(15,35,70,.18)" : ", 0 1px 3px rgba(15,35,70,.10)")
                 : mode === "light" ? ring + `inset 0 0 0 1px ${hexToRgba(t.hex, .3)}` + (t.depth > 0 ? ", 0 3px 10px rgba(15,35,70,.18)" : "")
                 : mode === "outline" ? ring + (t.depth > 0 ? "0 3px 10px rgba(15,47,95,.16)" : "0 1px 3px rgba(15,47,95,.08)")
@@ -1653,14 +1667,14 @@
             const durMin = Math.round((t.e - t.s) / 60000);
             // ...és akkor sem, ha a blokk magassága nem enged meg egy cím- és egy
             // idő-sort – félbevágott időpont helyett inkább ne látszódjon.
-            const showTime = durMin >= 30 && (t.height - 8) >= TITLE_LINE_H + 13;
+            const showTime = durMin >= 30 && (t.height - (GST ? 4 : 8)) >= TITLE_LINE_H + TIME_LINE_H;
 
             // A cím annyi sorban jelenik meg, amennyi a blokk magasságából kifér;
             // ami nem fér ki, az "…"-tal záródik (nem lóg ki, nem vágódik félbe).
             // Nagyon alacsony blokknál a függőleges belső margó elvenné a cím helyét.
-            const padY = t.height < 26 ? 1 : 4;
-            if (padY !== 4) div.style.padding = padY + "px 7px";
-            const availAll = t.height - 2*padY - (showTime ? 13 : 0);
+            const padY = GST ? (t.height < 22 ? 0 : 2) : (t.height < 26 ? 1 : 4);
+            if (GST) div.style.padding = padY + "px 8px"; else if (padY !== 4) div.style.padding = padY + "px 7px";
+            const availAll = t.height - 2*padY - (showTime ? TIME_LINE_H : 0);
             // A helyszín csak akkor kerül ki, ha a cím egy sora (és az időpont)
             // mellett még egy teljes sor elfér – félbevágott szöveg helyett
             // inkább ne látszódjon. A tooltip továbbra is megmutatja.
@@ -1677,7 +1691,9 @@
                 ? `<span class="wk-task-dot${t.status === "yes" ? " done" : t.status === "no" ? " no" : ""}" style="--c:${t.hex}"></span>`
                 : "";
             const label = isTask ? (t.clean || "(névtelen)") : statusTitle(t.clean, t.status);
-            const titleHtml = `<span class="wk-ev-title" style="-webkit-line-clamp:${lines}">${dot}${escM(label)}</span>`;
+            // Google-stílusban a rövid eseménynél (nem fér ki külön időpont-sor) a cím után vesszővel az idő, egy sorban
+            const gEgysor = mode === "solid" && !showTime && !t.folyt;
+            const titleHtml = `<span class="wk-ev-title" style="-webkit-line-clamp:${lines}">${dot}${escM(label)}${gEgysor ? `<span class="wk-g-ido">, ${t.s.getHours()}:${pad2(t.s.getMinutes())}</span>` : ""}</span>`;
             // Google Meet: az időpont mellé kerül egy kattintható ikon, mert a
             // blokk magassága ritkán enged meg még egy teljes sort. A kattintást
             // a naptár kattintáskezelője átengedi (.wk-ev-meet), így az esemény
@@ -2575,7 +2591,7 @@
             if (i >= 0 && i < 42) (byDay[i] = byDay[i] || []).push({ task: t, ds });
         });
         const szinek = hex => calStyle === "apple" ? { bg: appleBg(hex), tx: appleTx(hex), cs: appleHex(hex) }
-                                                    : { bg: hex, tx: contrastTextColor(hex), cs: hex };
+                                                    : { bg: hex, tx: calStyle === "solid" ? gTextColor(hex) : contrastTextColor(hex), cs: hex };
         const ido = d => d.getHours() + ":" + pad2(d.getMinutes());
         let hetekHtml = "";
         for (let w = 0; w < 6; w++){
@@ -4254,6 +4270,7 @@
         const grid = document.getElementById("calGrid");
         if (!grid) return;
         grid.closest(".card")?.classList.toggle("cal-apple", calStyle === "apple");
+        grid.closest(".card")?.classList.toggle("cal-google", calStyle === "solid");
         const seq = ++calRenderSeq;
         if (!calWired){
             wireToolbar(); wireGridClicks(); calWired = true;
