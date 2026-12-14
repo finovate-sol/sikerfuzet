@@ -8106,7 +8106,13 @@ Vállalkozás nyitásának átbeszélése`, '']
         const i = Math.round(sor.scrollLeft / w), j = (i + Number(b.dataset.clvisnyil) + n) % n;
         sor.scrollTo({ left: j * w, behavior: 'smooth' });
     });
-    const CL_VISION = [['y1','1 év múlva'], ['y3','3 év múlva'], ['y5','5 év múlva']];
+    // A léptető nyilak csak akkor látszanak (a sáv két oldalán), ha a víziók nem férnek ki egymás mellé.
+    const clVisTul = () => document.querySelectorAll('.cl-vis-keret').forEach(k => {
+        const sor = k.querySelector('.cl-vision'); k.classList.toggle('tul', !!sor && sor.scrollWidth > sor.clientWidth + 2); });
+    window.addEventListener('resize', clVisTul);
+    (function figyel(){ const b = document.getElementById('celokBody'); if(!b) return setTimeout(figyel, 800);
+        new MutationObserver(() => requestAnimationFrame(clVisTul)).observe(b, { childList: true, subtree: true }); clVisTul(); })();
+    const CL_VISION =[['y1','1 év múlva'], ['y3','3 év múlva'], ['y5','5 év múlva']];
 
     const clIc = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
     const CL_ICONS = {
