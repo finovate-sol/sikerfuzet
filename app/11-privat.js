@@ -4545,11 +4545,12 @@ function pvFejFrissit(){
 // A tartalmat szűrő / váltó vezérlők (fülek, chipek, hónapléptető, kereső) gépen a fejlécbe kerülnek:
 // a fejlécben a másolatuk áll, ami az eredetit nyomja meg (az eredeti a lapon rejtve marad, a lap
 // saját kezelői így változatlanul működnek). A „sor” lapokon sok a vezérlő: ott a cím alatti sorba kerülnek.
-const PV_FEJ_VE = { celok: ['.cl-tabs', '.cl-szuro'], gardrob: ['.gdr-szem', '.gdr-ful'], onismeret: ['.oi-fulek'], enaplo: ['.nl-tabok', '.nl-fej'],
+const PV_FEJ_VE = { celok: ['.cl-tabs'], gardrob: ['.gdr-szem', '.gdr-ful'], onismeret: ['.oi-fulek'], enaplo: ['.nl-tabok', '.nl-fej'],
     edzes: ['.ez-tabok'], emberek: ['.em-szuro'], kiszemelt: ['.ksz-chipek'], mentesek: ['.mt-szur'] };
 const PV_FEJ_SOR = [];
-const PV_FEJ_LENY = { celok: { '.cl-tabs': 'Nézet', '.cl-szuro': 'Terület' } };   // ezek a fejlécben lenyíló választók, hogy minden egy sorba férjen
-const PV_FEJ_GOMB = { celok: '#clNotion, #clNew' };
+const PV_FEJ_LENY = { celok: { '.cl-tabs': 'Nézet' } };   // ezek a fejlécben lenyíló választók, hogy minden egy sorba férjen
+// Célok: a terület és a státusz a Szűrő gomb paneljében van (a többi szűrővel együtt)
+const PV_FEJ_GOMB = { celok: '#clSzuroG, #clNotion, #clNew' };
 const pvUt = (gyoker, el) => { const u = []; while(el && el !== gyoker){ const p = el.parentElement; if(!p) return null; u.unshift([...p.children].indexOf(el)); el = p; } return el === gyoker ? u : null; };
 const pvUtKovet = (gyoker, u) => u.reduce((e, i) => e && e.children[i], gyoker);
 function pvFejVeFrissit(pg, fej, ve, lap){

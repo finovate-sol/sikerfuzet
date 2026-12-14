@@ -8411,8 +8411,112 @@ Vállalkozás nyitásának átbeszélése`, '']
     const CL_NEZ = [['gal','Galéria'], ['ter','Területek'], ['tabla','Tábla'], ['ido','Idővonal'], ['mer','Mérhetők'], ['fal','Célfal']];
     function clSzurt(){
         return clOsszes().filter(g => (!clTerSzuro || clTerek(g).includes(clTerSzuro))
-            && (clStatSzuro === 'mind' || (clStatSzuro === 'aktiv' ? ['nincs', 'fut'].includes(clStat(g)) : clStat(g) === clStatSzuro)));
+            && (clStatSzuro === 'mind' || (clStatSzuro === 'aktiv' ? ['nincs', 'fut'].includes(clStat(g)) : clStat(g) === clStatSzuro)) && clSzOk(g));
     }
+    // ---- Szűrő (mint a Feladatoknál és a Jegyzeteknél): keresés, év, típus, nehézség, határidő, mérés ----
+    // A terület és a státusz a régi változókban marad (clTerSzuro, clStatSzuro), a többi itt.
+    var clSz = { q: '', ev: [], tip: [], neh: [], hat: '', mer: '' }, clSzNyit = false;
+    const CL_HAT = [['lejart', 'Lejárt'], ['30', '30 napon belül'], ['iden', 'Idén esedékes'], ['nincs', 'Nincs határideje']];
+    function clSzOk(g){
+        const s = clSz;
+        if(s.q){ const q = s.q.toLowerCase(); if(!((g.name || '') + ' ' + (g.leiras || '')).toLowerCase().includes(q)) return false; }
+        if(s.ev.length && !s.ev.includes(clEv(g) || '—')) return false;
+        if(s.tip.length && !s.tip.includes(g.tip || 'cel')) return false;
+        if(s.neh.length && !s.neh.includes(String(g.neh || 0))) return false;
+        if(s.mer && (s.mer === 'igen') !== clMert(g)) return false;
+        if(s.hat){
+            if(s.hat === 'nincs') return !g.due;
+            if(!g.due) return false;
+            const nap = (new Date(g.due + 'T00:00:00') - clToday()) / 86400000, nyitott = ['nincs', 'fut'].includes(clStat(g));
+            if(s.hat === 'lejart') return nyitott && nap < 0;
+            if(s.hat === '30') return nyitott && nap >= 0 && nap <= 30;
+            if(s.hat === 'iden') return String(g.due).slice(0, 4) === String(clToday().getFullYear());
+        }
+        return true;
+    }
+    const clSzDb = () => (clSz.q ? 1 : 0) + clSz.ev.length + clSz.tip.length + clSz.neh.length + (clSz.hat ? 1 : 0) + (clSz.mer ? 1 : 0)
+        + (clTerSzuro ? 1 : 0) + (clStatSzuro !== 'aktiv' && clStatSzuro !== 'mind' ? 1 : 0);
+    const clSzTorol = () => { clSz = { q: '', ev: [], tip: [], neh: [], hat: '', mer: '' }; clTerSzuro = ''; clStatSzuro = 'mind'; };
+    const CL_STATSZ = [['mind', 'Minden cél'], ['aktiv', 'Aktív'], ['fut', 'Folyamatban'], ['nincs', 'Nincs elkezdve'], ['kesz', 'Elért'], ['arch', 'Archív']];
+    // a lista fölötti sor: az aktív szűrők, egyenként törölhetők
+    function clSzAktivHtml(){
+        if(['ter', 'fal'].includes(clNezet)) return '';
+        const c = (attr, n) => `<button type="button" class="cl-szc" ${attr} title="Szűrő törlése">${escM(n)}<span aria-hidden="true">×</span></button>`;
+        const l = [];
+        if(clSz.q) l.push(c('data-clszx="q"', `„${clSz.q}”`));
+        if(clTerSzuro) l.push(c('data-clterszuro=""', clTer(clTerSzuro).rov || clTer(clTerSzuro).n));
+        if(clStatSzuro !== 'aktiv' && clStatSzuro !== 'mind') l.push(c('data-clszx="stat"', (CL_STATSZ.find(x => x[0] === clStatSzuro) || [, clStatSzuro])[1]));
+        clSz.ev.forEach(v => l.push(c(`data-clszx="ev" data-v="${escM(v)}"`, v === '—' ? 'Év nélkül' : v)));
+        clSz.tip.forEach(v => l.push(c(`data-clszx="tip" data-v="${escM(v)}"`, CL_TIP[v] || v)));
+        clSz.neh.forEach(v => l.push(c(`data-clszx="neh" data-v="${escM(v)}"`, CL_NEH[+v] || 'Nehézség nélkül')));
+        if(clSz.hat) l.push(c('data-clszx="hat"', (CL_HAT.find(x => x[0] === clSz.hat) || [, ''])[1]));
+        if(clSz.mer) l.push(c('data-clszx="mer"', clSz.mer === 'igen' ? 'Mérhető' : 'Nem mérhető'));
+        if(!l.length) return '';
+        return `<div class="cl-szakt">${l.join('')}<button type="button" class="cl-szakt-x" data-clszmind>Összes szűrő törlése</button><span class="cl-szakt-db">${clSzurt().length} cél</span></div>`;
+    }
+    function clSzPopHtml(){
+        const osszes = clOsszes();
+        const evek = [...new Set(osszes.map(g => clEv(g) || '—'))].sort((a, b) => a === '—' ? 1 : b === '—' ? -1 : b.localeCompare(a));
+        const tipek = Object.keys(CL_TIP).filter(k => osszes.some(g => (g.tip || 'cel') === k));
+        const ch = (attr, n, on, szin) => `<button type="button" class="cl-szch${on ? ' on' : ''}" ${attr} aria-pressed="${on}">${szin ? `<i style="background:${szin}"></i>` : ''}${escM(n)}</button>`;
+        const blokk = (cim, belso) => `<div class="cl-szb"><b>${cim}</b><div class="cl-szchs">${belso}</div></div>`;
+        const db = clSzDb();
+        return `<div class="cl-szpop-f"><b>Szűrő</b>${db ? '<button type="button" class="cl-szakt-x" data-clszmind>Szűrők törlése</button>' : ''}<button type="button" class="cl-szpop-x" data-clszzar aria-label="Bezárás">×</button></div>
+            <div class="cl-szpop-b">
+            <label class="cl-szker"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="search" data-clszq value="${escM(clSz.q)}" placeholder="Keresés a célok nevében, leírásában" autocomplete="off"></label>
+            ${blokk('Státusz', CL_STATSZ.map(([k, n]) => ch(`data-clszstat="${k}"`, n, clStatSzuro === k)).join(''))}
+            ${blokk('Terület', [ch('data-clszter=""', 'Mind', !clTerSzuro), ...CL_TER.map(t => ch(`data-clszter="${t.k}"`, t.rov || t.n, clTerSzuro === t.k, t.szin))].join(''))}
+            ${blokk('Határidő', CL_HAT.map(([k, n]) => ch(`data-clszhat="${k}"`, n, clSz.hat === k)).join(''))}
+            ${evek.length > 1 ? blokk('Év', evek.map(v => ch(`data-clszt="ev" data-v="${escM(v)}"`, v === '—' ? 'Év nélkül' : v, clSz.ev.includes(v))).join('')) : ''}
+            ${tipek.length > 1 ? blokk('Típus', tipek.map(k => ch(`data-clszt="tip" data-v="${k}"`, CL_TIP[k], clSz.tip.includes(k))).join('')) : ''}
+            ${blokk('Nehézség', [1, 2, 3, 4].map(k => ch(`data-clszt="neh" data-v="${k}"`, CL_NEH[k], clSz.neh.includes(String(k)))).join(''))}
+            ${blokk('Mérés', [['igen', 'Mérhető'], ['nem', 'Nem mérhető']].map(([k, n]) => ch(`data-clszmer="${k}"`, n, clSz.mer === k)).join(''))}
+            </div>
+            <div class="cl-szpop-l"><button type="button" class="btn primary" data-clszzar>${clSzurt().length} cél mutatása</button></div>`;
+    }
+    // A panel a dokumentum gyökerén áll (a fejléc gombja alatt; telefonon alsó lapként), így a lista újrarajzolása nem zárja be.
+    function clSzPopRajz(){
+        let p = document.getElementById('clSzPop');
+        const pg = document.getElementById('page-celok');
+        if(!clSzNyit || !pg || pg.hidden){ if(p) p.remove(); clSzNyit = false; return; }
+        const fokusz = p && p.contains(document.activeElement) && document.activeElement.matches('[data-clszq]'), sel = fokusz ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
+        const fel = p ? (p.querySelector('.cl-szpop-b') || {}).scrollTop : 0;
+        if(!p){ p = document.createElement('div'); p.id = 'clSzPop'; p.className = 'cl-szpop'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Célok szűrése'); document.body.appendChild(p); clSzPopKezelo(p); }
+        p.innerHTML = clSzPopHtml();
+        const b = p.querySelector('.cl-szpop-b'); if(b && fel) b.scrollTop = fel;
+        if(fokusz){ const i = p.querySelector('[data-clszq]'); i.focus(); try { i.setSelectionRange(sel[0], sel[1]); } catch(_){} }
+        // a nyitó gomb alá igazítjuk (gépen); telefonon a CSS alsó lapot csinál belőle
+        const gomb = [...document.querySelectorAll('#page-celok .pv-fej-g, #page-celok [data-clszuro]')].find(x => x.getClientRects().length && /Szűrő/.test(x.textContent));
+        if(gomb && !matchMedia('(max-width:760px)').matches){ const r = gomb.getBoundingClientRect(), w = Math.min(380, innerWidth - 20);
+            p.style.top = Math.round(r.bottom + 8) + 'px'; p.style.left = Math.round(Math.max(10, Math.min(r.right - w, innerWidth - w - 10))) + 'px'; p.style.width = w + 'px'; }
+        else { p.style.top = p.style.left = p.style.width = ''; }
+    }
+    function clSzValt(){ clRender(); clSzPopRajz(); }
+    function clSzPopKezelo(p){
+        p.addEventListener('click', e => {
+            const b = e.target.closest('button'); if(!b) return;
+            const t = (k, v) => { clSz[k] = clSz[k].includes(v) ? clSz[k].filter(x => x !== v) : [...clSz[k], v]; };
+            if(b.dataset.clszzar !== undefined){ clSzNyit = false; clSzPopRajz(); return; }
+            if(b.dataset.clszmind !== undefined) clSzTorol();
+            else if(b.dataset.clszstat) clStatSzuro = b.dataset.clszstat;
+            else if(b.dataset.clszter !== undefined) clTerSzuro = b.dataset.clszter;
+            else if(b.dataset.clszhat) clSz.hat = clSz.hat === b.dataset.clszhat ? '' : b.dataset.clszhat;
+            else if(b.dataset.clszmer) clSz.mer = clSz.mer === b.dataset.clszmer ? '' : b.dataset.clszmer;
+            else if(b.dataset.clszt) t(b.dataset.clszt, b.dataset.v);
+            else return;
+            clSzValt();
+        });
+        let ido = 0;
+        p.addEventListener('input', e => { if(!e.target.matches('[data-clszq]')) return; clSz.q = e.target.value.trim(); clearTimeout(ido); ido = setTimeout(clSzValt, 160); });
+        p.addEventListener('keydown', e => { if(e.key === 'Escape'){ clSzNyit = false; clSzPopRajz(); } else if(e.key === 'Enter' && e.target.matches('[data-clszq]')){ clSzNyit = false; clSzValt(); } });
+    }
+    // kívülre kattintva bezárul; másik oldalra lépve is
+    document.addEventListener('pointerdown', e => {
+        if(!clSzNyit) return;
+        if(e.target.closest('#clSzPop, [data-clszuro]') || (e.target.closest('.pv-fej-g') && /Szűrő/.test(e.target.closest('.pv-fej-g').textContent))) return;
+        clSzNyit = false; clSzPopRajz();
+    }, true);
+    addEventListener('resize', () => { if(clSzNyit) clSzPopRajz(); });
     const clUres = () => `<div class="card"><div class="card-body cl-empty">${clOsszes().length ? 'Ebben a szűrésben nincs cél.' : 'Még nincs célod. Nyomd meg a „+ Új cél” gombot, vagy hozd be a céljaidat a Notionből.'}</div></div>`;
 
     // A) Galéria – státusz szerint csoportosítva, mint a Notionben.
@@ -8432,7 +8536,7 @@ Vállalkozás nyitásának átbeszélése`, '']
     // Telefonos Galéria (B): felül a folyamatban lévő célok nagy, lapozható képes kártyákon,
     // alattuk a többi kompakt listában (kis borítóképpel), egyszerű állapotszűrővel.
     function clGalMobHtml(){
-        const alap = clOsszes().filter(g => !clTerSzuro || clTerek(g).includes(clTerSzuro));
+        const alap = clSzurt();
         if(!alap.length) return clUres();
         const fut = clRend(alap.filter(g => clStat(g) === 'fut'));
         const lista = clRend(alap.filter(g => clStat(g) !== 'fut' && (clMobStat === 'mind' ? clStat(g) !== 'arch' : clStat(g) === clMobStat)));
@@ -8450,7 +8554,7 @@ Vállalkozás nyitásának átbeszélése`, '']
         const terChip = clTerSzuro ? `<button type="button" class="cl-mchip ter" data-clterszuro="">${escM(clTer(clTerSzuro).rov || clTer(clTerSzuro).n)} ✕</button>` : '';
         return `${fut.length ? `<div class="cl-mfej"><b>Fókuszban</b><span>${fut.length} folyamatban</span></div>
             <div class="cl-fk-sor">${fut.map(fk).join('')}</div>` : ''}
-            <div class="cl-mchipek">${terChip}${[['mind', 'Összes'], ['nincs', 'Nincs elkezdve'], ['kesz', 'Sikerült'], ['arch', 'Archív']].map(([k, n]) =>
+            <div class="cl-mchipek"><button type="button" class="cl-mchip cl-mszg${clSzDb() ? ' on' : ''}" data-clszuro>Szűrő${clSzDb() ? ' ' + clSzDb() : ''}</button>${terChip}${[['mind', 'Összes'], ['nincs', 'Nincs elkezdve'], ['kesz', 'Sikerült'], ['arch', 'Archív']].map(([k, n]) =>
                 `<button type="button" class="cl-mchip${clMobStat === k ? ' on' : ''}" data-clmobstat="${k}">${n}</button>`).join('')}</div>
             ${lista.length ? `<div class="card cl-mlista">${lista.map(sor).join('')}</div>` : '<p class="cl-mures">Itt most nincs cél.</p>'}`;
     }
@@ -8570,9 +8674,12 @@ Vállalkozás nyitásának átbeszélése`, '']
         const elert = osszes.filter(g => clStat(g) === 'kesz').length;
         const banner = !sajat ? `<div class="cl-banner">Ránézés: a Szakmai (OVB) célok és a vízió látszik – a privát célok nem.</div>`
             : !clPrivOk ? `<div class="cl-banner hiba"><b>A privát céltároló most nem érhető el</b>${/permission/i.test(clPrivHiba) ? ' – a Firestore-szabályt még ki kell telepíteni' : ''}. Addig minden célod oda kerül, ahová a vezetőd is belát; a Notion-import is csak utána indítható.${clPrivHiba ? ` <span>(${escM(clPrivHiba)})</span>` : ''}</div>` : '';
+        const szDb = clSzDb();
+        const szGomb = id => `<button type="button" class="cl-szg${szDb ? ' akt' : ''}"${id ? ` id="${id}"` : ''} data-clszuro aria-expanded="${clSzNyit}" title="Szűrés státusz, terület, határidő, év, típus, nehézség szerint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7v6l-4 2v-8z"/></svg>Szűrő${szDb ? ` ${szDb}` : ''}</button>`;
         const szuro = ['ter', 'fal'].includes(clNezet) ? '' : `<div class="cl-szuro">
             ${[['', 'Mind'], ...CL_TER.map(t => [t.k, t.rov || t.n])].map(([k, n]) => `<button type="button" data-clterszuro="${k}" class="${clTerSzuro === k ? 'on' : ''}" aria-pressed="${clTerSzuro === k}">${k ? `<i style="background:${clTer(k).szin}"></i>` : ''}${escM(n)}</button>`).join('')}
-            <select data-clstatszuro aria-label="Melyik célok látszanak">${[['aktiv','Aktív célok'], ['kesz','Elért'], ['arch','Archív'], ['mind','Minden cél']].map(([k, n]) => `<option value="${k}"${clStatSzuro === k ? ' selected' : ''}>${n}</option>`).join('')}</select></div>`;
+            <select data-clstatszuro aria-label="Melyik célok látszanak">${[['aktiv','Aktív célok'], ['kesz','Elért'], ['arch','Archív'], ['mind','Minden cél']].map(([k, n]) => `<option value="${k}"${clStatSzuro === k ? ' selected' : ''}>${n}</option>`).join('')}</select>
+            ${szGomb('')}</div>`;
         const mob = matchMedia('(max-width:760px)').matches;
         const nezet = clNezet === 'gal' ? (mob ? clGalMobHtml() : clGaleriaHtml()) : clNezet === 'tabla' ? clTablaHtml() : clNezet === 'ido' ? clIdoHtml()
             : clNezet === 'mer' ? clMeroHtml() : clNezet === 'fal' ? clFalHtml() : clTerHtml();
@@ -8583,7 +8690,7 @@ Vállalkozás nyitásának átbeszélése`, '']
         <div class="cl-hero">
             <div><h2>Céljaim</h2><p>${osszes.length} cél · ${terDb} területen · ${elert} elérve</p></div>
             <span class="cl-saved" id="clSaved"></span>
-            <div class="cl-hero-g">${sajat ? '<button type="button" class="btn" id="clNotion">Notion-import</button>' : ''}
+            <div class="cl-hero-g">${['ter', 'fal'].includes(clNezet) ? '' : szGomb('clSzuroG')}${sajat ? '<button type="button" class="btn" id="clNotion">Notion-import</button>' : ''}
                 <button type="button" class="btn primary cl-uj" id="clNew">+ Új cél</button></div>
         </div>
         ${banner}
@@ -8594,6 +8701,7 @@ Vállalkozás nyitásának átbeszélése`, '']
         </div>`).join('')}</div>
         <button type="button" class="cl-vis-nyil" data-clvisnyil="1" aria-label="Következő vízió">›</button></div>
         <div class="cl-nav"><div class="cl-tabs" role="tablist">${CL_NEZ.map(([k, n]) => `<button type="button" role="tab" data-clnez="${k}" aria-selected="${clNezet === k}" class="${clNezet === k ? 'on' : ''}">${n}</button>`).join('')}</div>${szuro}</div>
+        ${clSzAktivHtml()}
         ${nezet}
         ${sfAlsoHtml({ id: 'clTobb', cim: 'Célok nézetei', tobbOn: ['tabla', 'mer', 'fal'].includes(clNezet),
             bal: [['data-clnez="gal"', 'Galéria', 'galeria', clNezet === 'gal'], ['data-clnez="ter"', 'Területek', 'ter', clNezet === 'ter']],
@@ -8775,6 +8883,7 @@ Vállalkozás nyitásának átbeszélése`, '']
         const bal = body.querySelector('.cl-ter-bal'), on = bal && bal.querySelector('.cl-tc.on');
         if(on && bal.scrollWidth > bal.clientWidth) bal.scrollLeft = Math.max(0, on.offsetLeft - bal.offsetLeft - 8);
         clPanelRajz();
+        if(clSzNyit && ['ter', 'fal'].includes(clNezet)){ clSzNyit = false; clSzPopRajz(); }
     }
     // A célok borítóképei a privát tárolóban vannak (privat/{uid}_kep_…); egy
     // munkamenetben egyszer töltjük le őket.
@@ -8804,7 +8913,12 @@ Vállalkozás nyitásának átbeszélése`, '']
                 try { store.save('sf_cl_csukva', [...clCsukva]); } catch(err){}
                 clRender(); return;
             }
-            if((b = c('[data-clterszuro]'))){ clTerSzuro = b.dataset.clterszuro; clRender(); return; }
+            if((b = c('[data-clterszuro]'))){ clTerSzuro = b.dataset.clterszuro; clSzValt(); return; }
+            if(c('[data-clszuro]')){ clSzNyit = !clSzNyit; clRender(); clSzPopRajz(); if(clSzNyit) setTimeout(() => document.querySelector('#clSzPop [data-clszq]')?.focus({ preventScroll: true }), 30); return; }
+            if(c('[data-clszmind]')){ clSzTorol(); clSzValt(); return; }
+            if((b = c('[data-clszx]'))){ const k = b.dataset.clszx, v = b.dataset.v;
+                if(k === 'q') clSz.q = ''; else if(k === 'stat') clStatSzuro = 'mind'; else if(k === 'hat' || k === 'mer') clSz[k] = ''; else clSz[k] = clSz[k].filter(x => x !== v);
+                clSzValt(); return; }
             if((b = c('[data-clter]'))){ clTerAkt = b.dataset.clter; clRender(); return; }
             if((b = c('[data-clarch]'))){ clNezet = 'gal'; clTerSzuro = b.dataset.clarch; clStatSzuro = 'arch'; clRender(); return; }
             if((b = c('[data-clpont]'))){
