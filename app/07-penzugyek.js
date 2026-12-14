@@ -3620,6 +3620,7 @@ function pzFejVezerlok(){
             }
         }
     } finally {
+        if(pzView === 'naplo' && typeof pzNaploMagassag === 'function') pzNaploMagassag();   // a lista a vezérlők áthelyezése után ér a képernyő aljáig
         if(faId && document.activeElement !== document.getElementById(faId)){ const u = document.getElementById(faId);
             if(u){ u.focus(); if(faPoz) try { u.setSelectionRange(faPoz[0], faPoz[1]); } catch(_){} } }
         if(pzFvMo) pzFvMo.takeRecords(); pzFvFut = false;
@@ -5109,7 +5110,7 @@ function pzNaploMagassag(){
     }
     // Az oldal alsó helye (a lebegő gombnak) itt nem kell: a lista a képernyő aljáig ér, az oldal nem görög.
     if(wrap) wrap.style.paddingBottom = '0px';
-    const alja = 22;
+    const alja = document.body.classList.contains('pz-sb-aktiv') ? 12 : 22;   // almenüvel: az almenü aljával egy vonalban
     const teteje = lista.getBoundingClientRect().top + window.scrollY;
     let mag = Math.max(320, window.innerHeight - teteje - alja);
     lista.style.height = mag + 'px';
