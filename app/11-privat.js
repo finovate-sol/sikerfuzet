@@ -3667,9 +3667,9 @@ document.addEventListener('click', async e => {
     if(e.target.closest('[data-tdszlap]')){ tdSzLap = !tdSzLap; return renderTeendok(); }
     if((b = e.target.closest('[data-tdrendg]'))){ tdRend = b.dataset.tdrendg; tdTkMent(); return renderTeendok(); }
     if(e.target.closest('[data-tdujzar]')){ tdUjLap = false; return renderTeendok(); }
-    if(e.target.closest('[data-tdujfeladat]')){ tdUjLap = true; tdSzLap = false; await renderTeendok(); document.querySelector('#tdBody [data-tdinp]')?.focus(); return; }
-    if(e.target.closest('[data-tdujlista]')){ const v = (prompt('Az új lista neve:') || '').trim(); if(!v) return; tdUjListak.add(v); tdSzuro = v; tdNyitId = ''; tdSzLap = false; tdUjLap = true;
-        const i = await renderTeendok().then(() => document.querySelector('#tdBody [data-tdinp]')); if(i){ i.placeholder = `Új feladat a(z) „${v}” listába…`; i.dataset.tdlista = v; i.focus(); } return; }
+    if(e.target.closest('[data-tdujfeladat]')){ tdUjLap = false; tdSzLap = false; tdUjAblak(); return; }
+    if(e.target.closest('[data-tdujlista]')){ const v = (prompt('Az új lista neve:') || '').trim(); if(!v) return; tdUjListak.add(v); tdSzuro = v; tdNyitId = ''; tdSzLap = false; tdUjLap = false;
+        await renderTeendok(); tdUjAblak({ l: v }); return; }
     if((b = e.target.closest('[data-tdtorol]'))){ const box = b.closest('[data-tdreszlet]'); if(box) tdTkMezo(box.dataset.tdreszlet, b.dataset.tdtorol, ''); return; }
     if(e.target.closest('[data-tdeml]')){ const box = e.target.closest('[data-tdreszlet]'); if(box) tdTkMezo(box.dataset.tdreszlet, 'eml'); return; }
     if((b = e.target.closest('[data-tdtorl]'))){ const d = await prvBetolt('teendok'), id = b.dataset.tdtorl, ix = d.lista.findIndex(y => y.id === id); if(ix < 0) return;
@@ -3724,7 +3724,7 @@ window.tdBadge = function(){
 setInterval(() => window.tdBadge(), 60000);
 async function tdMentUjak(l, toastCim){
     const d = await prvBetolt('teendok'); if(!Array.isArray(d.lista)) d.lista = [];
-    const ujak = l.map(x => ({ id: prvUjId() + Math.random().toString(36).slice(2, 5), n: x.n, d: x.d || '', ido: x.ido || '', l: x.l || 'Otthon', ism: x.ism || null, eml: !!x.eml, hang: !!x.hang, kesz: '', letr: new Date().toISOString(), ...(x.p ? { p: x.p } : {}), ...(x.zas ? { zas: true } : {}) }));
+    const ujak = l.map(x => ({ id: prvUjId() + Math.random().toString(36).slice(2, 5), n: x.n, d: x.d || '', ido: x.ido || '', l: x.l || 'Otthon', ism: x.ism || null, eml: !!x.eml, hang: !!x.hang, kesz: '', letr: new Date().toISOString(), ...(x.p ? { p: x.p } : {}), ...(x.zas ? { zas: true } : {}), ...(x.megj ? { megj: x.megj } : {}) }));
     d.lista.push(...ujak); prvMent('teendok'); setTimeout(() => window.tdBadge && window.tdBadge(), 0);
     ujak.forEach(x => tdUjak.add(x.id)); setTimeout(() => { ujak.forEach(x => tdUjak.delete(x.id)); if(prvLap('teendok')) renderTeendok(); }, 4000);
     if(prvLap('teendok')) renderTeendok(); else if(prvLap('privma')) renderPrivMa();
@@ -3733,6 +3733,63 @@ async function tdMentUjak(l, toastCim){
     return ujak;
 }
 window.tdMentUjak = tdMentUjak;
+// Új feladat ablak – ugyanaz a kinézet, mint a Sikerfüzet „Új feladat” ablaka (ügyfél nélkül); gépen és telefonon is
+async function tdUjAblak(o = {}){
+    if(document.querySelector('.modal.td-evb')) return;
+    const d = await prvBetolt('teendok'); if(!Array.isArray(d.lista)) d.lista = [];
+    const listak = [...new Set([...d.lista.map(x => x.l).filter(Boolean), ...tdUjListak, 'Otthon'])];
+    const l0 = o.l || tdSzuro || (listak.includes('Otthon') ? 'Otthon' : listak[0]);
+    const ik = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${{
+        lista: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>', naptar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8.5 3v4M15.5 3v4"/>',
+        jegyzet: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>' }[k]}</svg>`;
+    const ov = document.createElement('div'); ov.className = 'modal-overlay td-evb-ov';
+    ov.innerHTML = `<div class="modal evb evb-feladat td-evb" role="dialog" aria-labelledby="tdEvbCim">
+        <div class="evb-fej"><b id="tdEvbCim">Új feladat</b><button type="button" class="evb-x" data-tdevbx aria-label="Bezárás">&times;</button></div>
+        <div class="evb-ket">
+            <div class="evb-jobb">
+                <input class="evb-cim" data-tdevb="n" placeholder="Mi a teendő?" aria-label="Cím" maxlength="300" autocomplete="off" value="${esc(o.n || '')}">
+                <div class="evb-sor evb-naptar"><span class="evb-ik">${ik('lista')}</span>
+                    <select class="evb-be" data-tdevb="l" aria-label="Lista">${listak.map(l => `<option${l === l0 ? ' selected' : ''}>${esc(l)}</option>`).join('')}<option value="__uj">Új lista…</option></select>
+                    <select class="evb-be evb-prio" data-tdevb="p" aria-label="Prioritás"><option value="0">Prioritás: nincs</option>${[3, 2, 1].map(k => `<option value="${k}">Prioritás: ${TD_PR[k][0]}</option>`).join('')}</select></div>
+                <div class="evb-sor"><span class="evb-ik">${ik('naptar')}</span>
+                    <div class="evb-ido"><input type="date" data-tdevb="d" value="${esc(o.d != null ? o.d : tdMa())}" aria-label="Nap">
+                        <span class="evb-tol" hidden><input type="time" data-tdevb="ido" aria-label="Időpont"></span>
+                        <div class="evb-kapcs"><label class="evb-pipa"><input type="checkbox" data-tdevb="egesz" checked> Egész nap</label></div></div></div>
+                <div class="evb-sor"><span class="evb-ik">${ik('jegyzet')}</span><textarea class="evb-be" data-tdevb="megj" rows="1" placeholder="Jegyzet" aria-label="Jegyzet"></textarea></div>
+            </div>
+            <aside class="evb-old"><div class="evb-szak"><div class="evb-szcim">Beállítások</div><div class="ev-adv evb-adv">
+                <div class="ev-row-field"><label class="lbl">Ismétlés</label><select class="ev-input" data-tdevb="ism"><option value="">Nem ismétlődik</option><option value="napi">Naponta</option><option value="heti">Hetente</option><option value="havi">Havonta</option></select></div>
+                <div class="ev-row"><div class="ev-row-txt"><span class="t1">Emlékeztető</span><span class="t2">Értesítés a megadott időpontban</span></div><label class="ev-switch"><input type="checkbox" data-tdevb="eml"><span></span></label></div>
+            </div></div></aside>
+        </div>
+        <div class="evb-lab"><span class="evb-uzi" data-tdevbuzi role="status"></span><button type="button" class="btn" data-tdevbx>Mégse</button><button type="button" class="btn primary" data-tdevbment>Mentés</button></div>
+    </div>`;
+    document.body.appendChild(ov);
+    const m = ov.querySelector('.td-evb'), f = k => m.querySelector(`[data-tdevb="${k}"]`);
+    let erintett = false;   // ha a dátumhoz / időhöz nem nyúltak, a címből is kiolvassuk (pl. „holnap 9-kor szerelő hívása”)
+    const zar = () => { ov.remove(); document.removeEventListener('keydown', esc_); };
+    const esc_ = e => { if(e.key === 'Escape'){ e.stopPropagation(); zar(); } };
+    document.addEventListener('keydown', esc_);
+    f('egesz').addEventListener('change', () => { erintett = true; const egesz = f('egesz').checked; m.querySelector('.evb-tol').hidden = egesz; if(egesz) f('ido').value = ''; else { f('ido').focus(); if(!f('d').value) f('d').value = tdMa(); } });
+    ['d', 'ido'].forEach(k => f(k).addEventListener('input', () => { erintett = true; }));
+    f('l').addEventListener('change', () => { if(f('l').value !== '__uj') return; const v = (prompt('Az új lista neve:') || '').trim();
+        if(!v){ f('l').value = l0; return; } tdUjListak.add(v); const op = document.createElement('option'); op.textContent = v; f('l').insertBefore(op, f('l').lastElementChild); f('l').value = v; });
+    f('megj').addEventListener('input', () => { const t = f('megj'); t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; });
+    ov.addEventListener('click', e => { if(e.target === ov || e.target.closest('[data-tdevbx]')) zar(); });
+    const ment = async () => {
+        let n = f('n').value.trim(); if(!n){ m.querySelector('[data-tdevbuzi]').textContent = 'Írd be, mi a teendő.'; f('n').focus(); return; }
+        let dd = f('d').value || '', ido = f('egesz').checked ? '' : (f('ido').value || ''), ism = f('ism').value;
+        if(!erintett){ try { const b = tdBont(n); if(b.length === 1 && b[0].n && (b[0].d || b[0].ido)){ n = b[0].n; dd = b[0].d || dd; ido = b[0].ido || ''; if(!ism && b[0].ism) ism = b[0].ism.t; } } catch(_){} }
+        if((ido || ism) && !dd) dd = tdMa();
+        const x = { n, d: dd, ido, l: f('l').value === '__uj' ? l0 : f('l').value, p: +f('p').value || 0, eml: f('eml').checked || !!ido,
+            ism: ism ? { t: ism, ...(ism === 'havi' ? { n: +dd.slice(8) } : {}) } : null, megj: f('megj').value.trim() };
+        zar(); await tdMentUjak([x]);
+    };
+    m.querySelector('[data-tdevbment]').addEventListener('click', ment);
+    f('n').addEventListener('keydown', e => { if(e.key === 'Enter' && !e.isComposing){ e.preventDefault(); ment(); } });
+    setTimeout(() => f('n').focus(), 30);
+}
+window.tdUjAblak = tdUjAblak;
 document.addEventListener('submit', e => { if(!e.target.matches('[data-tdbe]')) return; e.preventDefault();
     const i = e.target.querySelector('[data-tdinp]'), v = (i.value || '').trim(); if(!v) return;
     const l = tdBont(v); if(!l.length) return; i.value = '';
