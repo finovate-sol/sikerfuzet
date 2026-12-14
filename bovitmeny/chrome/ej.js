@@ -109,6 +109,8 @@
     const gombok = [...new Set([...document.querySelectorAll('a,button,[role="tab"],[role="link"],[role="menuitem"]')].filter(e => lat(e) && !e.closest('#sfejPanel'))
       .map(e => (e.innerText || e.getAttribute('aria-label') || e.title || '').replace(/\s+/g, ' ').trim() + (e.getAttribute('href') ? ' →' + e.getAttribute('href') : '')).filter(x => x && x.length <= 60 && !/\d{1,2}:\d{2}/.test(x)))].slice(0, 90).join(' | ');
     const t = `SFEJ ${chrome.runtime.getManifest().version} · ${location.pathname}\nCímsorok: ${cimek}\nGombok / fülek: ${gombok}\nLezárás gomb: ${vg ? vg.innerText.trim() : 'nincs'}\n\nUtolsó futás:\n${sfejUtolso}\n\nSikerfüzet adat (akt ${adat && adat.akt}, lépések ${adat && adat.het ? JSON.stringify(adat.het.lepesek) : '-'}):\n${het}`
+      + `\n\n== 3-2-1 felismerés ==\n${[['pénzem', p3], ['karrierem', k3]].map(([n, c]) => { if (!c) return n + ': tábla nincs'; const o = oszlopok(c); if (!o) return n + ': fejléc (Név/Típus/Eredmény) nincs';
+        const s = sorok321(c, o); return `${n}: oszlopok ${['nev', 'jg', 'tip', 'er', 'at'].filter(k => o[k]).map(k => k + ' ' + Math.round(o[k].l) + '-' + Math.round(o[k].r)).join(', ')} · ${s.length} sor: ` + s.map(x => (x.nev ? takar(x.nevSz) : '(üres)') + (x.el ? '' : '*') + ' [' + ['tip', 'er'].map(k => cellaTxt(cellaEl(c, x, o, k)).slice(0, 20)).join(' | ') + ']').join('; '); }).join('\n')}`
       + `\n\n== CÉL / VAN ==\n${cv ? vaz(cv) : 'nem található'}\n\n== 3-2-1 pénzem ==\n${p3 ? vaz(p3, 160, true) : 'nem található'}\n\n== 3-2-1 karrierem ==\n${k3 ? vaz(k3, 120, true) : 'nem található'}`
       + (!cv && !p3 ? `\n\n== Oldal ==\n${vaz(document.querySelector('main') || document.body, 300)}` : '');
     try { await navigator.clipboard.writeText(t); return true; } catch (_) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } }
@@ -181,26 +183,6 @@
     else { if (String(m.value || '').trim()) { m.focus(); m.select && m.select(); } szovegIr(m, v); }
     m.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); m.blur(); await var_(250);
     return 1; }
-  // a már elmentett sorokban a név sima szöveg (nem beviteli mező) – a sor első cellájából olvassuk
-  const sorok = card => [...card.querySelectorAll('tr')].filter(lat);
-  const sorNev = tr => { const c = [...tr.children].filter(lat)[0]; if (!c) return ''; const i = c.querySelector('input,textarea'); return nevNorm(i ? i.value : c.innerText); };
-  // duplikált nevek: a későbbi sorokat a sor végén lévő törlés (×) gombbal eltávolítjuk, az elsőt megtartjuk
-  async function duplaTorol(card, csak) {
-    let torolt = 0;
-    for (let k = 0; k < 40; k++) {
-      ell();
-      const lat2 = new Map(); let dupla = null;
-      for (const tr of sorok(card)) { const n = sorNev(tr); if (!n || (csak && !csak.has(n))) continue; if (lat2.has(n)) { dupla = tr; break; } lat2.set(n, tr); }
-      if (!dupla) break;
-      const utolsoCella = [...dupla.children].filter(lat).pop();
-      const x = [...dupla.querySelectorAll('button,[role="button"]')].filter(lat).find(b => /^[×✕x]$/i.test((b.innerText || '').trim()) || /töröl|delete|remove|eltávolít/i.test((b.getAttribute('aria-label') || '') + ' ' + (b.title || '')))
-        || (utolsoCella ? [...utolsoCella.querySelectorAll('button,[role="button"]')].filter(lat).pop() : null);
-      if (!x) break;
-      await elemKatt(x); await var_(400);
-      const igen = ['Törlés', 'Igen', 'Törlöm', 'OK'].map(t => gombSzoveg(document, t)[0]).find(Boolean); if (igen) { igen.click(); await var_(400); }
-      torolt++;
-    }
-    return torolt; }
   // a 3-2-1 tábla: a címétől felfelé az első ős, amiben sorok / név-mezők vannak – de a MÁSIK 3-2-1 tábla címe már nincs benne
   // (a régi, „legalább 8 mező” keresés a két táblát közös dobozként találta meg, és a nevek összekeveredtek)
   const kartya321 = cim => {
@@ -214,61 +196,152 @@
       const fel = p.parentElement; if (kis(fel.innerText).includes(masik)) break;
       p = fel; if ([...p.querySelectorAll('input,textarea,select,tr')].some(lat) && [...p.querySelectorAll('tr,input,textarea')].filter(lat).length >= 2) return p; }
     return null; };
+  // ---- 3-2-1 tábla: oszlopok a fejléc (Név / Jegyzetek / Típus / Eredmény) alapján, sorok és cellák a képernyő-pozíció szerint ----
+  // A Journalban a sor első cellája nem feltétlenül a név (fogantyú / sorszám), és a sor nem mindig <tr> – ezért a fejléc helyéhez igazodunk.
+  const sajatSz = e => [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(' ').replace(/\s+/g, ' ').trim();
+  const betuk = t => kis(t).replace(/[^a-záéíóöőúüű0-9 ]/g, '').trim();
+  const FEJ = { nev: /^név$/, jg: /^jegyzet(ek)?$/, tip: /^típus$/, er: /^eredmény$/, at: /átvitel/ };
+  function oszlopok(card) {
+    const f = {};
+    for (const e of card.querySelectorAll('*')) { if (!lat(e) || e.closest('input,textarea,select,#sfejPanel')) continue; const t = betuk(sajatSz(e)); if (!t || t.length > 30) continue;
+      for (const k in FEJ) if (!f[k] && FEJ[k].test(t)) f[k] = e; }
+    if (!f.nev || !f.tip || !f.er) return null;
+    // a felirattól a fejléc-celláig lépünk fel (ameddig a szülőben nincs másik fejléc-felirat) – a cella szélessége az oszlop szélessége
+    const fe = Object.values(f), rc = {};
+    for (const k in f) { let p = f[k]; while (p.parentElement && p.parentElement !== card && !fe.some(x => x !== f[k] && p.parentElement.contains(x))) p = p.parentElement; rc[k] = p.getBoundingClientRect(); }
+    const ks = Object.keys(rc).sort((a, b) => rc[a].left - rc[b].left), o = { alja: Math.max(...ks.map(k => rc[k].bottom)) };
+    ks.forEach((k, i) => { const kov = ks[i + 1]; o[k] = { l: rc[k].left - 2, r: kov ? rc[kov].left - 1 : rc[k].right + 2 }; });
+    return o; }
+  const TEL = /^[+\d][\d\s\/().-]{5,}$/;
+  const kozep = r => r.left + Math.min(r.width / 2, 24);
+  // a tábla sorai: a Név oszlopban lévő elemek, soronként csoportosítva (a sor = a legkisebb ős, ami a Név…Eredmény oszlopokat átfogja)
+  function sorok321(card, o) {
+    const ve = [...card.querySelectorAll('*')].filter(e => { if (!lat(e) || e.closest('#sfejPanel')) return false; const r = e.getBoundingClientRect();
+      if (!r.height || r.top < o.alja - 1) return false; const cx = kozep(r); if (cx < o.nev.l || cx >= o.nev.r || r.width > (o.nev.r - o.nev.l) + 40) return false;
+      if (e.matches('input,textarea')) return !['checkbox', 'radio', 'hidden'].includes(e.type);
+      return !!sajatSz(e) && !e.closest('input,textarea,select'); });
+    const cs = [];
+    for (const e of ve) { const r = e.getBoundingClientRect(); let sor = null;
+      for (let p = e.parentElement; p && p !== card && card.contains(p); p = p.parentElement) { const q = p.getBoundingClientRect();
+        if (q.left <= o.nev.l + 16 && q.right >= o.er.l + 10) { if (q.height < 140) sor = p; break; } }
+      const q = sor ? sor.getBoundingClientRect() : null, top = q ? q.top : r.top - 2, bottom = q ? q.bottom : r.bottom + 2;
+      let g = cs.find(c => sor ? c.el === sor : (!c.el && top < c.bottom + 4 && bottom > c.top - 4));
+      if (!g) { g = { el: sor, top, bottom, ve: [] }; cs.push(g); } else if (!sor) { g.top = Math.min(g.top, top); g.bottom = Math.max(g.bottom, bottom); }
+      g.ve.push(e); }
+    return cs.sort((a, b) => a.top - b.top).map(g => {
+      g.ve.sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
+      g.inp = g.ve.find(e => e.matches('input,textarea'));
+      const sz = g.ve.filter(e => !e.matches('input,textarea')).map(sajatSz).filter(t => t && !TEL.test(t) && !/név megad/i.test(t) && !/^[—–\-#\d.]*$/.test(t));
+      g.nevSz = (g.inp && String(g.inp.value || '').trim()) || sz[0] || ''; g.nev = nevNorm(g.nevSz); g.mid = (g.top + g.bottom) / 2;
+      return g; }); }
+  // egy sor elemei egy oszlopban
+  const cellaEl = (card, s, o, k) => !o[k] ? [] : [...card.querySelectorAll('*')].filter(e => { if (!lat(e) || e.closest('#sfejPanel')) return false; const r = e.getBoundingClientRect(), cx = kozep(r), cy = r.top + r.height / 2;
+    return r.height && cx >= o[k].l && cx < o[k].r && cy > s.top && cy < s.bottom && r.width <= (o[k].r - o[k].l) + 30; });
+  const cellaTxt = els => (els.filter(e => !e.matches('input,textarea')).map(sajatSz).join(' ') + ' ' + els.filter(e => e.matches('input,textarea')).map(e => e.value || '').join(' ')).replace(/\s+/g, ' ').trim();
+  const TIP_JO = szoveg => { const rok = TIP_ROKON[kis(szoveg)] || [kis(szoveg)]; return t => { const x = kis(t).replace(/^[–—-]\s*/, ''); return !!x && (x === kis(szoveg) || rok.some(r => x.startsWith(r.trim()))); }; };
+  const ERED_JO = { ok: t => /sikerült|✅|✓|✔/i.test(t) && !/nem|❌/i.test(t), no: t => /nem\s*sikerült|❌|sikertelen/i.test(t), pending: t => /nem\s*lett\s*hív|nem\s*hív/i.test(t) };
   async function h321Lista(cim, lista, hetfo) {
     let card = kartya321(cim); if (!card) return { db: 0, hiba: [`nem találom: ${cim}`] };
-    const kartyaFriss = () => { if (!card.isConnected) card = kartya321(cim) || card; return card; };
+    const masik = /pénzem/i.test(cim) ? 'saját karrierem' : 'saját pénzem';
+    // ha a talált dobozban nincs fejléc, feljebb lépünk (de a másik 3-2-1 tábla már ne legyen benne)
+    const fejjel = c => { for (let p = c, i = 0; p && i < 6; p = p.parentElement, i++) { if (i && kis(p.innerText).includes(masik)) break; if (oszlopok(p)) return p; } return c; };
+    const kartyaFriss = () => { if (!card.isConnected) card = kartya321(cim) || card; card = fejjel(card); return card; };
+    kartyaFriss();
+    if (!oszlopok(card)) return { db: 0, hiba: [`${cim}: nem találom a Név / Típus / Eredmény fejlécet`] };
     let db = 0; const hiba = [];
-    // a sikeres hívás dátuma: a névre szóló első időpont a hét hétfőjétől (a Sikerfüzet naptárából)
     lista = lista.map(x => { if (x.d || x.e !== 'ok') return x; const nn = nevNorm(x.n);
       const t = ((adat && adat.esem) || []).filter(e => e.d >= (hetfo || '') && nevNorm(e.cim).includes(nn)).sort((a, b) => a.d < b.d ? -1 : 1)[0];
       return t ? { ...x, d: t.d } : x; });
-    // név szerint nincs duplikáció: a táblában kétszer szereplő nevekből az első sor marad (bárki is írta be)
-    const torolt = await duplaTorol(card, null);
-    // egy sor kiegészítése: jegyzet (telefon), típus, eredmény – új és már meglévő sornál is, csak az üres / eltérő részeket
-    async function sorKitolt(sor, x, nevInp) {
-      const cellak = () => [...(sor.isConnected ? sor : (sorok(kartyaFriss()).find(tr => sorNev(tr) === nevNorm(x.n)) || sor)).children].filter(lat);
-      // Jegyzetek = „telefonszám / jegyzet”; a korábban gépileg beírt (csak telefon, vagy „· ”-os) bejegyzést frissítjük, a kézzel írtat nem
-      if (x.j) { const regi = t => kis(t) === kis(x.j) || kis(t) === kis(x.tel || '') || / · /.test(t) || (x.tel && kis(t).startsWith(kis(x.tel)));
-        const jg = [...sor.querySelectorAll('input,textarea')].filter(i => lat(i) && i !== nevInp && !/név megad/i.test(i.placeholder || '') && !['checkbox', 'radio'].includes(i.type))[0];
-        if (jg) { const t = String(jg.value || '').trim(); if (!t || (regi(t) && kis(t) !== kis(x.j))) { szovegIr(jg, x.j); await var_(200); } }
-        else { const c = cellak()[1], t = c ? c.innerText.trim() : ''; if (c && kis(t) !== kis(x.j) && (/^[—–-]?$/.test(t) || regi(t))) await cellaSzoveg(c, x.j, regi); } }
-      // Típus = mire hívta (Elemzés / Tanácsadás / Szerviz; karriernél Felvételi)
-      if (x.t && !(await listaValaszt(cellak()[2], x.t))) hiba.push(`${x.n} (típus: ${x.t})`);
+    // a sor aktuális helye (a Journal minden változásnál újrarajzolhat) – a név alapján, láthatóra görgetve
+    const allapot = () => { kartyaFriss(); const o = oszlopok(card); return o ? { o, s: sorok321(card, o) } : null; };
+    async function sorKer(n) { let a = allapot(); let s = a && a.s.find(x => x.nev === n); if (!s) return null;
+      const r = s.ve[0].getBoundingClientRect(); if (r.top < 60 || r.bottom > innerHeight - 60) { try { s.ve[0].scrollIntoView({ block: 'center' }); } catch (_) {} await var_(200); a = allapot(); s = a && a.s.find(x => x.nev === n); }
+      return s ? { o: a.o, s } : null; }
+    // választás egy cella lenyílójából (natív vagy egyedi lista)
+    async function valaszt(n, k, jo) {
+      const t = await sorKer(n); if (!t) return 0; const els = cellaEl(card, t.s, t.o, k);
+      if (jo(cellaTxt(els))) return 1;
+      const sel = els.find(e => e.tagName === 'SELECT');
+      if (sel) { const op = [...sel.options].find(x => jo(x.text)); if (!op) return 0; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, op.value);
+        sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })); return 1; }
+      const elotte = new Set([...document.querySelectorAll('*')].filter(lat));
+      const g = els.find(e => e.matches('button,[role="combobox"],[role="button"],[aria-haspopup]')) || els.filter(e => sajatSz(e)).pop();
+      if (g) await elemKatt(g); else egerrel(t.o[k].l + 16, t.s.mid);
+      await var_(400);
+      const uj = [...document.querySelectorAll('[role="option"],[role="menuitem"],[role="menuitemradio"],li,button,label,div,span')]
+        .filter(x => lat(x) && !elotte.has(x) && !x.closest('#sfejPanel') && x.children.length <= 2 && (x.innerText || '').trim() && x.innerText.length < 60);
+      const cel = uj.find(x => jo(x.innerText));
+      if (cel) { await elemKatt(cel); await var_(350); if (cel.isConnected && lat(cel)) { cel.click(); await var_(250); } return 1; }
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await var_(200);
+      return 0; }
+    // szöveg egy cellába (Jegyzetek): mezőbe, vagy rákattintva a megjelenő mezőbe; kézzel írt szöveget nem írunk felül
+    async function cellaIr(n, k, v, regi) {
+      const t = await sorKer(n); if (!t) return 0; const els = cellaEl(card, t.s, t.o, k);
+      let m = els.find(e => e.matches('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable="true"]'));
+      const most = m ? String(m.value || m.innerText || '').trim() : cellaTxt(els);
+      if (kis(most) === kis(v)) return 1;
+      if (most && !/^[—–-]$/.test(most) && !regi(most)) return 1;
+      if (!m) { const elotte = new Set([...document.querySelectorAll('input,textarea,[contenteditable="true"]')].filter(lat));
+        const lev = els.filter(e => sajatSz(e)).pop(); if (lev) await elemKatt(lev); else egerrel(t.o[k].l + 16, t.s.mid); await var_(350);
+        m = [...document.querySelectorAll('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable="true"]')].find(x => lat(x) && !elotte.has(x) && !x.closest('#sfejPanel')); }
+      if (!m) return 0;
+      if (m.isContentEditable) { m.focus(); document.execCommand('selectAll', false); document.execCommand('insertText', false, v); }
+      else { m.focus(); m.select && m.select(); szovegIr(m, v); }
+      m.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); m.blur(); await var_(300);
+      return 1; }
+    // duplikált nevek: az első sor marad, a későbbieket a sor törlés gombjával eltávolítjuk
+    let torolt = 0;
+    for (let k = 0; k < 40; k++) {
+      ell(); const a = allapot(); if (!a) break;
+      const volt = new Set(); const d = a.s.find(s => { if (!s.nev) return false; if (volt.has(s.nev)) return true; volt.add(s.nev); return false; });
+      if (!d) break;
+      try { d.ve[0].scrollIntoView({ block: 'center' }); } catch (_) {} await var_(200);
+      const s = allapot().s.filter(x => x.nev === d.nev)[1]; if (!s) break;
+      const tor = () => [...card.querySelectorAll('button,[role="button"],a')].filter(b => { if (!lat(b) || b.getAttribute('role') === 'checkbox') return false; const r = b.getBoundingClientRect(), cy = r.top + r.height / 2; return cy > s.top && cy < s.bottom; })
+        .find(b => /^[×✕✖x🗑]$/i.test((b.innerText || '').trim()) || /töröl|delete|remove|eltávolít|trash|kuka/i.test([b.getAttribute('aria-label'), b.title, b.className && b.className.baseVal == null ? b.className : '', b.innerHTML.slice(0, 300)].join(' ')));
+      let x = tor();
+      if (!x) { const h = s.el || s.ve[0]; ['pointerover', 'pointerenter', 'mouseover', 'mouseenter', 'mousemove'].forEach(t => h.dispatchEvent(new MouseEvent(t, { bubbles: true }))); await var_(250); x = tor(); }
+      if (!x) { hiba.push(`${s.nevSz} (duplikált sor – a törlés gombot nem találom, töröld kézzel)`); break; }
+      await elemKatt(x); await var_(400);
+      const igen = ['Törlés', 'Igen', 'Törlöm', 'OK'].map(t => gombSzoveg(document, t)[0]).find(Boolean); if (igen) { igen.click(); await var_(400); }
+      torolt++; await var_(300);
+    }
+    for (const x of lista) {
+      ell(); const n = nevNorm(x.n);
+      let t = await sorKer(n), uj = false;
+      if (!t) {
+        // új név az első üres sorba („Név megadása…”)
+        const a = allapot(); const ures = a && a.s.find(s => !s.nev);
+        if (!ures) { hiba.push(`${x.n} (nincs több üres sor)`); continue; }
+        let inp = ures.inp;
+        if (!inp) { const elotte = new Set([...document.querySelectorAll('input,textarea')].filter(lat)); await elemKatt(ures.ve[0]); await var_(300);
+          inp = [...document.querySelectorAll('input,textarea')].find(i => lat(i) && !elotte.has(i) && !i.closest('#sfejPanel') && i.type !== 'checkbox'); }
+        if (!inp) { hiba.push(`${x.n} (a név mezőt nem találom)`); continue; }
+        inp.focus(); szovegIr(inp, x.n); inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await var_(600);
+        t = await sorKer(n);
+        if (!t) { hiba.push(`${x.n} (a név nem maradt meg)`); continue; }
+        uj = true; }
+      // Jegyzetek = „telefonszám / jegyzet”; a korábban gépileg beírt bejegyzést frissítjük, a kézzel írtat nem
+      if (x.j) { const regi = s => kis(s) === kis(x.tel || '') || / · /.test(s) || (x.tel && kis(s).startsWith(kis(x.tel)));
+        if (!(await cellaIr(n, 'jg', x.j, regi))) hiba.push(`${x.n} (jegyzet)`); await var_(200); }
+      // Típus = mire hívta
+      if (x.t && !(await valaszt(n, 'tip', TIP_JO(x.t)))) hiba.push(`${x.n} (típus: ${x.t})`);
       await var_(250);
       // Eredmény: ✅ Sikerült (dátum) / ❌ Nem sikerült / Nem lett hívva
-      const ec = cellak()[3], e = x.e || 'pending';
-      const RE = { ok: /sikerült|✅/i, no: /nem\s*sikerült|❌|sikertelen/i, pending: /nem\s*lett\s*hív|nem\s*hív/i }[e];
-      const most = ec ? ec.innerText.trim() : '';
-      if (ec && !(RE.test(most) && !(e === 'ok' && /nem/i.test(most)))) {
-        const reV = e === 'ok' ? { test: t => /sikerült|✅/i.test(t) && !/nem/i.test(t) } : RE;
-        let ok = await listaValaszt(ec, '', reV);
-        if (ok && e === 'ok' && x.d) {   // a sikeres hívás dátuma (az egyeztetett időpont napja), ha a Journal kéri
+      const e = x.e || 'pending', jo = ERED_JO[e] || ERED_JO.pending;
+      const t2 = await sorKer(n), mar = t2 && jo(cellaTxt(cellaEl(card, t2.s, t2.o, 'er')));
+      if (!mar) {
+        const ok = await valaszt(n, 'er', jo);
+        if (ok && e === 'ok' && x.d) {   // a sikeres hívás dátuma, ha a Journal kéri
           const dm = await varjRa(() => [...document.querySelectorAll('input[type="date"],input[placeholder*="dátum" i],input[placeholder*="éééé" i]')].find(i => lat(i) && !i.closest('#sfejPanel') && !String(i.value || '').trim()), 1500);
           if (dm) { if (dm.type === 'date') ir(dm, x.d); else szovegIr(dm, x.d.slice(0, 4) + '. ' + x.d.slice(5, 7) + '. ' + x.d.slice(8, 10) + '.'); dm.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await var_(300);
             const okG = [...document.querySelectorAll('button')].find(b => lat(b) && !b.closest('#sfejPanel') && /^(ok|mentés|kész|rendben|alkalmaz|beállít)$/i.test(kis(b.innerText))); if (okG) { await elemKatt(okG); await var_(300); } } }
-        if (!ok) ok = await cellaSzoveg(ec, e === 'ok' ? `✅ Sikerült${x.d ? ` (${x.d.slice(5, 7)}.${x.d.slice(8, 10)}.)` : ''}` : e === 'no' ? '❌ Nem sikerült' : 'Nem lett hívva');
         if (!ok) hiba.push(`${x.n} (eredmény)`);
       }
-    }
-    for (const x of lista) {
-      ell(); kartyaFriss();
-      // már bent van (név-mezőben vagy elmentett sorként, szövegként)? akkor csak a hiányzó részeket pótoljuk
-      let inp = nevMezok(card).find(i => nevNorm(i.value) === nevNorm(x.n));
-      let sor = inp ? sorElem(inp) : sorok(card).find(tr => sorNev(tr) === nevNorm(x.n)), uj = false;
-      if (!sor) {
-        inp = nevMezok(card).find(i => !String(i.value || '').trim());
-        if (!inp) { hiba.push(`${x.n} (nincs több üres sor)`); continue; }
-        szovegIr(inp, x.n); inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); uj = true; await var_(500);
-        kartyaFriss();
-        // a beírt név után a Journal a sort újrarajzolhatja (mezőből szöveg lesz) – a sort a név alapján újra megkeressük
-        inp = nevMezok(card).find(i => nevNorm(i.value) === nevNorm(x.n)) || (inp.isConnected ? inp : null);
-        sor = (inp && sorElem(inp)) || sorok(card).find(tr => sorNev(tr) === nevNorm(x.n));
-        if (!sor) { if (inp || sorok(card).some(tr => sorNev(tr) === nevNorm(x.n))) db++; else hiba.push(`${x.n} (a név nem maradt meg)`); continue; }
-      }
-      await sorKitolt(sor, x, inp);
       if (uj) db++;
       await var_(200);
     }
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     return { db, hiba, torolt };
   }
   async function h321Kitolt(kw) {
