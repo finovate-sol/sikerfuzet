@@ -73,12 +73,17 @@
     if (!het) return `A ${kw}. héthez nincs adat a Sikerfüzetben.`;
     const card = kartya('CÉL / VAN'); if (!card) return 'Nem találom a „CÉL / VAN · Heti célok” részt.';
     let db = 0; const hiany = [];
+    // A Journalban a CÉL nem írható (a Journal számolja a havi tervéből, az előző hétről áthozottal együtt) – csak a VAN mező.
+    // A VAN mező: a címke utáni első szám-mező a címke oszlopában (a legközelebbi ősben, amiben van beviteli mező)
+    const vanMezo = f => { for (let p = f.parentElement; p && p !== card.parentElement; p = p.parentElement) {
+        const l = [...p.querySelectorAll('input')].filter(i => lat(i) && !['hidden', 'checkbox', 'radio'].includes(i.type) && (f.compareDocumentPosition(i) & Node.DOCUMENT_POSITION_FOLLOWING));
+        if (l.length) return l[0]; } return null; };
     const nemMaradt = [];
-    M.forEach((m, i) => { const f = felirat(card, m)[0]; if (!f) { hiany.push(m); return; } const [cel, van] = mezok(f, 2); db += ir(cel, het.cel[i]) + ir(van, het.van[i]);
-      // visszaolvasás: tényleg az a szám áll-e a mezőben (ha a Journal visszaírja, jelezzük)
-      [[cel, het.cel[i]], [van, het.van[i]]].forEach(([el, v]) => { if (el && v !== '' && v != null && String(el.value).replace(/\s/g, '') !== String(v)) nemMaradt.push(m); }); });
+    const vanIr = (m, v) => { const f = felirat(card, m)[0]; if (!f) { hiany.push(m); return; } const el = vanMezo(f); if (!el) { hiany.push(m + ' (VAN mező)'); return; }
+      db += ir(el, v); if (v !== '' && v != null && String(el.value).replace(/\s/g, '') !== String(v)) nemMaradt.push(m); };
+    M.forEach((m, i) => vanIr(m, het.van[i]));
+    vanIr('Szerviz', het.szv);
     if (nemMaradt.length) hiany.push('nem maradt meg: ' + [...new Set(nemMaradt)].join(', '));
-    const sz = felirat(card, 'Szerviz')[0]; if (sz) { const l = mezok(sz, 2); db += ir(l[1] || l[0], het.szv); }
     return `${kw}. hét: ${db} mező kitöltve ✓${hiany.length ? '\nNem találtam: ' + hiany.join(', ') : ''}`;
   }
 
@@ -100,7 +105,9 @@
     const het = Object.values((adat && adat.honapok) || {}).flatMap(h => h.hetek || []).map(h => `${h.kw}: cél ${(h.cel || []).join(',')} | van ${(h.van || []).join(',')} | szv ${h.szv || ''} | lez ${h.lez || 0} | 3-2-1 ${h.h321 ? (h.h321.penz || []).length + '+' + (h.h321.karr || []).length : '-'}`).join('\n');
     const cv = kartya('CÉL / VAN'), p3 = kartya321('3-2-1 · Saját pénzem'), k3 = kartya321('3-2-1 · Saját karrierem'), vg = valGomb();
     const cimek = [...document.querySelectorAll('h1,h2,h3,h4')].filter(lat).slice(0, 15).map(e => String(e.innerText).trim().slice(0, 50)).join(' | ');
-    const t = `SFEJ ${chrome.runtime.getManifest().version} · ${location.pathname}\nCímsorok: ${cimek}\nLezárás gomb: ${vg ? vg.innerText.trim() : 'nincs'}\n\nUtolsó futás:\n${sfejUtolso}\n\nSikerfüzet adat (akt ${adat && adat.akt}, lépések ${adat && adat.het ? JSON.stringify(adat.het.lepesek) : '-'}):\n${het}`
+    const gombok = [...new Set([...document.querySelectorAll('a,button,[role="tab"],[role="link"],[role="menuitem"]')].filter(e => lat(e) && !e.closest('#sfejPanel'))
+      .map(e => (e.innerText || e.getAttribute('aria-label') || e.title || '').replace(/\s+/g, ' ').trim() + (e.getAttribute('href') ? ' →' + e.getAttribute('href') : '')).filter(x => x && x.length <= 60 && !/\d{1,2}:\d{2}/.test(x)))].slice(0, 90).join(' | ');
+    const t = `SFEJ ${chrome.runtime.getManifest().version} · ${location.pathname}\nCímsorok: ${cimek}\nGombok / fülek: ${gombok}\nLezárás gomb: ${vg ? vg.innerText.trim() : 'nincs'}\n\nUtolsó futás:\n${sfejUtolso}\n\nSikerfüzet adat (akt ${adat && adat.akt}, lépések ${adat && adat.het ? JSON.stringify(adat.het.lepesek) : '-'}):\n${het}`
       + `\n\n== CÉL / VAN ==\n${cv ? vaz(cv) : 'nem található'}\n\n== 3-2-1 pénzem ==\n${p3 ? vaz(p3, 160, true) : 'nem található'}\n\n== 3-2-1 karrierem ==\n${k3 ? vaz(k3, 120, true) : 'nem található'}`
       + (!cv && !p3 ? `\n\n== Oldal ==\n${vaz(document.querySelector('main') || document.body, 300)}` : '');
     try { await navigator.clipboard.writeText(t); return true; } catch (_) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } }
@@ -197,7 +204,9 @@
   // (a régi, „legalább 8 mező” keresés a két táblát közös dobozként találta meg, és a nevek összekeveredtek)
   const kartya321 = cim => {
     const masik = /pénzem/i.test(cim) ? 'saját karrierem' : 'saját pénzem';
-    const h = [...document.querySelectorAll('body *')].find(e => lat(e) && !e.closest('nav,aside,#sfejPanel') && [...e.childNodes].some(n => n.nodeType === 3 && kis(n.textContent).startsWith(kis(cim))));
+    const kulcs = /pénzem/i.test(cim) ? 'saját pénzem' : 'saját karrierem';
+    const h = [...document.querySelectorAll('body *')].find(e => lat(e) && !e.closest('nav,aside,#sfejPanel') && [...e.childNodes].some(n => n.nodeType === 3 && kis(n.textContent).startsWith(kis(cim))))
+      || [...document.querySelectorAll('body *')].find(e => lat(e) && !e.closest('nav,aside,#sfejPanel,input,select,textarea') && [...e.childNodes].some(n => { const t = kis(n.textContent); return n.nodeType === 3 && t.includes(kulcs) && t.length < 60; }));
     if (!h) return null;
     let p = h;
     for (let i = 0; i < 12 && p.parentElement && p.parentElement !== document.body; i++) {
@@ -245,16 +254,24 @@
     return { db, hiba, torolt };
   }
   async function h321Kitolt(kw) {
+    const vissza = location.pathname;
     const het = Object.values(adat.honapok || {}).flatMap(h => h.hetek || []).find(x => x.kw === kw);
     const h = het && het.h321; if (!h || (!(h.penz || []).length && !(h.karr || []).length)) {
       const van = [...new Set(Object.values(adat.honapok || {}).flatMap(x => x.hetek || []).filter(x => x.h321 && ((x.h321.penz || []).length || (x.h321.karr || []).length)).map(x => x.kw))];
       return { db: 0, hiba: [], nincs: true, van }; }
-    const ful = gombSzoveg(document, '3-2-1 Kontaktusok')[0] || felirat(document, '3-2-1 Kontaktusok')[0]; if (ful) { ful.click(); await var_(700); }
-    if (!(await varjRa(() => kartya321('3-2-1 · Saját pénzem') || kartya321('3-2-1 · Saját karrierem'), 6000))) return { db: 0, hiba: ['a 3-2-1 táblák nem találhatók'] };
+    // a 3-2-1 táblák a Kontaktus(ok) oldalon / fülön vannak: ha itt nem látszanak, oda lépünk (a hét ugyanaz marad)
+    const van321 = () => kartya321('3-2-1 · Saját pénzem') || kartya321('3-2-1 · Saját karrierem');
+    if (!van321()) {
+      const KRE = /^(3-2-1\s*)?kontaktus(ok)?(\s*\(\d+\))?$|^3-2-1/i;
+      const jelolt = [...document.querySelectorAll('a,button,[role="tab"],[role="link"],[role="menuitem"]')].filter(e => lat(e) && !e.closest('#sfejPanel') && KRE.test(kis(e.innerText)));
+      for (const j of jelolt) { j.click(); if (await varjRa(van321, 4000)) break; }
+    }
+    if (!(await varjRa(van321, 6000))) return { db: 0, hiba: ['a 3-2-1 táblák nem találhatók (a Kontaktus oldalon sem)'] };
     const a = (h.penz || []).length ? await h321Lista('3-2-1 · Saját pénzem', h.penz) : { db: 0, hiba: [] };
     ell();
     const b = (h.karr || []).length ? await h321Lista('3-2-1 · Saját karrierem', h.karr) : { db: 0, hiba: [] };
     await var_(1500);   // a Journal automatikus mentése
+    if (vissza && location.pathname !== vissza) { history.back(); await varjRa(() => location.pathname === vissza, 4000); await var_(800); }
     return { db: a.db + b.db, hiba: [...a.hiba, ...b.hiba], torolt: (a.torolt || 0) + (b.torolt || 0) };
   }
 
