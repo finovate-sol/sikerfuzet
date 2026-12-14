@@ -185,23 +185,23 @@ function haviForrasok(ho, w){
     //   legalább 2 ajánlást vettél fel tőle; egyéb 0 ES-es lezárás nem számít (hiányzó Egység?)
     const nk = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
     const ajDb = (r, tol, ig) => registry.filter(a => a && a !== r && nk(a.ajanlo) && nk(a.ajanlo) === nk(r.name) && (!tol || new Date(a.created) >= tol) && new Date(a.created) <= ig).length;
-    registry.forEach(r => {
+    registry.forEach((r, ri) => {
         if(!sajat(r)) return;
         const n = typeof regLezNaplo === 'function' ? regLezNaplo(r) : [], elo = regStatusNorm(r.status) === 'Lezárt – Ügyfél';
         n.forEach((x, j) => {
             const d = new Date(x.d); if(!benne(d)) return;
             const es = j === n.length - 1 && elo && x.es == null ? ctUfEH(r) : (+x.es || 0);
-            const elotte = x.honnan ? ` · előtte: ${x.honnan}` : '', nev = r.name || '(névtelen)';
+            const elotte = x.honnan ? ` · előtte: ${x.honnan}` : '', nev = r.name || '(névtelen)', tor = { ri, d: x.d };
             if(es > 0){
                 ki[5]++; ki[6] += es;
-                f[5].push({ t: nev, be: true, ok: `kötés ${es} ES · lezárva ${dt(d)}${elotte}` });
-                f[6].push({ t: nev, be: true, ok: `${es} ES · lezárva ${dt(d)}${elotte}` });
+                f[5].push({ t: nev, be: true, ok: `kötés ${es} ES · lezárva ${dt(d)}${elotte}`, tor });
+                f[6].push({ t: nev, be: true, ok: `${es} ES · lezárva ${dt(d)}${elotte}`, tor });
             } else if(x.honnan === 'Szerviz'){
                 const ig = new Date(d); ig.setDate(ig.getDate() + 7);
                 const db = ajDb(r, x.szTol ? new Date(x.szTol) : null, ig), jo = db >= 2;
                 if(jo) ki[5]++;
-                f[5].push({ t: nev, be: jo, ok: `Szerviz után 0 ES · ${db} ajánlás a Szervizre nyitás óta${jo ? ' (≥ 2)' : ' – kell legalább 2'} · lezárva ${dt(d)}`, figy: !jo });
-            } else f[5].push({ t: nev, be: false, figy: true, ok: `⚠ 0 ES – Lezárt – Ügyfél, de üres az Egység mező · lezárva ${dt(d)}${elotte}` });
+                f[5].push({ t: nev, be: jo, ok: `Szerviz után 0 ES · ${db} ajánlás a Szervizre nyitás óta${jo ? ' (≥ 2)' : ' – kell legalább 2'} · lezárva ${dt(d)}`, figy: !jo, tor });
+            } else f[5].push({ t: nev, be: false, figy: true, ok: `⚠ 0 ES – Lezárt – Ügyfél, de üres az Egység mező · lezárva ${dt(d)}${elotte}`, tor });
         });
     });
     ki[6] = Math.round(ki[6]);
@@ -279,7 +279,9 @@ async function haviSzamokFelvitele(w){
     const fej = [`Hét: ${fmt(F.s)} – ${fmt(veg)} (KW ${haviWeekKW(ho, w)})`,
         F.naptar ? `Naptár: betöltve most, ${F.naptarDb} esemény a hónap elejétől` : `Naptár: nem érhető el${haviViewedUid() !== ezUid() ? ' (más nézetében csak a saját naptárad látszik)' : ' (nincs Google-bejelentkezés?)'}`,
         F.tp ? `Telefonparty: a ${F.tp.ck} csütörtökön induló TP-ciklus, ${F.tp.honnan}, ${F.tp.sorok.length} fő` : 'Telefonparty: nincs adat erre a hétre'];
-    const tetel = x => `<li class="${x.be ? 'be' : 'ki'}${x.figy ? ' figy' : ''}"><span>${x.be ? '✔' : '○'}</span><b>${esc(x.t)}</b><em>${esc(x.ok)}</em></li>`;
+    // a lezárás-bejegyzés (véletlen státuszváltás) innen törölhető – csak a saját füzetben
+    const torolhet = !(window.sfViewedUid && window.sfCurrentUser && window.sfViewedUid !== window.sfCurrentUser.uid);
+    const tetel = x => `<li class="${x.be ? 'be' : 'ki'}${x.figy ? ' figy' : ''}"><span>${x.be ? '✔' : '○'}</span><b>${esc(x.t)}</b><em>${esc(x.ok)}${x.tor && torolhet ? `<button type="button" class="hv-szf-tor" data-szftor="${x.tor.ri}|${esc(x.tor.d)}" title="Lezárás-bejegyzés törlése (pl. véletlen státuszváltás)">✕</button>` : ''}</em></li>`;
     const blokk = x => `<details class="hv-szf-m${x.valt ? ' valt' : ''}"${x.valt ? ' open' : ''}><summary><b>${esc(x.n)}</b><small>${FORRAS(x.i)}</small>
         <span class="hv-szf-sz">${x.el ? `${x.regi === '' ? '–' : esc(x.regi)} → <strong>${x.uj}</strong>` : '<i>forrás nem elérhető – nem változik</i>'}</span></summary>
         ${F.f[x.i].length ? `<ul>${F.f[x.i].map(tetel).join('')}</ul>` : '<p class="hv-szf-ures">Nincs tétel ezen a héten.</p>'}</details>`;
@@ -294,6 +296,17 @@ async function haviSzamokFelvitele(w){
         <div class="modal-foot"><button type="button" class="btn" data-szf="masol" title="A teljes kimutatás vágólapra – teszteléshez">Másolás</button><span style="flex:1"></span>
             <button type="button" class="btn" data-szf="megse">Mégse</button><button type="button" class="btn primary" data-szf="ok"${valtDb ? '' : ' disabled'}>${valtDb ? `Felvitel (${valtDb} változás)` : 'Nincs változás'}</button></div>`;
     ov.querySelector('[data-szf="megse"]').onclick = zar;
+    ov.querySelectorAll('[data-szftor]').forEach(b => b.onclick = e => {
+        e.preventDefault(); e.stopPropagation();
+        const [ri, d] = b.dataset.szftor.split('|'), r = registry[+ri]; if(!r) return;
+        const z = regLezNaplo(r).find(x => x.d === d); if(!z) return;
+        const nap = new Date(d), es = z.es != null ? ` (${z.es} ES)` : '';
+        if(!confirm(`Törlöd ezt a lezárás-bejegyzést?\n\n${r.name || '(névtelen)'}${es} – lezárva ${nap.getMonth() + 1}.${nap.getDate()}.${z.honnan ? ', előtte: ' + z.honnan : ''}\n\nA Lezárt ÜF és az Egység számából is kikerül. Az ügyfél státusza nem változik.`)) return;
+        r.lezarasok = regLezNaplo(r).filter(x => x.d !== d);
+        store.save('sf_registry', registry); if(typeof persistReg === 'function') persistReg(+ri);
+        if(typeof refreshMoneyCareer === 'function') refreshMoneyCareer();
+        zar(); haviSzamokFelvitele(w);
+    });
     ov.querySelector('[data-szf="masol"]').onclick = async e => { try { await navigator.clipboard.writeText(szoveg()); e.target.textContent = 'Kimásolva ✓'; } catch(_){ prompt('Másold ki:', szoveg()); } };
     ov.querySelector('[data-szf="ok"]').onclick = () => {
         sorok.filter(x => x.valt).forEach(x => { if(x.i < 8) wk.van[x.i] = x.uj; else wk.szv = x.uj; });

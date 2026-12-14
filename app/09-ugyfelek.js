@@ -2555,21 +2555,40 @@ function regTervTeny(r){
     }).filter(Boolean);
 }
 window.sfRegTervTeny = regTervTeny;
-function regTervTenyHtml(r){
-    const l = regTervTeny(r); if(!l.length) return '';
+// Az ügyfél összes lezárása (a lezárás-napló – ebből számol a heti „Lezárt ÜF” és „Egység” is).
+// Terv nélküli lezárásnál a terv oszlop üres. Soronként törölhető (pl. véletlen státuszváltás).
+function regTervTenyHtml(r, i){
+    const n = regLezNaplo(r); if(!n.length) return '';
+    const lezart = regStatusNorm(r.status) === 'Lezárt – Ügyfél';
     const fmt = v => String(Math.round(v * 10) / 10).replace('.', ',');
-    return `<div class="rd-sec">Terv és megvalósulás</div><table class="tt-tabla"><thead><tr><th>Tervezett hónap</th><th>Terv</th><th>Megvalósult</th><th>Eltérés</th></tr></thead><tbody>${l.map(x => {
-        const k = x.ok ? x.van - x.terv : null, p = x.ok && x.terv ? k / x.terv * 100 : null;
-        return `<tr><td>${esc(regHoSzo(x.tervHo))}${x.honnan === 'Szerviz' ? ' <small>szerviz</small>' : ''}</td><td>${fmt(x.terv)} EH</td><td>${x.ok ? fmt(x.van) + ' EH' : '<span class="tt-nincs">nincs megadva</span>'}</td>
+    const nap = d => { const x = new Date(d); return isNaN(x) ? '—' : `${x.getFullYear()}. ${String(x.getMonth() + 1).padStart(2, '0')}. ${String(x.getDate()).padStart(2, '0')}.`; };
+    const tor = i != null && !(window.sfViewedUid && window.sfCurrentUser && window.sfViewedUid !== window.sfCurrentUser.uid);
+    return `<div class="rd-sec">Lezárások – terv és megvalósulás</div><table class="tt-tabla"><thead><tr><th>Lezárva</th><th>Tervezett hónap</th><th>Terv</th><th>Megvalósult</th><th>Eltérés</th></tr></thead><tbody>${n.map((z, j) => {
+        const elo = j === n.length - 1 && lezart && z.es == null;
+        const van = z.es != null ? +z.es : elo ? (parseFloat(String(r.egyseg || '').replace(',', '.')) || 0) : null;
+        const terv = z.tervES > 0 ? +z.tervES : null, ok = van != null && (!!z.esOk || terv == null);
+        const k = terv != null && ok ? van - terv : null, p = k != null && terv ? k / terv * 100 : null;
+        return `<tr><td>${tor ? `<button type="button" class="tt-tor" data-lztor="${i}|${esc(z.d)}" title="Lezárás-bejegyzés törlése (pl. véletlen státuszváltás)">✕</button>` : ''}${nap(z.d)}${z.honnan === 'Szerviz' ? ' <small>szerviz</small>' : ''}</td><td>${terv != null ? esc(regHoSzo(z.tervHo)) : '—'}</td><td>${terv != null ? fmt(terv) + ' EH' : '—'}</td>
+            <td>${ok ? fmt(van) + ' EH' : '<span class="tt-nincs">nincs megadva</span>'}</td>
             <td class="${k == null ? '' : k >= 0 ? 'tt-plusz' : 'tt-minusz'}">${k == null ? '—' : (k > 0 ? '+' : '') + fmt(k) + ' EH (' + (p > 0 ? '+' : '') + fmt(p) + '%)'}</td></tr>`; }).join('')}</tbody></table>`;
 }
+document.addEventListener('click', e => { const b = e.target.closest('[data-lztor]'); if(!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const [i, d] = b.dataset.lztor.split('|'), r = registry[+i]; if(!r) return;
+    const z = regLezNaplo(r).find(x => x.d === d); if(!z) return;
+    const x = new Date(d);
+    if(!confirm(`Törlöd ezt a lezárás-bejegyzést?\n\n${r.name || '(névtelen)'}${z.es != null ? ` (${z.es} ES)` : ''} – lezárva ${x.getMonth() + 1}.${x.getDate()}.${z.honnan ? ', előtte: ' + z.honnan : ''}\n\nA heti Lezárt ÜF és Egység számból is kikerül. Az ügyfél státusza nem változik.`)) return;
+    r.lezarasok = regLezNaplo(r).filter(y => y.d !== d);
+    store.save('sf_registry', registry); persistReg(+i); refreshMoneyCareer(); renderRegistry();
+    const fel = document.querySelector('.hv-szf'); if(fel && typeof haviTablaFrissit === 'function') haviTablaFrissit();
+}, true);
 function regTaEredmenyHtml(r, i){
     const t = r.taEredmeny;
-    if(!t) return `<div class="rc-pane-empty">Még nincs rögzítve a tanácsadás eredménye. <button type="button" class="btn" data-taer="${i}">Rögzítés</button></div>${regTervTenyHtml(r)}`;
+    if(!t) return `<div class="rc-pane-empty">Még nincs rögzítve a tanácsadás eredménye. <button type="button" class="btn" data-taer="${i}">Rögzítés</button></div>${regTervTenyHtml(r, i)}`;
     const n = (TA_ERED.find(x => x[0] === t.e) || [, '—'])[1];
     return `<div class="rd-sec">Tanácsadás eredménye</div><div class="kt-summary"><span class="kt-status-badge${t.e === 'siker' ? ' done' : ''}">${esc(n)}</span>
         <div class="kt-summary-grid"><div><label>Egység</label><span>${t.es != null ? esc(t.es) + ' ES' : '—'}</span></div><div><label>Rögzítve</label><span>${esc(ktDateLabel(t.d))}</span></div><div><label>Megjegyzés</label><span>${esc(t.megj || '—')}</span></div></div>
-        <button type="button" class="btn" data-taer="${i}" style="margin-top:10px">Módosítás</button></div>${regTervTenyHtml(r)}`;
+        <button type="button" class="btn" data-taer="${i}" style="margin-top:10px">Módosítás</button></div>${regTervTenyHtml(r, i)}`;
 }
 // Lezáró státuszra váltáskor (csak a státusz átállításával is) rákérdez a TA eredményére – Szerviz után is,
 // mert a szerviz előtt már volt tanácsadás. Ügyfél lett → egység is; Nem lett ügyfél → csak a megjegyzés.
