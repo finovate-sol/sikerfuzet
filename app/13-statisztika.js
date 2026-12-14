@@ -186,6 +186,11 @@ function stIdoCsapat(emb, idoL){
 const ST_KEPZES = [['O', 'Oktatás', '#039be5', 'oktatáson'], ['T', 'Tréning', '#7c3aed', 'tréningen'],
     ['P', 'Telefonparty', '#16a34a', 'telefonpartyn'], ['N', 'MT nyerő nap', '#f97316', 'MT nyerő napon']];
 const stKepzesNev = t => (ST_KEPZES.find(x => x[0] === t) || [, ''])[1];
+// kapcsoló: Oktatás és tréning | Telefonparty és MT nyerő nap (eszközönként megjegyezve, a dobozkapcsolók mintájára)
+const stKepzPn = () => (stDobozNezet.kepzcsop || 'ot') === 'pn';
+const stKepzAkt = () => ST_KEPZES.filter(x => (stKepzPn() ? 'PN' : 'OT').includes(x[0]));
+const stKepzCim = () => stKepzPn() ? 'Telefonparty és MT nyerő nap' : 'Oktatás és tréning';
+const stKepzTog = () => `<span class="mt2-tog st-kepz-tog" role="tablist" aria-label="Részvétel"><button type="button" data-sttog="kepzcsop" data-v="ot" class="${stKepzPn() ? '' : 'on'}">Oktatás és tréning</button><button type="button" data-sttog="kepzcsop" data-v="pn" class="${stKepzPn() ? 'on' : ''}">Telefonparty és MT nyerő</button></span>`;
 function stKepzesTip(x){
     const tip = String(x.tip || ''), cim = String(x.cim || '');
     // ha az eseménynek van típusa, az dönt (utólag más típusra állított esemény a címe miatt se számítson); cím csak típus nélkül
@@ -211,29 +216,30 @@ function stKepzesOssz(pill, s, e){
 // részvételi arány: a megtartott / elmúlt alkalmak közül hányon vett részt (✅) – a jelöletlen elmúltak nem-részvételnek számítanak
 const stKepzesArany = v => { const n = v.ok + v.no + v.ny; return n ? Math.round(v.ok / n * 100) : null; };
 const stKepzesOsszeg = (...l) => l.reduce((a, v) => ({ ok: a.ok + v.ok, no: a.no + v.no, ny: a.ny + v.ny }), { ok: 0, no: 0, ny: 0 });
-const stKepzesMind = o => stKepzesOsszeg(...ST_KEPZES.map(([k]) => o[k]));
+const stKepzesMind = o => stKepzesOsszeg(...stKepzAkt().map(([k]) => o[k]));
 const stKepzesSzin = p => p == null ? '#cbd5e1' : p >= 80 ? '#16a34a' : p >= 50 ? '#d97706' : '#dc2626';
 const stKepzesPct = v => { const p = stKepzesArany(v); return p == null ? '' : `<span class="st-kepz-p" style="color:${stKepzesSzin(p)}">${p}%</span><span class="st-kepz-bar"><i style="width:${p}%;background:${stKepzesSzin(p)}"></i></span>`; };
 const stKepzesCella = v => `<b>${v.ok}</b>${v.ok + v.no + v.ny ? `<small> / ${v.ok + v.no + v.ny}</small>` : ''}${stKepzesPct(v)}${v.no || v.ny ? `<small class="st-kepz-r">${v.no ? `${v.no} elmaradt` : ''}${v.no && v.ny ? ' · ' : ''}${v.ny ? `${v.ny} jelöletlen` : ''}</small>` : ''}`;
 function stKepzesCsapat(emb, kl){
     const sorok = emb.map((x, i) => ({ x, o: kl[i] })).filter(y => y.o && y.o.van);
-    if(!sorok.length) return `<p class="ctrl-megj">Még nincs adat az oktatásokról és tréningekről. Akkor jön meg, amikor a munkatársak legközelebb megnyitják a Sikerfüzetet összekötött naptárral.</p>`;
+    if(!sorok.length) return `<div class="st-kepz-togw">${stKepzTog()}</div><p class="ctrl-megj">Még nincs adat az oktatásokról és tréningekről. Akkor jön meg, amikor a munkatársak legközelebb megnyitják a Sikerfüzetet összekötött naptárral.</p>`;
     sorok.sort((a, b) => (stKepzesArany(stKepzesMind(b.o)) ?? -1) - (stKepzesArany(stKepzesMind(a.o)) ?? -1) || stKepzesMind(b.o).ok - stKepzesMind(a.o).ok);
-    const cs = {}; ST_KEPZES.forEach(([k]) => { cs[k] = stKepzesOsszeg(...sorok.map(y => y.o[k])); });
-    return `<div class="st2-mk-tk"><table class="st-ido-t cs st-kepz-t"><thead><tr><th>Munkatárs</th>${ST_KEPZES.map(([, n, c]) => `<th><i style="background:${c}"></i>${n}<small>részvétel / alkalom · arány</small></th>`).join('')}<th>Összesen<small>részvételi arány</small></th></tr></thead><tbody>${sorok.map(({ x, o }) =>
-        `<tr data-stmt="${esc(x.uid)}" title="Részletek: ${esc(x.name)}"><th>${esc(x.name)}</th>${ST_KEPZES.map(([k]) => `<td>${stKepzesCella(o[k])}</td>`).join('')}<td>${stKepzesCella(stKepzesMind(o))}</td></tr>`).join('')}</tbody>
-        ${sorok.length > 1 ? `<tfoot><tr class="st-kepz-ossz"><th>Csapat összesen</th>${ST_KEPZES.map(([k]) => `<td>${stKepzesCella(cs[k])}</td>`).join('')}<td>${stKepzesCella(stKepzesMind(cs))}</td></tr></tfoot>` : ''}</table></div>
+    const cs = {}; stKepzAkt().forEach(([k]) => { cs[k] = stKepzesOsszeg(...sorok.map(y => y.o[k])); });
+    return `<div class="st-kepz-togw">${stKepzTog()}</div><div class="st2-mk-tk"><table class="st-ido-t cs st-kepz-t"><thead><tr><th>Munkatárs</th>${stKepzAkt().map(([, n, c]) => `<th><i style="background:${c}"></i>${n}<small>részvétel / alkalom · arány</small></th>`).join('')}<th>Összesen<small>részvételi arány</small></th></tr></thead><tbody>${sorok.map(({ x, o }) =>
+        `<tr data-stmt="${esc(x.uid)}" title="Részletek: ${esc(x.name)}"><th>${esc(x.name)}</th>${stKepzAkt().map(([k]) => `<td>${stKepzesCella(o[k])}</td>`).join('')}<td>${stKepzesCella(stKepzesMind(o))}</td></tr>`).join('')}</tbody>
+        ${sorok.length > 1 ? `<tfoot><tr class="st-kepz-ossz"><th>Csapat összesen</th>${stKepzAkt().map(([k]) => `<td>${stKepzesCella(cs[k])}</td>`).join('')}<td>${stKepzesCella(stKepzesMind(cs))}</td></tr></tfoot>` : ''}</table></div>
         <div class="mt2-jav">A naptár alapján: részvétel = ✅ megtörtént jelölésű oktatás / tréning / telefonparty / MT nyerő nap (az esemény típusa szerint; típus nélkül a címe alapján). Arány = részvétel / az időszak elmúlt alkalmai – az elmaradt (❌) és a jelöletlen alkalom is nem-részvételnek számít.</div>`;
 }
 function stMtKepzes(o){
-    const fej = stMkFej('★', '#039be5', 'Oktatás, tréning, telefonparty, MT nyerő nap', 'részvétel a naptár alapján (✅ megtörtént)', '');
+    const fej = stMkFej('★', '#039be5', stKepzCim(), 'részvétel a naptár alapján (✅ megtörtént)', stKepzTog());
     if(!o.van) return `<div class="st2-mk egy mt2-blokk">${fej}<p class="mt2-ures">Még nincs adat. Akkor jön meg, amikor a munkatárs legközelebb megnyitja a Sikerfüzetet összekötött naptárral.</p></div>`;
     const nap = k => new Date(k.nap).toLocaleDateString('hu-HU', { month: 'short', day: 'numeric' });
+    const l = o.l.filter(k => stKepzAkt().some(x => x[0] === k.t));
     const jel = k => k.all === 'yes' ? '✅' : k.all === 'no' ? '❌' : '○';
     return `<div class="st2-mk egy mt2-blokk">${fej}
-        <div class="st-ido-kpi st-kepz-kpi">${ST_KEPZES.map(([k]) => `<div><b>${o[k].ok}<small> / ${o[k].ok + o[k].no + o[k].ny}</small></b>${stKepzesPct(o[k])}<small>${ST_KEPZES.find(x => x[0] === k)[3]} vett részt${o[k].no ? ` · ${o[k].no} elmaradt` : ''}${o[k].ny ? ` · ${o[k].ny} jelöletlen` : ''}</small></div>`).join('')}
+        <div class="st-ido-kpi st-kepz-kpi">${stKepzAkt().map(([k]) => `<div><b>${o[k].ok}<small> / ${o[k].ok + o[k].no + o[k].ny}</small></b>${stKepzesPct(o[k])}<small>${ST_KEPZES.find(x => x[0] === k)[3]} vett részt${o[k].no ? ` · ${o[k].no} elmaradt` : ''}${o[k].ny ? ` · ${o[k].ny} jelöletlen` : ''}</small></div>`).join('')}
             ${(() => { const t = stKepzesMind(o); return `<div><b>${t.ok}<small> / ${t.ok + t.no + t.ny}</small></b>${stKepzesPct(t)}<small>összesen – részvételi arány</small></div>`; })()}</div>
-        ${o.l.length ? `<div class="st-kepz-l">${o.l.map(k => `<div class="st-kepz-s${k.all === 'yes' ? ' ok' : k.all === 'no' ? ' no' : ''}"><span class="j">${jel(k)}</span><span class="d">${esc(nap(k))}</span><span class="c">${esc(k.cim.replace(/^(✅|❌)\s*/, ''))}</span><span class="t">${esc(stKepzesNev(k.t))}</span></div>`).join('')}</div>` : '<p class="mt2-ures">Ebben az időszakban nem volt oktatás, tréning, telefonparty vagy MT nyerő nap a naptárban.</p>'}
+        ${l.length ? `<div class="st-kepz-l">${l.map(k => `<div class="st-kepz-s${k.all === 'yes' ? ' ok' : k.all === 'no' ? ' no' : ''}"><span class="j">${jel(k)}</span><span class="d">${esc(nap(k))}</span><span class="c">${esc(k.cim.replace(/^(✅|❌)\s*/, ''))}</span><span class="t">${esc(stKepzesNev(k.t))}</span></div>`).join('')}</div>` : `<p class="mt2-ures">Ebben az időszakban nem volt ${stKepzPn() ? 'telefonparty vagy MT nyerő nap' : 'oktatás vagy tréning'} a naptárban.</p>`}
     </div>`;
 }
 // új részvétel-típusok (telefonparty, MT nyerő nap) → egyszeri azonnali újraközlés, hogy ne kelljen fél órát várni
@@ -775,7 +781,7 @@ async function renderStatMutatok(host){
                 typeof ctrlLapHtml === 'function' ? (ctrlPreziOsszesito(emb, pz) + ctrlLapHtml(emb, la)).replace(/ezen a héten/g, idoSzov) : '')
             + stDet('ido', 'Időfelhasználás', 'OVB, főállás, sport, egyéb és a szabad idő a naptár alapján – heti átlag', stIdoCsapat(emb, emb.map((x, i) => stIdoOssz(pill[i], s, e))))
             + stDet('ovbido', 'OVB-idő tevékenységenként', 'mennyi idő ment ügyfélmunkára, csapatépítésre, képzésre – heti átlag', stOvbCsapat(emb, emb.map((x, i) => stIdoOssz(pill[i], s, e))))
-            + stDet('kepzes', 'Oktatás, tréning, telefonparty, MT nyerő nap', 'ki hányszor vett részt – a naptár alapján (✅ megtörtént)', stKepzesCsapat(emb, emb.map((x, i) => stKepzesOssz(pill[i], s, e))))
+            + stDet('kepzes', 'Részvétel: oktatás, tréning, telefonparty, MT nyerő nap', 'ki hányszor vett részt – a naptár alapján (✅ megtörtént)', stKepzesCsapat(emb, emb.map((x, i) => stKepzesOssz(pill[i], s, e))))
             + stDet('alak', 'Havi alakulás', 'a saját Havi terved „Van” számai, utolsó 12 hónap', typeof ctrlAlakKartya === 'function' ? ctrlAlakKartya() : '');
         const nincs = emb.filter((x, i) => adat[i] && !adat[i].vanPill).map(x => x.name.replace(/ \(te\)$/, ''));
         if(nincs.length) html += `<p class="ctrl-megj">Naptár- és telefonparty-adat még nincs: ${esc(nincs.join(', '))}. Ez akkor jön meg, amikor az illető legközelebb megnyitja a Sikerfüzetet (összekötött naptárral).</p>`;
