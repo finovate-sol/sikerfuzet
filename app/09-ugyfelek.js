@@ -2549,49 +2549,6 @@ function regLezEgysegKerdes(idx, was){
         alcim: szerviz ? 'Szervizből zárult – a szerviz előtt már volt tanácsadás. Mi lett az eredménye?' : 'Lezártad – mi lett a tanácsadás eredménye?' });
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-taer]'); if(b){ e.preventDefault(); regTaEredmenyModal(+b.dataset.taer); } });
-// Naptárból: a Szerviz időpont ✅ megtörténtre állításakor (modul.js) rákérdez, lett-e egység (új kötés).
-// Igen → „Lezárt – Ügyfél” az egységgel, új lezárásként (honnan: Szerviz), így a Havi terv Lezárt ÜF / ES sora validálható;
-// Nem → a státusz marad, csak az eredmény kerül fel. Az ügyfelet az eseményhez mentett kapcsolatból vagy a címben lévő névből keressük.
-window.sfSzervizValidalva = function(ev, nev, eh){
-    const priv = (ev && ev.extendedProperties && ev.extendedProperties.private) || {};
-    const nk = v => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
-    let idx = priv.sfRegId ? registry.findIndex(r => r && r.id != null && String(r.id) === String(priv.sfRegId)) : -1;
-    if(idx < 0){ const c = ' ' + nk(nev) + ' '; let leg = 0;
-        registry.forEach((r, i) => { if(!r || r.mt) return; const n = nk(r.name); if(n.split(' ').length >= 2 && n.length > leg && c.includes(' ' + n + ' ')){ idx = i; leg = n.length; } }); }
-    regSzervizEgysegModal(idx, nev, eh);
-};
-function regSzervizEgysegModal(idx, nev, eh){
-    const r0 = registry[idx];
-    const jeloltek = r0 ? [] : registry.map((x, i) => ({ x, i })).filter(y => y.x && y.x.name && !y.x.mt)
-        .sort((a, b) => (regStatusNorm(b.x.status) === 'Szerviz') - (regStatusNorm(a.x.status) === 'Szerviz') || String(a.x.name).localeCompare(String(b.x.name), 'hu'));
-    const ehSz = parseFloat(String(eh || '').replace(',', '.')) || 0;
-    const ov = regModal(`Szerviz megtörtént${r0 ? ' – ' + esc(r0.name || '') : ''}`, `<p class="ta-kerd">Lett belőle egység (új kötés)?${nev && !r0 ? ` <small>(${esc(nev)})</small>` : ''}</p>
-        ${r0 ? '' : `<div><label for="szvUf">Ügyfél</label><select id="szvUf"><option value="">— válaszd ki —</option>${jeloltek.map(y => `<option value="${y.i}">${esc(y.x.name)}${regStatusNorm(y.x.status) === 'Szerviz' ? ' · Szerviz' : ''}</option>`).join('')}</select></div>`}
-        <div class="ta-er"><label class="ta-er-o"><input type="radio" name="szvEr" value="igen"${ehSz > 0 ? ' checked' : ''}><span>Igen, lett egység – Lezárt – Ügyfél</span></label><label class="ta-er-o"><input type="radio" name="szvEr" value="nem"${ehSz > 0 ? '' : ' checked'}><span>Nem lett egység</span></label></div>
-        <div class="ta-es"><label for="szvEs">Hány egység (ES)?</label><input id="szvEs" type="number" min="0" step="0.5" inputmode="decimal" value="${ehSz > 0 ? esc(String(ehSz)) : ''}" placeholder="0"></div>
-        <div><label for="szvMegj">Megjegyzés</label><input id="szvMegj" type="text" placeholder="pl. mit kötött, mi a következő lépés"></div>`,
-        `<button class="btn" data-szvx>Később</button><button class="btn primary" data-szvok>Mentés</button>`);
-    const er = () => (ov.querySelector('input[name="szvEr"]:checked') || {}).value || 'nem';
-    const frissit = () => { ov.querySelector('.ta-es').hidden = er() !== 'igen'; };
-    ov.addEventListener('change', frissit); frissit();
-    const zar = () => ov.remove();
-    ov.addEventListener('click', e => {
-        if(e.target === ov || e.target.closest('[data-szvx]')) return zar();
-        if(!e.target.closest('[data-szvok]')) return;
-        const i = r0 ? idx : +((ov.querySelector('#szvUf') || {}).value || -1), r = registry[i];
-        if(!r){ alert('Válaszd ki, melyik ügyfél szervize volt.'); return; }
-        const e2 = er(), es = regEsSzam(ov.querySelector('#szvEs').value), megj = ov.querySelector('#szvMegj').value.trim();
-        if(e2 === 'igen' && !(+es > 0)){ alert('Add meg, hány egység lett.'); return; }
-        if(e2 === 'igen'){
-            // új kötés: ha már lezárt ügyfél volt, a korábbi lezárás egysége befagy (Szervizre nyitás), és új lezárás indul
-            if(regStatusNorm(r.status) === 'Lezárt – Ügyfél') regSetStatus(r, 'Szerviz');
-            regSetStatus(r, 'Lezárt – Ügyfél');
-            r.egyseg = es; regTenyJelol(r);
-        }
-        r.szervizEredmeny = { e: e2, es: e2 === 'igen' ? +es : 0, megj, d: new Date().toISOString() };
-        store.save('sf_registry', registry); refreshMoneyCareer(); persistReg(i); renderRegistry(); zar();
-    });
-}
 // A Tervezet-készítőben az ügyfélnek letöltött tervezetek (app-2.js: tvUgyfelhezMent / tvuNezo)
 function regTervezetHtml(r, i){
     const l = r.tervezetek || [];
