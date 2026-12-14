@@ -94,9 +94,16 @@ function stIdoNapok(esem, tol, ig){
     const vege = new Date(Math.min(+ig, +hatar));
     for(let d = new Date(tol.getFullYear(), tol.getMonth(), tol.getDate()); d < vege; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)){
         const n0 = d, n1 = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1), slot = new Array(96).fill(''), slotT = new Array(96).fill('');
+        const elm = {};   // elmaradt (❌) OVB-időpontok típusonként: negyedóra-indexek (a tervezett, de meg nem valósult idő)
         esem.forEach(x => {
             if(x.egesz || !x.tol || !x.ig) return;
-            if(x.all === 'no') return;   // elmaradt (❌) időpont: nem töltött idő – szabad időnek számít
+            if(x.all === 'no'){   // elmaradt (❌) időpont: nem töltött idő – szabad időnek számít, csak „elmaradt”-ként jegyezzük
+                if(x.kat !== 'ovb') return;
+                const a = Math.max(+x.tol, +n0), b = Math.min(+x.ig, +n1); if(b <= a) return;
+                const t = elm[x.tip || '-'] || (elm[x.tip || '-'] = new Set());
+                for(let i = Math.floor((a - n0) / 900000), i1 = Math.min(96, Math.ceil((b - n0) / 900000)); i < i1; i++) t.add(i);
+                return;
+            }
             const a = Math.max(+x.tol, +n0), b = Math.min(+x.ig, +n1); if(b <= a) return;
             const k = PRI[x.kat] ? x.kat : 'egyeb';
             for(let i = Math.floor((a - n0) / 900000), i1 = Math.min(96, Math.ceil((b - n0) / 900000)); i < i1; i++){
@@ -109,18 +116,21 @@ function stIdoNapok(esem, tol, ig){
         slot.forEach((k, i) => { if(k) o[k] += 15; else if(i >= ST_IDO_ABLAK[0] * 4 && i < ST_IDO_ABLAK[1] * 4) o.szabad += 15;
             if(k === 'ovb'){ const tp = slotT[i] || '-'; ot[tp] = (ot[tp] || 0) + 15; } });
         if(Object.keys(ot).length) o.ot = ot;
+        const om = {}; Object.entries(elm).forEach(([tp, l]) => { if(l.size) om[tp] = l.size * 15; });
+        if(Object.keys(om).length) o.om = om;
         ki[stYmd(n0)] = o;
     }
     return ki;
 }
 // egy munkatárs időfelhasználása az [s, e) időszakra, a havi pillanatképekből
 function stIdoOssz(pill, s, e){
-    const o = { ovb: 0, munka: 0, sport: 0, egyeb: 0, szabad: 0, nap: 0, ot: {}, otNap: 0 };
+    const o = { ovb: 0, munka: 0, sport: 0, egyeb: 0, szabad: 0, nap: 0, ot: {}, om: {}, otNap: 0 };
     (pill || []).forEach(p => Object.entries((p && p.ido) || {}).forEach(([nap, v]) => {
         const d = new Date(nap + 'T12:00:00'); if(d < s || d >= e) return;
         o.nap++; ST_IDO_KAT.forEach(([k]) => { o[k] += +(v && v[k]) || 0; });
         // OVB-bontás: csak az új pillanatképekben van (a régiekben nincs ot mező)
-        if(v && (v.ot || !v.ovb)){ o.otNap++; Object.entries(v.ot || {}).forEach(([tp, m]) => { o.ot[tp] = (o.ot[tp] || 0) + (+m || 0); }); }
+        if(v && (v.ot || !v.ovb)){ o.otNap++; Object.entries(v.ot || {}).forEach(([tp, m]) => { o.ot[tp] = (o.ot[tp] || 0) + (+m || 0); });
+            Object.entries(v.om || {}).forEach(([tp, m]) => { o.om[tp] = (o.om[tp] || 0) + (+m || 0); }); }
     }));
     return o;
 }
@@ -136,7 +146,7 @@ function stMtIdo(o){
         ${stIdoSav(o, ossz)}
         <table class="st-ido-t"><thead><tr><th></th><th>Összesen</th><th>Hetente</th><th>Arány</th></tr></thead><tbody>${ST_IDO_KAT.map(([k, n, c]) =>
             `<tr><th><i style="background:${c}"></i>${n}</th><td>${stOraSz(o[k])}</td><td>${het(o[k])}</td><td>${Math.round(o[k] / ossz * 100)}%</td></tr>`).join('')}</tbody></table>
-        <div class="mt2-jav">${o.nap} nap adatából. A szabad és az OVB-re fordított időből ${lehet}% ment OVB-re – a többi kihasználatlan lehetőség volt. Az átfedő eseményeknél az OVB számít.</div></div>`;
+        <div class="mt2-jav">${o.nap} nap adatából. A szabad és az OVB-re fordított időből ${lehet}% ment OVB-re – a többi kihasználatlan lehetőség volt. Az átfedő eseményeknél az OVB számít. Csak a megtörtént idő számít: az elmaradt (❌) időpont szabad időnek számít${(() => { const m = Object.values(o.om || {}).reduce((a, v) => a + v, 0); return m ? ` (ebben az időszakban ${stOraSz(m)} OVB-időpont maradt el)` : ''; })()}.</div></div>`;
 }
 // OVB-idő tevékenységenként: a naptár-esemény típusa szerint, a naptár színeinek csoportjaiban
 const ST_OVB_CSOP = [
@@ -147,23 +157,30 @@ const ST_OVB_CSOP = [
 ];
 function stOvbBontas(o){
     const ismert = new Set(ST_OVB_CSOP.flatMap(c => c[3].map(([k]) => k)));
-    const ot = Object.assign({}, o.ot || {}); Object.keys(ot).forEach(k => { if(!ismert.has(k)){ ot['-'] = (ot['-'] || 0) + ot[k]; delete ot[k]; } });
-    return ST_OVB_CSOP.map(([k, n, c, tipusok]) => ({ k, n, c, sorok: tipusok.map(([tk, tn]) => ({ tk, tn, p: ot[tk] || 0 })).filter(x => x.p), p: tipusok.reduce((s, [tk]) => s + (ot[tk] || 0), 0) })).filter(x => x.p);
+    const egy = src => { const ot = Object.assign({}, src || {}); Object.keys(ot).forEach(k => { if(!ismert.has(k)){ ot['-'] = (ot['-'] || 0) + ot[k]; delete ot[k]; } }); return ot; };
+    const ot = egy(o.ot), om = egy(o.om);
+    // p = megvalósult (✅ vagy jelöletlen), m = elmaradt (❌) – a tervezett idő p + m
+    return ST_OVB_CSOP.map(([k, n, c, tipusok]) => ({ k, n, c, sorok: tipusok.map(([tk, tn]) => ({ tk, tn, p: ot[tk] || 0, m: om[tk] || 0 })).filter(x => x.p || x.m),
+        p: tipusok.reduce((s, [tk]) => s + (ot[tk] || 0), 0), m: tipusok.reduce((s, [tk]) => s + (om[tk] || 0), 0) })).filter(x => x.p || x.m);
 }
 const stOvbSav = (cs, ossz) => `<div class="st-ido-sav">${cs.map(x => `<i style="width:${x.p / ossz * 100}%;background:${x.c}" title="${esc(x.n)}: ${stOraSz(x.p)} (${Math.round(x.p / ossz * 100)}%)"></i>`).join('')}</div>`;
 function stMtOvb(o){
     const fej = stMkFej('◑', '#33b679', 'OVB-idő tevékenységenként', 'csak az OVB-s naptár-események, a típusuk szerint', '');
     if(!o.otNap) return `<div class="st2-mk egy mt2-blokk">${fej}<p class="mt2-ures">Ehhez az időszakhoz még nincs bontás. Az adat akkor jön meg, amikor a munkatárs legközelebb megnyitja a Sikerfüzetet összekötött naptárral (az előző és a mostani hónapra visszamenőleg is).</p></div>`;
     const cs = stOvbBontas(o), ossz = cs.reduce((s, x) => s + x.p, 0);
-    if(!ossz) return `<div class="st2-mk egy mt2-blokk">${fej}<p class="mt2-ures">Ebben az időszakban nem volt OVB-s esemény a naptárban.</p></div>`;
+    const elmOssz = cs.reduce((s, x) => s + x.m, 0);
+    if(!ossz && !elmOssz) return `<div class="st2-mk egy mt2-blokk">${fej}<p class="mt2-ures">Ebben az időszakban nem volt OVB-s esemény a naptárban.</p></div>`;
     const het = v => stOraSz(v / o.otNap * 7), ugyf = (cs.find(x => x.k === 'ugyfel') || { p: 0 }).p;
+    const ar = v => ossz ? Math.round(v / ossz * 100) + '%' : '–';
+    // tervezett → megvalósult: ahol volt elmaradt (❌) időpont, áthúzva a tervezett, mellette a ténylegesen megvalósult
+    const tenyCella = x => x.m ? `<span class="st-ovb-terv" title="Tervezett: ${stOraSz(x.p + x.m)}, ebből elmaradt: ${stOraSz(x.m)}">${stOraSz(x.p + x.m)}</span> ${stOraSz(x.p)}<small class="st-ovb-elm">−${stOraSz(x.m)} elmaradt</small>` : stOraSz(x.p);
     return `<div class="st2-mk egy mt2-blokk">${fej}
-        <div class="st-ido-kpi"><div><b>${stOraSz(ossz)}</b><small>OVB összesen</small></div><div><b>${het(ossz)}</b><small>hetente átlagosan</small></div><div><b>${Math.round(ugyf / ossz * 100)}%</b><small>ügyfélmunka az OVB-időből</small></div></div>
-        ${stOvbSav(cs, ossz)}
-        <table class="st-ido-t"><thead><tr><th></th><th>Összesen</th><th>Hetente</th><th>Arány</th></tr></thead><tbody>${cs.map(x =>
-            `<tr class="st-ovb-cs"><th><i style="background:${x.c}"></i>${esc(x.n)}</th><td>${stOraSz(x.p)}</td><td>${het(x.p)}</td><td>${Math.round(x.p / ossz * 100)}%</td></tr>`
-            + (x.k === 'egyeb' ? '' : x.sorok.map(y => `<tr class="st-ovb-al"><th>${esc(y.tn)}</th><td>${stOraSz(y.p)}</td><td>${het(y.p)}</td><td>${Math.round(y.p / ossz * 100)}%</td></tr>`).join(''))).join('')}</tbody></table>
-        <div class="mt2-jav">${o.otNap} nap adatából. A típust az esemény címéből (pl. „Név (TA)”) vagy a típusválasztóból veszi; a típus nélküli, csak színnel OVB-snek jelölt események a „Típus nélkül” sorba kerülnek. Az elmaradt (❌) időpontok nem számítanak bele.</div></div>`;
+        <div class="st-ido-kpi"><div><b>${stOraSz(ossz)}</b><small>OVB összesen (megvalósult)</small></div><div><b>${het(ossz)}</b><small>hetente átlagosan</small></div><div><b>${ossz ? Math.round(ugyf / ossz * 100) : 0}%</b><small>ügyfélmunka az OVB-időből</small></div>${elmOssz ? `<div class="st-ovb-elmk"><b>${stOraSz(elmOssz)}</b><small>elmaradt (❌) – tervezett, de nem valósult meg (${stOraSz(ossz + elmOssz)}-ból)</small></div>` : ''}</div>
+        ${ossz ? stOvbSav(cs.filter(x => x.p), ossz) : ''}
+        <table class="st-ido-t st-ovb-t"><thead><tr><th></th><th>Megvalósult${elmOssz ? '<small>tervezett → tényleges</small>' : ''}</th><th>Hetente</th><th>Arány</th></tr></thead><tbody>${cs.map(x =>
+            `<tr class="st-ovb-cs"><th><i style="background:${x.c}"></i>${esc(x.n)}</th><td>${tenyCella(x)}</td><td>${het(x.p)}</td><td>${ar(x.p)}</td></tr>`
+            + (x.k === 'egyeb' ? '' : x.sorok.map(y => `<tr class="st-ovb-al${y.p ? '' : ' st-ovb-0'}"><th>${esc(y.tn)}</th><td>${tenyCella(y)}</td><td>${het(y.p)}</td><td>${ar(y.p)}</td></tr>`).join(''))).join('')}</tbody></table>
+        <div class="mt2-jav">${o.otNap} nap adatából. A típust az esemény címéből (pl. „Név (TA)”) vagy a típusválasztóból veszi; a típus nélküli, csak színnel OVB-snek jelölt események a „Típus nélkül” sorba kerülnek. Csak a megvalósult idő számít: az elmaradt (❌) időpontoknál áthúzva a tervezett, mellette a tényleges idő.</div></div>`;
 }
 function stOvbCsapat(emb, idoL){
     const sorok = emb.map((x, i) => ({ x, o: idoL[i] })).filter(y => y.o && y.o.otNap);
@@ -244,13 +261,18 @@ function stMtKepzes(o){
     </div>`;
 }
 // új részvétel-típusok (telefonparty, MT nyerő nap), elmaradt időpont kivéve az időből → egyszeri azonnali újraközlés, hogy ne kelljen fél órát várni
-try { if(store.load('sf_stat_kepz_v', 0) !== 3){ store.save('sf_stat_pub2', 0); store.save('sf_stat_kepz_v', 3); } } catch(_){}
-let stPubFut = false;
-async function stPublikal(eroltetett){
-    if(stPubFut || imMas() || !window.sfCurrentUser || typeof window.sfStatIr !== 'function') return;
+try { if(store.load('sf_stat_kepz_v', 0) !== 4){ store.save('sf_stat_pub2', 0); store.save('sf_stat_kepz_v', 4); } } catch(_){}
+let stPubFut = null;
+// ha épp fut egy közlés, a hívó megvárja (különben a statisztika a régi pillanatképet olvasná be)
+function stPublikal(eroltetett){
+    if(stPubFut) return stPubFut;
+    if(imMas() || !window.sfCurrentUser || typeof window.sfStatIr !== 'function') return Promise.resolve();
     const utolso = store.load('sf_stat_pub2', 0);
-    if(!eroltetett && Date.now() - utolso < 30 * 60000) return;
-    stPubFut = true;
+    if(!eroltetett && Date.now() - utolso < 30 * 60000) return Promise.resolve();
+    stPubFut = stPublikalMost().finally(() => { stPubFut = null; });
+    return stPubFut;
+}
+async function stPublikalMost(){
     try {
         const tp = await stTpSorok(), ma = new Date();
         for(const d of [new Date(ma.getFullYear(), ma.getMonth() - 1, 1), new Date(ma.getFullYear(), ma.getMonth(), 1)]){
@@ -265,11 +287,12 @@ async function stPublikal(eroltetett){
                 .map(({ x, t }) => ({ nap: new Date(x.nap).toISOString(), t, all: x.all || '', cim: String(x.cim || '').slice(0, 90) }));
             const t = {}; Object.entries(tp).forEach(([ck, l]) => { if(ck.slice(0, 7) === ho && l.length) t[ck] = l; });
             if(Object.keys(t).length) adat.tp = t;
-            if(Object.keys(adat).length) await window.sfStatIr(ho, adat);
+            // betöltött naptárnál teljes csere (a régi, már nem létező típus-kulcsok ne ragadjanak a napokban)
+            if(Object.keys(adat).length) await window.sfStatIr(ho, adat, Array.isArray(esem));
+            const u = window.sfCurrentUser; if(u && u.uid) delete stPillCache[u.uid + '_' + ho];
         }
         store.save('sf_stat_pub2', Date.now());
     } catch(e){ console.warn('Statisztika-pillanatkép:', e); }
-    finally { stPubFut = false; }
 }
 setTimeout(() => stPublikal(), 25000);
 setInterval(() => stPublikal(), 10 * 60000);

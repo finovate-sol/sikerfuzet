@@ -255,9 +255,11 @@ export async function saveKovQuarter(key, data){
 
 // Munkatársak napi/heti tevékenység-számlálói (pl. "10 perces füzet", "2 órás füzet")
 // – így a vezető is láthatja, ki mennyi időt töltött el ténylegesen a füzettel.
-export async function saveActivityTimer(key, data){
+export async function saveActivityTimer(key, data, csere){
     if(!isConfigured || !db) throw new Error("A Firebase nincs beállítva.");
-    await setDoc(doc(db, "activity_timers", key), Object.assign({}, data, { team: myTeamId() }), { merge: true });
+    // csere: a dokumentum teljes felülírása (merge nélkül a beágyazott mezők régi kulcsai nem maradnak benne)
+    const ref = doc(db, "activity_timers", key), d = Object.assign({}, data, { team: myTeamId() });
+    if(csere) await setDoc(ref, d); else await setDoc(ref, d, { merge: true });
 }
 
 // Napi aktivitás (Tudásbázis és Control → Control): havonta egy dokumentum
