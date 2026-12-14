@@ -4502,6 +4502,43 @@ function stFejAdat(lap){
         if(fo) return { modul: nev, kicker: [c && c.textContent.trim(), ful && ful.teljes !== nev ? '' : ''].filter(Boolean).join(' · '), fo: fo + (s2 && fo.length < 8 ? ' ' + s2.textContent.trim().split(/\s·\s/)[0] : '') }; }
     return { modul: nev, kicker: '', fo: '' };
 }
+// ===== Magán – egységes gépes fejléc (mint a Sikerfüzet Feladatoknál): bal oldalt cím + alcím, jobbra a gombok, alatta a tartalom =====
+// A lap saját középre zárt hős blokkjából (sf-hos) veszi az alcímet és a gombokat; gépen a hős blokk elrejtődik. Telefonon nincs.
+const PV_FEJ_LAPOK = ['szokasok', 'egeszseg', 'konyvek', 'kiszemelt', 'gardrob', 'emberek', 'mentesek', 'celok', 'onismeret', 'enaplo', 'edzes'];
+const PV_FEJ_UJ = { szokasok: 'Új szokás', edzes: 'Új edzés', celok: 'Új cél', enaplo: 'Új bejegyzés', konyvek: 'Új könyv', emberek: 'Új esemény' };
+function pvFejFrissit(){
+    const gep = !matchMedia('(max-width:760px)').matches, priv = szTer() === 'priv';
+    document.querySelectorAll('.pv-fej').forEach(h => { const pg = h.closest('.page'); if(!gep || !priv || !pg || pg.hidden) { if(!gep || !priv) h.remove(); } });
+    if(!gep || !priv) { document.querySelectorAll('.page.pv-fejes').forEach(p => p.classList.remove('pv-fejes')); return; }
+    const lap = szAktLap(); if(!PV_FEJ_LAPOK.includes(lap)) return;
+    const pg = document.getElementById('page-' + lap); if(!pg) return;
+    const wrap = pg.querySelector(':scope > .page-wrap') || pg;
+    let fej = wrap.querySelector(':scope > .pv-fej');
+    if(!fej){ fej = document.createElement('header'); fej.className = 'pv-fej'; wrap.prepend(fej);
+        fej.addEventListener('click', e => { const b = e.target.closest('[data-pvfejg]'); if(!b) return; const src = (fej._src || [])[+b.dataset.pvfejg]; if(src && src.isConnected) src.click(); }); }
+    pg.classList.add('pv-fejes');
+    const a = document.querySelector(`.nav a[data-page="${lap}"]`), cim = a ? ((a.querySelector('.nav-label') || a).textContent || '').trim() : (SZ_ROVID[lap] || '');
+    const tx = el => el ? el.textContent.replace(/\s+/g, ' ').trim() : '';
+    const hos = pg.querySelector('.sf-hos');
+    let al = '';
+    if(hos){ const c = tx(hos.querySelector(':scope > .c')), b = tx(hos.querySelector(':scope > b')), s = tx(hos.querySelector(':scope > .s'));
+        al = [c && !c.toLowerCase().startsWith(cim.toLowerCase()) ? c : '', b, s].filter(Boolean).join(' · '); }
+    if(!al) al = EN_LEIRAS[lap] || '';
+    // gombok: a hős blokk gombjai, vagy ha nincs, a lap „Új …” művelete
+    let src = hos ? [...hos.querySelectorAll('.sf-hos-gomb')] : [];
+    if(!src.length && PV_FEJ_UJ[lap] && SZ_UJ[lap]){ const u = pg.querySelector(SZ_UJ[lap]); if(u) src = [u]; }
+    fej._src = src;
+    const PL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+    const gombok = src.map((b, i) => { const uj = i === 0 && (!hos || /^(\+|＋)?\s*Új/i.test(tx(b)) || b.matches('[data-szuj],[data-kvuj],[data-emuj],[data-ezuj],[data-cluj],[data-nluj]'));
+        const svg = b.querySelector('svg'), felirat = hos ? tx(b) : PV_FEJ_UJ[lap];
+        return `<button type="button" class="pv-fej-g${uj ? ' fo' : ''}" data-pvfejg="${i}"${b.title ? ` title="${esc(b.title)}"` : ''}>${uj ? PL : (svg ? svg.outerHTML : '')}<span>${esc(felirat.replace(/^(\+|＋)\s*/, ''))}</span></button>`; }).join('');
+    const html = `<div class="pv-fej-t"><h1>${esc(cim)}</h1>${al ? `<p>${esc(al)}</p>` : ''}</div>${gombok ? `<div class="pv-fej-gombok">${gombok}</div>` : ''}`;
+    if(fej._h !== html){ fej.innerHTML = html; fej._h = html; }
+}
+window.pvFejFrissit = pvFejFrissit;
+(function(){ let t = 0; const fut = () => { clearTimeout(t); t = setTimeout(() => { try { pvFejFrissit(); } catch(_){} }, 90); };
+    const ind = () => { const m = document.querySelector('.main'); if(!m) return setTimeout(ind, 500); new MutationObserver(fut).observe(m, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] }); fut(); };
+    ind(); window.addEventListener('resize', fut); })();
 function stFejFrissit(){
     const main = document.querySelector('.main'); if(!main) return;
     let fej = document.getElementById('stFej'), hos = document.getElementById('stHos');
