@@ -68,7 +68,7 @@
     if (kk) M.forEach((m, i) => { const f = felirat(kk, m)[0]; if (f) db += ir(mezok(f, 1)[0], h.formula[i]); else hiany.push(m); }); else hiany.push('Havi képlet');
     return { db, uzi: `${kulcs}: ${db} mező kitöltve ✓${hiany.length ? '\nNem találtam: ' + hiany.join(', ') : ''}\nNézd át, és véglegesítsd, ahogy eddig.` };
   }
-  function hetKitolt(kw) {
+  function hetKitolt(kw, csakEll) {
     const het = Object.values(adat.honapok || {}).flatMap(h => h.hetek || []).find(x => x.kw === kw);
     if (!het) return `A ${kw}. héthez nincs adat a Sikerfüzetben.`;
     const card = kartya('CÉL / VAN'); if (!card) return 'Nem találom a „CÉL / VAN · Heti célok” részt.';
@@ -80,9 +80,10 @@
         if (l.length) return l[0]; } return null; };
     const nemMaradt = [];
     const vanIr = (m, v) => { const f = felirat(card, m)[0]; if (!f) { hiany.push(m); return; } const el = vanMezo(f); if (!el) { hiany.push(m + ' (VAN mező)'); return; }
-      db += ir(el, v); if (v !== '' && v != null && String(el.value).replace(/\s/g, '') !== String(v)) nemMaradt.push(m); };
+      if (!csakEll) db += ir(el, v); if (v !== '' && v != null && String(el.value).replace(/\s/g, '') !== String(v)) nemMaradt.push(m); };
     M.forEach((m, i) => vanIr(m, het.van[i]));
     vanIr('Szerviz', het.szv);
+    if (csakEll) return [...new Set(nemMaradt)];
     if (nemMaradt.length) hiany.push('nem maradt meg: ' + [...new Set(nemMaradt)].join(', '));
     return `${kw}. hét: ${db} mező kitöltve ✓${hiany.length ? '\nNem találtam: ' + hiany.join(', ') : ''}`;
   }
@@ -687,14 +688,19 @@
           if (cv) {
             await var_(500);
             const elotte = { db: f.db, idp: f.idp, h321: f.h321 };
-            const uzi = hetKitolt(kw), m = uzi.match(/(\d+) mező/); f.db += m ? +m[1] : 0; ok = !!m;
-            await var_(1800);   // az Erfolgsjournal automatikus mentésének ideje
             if (!(adat.esem && adat.esem.length) && !f.vartEsem) { f.vartEsem = 1; rajz(`${fej} – várakozás az időpontokra a Sikerfüzetből…`, stop, false); stopKot();
               await varjRa(() => adat && Array.isArray(adat.esem), 20000); }
             ell(); if (adat.esem && adat.esem.length) { rajz(`${fej} – időpontok`, stop, false); stopKot();
               try { const r = await idopontokKitolt(); f.idp += r.db; f.idfr += (r.fr || 0); if (r.extra && r.extra.length) (f.extra = f.extra || []).push(...r.extra.map(x => `${kw}. hét · ${x}`)); if (r.hiba.length) f.hiba.push(...r.hiba.map(x => `${kw}. hét: ${x}`)); } catch (x) { if (allj) throw x; f.hiba.push(`${kw}. hét időpontok: ${x.message}`); } }
             ell(); rajz(`${fej} – 3-2-1`, stop, false); stopKot();
             try { const r = await h321Kitolt(kw); if (r.nincs) (f.n321 = f.n321 || []).push(kw); f.h321 += r.db; f.dupla += (r.torolt || 0); if (r.hiba.length) f.hiba.push(...r.hiba.map(x => `${kw}. hét 3-2-1: ${x}`)); } catch (x) { if (allj) throw x; f.hiba.push(`${kw}. hét 3-2-1: ${x.message}`); }
+            // a VAN számok a végén: a Journal az időpontokból újraszámolja őket, ezért az időpontok és a 3-2-1 UTÁN írjuk be
+            ell(); rajz(`${fej} – Van számok`, stop, false); stopKot();
+            if (!(await varjRa(() => kartya('CÉL / VAN'), 4000))) { for (const fn of ['Heti tervezés', 'Áttekintés', 'Heti célok']) { const fb = gombSzoveg(document, fn)[0] || felirat(document, fn)[0]; if (fb) { fb.click(); if (await varjRa(() => kartya('CÉL / VAN'), 3000)) break; } } }
+            { const uzi = hetKitolt(kw), m = uzi.match(/(\d+) mező/); f.db += m ? +m[1] : 0; ok = !!m;
+              const nm = uzi.match(/Nem találtam: (.*)/); if (nm) f.hiba.push(`${kw}. hét Van: ${nm[1]}`);
+              await var_(3000);   // az Erfolgsjournal automatikus mentése / újraszámolása
+              const vissza = hetKitolt(kw, true); if (Array.isArray(vissza) && vissza.length) f.hiba.push(`${kw}. hét: a Journal felülírta a Van számot (${vissza.join(', ')}) – valószínűleg az időpontokból számolja`); }
             f.hetOssz = `${f.db - elotte.db} mező, ${f.idp - elotte.idp} időpont, ${f.h321 - elotte.h321} név a 3-2-1-be`;
             if (s.val) f.fazis = 'val';
             await mentF(f);
