@@ -73,10 +73,39 @@
     if (!het) return `A ${kw}. héthez nincs adat a Sikerfüzetben.`;
     const card = kartya('CÉL / VAN'); if (!card) return 'Nem találom a „CÉL / VAN · Heti célok” részt.';
     let db = 0; const hiany = [];
-    M.forEach((m, i) => { const f = felirat(card, m)[0]; if (!f) { hiany.push(m); return; } const [cel, van] = mezok(f, 2); db += ir(cel, het.cel[i]) + ir(van, het.van[i]); });
+    const nemMaradt = [];
+    M.forEach((m, i) => { const f = felirat(card, m)[0]; if (!f) { hiany.push(m); return; } const [cel, van] = mezok(f, 2); db += ir(cel, het.cel[i]) + ir(van, het.van[i]);
+      // visszaolvasás: tényleg az a szám áll-e a mezőben (ha a Journal visszaírja, jelezzük)
+      [[cel, het.cel[i]], [van, het.van[i]]].forEach(([el, v]) => { if (el && v !== '' && v != null && String(el.value).replace(/\s/g, '') !== String(v)) nemMaradt.push(m); }); });
+    if (nemMaradt.length) hiany.push('nem maradt meg: ' + [...new Set(nemMaradt)].join(', '));
     const sz = felirat(card, 'Szerviz')[0]; if (sz) { const l = mezok(sz, 2); db += ir(l[1] || l[0], het.szv); }
     return `${kw}. hét: ${db} mező kitöltve ✓${hiany.length ? '\nNem találtam: ' + hiany.join(', ') : ''}`;
   }
+
+  // ---- Hibakeresés: az oldal szerkezete (a mezők fajtája, helye, a nevek kitakarva) a vágólapra – a hibák pontos javításához ----
+  const takar = v => { const t = String(v == null ? '' : v).trim(); if (!t) return ''; if (/^[\d\s.,:%+\-–→/]+$/.test(t)) return t; return t.length <= 2 ? t : t[0] + '…(' + t.length + ')'; };
+  const vaz = (gy, max = 260, nev = false) => { const tk = v => nev ? takar(v) : String(v == null ? '' : v).trim(); const sorok = [];
+    const jar = (e, m) => { if (sorok.length >= max || !e || e.nodeType !== 1 || !lat(e) || e.id === 'sfejPanel' || m > 16) return;
+      const tag = e.tagName.toLowerCase(), cls = String(e.className && e.className.baseVal != null ? e.className.baseVal : e.className || '').split(/\s+/).filter(Boolean).slice(0, 2).join('.');
+      const sajat = [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent.trim()).filter(Boolean).join(' ');
+      const mezo = /^(input|select|textarea|button)$/.test(tag) || e.getAttribute('role') || e.isContentEditable && e.getAttribute('contenteditable');
+      if (mezo || sajat) sorok.push(' '.repeat(m) + tag + (cls ? '.' + cls : '') + (e.getAttribute('role') ? `[role=${e.getAttribute('role')}]` : '')
+        + (tag === 'input' ? `[type=${e.type}${e.placeholder ? ',ph=' + e.placeholder : ''},val=${tk(e.value)}${e.readOnly ? ',ro' : ''}${e.disabled ? ',dis' : ''}]` : '')
+        + (tag === 'select' ? `[val=${takar(e.value)},opt=${[...e.options].slice(0, 8).map(o => o.text).join('/')}]` : '')
+        + (e.isContentEditable && e.getAttribute('contenteditable') ? '[ce]' : '') + (sajat ? ' "' + tk(sajat).slice(0, 40) + '"' : ''));
+      [...e.children].forEach(c => jar(c, m + 1)); };
+    jar(gy, 0); return sorok.join('\n'); };
+  async function diagMasol() {
+    const { sfejUtolso = '' } = await chrome.storage.local.get('sfejUtolso');
+    const het = Object.values((adat && adat.honapok) || {}).flatMap(h => h.hetek || []).map(h => `${h.kw}: cél ${(h.cel || []).join(',')} | van ${(h.van || []).join(',')} | szv ${h.szv || ''} | lez ${h.lez || 0} | 3-2-1 ${h.h321 ? (h.h321.penz || []).length + '+' + (h.h321.karr || []).length : '-'}`).join('\n');
+    const cv = kartya('CÉL / VAN'), p3 = kartya321('3-2-1 · Saját pénzem'), k3 = kartya321('3-2-1 · Saját karrierem'), vg = valGomb();
+    const cimek = [...document.querySelectorAll('h1,h2,h3,h4')].filter(lat).slice(0, 15).map(e => String(e.innerText).trim().slice(0, 50)).join(' | ');
+    const t = `SFEJ ${chrome.runtime.getManifest().version} · ${location.pathname}\nCímsorok: ${cimek}\nLezárás gomb: ${vg ? vg.innerText.trim() : 'nincs'}\n\nUtolsó futás:\n${sfejUtolso}\n\nSikerfüzet adat (akt ${adat && adat.akt}, lépések ${adat && adat.het ? JSON.stringify(adat.het.lepesek) : '-'}):\n${het}`
+      + `\n\n== CÉL / VAN ==\n${cv ? vaz(cv) : 'nem található'}\n\n== 3-2-1 pénzem ==\n${p3 ? vaz(p3, 160, true) : 'nem található'}\n\n== 3-2-1 karrierem ==\n${k3 ? vaz(k3, 120, true) : 'nem található'}`
+      + (!cv && !p3 ? `\n\n== Oldal ==\n${vaz(document.querySelector('main') || document.body, 300)}` : '');
+    try { await navigator.clipboard.writeText(t); return true; } catch (_) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } }
+  const diagGomb = () => `<button data-diag style="${gomb};margin-top:8px;width:100%;background:transparent;color:#fff;border:1px dashed rgba(255,255,255,.4);font-weight:600">Hibakeresési adatok másolása</button>`;
+  const diagKot = () => { const b = panel.querySelector('[data-diag]'); if (b) b.onclick = async () => { b.textContent = (await diagMasol()) ? 'Kimásolva ✓ – illeszd be a Sikerfüzet fejlesztőjének' : 'Nem sikerült másolni'; }; };
 
   // ---- 3-2-1 Kontaktusok: a hét Saját pénzem / Saját karrierem listája ----
   // A Journal táblájában előre kirakott sorok vannak („Név megadása…”), a sorban Jegyzetek, Típus (lenyíló) és Eredmény.
@@ -613,7 +642,8 @@
           await chrome.storage.local.remove('sfejFeladat');
           let nap = '';
           try { const { sfejNaplo = [] } = await chrome.storage.local.get('sfejNaplo'); if (sfejNaplo.length) nap = `\n\nIdőpontok:\n${sfejNaplo.slice(-60).join('\n')}`; await chrome.storage.local.remove('sfejNaplo'); } catch (_) {}
-          rajz(vege + nap); panel.querySelector('[data-all]').style.cssText += ';max-height:60vh;overflow:auto;font-size:12px';
+          try { await chrome.storage.local.set({ sfejUtolso: (vege + nap).slice(0, 6000) }); } catch (_) {}
+          rajz(vege + nap, diagGomb()); diagKot(); panel.querySelector('[data-all]').style.cssText += ';max-height:60vh;overflow:auto;font-size:12px';
           return;
         }
         ell();
@@ -722,6 +752,7 @@
         `<div style="display:flex;gap:6px;margin-top:8px"><select data-het style="flex:1;border-radius:9px;border:0;padding:6px 8px;font:600 13px system-ui,sans-serif">${hetOpciok()}</select>
          <button data-kit style="${gomb};background:#22c55e;color:#06260f">Kitöltés</button></div>`, false);
       panel.querySelector('[data-kit]').onclick = () => { const kw = +panel.querySelector('[data-het]').value; panel.querySelector('[data-all]').textContent = hetKitolt(kw); };
+      setTimeout(() => { if (panel.querySelector('[data-diag]')) return; doboz.insertAdjacentHTML('beforeend', diagGomb()); diagKot(); }, 0);
       { const b3 = document.createElement('button'); b3.style.cssText = gomb + ';margin-top:6px;width:100%;background:#fff;color:#0f2a52'; b3.textContent = '3-2-1 kitöltése a választott hétre';
         doboz.appendChild(b3); b3.onclick = async () => { allj = false; b3.disabled = true; b3.textContent = 'Beírás…'; const kw = +panel.querySelector('[data-het]').value; const r = await h321Kitolt(kw);
           b3.textContent = r.nincs ? `Erre a hétre nincs 3-2-1 lista a Sikerfüzetben${r.van && r.van.length ? ` – van: ${r.van.join(', ')}. hét` : ' (egyik hétre sem jött át lista – nyisd meg újra a Sikerfüzetből)'}` : `${r.db} név beírva ✓${r.torolt ? ` · ${r.torolt} duplikált sor törölve` : ''}${r.hiba.length ? ' · nem sikerült: ' + r.hiba.length : ''}`; if (r.hiba.length) b3.title = r.hiba.join('\n'); b3.disabled = false; }; }
