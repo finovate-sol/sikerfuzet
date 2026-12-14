@@ -287,6 +287,7 @@ async function renderSzokasok(){
                 })()}</div></section>`;
         })()}
         </div>`;
+    szPanelRajz(d);
 }
 async function szModal(id, javaslat){
     const d = await prvBetolt('szokasok');
@@ -1827,10 +1828,94 @@ function szLeghosszabb(d, h){
     }
     return leg;
 }
+// ---- Gépen: állandó Részletek-sáv a lista mellett (mint a Céloknál, a Feladatoknál és a Tranzakcióknál) ----
+let szKiv = null;
+function szPanel(){
+    const pg = document.getElementById('page-szokasok'), w = pg && (pg.querySelector(':scope > .page-wrap') || pg); if(!w) return null;
+    let p = w.querySelector(':scope > #szReszlet');
+    if(!p){ p = document.createElement('aside'); p.id = 'szReszlet'; p.className = 'sz-p'; p.setAttribute('aria-label', 'A szokás részletei'); w.appendChild(p); p.addEventListener('click', szPanelKatt); }
+    return p;
+}
+const szPanelAktiv = () => { const p = szPanel(); return !!(p && getComputedStyle(p).display !== 'none' && p.getClientRects().length); };
+function szPanelRajz(d){
+    const p = szPanel(); if(!p || !d) return;
+    const h = szKiv ? szAktiv(d).find(x => x.id === szKiv) : null; if(szKiv && !h) szKiv = null;
+    if(!szRHo) szRHo = ezMa().slice(0, 7);
+    document.querySelectorAll('#szokasokBody [data-szreszl]').forEach(b => { const s = (b.closest('.nl-cel') || b); s.classList.toggle('sz-kiv', !!h && b.dataset.szreszl === h.id); });
+    const fel = (p.querySelector('.sz-p-b') || {}).scrollTop || 0;
+    if(!h){
+        const ma = ezMa(), lista = szAktiv(d), all = szNapiAllas(d, ma);
+        const legj = lista.filter(x => !szHeti(x)).reduce((m, x) => Math.max(m, szSorozat(d, x)), 0);
+        const ar = lista.map(x => szArany(d, x)).filter(x => x != null), atl = ar.length ? Math.round(ar.reduce((a, b) => a + b, 0) / ar.length) : null;
+        const mk = lista.reduce((a, x) => a + szMkMeg(d, x).length, 0);
+        const sor = (n, v) => `<div class="sz-p-sor"><span>${n}</span><b>${v}</b></div>`;
+        p.innerHTML = `<div class="sz-p-f"><b>Részletek</b></div><div class="sz-p-b sz-p-ures">
+            <span class="sz-p-uik">${szIkSvg('pipa')}</span><b>Nincs kiválasztott szokás</b>
+            <p>Kattints egy szokásra – itt látod a naptárát, a sorozatát, és itt pipálhatod a korábbi napokat is.</p>
+            <div class="sz-p-stat">${sor('Ma kész', `${all.kesz} / ${all.es}`)}${sor('Leghosszabb sorozat', legj ? legj + ' nap' : '—')}${sor('Átlagos teljesülés (30 nap)', atl == null ? '—' : atl + '%')}${sor('Megszerzett mérföldkövek', mk)}</div>
+            <button type="button" class="btn primary sz-p-uj" data-szpuj>+ Új szokás</button></div>`;
+        return;
+    }
+    const t = prvTer(h.ter);
+    p.innerHTML = `<div class="sz-p-f"><span class="sz-p-ik" style="color:${t.c};background:${t.b}">${szIkSvg(h.ik)}</span><span class="sz-p-cim"><b>${esc(h.n)}</b><small>${esc(szGyakSzo(h))}</small></span>
+            <button type="button" class="sz-p-x" data-szpzar aria-label="Bezárás">×</button></div>
+        <div class="sz-p-b sz-r">${szReszletBelso(d, h)}</div>
+        <div class="sz-p-l"><button type="button" class="btn" data-szrszerk>Szerkesztés</button><span class="sz-p-tipp">↑↓ lépkedés</span></div>`;
+    const b = p.querySelector('.sz-p-b'); if(b && fel) b.scrollTop = fel;
+}
+async function szPanelKatt(e){
+    const c = s => e.target.closest(s); let b;
+    if(c('[data-szpuj]')){ document.querySelector('#page-szokasok [data-szuj]')?.click(); return; }
+    if(c('[data-szpzar]')){ szKiv = null; szPanelRajz(await prvBetolt('szokasok')); return; }
+    if(!szKiv) return;
+    const d = await prvBetolt('szokasok');
+    if((b = c('[data-szrnap]')) && !b.disabled){ szValt(d, szKiv, b.dataset.szrnap); renderSzokasok(); return; }
+    if((b = c('[data-szrho]'))){ szRHo = pzHoLep(szRHo, +b.dataset.szrho); szPanelRajz(d); return; }
+    if(c('[data-szrszerk]')) szModal(szKiv);
+}
+// ↑↓: lépkedés a szokások között (a lista sorrendjében), ha nem mezőben gépelünk
+document.addEventListener('keydown', async e => {
+    if((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || !szKiv || e.altKey || e.metaKey || e.ctrlKey) return;
+    const pg = document.getElementById('page-szokasok'); if(!pg || pg.hidden || !szPanelAktiv()) return;
+    if(e.target.closest && e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+    if([...document.querySelectorAll('.modal-overlay')].some(o => o.getClientRects().length)) return;
+    const ids = [...new Set([...document.querySelectorAll('#szokasokBody .sz-ter-racs [data-szreszl]')].map(x => x.dataset.szreszl))];
+    const i = ids.indexOf(szKiv), j = i + (e.key === 'ArrowDown' ? 1 : -1); if(i < 0 || j < 0 || j >= ids.length) return;
+    e.preventDefault(); szKiv = ids[j]; szRHo = ezMa().slice(0, 7); szPanelRajz(await prvBetolt('szokasok'));
+    document.querySelector(`#szokasokBody .sz-ter-racs [data-szreszl="${CSS.escape(szKiv)}"]`)?.scrollIntoView({ block: 'nearest' });
+});
+// A részletek tartalma: havi naptár (pipálható), sorozat, sikeresség, teljesítések, mérföldkövek – a sávban és az ablakban is ez
+function szReszletBelso(d, h){
+    const ma = ezMa(), NAPNEV = ['H', 'K', 'Sze', 'Cs', 'P', 'Szo', 'V'];
+    const t = prvTer(h.ter), [y, m] = szRHo.split('-').map(Number), hossz = new Date(y, m, 0).getDate(), elso = (new Date(y, m - 1, 1).getDay() + 6) % 7;
+    const cell = Array.from({ length: elso }, () => '<span></span>').join('') + Array.from({ length: hossz }, (_, i) => {
+        const s = `${szRHo}-${String(i + 1).padStart(2, '0')}`, on = szKesz(d, h, s), es = szEsedekes(h, s), jovo = s > ma;
+        return `<button type="button" class="sz-r-nap${on ? ' on' : ''}${s === ma ? ' ma' : ''}${es ? '' : ' szunet'}" data-szrnap="${s}"${jovo ? ' disabled' : ''} style="--c:${t.c};--b:${t.b}"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></i><b>${i + 1}</b></button>`;
+    }).join('');
+    const hh = szHeti(h), r1 = hh ? 28 : 7, r2 = hh ? 84 : 30;
+    const a7 = szAranyIdo(d, h, ma, r1), a7e = szAranyIdo(d, h, ezPlusz(ma, -r1), r1), a30 = szAranyIdo(d, h, ma, r2), a30e = szAranyIdo(d, h, ezPlusz(ma, -r2), r2);
+    const egys = hh ? 'hét' : 'nap';
+    const valt = (a, b) => a == null || b == null ? '' : `<em class="${a - b >= 0 ? 'poz' : 'neg'}">${a - b >= 0 ? '+' : '−'}${Math.abs(a - b)}%</em>`;
+    const osszes = Object.values(d.napok || {}).filter(l => l.includes(h.id)).length;
+    const hoDb = ho => Object.entries(d.napok || {}).filter(([s, l]) => s.startsWith(ho) && l.includes(h.id)).length;
+    const ho0 = ma.slice(0, 7), ho1 = pzHoLep(ho0, -1);
+    return `<div class="sz-r-fej"><button type="button" class="nl-lep" data-szrho="-1">‹</button><b>${y}. ${PRV_HO[m - 1]}</b><button type="button" class="nl-lep" data-szrho="1"${szRHo >= ma.slice(0, 7) ? ' disabled' : ''}>›</button></div>
+        <div class="sz-r-racs">${NAPNEV.map(n => `<span class="f">${n}</span>`).join('')}${cell}</div>
+        <h4 class="sz-r-cim">Sorozat</h4>
+        ${hh ? `<p class="sz-r-het">Ezen a héten: <b class="sz-hetdb${szHetDb(d, h, ma) >= h.het ? ' meg' : ''}">${szHetDb(d, h, ma)}/${h.het}</b></p>` : ''}
+        <div class="sz-r-kpi"><span><b>${szSorozat(d, h)}</b> ${egys}<em>jelenlegi</em></span><span><b>${szLeghosszabb(d, h)}</b> ${egys}<em>leghosszabb</em></span></div>
+        <h4 class="sz-r-cim">Sikeresség</h4>
+        <div class="sz-r-kpi"><span><b>${a7 ?? '—'}%</b>${valt(a7, a7e)}<em>${hh ? 'elmúlt 4 hét' : 'elmúlt 7 nap'}</em></span><span><b>${a30 ?? '—'}%</b>${valt(a30, a30e)}<em>${hh ? 'elmúlt 12 hét' : 'elmúlt 30 nap'}</em></span></div>
+        <h4 class="sz-r-cim">Teljesítések</h4>
+        <div class="sz-r-kpi har"><span class="fo"><b>${osszes}×</b><em>összesen</em></span><span><b>${hoDb(ho0)}×</b><em>${PRV_HO[+ho0.slice(5) - 1]}</em></span><span><b>${hoDb(ho1)}×</b><em>${PRV_HO[+ho1.slice(5) - 1]}</em></span></div>
+        <h4 class="sz-r-cim">Mérföldkövek</h4>
+        ${szMkReszletHtml(d, h)}`;
+}
 async function szReszlet(id){
     const d = await prvBetolt('szokasok');
     const h = (d.lista || []).find(x => x.id === id); if(!h) return;
     const ma = ezMa(); szRHo = ma.slice(0, 7);
+    if(szPanelAktiv()){ szKiv = h.id; szPanelRajz(d); return; }   // gépen a jobb oldali sávban
     const ov = document.createElement('div'); ov.className = 'modal-overlay';
     const NAPNEV = ['H', 'K', 'Sze', 'Cs', 'P', 'Szo', 'V'];
     const rajz = () => {
