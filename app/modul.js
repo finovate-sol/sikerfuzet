@@ -3821,6 +3821,19 @@
     window.EJ_TIPUS_ALAP = EJ_TIPUS;
     window.sfEjTipusTabla = () => { let f = {}; try { f = JSON.parse(localStorage.getItem("sf_ej_tipus") || "{}") || {}; } catch(_){} return Object.assign({}, EJ_TIPUS, f); };
     window.sfEjOvbTipusok = () => EVENT_TYPES.filter(t => t.ovb).map(t => t.label);
+    // Erfolgsjournal színei (név → közelítő szín); a bővítmény a NEVET keresi az „Új időpont” ablak Szín részében
+    window.EJ_SZINEK = { "Kék": "#3f6db0", "Égszínkék": "#2f78b5", "Ciánkék": "#2f7a96", "Türkiz": "#3c7d7b", "Smaragd": "#2f8060", "Zöld": "#3e7d55", "Lime": "#5c8a2a",
+        "Sárga": "#c9a227", "Borostyán": "#d08a2a", "Narancssárga": "#e07b39", "Piros": "#c4473f", "Rózsaszín": "#d6336c", "Magenta": "#b03cd0", "Lila": "#7e5fd0",
+        "Ibolyaszín": "#7a3fe0", "Indigó": "#4f46d8", "Barna": "#7c4a2d", "Palaszürke": "#4b5563", "Szürke": "#6b7280", "Citromsárga": "#f2d94e", "Élénk ciánkék": "#38c5e0",
+        "Élénk zöld": "#34b36b", "Élénk narancssárga": "#f08a24", "Élénk vörös": "#e0302a", "Élénk magenta": "#c2307a", "Fekete": "#1f1f1f" };
+    const GCAL_EJ_NEV = { "#7986cb": "Lila", "#33b679": "Élénk zöld", "#8e24aa": "Ibolyaszín", "#e67c73": "Piros", "#f6bf26": "Citromsárga", "#f4511e": "Élénk narancssárga",
+        "#039be5": "Égszínkék", "#616161": "Szürke", "#3f51b5": "Indigó", "#0b8043": "Zöld", "#d50000": "Élénk vörös" };
+    // a Sikerfüzet-típus saját (Google-naptár) színe, és az alapértelmezett Journal-szín párja
+    window.sfEjSfSzin = l => GCAL_HEX[(EVENT_TYPES.find(x => x.label === l) || {}).colorId] || "#94a3b8";
+    window.sfEjSzinAlap = l => GCAL_EJ_NEV[window.sfEjSfSzin(l)] || "";
+    // típus → Journal-szín neve (a Beállítások → Kapcsolatok párosításában felülírható; Munka / Sport / Egyéb a nem OVB-s időpontoké)
+    window.sfEjSzinTabla = () => { let f = {}; try { f = JSON.parse(localStorage.getItem("sf_ej_szin") || "{}") || {}; } catch(_){}
+        const o = {}; EVENT_TYPES.forEach(t => { o[t.label] = window.sfEjSzinAlap(t.label); }); return Object.assign(o, f); };
     window.sfOvbIdopontok = async (tol, ig) => {
         let token = getCalendarToken() || await silentOnce();
         if (!token) return null;
@@ -3847,18 +3860,19 @@
                 : t && t.ovb && t.suffix ? (t.label + " " + alap).trim() : alap || (t && t.label) || "Időpont";
             const jegyzet = String(ev.description || "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\n{3,}/g, "\n\n").trim().slice(0, 600);
             const k = new Date(ev.start.dateTime), v = new Date(ev.end && ev.end.dateTime || ev.start.dateTime);
+            // a szín a típusból jön: OVB-s típusnál maga a típus, egyéb időpontnál a fajtája (Munka / Sport / Egyéb);
+            // a Journal-szín NEVE a párosítás táblájából (Beállítások → Kapcsolatok), így pontosan az megy át, ami ott látszik
+            const szinTip = (() => { try {
+                if (t && t.ovb) return t.label;
+                const tn = String(ev.__nt || "").toLowerCase();
+                return (t && (t.label === "Munka" || t.label === "Sport")) ? t.label
+                    : ev.colorId === "8" ? "Munka" : ev.colorId === "3" ? "Sport"
+                    : /sport|edzés|futás|gym|fitness/.test(tn) ? "Sport" : /munka|work|kft|otp|iroda|office/.test(tn) ? "Munka" : "Egyéb";
+            } catch(_){ return "Egyéb"; } })();
+            const SZT = window.sfEjSzinTabla();
             return { id: ev.id, tip, cim, d: `${k.getFullYear()}-${p2(k.getMonth() + 1)}-${p2(k.getDate())}`,
-                k: `${p2(k.getHours())}:${p2(k.getMinutes())}`, v: `${p2(v.getHours())}:${p2(v.getMinutes())}`, hol: ev.location || "", ...(jegyzet ? { jegyzet } : {}), szin: (() => { try {
-                    // saját naptár színe, kifejezett Google-szín vagy a felismert típus színe; ami egyik sem (Egyéb), az az Egyéb típus színe (nem az alapértelmezett kék)
-                    // OVB-s típus: a típus színe. Egyéb időpontnál a fajtája szerint: Munka → szürke, Sport → ibolyaszín, a többi (esemény) → citromsárga
-                    const SZ = l => GCAL_HEX[(EVENT_TYPES.find(x => x.label === l) || {}).colorId] || "";
-                    if (t && t.ovb) return GCAL_HEX[t.colorId] || "";
-                    const tn = String(ev.__nt || "").toLowerCase();
-                    const fajta = (t && (t.label === "Munka" || t.label === "Sport")) ? t.label
-                        : ev.colorId === "8" ? "Munka" : ev.colorId === "3" ? "Sport"
-                        : /sport|edzés|futás|gym|fitness/.test(tn) ? "Sport" : /munka|work|kft|otp|iroda|office/.test(tn) ? "Munka" : "Egyéb";
-                    return SZ(fajta) || SZ("Egyéb");
-                } catch(_){ return ""; } })(),
+                k: `${p2(k.getHours())}:${p2(k.getMinutes())}`, v: `${p2(v.getHours())}:${p2(v.getMinutes())}`, hol: ev.location || "", ...(jegyzet ? { jegyzet } : {}),
+                szin: window.sfEjSfSzin(szinTip), szinNev: SZT[szinTip] || SZT["Egyéb"] || "",
                 all: status || "" };   // "yes" = megtörtént, "no" = elmaradt, "" = még nincs
         }).filter(Boolean);
     };

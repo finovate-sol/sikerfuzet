@@ -757,12 +757,17 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
                 <p class="bl-megj">A saját kalkulátor-linked (biztositasbazis.net). A Tervezet-készítő KGFB kalkulációja ezt nyitja meg, és a Chrome-bővítmény ott tölti ki az ügyfél adatait, majd visszahozza az ajánlatokat.</p>
                 <div class="bl-ej-m egy"><label>Kalkulátor link<input type="url" id="blKgfbLink" autocomplete="off" value="${esc(kl)}" placeholder="https://biztositasbazis.net/ovb-kgfb-casco/start?name=…"></label></div>
                 <div class="bl-ej-g"><button type="button" class="btn primary" data-blkgfbment>Mentés</button>${kl ? '<button type="button" class="btn" data-blkgfbtorol>Törlés</button>' : ''}<span class="bl-ej-uzi" id="blKgfbUzi" role="status">${kl ? 'Megadva ✓' : ''}</span></div></section>`);
-            // Erfolgsjournal típus-párosítás
+            // Erfolgsjournal típus- és szín-párosítás: Sikerfüzet-típus (a saját színével) → Journal-típus + Journal-szín (korong + név)
             const EJT = ['Elemzés', 'Tanácsadás', 'Szerviz', 'FI', 'TOB', 'PG', 'Info', 'Interjú', 'Kávés találkozó', 'Telefonparti', 'MAG-nap', 'Tréning', 'Egyéb'];
             const tab = window.sfEjTipusTabla ? window.sfEjTipusTabla() : {}, sft = window.sfEjOvbTipusok ? window.sfEjOvbTipusok() : Object.keys(tab);
+            const SZN = window.EJ_SZINEK || {}, szt = window.sfEjSzinTabla ? window.sfEjSzinTabla() : {}, sfSz = l => window.sfEjSfSzin ? window.sfEjSfSzin(l) : '#94a3b8';
+            const szinSel = n => `<span class="bl-ejt-sz"><i data-blejtszi style="background:${SZN[szt[n]] || 'transparent'}"></i><select data-blejtsz="${esc(n)}" aria-label="${esc(n)} – Journal-szín">${Object.keys(SZN).map(j => `<option value="${esc(j)}"${szt[n] === j ? ' selected' : ''}>${esc(j)}</option>`).join('')}</select></span>`;
+            const sor = (n, tipHtml, al) => `<div class="bl-ejt-s"><span class="bl-ejt-n"><i style="background:${sfSz(n)}"></i><b>${esc(n)}</b>${al ? `<small>${esc(al)}</small>` : ''}</span><span class="bl-ejt-ny" aria-hidden="true">→</span>${tipHtml}${szinSel(n)}</div>`;
             host.insertAdjacentHTML('beforeend', `<section class="card bl-k bl-ejt"><h3>Erfolgsjournal – időpont-típusok párosítása</h3>
-                <p class="bl-megj">Melyik Sikerfüzet-típus melyik Erfolgsjournal-típusként kerüljön át az „Új időpont” ablakba. Ami „— ne kerüljön át —”, azt a bővítmény kihagyja.</p>
-                <div class="bl-ejt-l">${sft.map(n => `<label class="bl-ejt-s"><span>${esc(n)}</span><select data-blejt="${esc(n)}"><option value="">— ne kerüljön át —</option>${EJT.map(j => `<option${tab[n] === j ? ' selected' : ''}>${esc(j)}</option>`).join('')}</select></label>`).join('')}</div>
+                <p class="bl-megj">Melyik Sikerfüzet-típus melyik Erfolgsjournal-típusként és milyen színnel kerüljön át az „Új időpont” ablakba. Bal oldalt a Sikerfüzet színe, jobb oldalt a Journal-szín, amit a bővítmény kiválaszt. Ami „— ne kerüljön át —”, azt a bővítmény kihagyja.</p>
+                <div class="bl-ejt-l">${sft.map(n => sor(n, `<select data-blejt="${esc(n)}" aria-label="${esc(n)} – Journal-típus"><option value="">— ne kerüljön át —</option>${EJT.map(j => `<option${tab[n] === j ? ' selected' : ''}>${esc(j)}</option>`).join('')}</select>`)).join('')}</div>
+                <h4 class="bl-ejt-h">Nem OVB-s időpontok <small>(„Egyéb” típusként mennek át)</small></h4>
+                <div class="bl-ejt-l">${['Munka', 'Sport', 'Egyéb'].map(n => sor(n, '<span class="bl-ejt-fix">Egyéb</span>', n === 'Egyéb' ? 'minden más' : '')).join('')}</div>
                 <div class="bl-ej-g"><button type="button" class="btn" data-blejtalap>Alapértelmezés</button><span class="bl-ej-uzi" id="blEjtUzi" role="status"></span></div></section>`);
         } else if(k === 'maganhozz'){
             if(window.sfIsAdmin) await szemHozzKezelo(host);
@@ -784,6 +789,13 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
             if(typeof window.sfAdmSzekcio === 'function') await window.sfAdmSzekcio(k, host);
         }
     }
+    document.addEventListener('change', e => { const s = e.target.closest && e.target.closest('[data-blejtsz]'); if(!s) return;
+        const i = s.parentElement.querySelector('[data-blejtszi]'); if(i) i.style.background = (window.EJ_SZINEK || {})[s.value] || 'transparent';
+        const f = {}; document.querySelectorAll('[data-blejtsz]').forEach(x => { if(x.value !== (window.sfEjSzinAlap ? window.sfEjSzinAlap(x.dataset.blejtsz) : '')) f[x.dataset.blejtsz] = x.value; });
+        try { localStorage.setItem('sf_ej_szin', JSON.stringify(f)); } catch(_){}
+        if(typeof prvBetolt === 'function') prvBetolt('beall').then(b => { b.ejSzin = f; prvMent('beall'); }).catch(() => {});
+        const u = document.getElementById('blEjtUzi'); if(u) u.textContent = 'Mentve ✓ – a következő átvitelnél már így megy.';
+        if(typeof ejBovnekAd === 'function'){ try { ejEsem = null; ejBovnekAd(); } catch(_){} } });
     document.addEventListener('change', e => { const s = e.target.closest && e.target.closest('[data-blejt]'); if(!s) return;
         const alap = window.EJ_TIPUS_ALAP || {}, f = {}; document.querySelectorAll('[data-blejt]').forEach(x => { if(x.value !== (alap[x.dataset.blejt] || '')) f[x.dataset.blejt] = x.value; });
         try { localStorage.setItem('sf_ej_tipus', JSON.stringify(f)); } catch(_){}
@@ -791,8 +803,10 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
         const u = document.getElementById('blEjtUzi'); if(u) u.textContent = 'Mentve ✓ – a következő átvitelnél már így megy.';
         if(typeof ejBovnekAd === 'function'){ try { ejEsem = null; ejBovnekAd(); } catch(_){} } });
     document.addEventListener('click', e => { if(!e.target.closest('[data-blejtalap]')) return;
-        try { localStorage.removeItem('sf_ej_tipus'); } catch(_){} if(typeof prvBetolt === 'function') prvBetolt('beall').then(b => { delete b.ejTipus; prvMent('beall'); }).catch(() => {});
+        try { localStorage.removeItem('sf_ej_tipus'); localStorage.removeItem('sf_ej_szin'); } catch(_){} if(typeof prvBetolt === 'function') prvBetolt('beall').then(b => { delete b.ejTipus; delete b.ejSzin; prvMent('beall'); }).catch(() => {});
         const alap = window.EJ_TIPUS_ALAP || {}; document.querySelectorAll('[data-blejt]').forEach(x => { x.value = alap[x.dataset.blejt] || ''; });
+        document.querySelectorAll('[data-blejtsz]').forEach(x => { x.value = window.sfEjSzinAlap ? window.sfEjSzinAlap(x.dataset.blejtsz) : x.value; const i = x.parentElement.querySelector('[data-blejtszi]'); if(i) i.style.background = (window.EJ_SZINEK || {})[x.value] || 'transparent'; });
+        if(typeof ejBovnekAd === 'function'){ try { ejEsem = null; ejBovnekAd(); } catch(_){} }
         const u = document.getElementById('blEjtUzi'); if(u) u.textContent = 'Visszaállítva.'; });
     window.sfShowBeallitasok = function(){
         const host = document.getElementById('beallBody'); if(!host) return;

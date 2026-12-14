@@ -22,6 +22,11 @@
 
   // ---- adat: a megnyitó Sikerfüzettől, különben a vágólapról ----
   let adat = null;
+  // Leállítás: a futó lépés a következő ellenőrzőpontnál megszakad (ell() dob), és a feladat nem íródik vissza
+  let allj = false;
+  const STOP = 'SFEJ_STOP';
+  const ell = () => { if (allj) throw new Error(STOP); };
+  const mentF = async f => { if (!allj) await chrome.storage.local.set({ sfejFeladat: f }); };
   async function adatKer() {
     // 1) a Sikerfüzet által a címben átadott, a bővítmény tárhelyére mentett számok (24 órán belüli)
     try { const t = await chrome.storage.local.get(['sfejAdat', 'sfejIdo']);
@@ -143,11 +148,12 @@
   const sorok = card => [...card.querySelectorAll('tr')].filter(lat);
   const sorNev = tr => { const c = [...tr.children].filter(lat)[0]; if (!c) return ''; const i = c.querySelector('input,textarea'); return nevNorm(i ? i.value : c.innerText); };
   // duplikált nevek: a későbbi sorokat a sor végén lévő törlés (×) gombbal eltávolítjuk, az elsőt megtartjuk
-  async function duplaTorol(card) {
+  async function duplaTorol(card, csak) {
     let torolt = 0;
     for (let k = 0; k < 40; k++) {
+      ell();
       const lat2 = new Map(); let dupla = null;
-      for (const tr of sorok(card)) { const n = sorNev(tr); if (!n) continue; if (lat2.has(n)) { dupla = tr; break; } lat2.set(n, tr); }
+      for (const tr of sorok(card)) { const n = sorNev(tr); if (!n || (csak && !csak.has(n))) continue; if (lat2.has(n)) { dupla = tr; break; } lat2.set(n, tr); }
       if (!dupla) break;
       const utolsoCella = [...dupla.children].filter(lat).pop();
       const x = [...dupla.querySelectorAll('button,[role="button"]')].filter(lat).find(b => /^[×✕x]$/i.test((b.innerText || '').trim()) || /töröl|delete|remove|eltávolít/i.test((b.getAttribute('aria-label') || '') + ' ' + (b.title || '')))
@@ -158,32 +164,52 @@
       torolt++;
     }
     return torolt; }
+  // a 3-2-1 tábla: a címétől felfelé az első ős, amiben sorok / név-mezők vannak – de a MÁSIK 3-2-1 tábla címe már nincs benne
+  // (a régi, „legalább 8 mező” keresés a két táblát közös dobozként találta meg, és a nevek összekeveredtek)
+  const kartya321 = cim => {
+    const masik = /pénzem/i.test(cim) ? 'saját karrierem' : 'saját pénzem';
+    const h = [...document.querySelectorAll('body *')].find(e => lat(e) && !e.closest('nav,aside,#sfejPanel') && [...e.childNodes].some(n => n.nodeType === 3 && kis(n.textContent).startsWith(kis(cim))));
+    if (!h) return null;
+    let p = h;
+    for (let i = 0; i < 12 && p.parentElement && p.parentElement !== document.body; i++) {
+      const fel = p.parentElement; if (kis(fel.innerText).includes(masik)) break;
+      p = fel; if ([...p.querySelectorAll('input,textarea,select,tr')].some(lat) && [...p.querySelectorAll('tr,input,textarea')].filter(lat).length >= 2) return p; }
+    return null; };
   async function h321Lista(cim, lista) {
-    const card = kartya(cim); if (!card) return { db: 0, hiba: [`nem találom: ${cim}`] };
+    let card = kartya321(cim); if (!card) return { db: 0, hiba: [`nem találom: ${cim}`] };
+    const kartyaFriss = () => { if (!card.isConnected) card = kartya321(cim) || card; return card; };
     let db = 0; const hiba = [];
-    const torolt = await duplaTorol(card);
-    for (const x of lista) {
-      // már bent van (elmentett sorként, szövegként)? akkor csak a hiányzó típust / eredményt pótoljuk
-      const meglevo = sorok(card).find(tr => sorNev(tr) === nevNorm(x.n));
-      let mezok = nevMezok(card);
-      let inp = mezok.find(i => nevNorm(i.value) === nevNorm(x.n)), uj = false;
-      if (!inp && meglevo) { const cellak = [...meglevo.children].filter(lat);
-        if (x.t) await listaValaszt(cellak[2], x.t);
-        if (x.er && /^[—–-]?$/.test((cellak[3] ? cellak[3].innerText : '').trim())) await cellaSzoveg(cellak[3], x.er);
-        await var_(150); continue; }
-      if (!inp) { inp = mezok.find(i => !String(i.value || '').trim()); if (!inp) { hiba.push(`${x.n} (nincs több üres sor)`); continue; }
-        szovegIr(inp, x.n); uj = true; await var_(350);
-        inp = nevMezok(card).find(i => nevNorm(i.value) === nevNorm(x.n)) || inp; }
-      const sor = sorElem(inp); if (!sor) { if (uj) db++; continue; }
-      const jg = [...sor.querySelectorAll('input,textarea')].filter(i => lat(i) && i !== inp && !/név megad/i.test(i.placeholder || '') && !['checkbox', 'radio'].includes(i.type))[0];
+    const torolt = await duplaTorol(card, new Set(lista.map(x => nevNorm(x.n))));
+    // egy sor kiegészítése: jegyzet (telefon), típus, eredmény – új és már meglévő sornál is, csak az üres / eltérő részeket
+    async function sorKitolt(sor, x, nevInp) {
+      const jg = [...sor.querySelectorAll('input,textarea')].filter(i => lat(i) && i !== nevInp && !/név megad/i.test(i.placeholder || '') && !['checkbox', 'radio'].includes(i.type))[0];
       // a jegyzet a telefonszám; a korábbi bővítmény „mire · telefon · jegyzet” formájú bejegyzését is kicseréljük
-      if (jg && x.j && (!String(jg.value || '').trim() || (/ · /.test(jg.value) && kis(jg.value) !== kis(x.j)))) szovegIr(jg, x.j);
-      const cellak = [...sor.children].filter(lat);
-      if (x.t && !(await listaValaszt(cellak[2], x.t))) hiba.push(`${x.n} (típus: ${x.t})`);
+      if (jg && x.j && (!String(jg.value || '').trim() || (/ · /.test(jg.value) && kis(jg.value) !== kis(x.j)))) { szovegIr(jg, x.j); await var_(200); }
+      const cellak = () => [...(sor.isConnected ? sor : (sorok(kartyaFriss()).find(tr => sorNev(tr) === nevNorm(x.n)) || sor)).children].filter(lat);
+      if (x.t && !(await listaValaszt(cellak()[2], x.t))) hiba.push(`${x.n} (típus: ${x.t})`);
       await var_(250);
       // Eredmény = a Sikerfüzetben írt jegyzet (szöveg); ha üres, a ✓ / ✕ jelölés
-      if (x.er) { if (!(await cellaSzoveg(cellak[3], x.er))) hiba.push(`${x.n} (eredmény)`); }
-      else if (x.e && x.e !== 'pending') { const ok = (await listaValaszt(cellak[3], '', EREDM_RE[x.e])) || (await eredmIr(sor, x.e)); if (!ok) hiba.push(`${x.n} (eredmény)`); }
+      const ec = cellak()[3];
+      if (x.er) { const marIrt = ec && !ec.querySelector('input,textarea,[contenteditable="true"]') && !/^[—–-]?$/.test(ec.innerText.trim());
+        if (!marIrt && !(await cellaSzoveg(ec, x.er))) hiba.push(`${x.n} (eredmény)`); }
+      else if (x.e && x.e !== 'pending') { const ok = (await listaValaszt(ec, '', EREDM_RE[x.e])) || (await eredmIr(sor.isConnected ? sor : ec.parentElement, x.e)); if (!ok) hiba.push(`${x.n} (eredmény)`); }
+    }
+    for (const x of lista) {
+      ell(); kartyaFriss();
+      // már bent van (név-mezőben vagy elmentett sorként, szövegként)? akkor csak a hiányzó részeket pótoljuk
+      let inp = nevMezok(card).find(i => nevNorm(i.value) === nevNorm(x.n));
+      let sor = inp ? sorElem(inp) : sorok(card).find(tr => sorNev(tr) === nevNorm(x.n)), uj = false;
+      if (!sor) {
+        inp = nevMezok(card).find(i => !String(i.value || '').trim());
+        if (!inp) { hiba.push(`${x.n} (nincs több üres sor)`); continue; }
+        szovegIr(inp, x.n); inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); uj = true; await var_(500);
+        kartyaFriss();
+        // a beírt név után a Journal a sort újrarajzolhatja (mezőből szöveg lesz) – a sort a név alapján újra megkeressük
+        inp = nevMezok(card).find(i => nevNorm(i.value) === nevNorm(x.n)) || (inp.isConnected ? inp : null);
+        sor = (inp && sorElem(inp)) || sorok(card).find(tr => sorNev(tr) === nevNorm(x.n));
+        if (!sor) { if (inp || sorok(card).some(tr => sorNev(tr) === nevNorm(x.n))) db++; else hiba.push(`${x.n} (a név nem maradt meg)`); continue; }
+      }
+      await sorKitolt(sor, x, inp);
       if (uj) db++;
       await var_(200);
     }
@@ -193,8 +219,9 @@
     const het = Object.values(adat.honapok || {}).flatMap(h => h.hetek || []).find(x => x.kw === kw);
     const h = het && het.h321; if (!h || (!(h.penz || []).length && !(h.karr || []).length)) return { db: 0, hiba: [], nincs: true };
     const ful = gombSzoveg(document, '3-2-1 Kontaktusok')[0] || felirat(document, '3-2-1 Kontaktusok')[0]; if (ful) { ful.click(); await var_(700); }
-    if (!(await varjRa(() => kartya('3-2-1 · Saját pénzem') || kartya('3-2-1 · Saját karrierem'), 6000))) return { db: 0, hiba: ['a 3-2-1 táblák nem találhatók'] };
+    if (!(await varjRa(() => kartya321('3-2-1 · Saját pénzem') || kartya321('3-2-1 · Saját karrierem'), 6000))) return { db: 0, hiba: ['a 3-2-1 táblák nem találhatók'] };
     const a = (h.penz || []).length ? await h321Lista('3-2-1 · Saját pénzem', h.penz) : { db: 0, hiba: [] };
+    ell();
     const b = (h.karr || []).length ? await h321Lista('3-2-1 · Saját karrierem', h.karr) : { db: 0, hiba: [] };
     await var_(1500);   // a Journal automatikus mentése
     return { db: a.db + b.db, hiba: [...a.hiba, ...b.hiba], torolt: (a.torolt || 0) + (b.torolt || 0) };
@@ -203,7 +230,7 @@
   // ---- „Egész hónap kitöltése”: képlet + a hónap minden hetének Cél / Van száma ----
   // A feladat a bővítmény tárhelyén áll (sfejFeladat), így ha a hétre kattintás újratölti az oldalt, onnan folytatja.
   const var_ = ms => new Promise(r => setTimeout(r, ms));
-  const varjRa = async (f, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const v = f(); if (v) return v; await var_(250); } return null; };
+  const varjRa = async (f, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (allj) return null; const v = f(); if (v) return v; await var_(250); } return null; };
   // a bal oldali hétlista eleme („45. hét 31.10 – 06.11”)
   const hetLink = kw => { const re = new RegExp('^' + kw + '\\.\\s*hét');
     const l = [...document.querySelectorAll('a,button,[role="button"],li,div')].filter(e => lat(e) && !e.closest('#sfejPanel') && re.test(kis(e.innerText)));
@@ -241,20 +268,38 @@
     for (let p = m.parentElement; p && p !== document.body; p = p.parentElement)
       if ([...p.querySelectorAll('input')].some(i => lat(i) && /^cím/i.test(i.placeholder || ''))) return p;
     return null; };
-  // Állapot: a Sikerfüzet Megtörtént / Elmaradt / Még nincs jelölése → az Erfolgsjournal Állapot mezője
-  const ALLAPOT = { yes: 'Megtörtént', no: 'Lemondva', '': 'Nyitott' };
+  // Megvalósulás (Állapot): a Sikerfüzet ✅ / ❌ / még nincs jelölése → az Erfolgsjournal Állapot / Megvalósulás mezője.
+  // A mező lehet natív lenyíló, egyedi lenyíló (gomb → felugró lista) vagy gombsor – mindhármat kezeljük, a feliratokat mintával.
+  const ALL_RE = { yes: /megtört|megvalósult|teljesült|lezajlott|^kész|sikeres|^done/i, no: /lemond|elmaradt|nem valósult|meghiúsult|nem történt|^törölve|cancel/i, '': /nyitott|tervezett|függő|folyamatban|^nincs|^open/i };
+  const ALL_NEV = { yes: 'Megtörtént', no: 'Lemondva / elmaradt', '': 'Nyitott' };
   const allKod = a => 'a:' + (a || 'n');
-  const allapotIr = (ab, all) => {
-    const cel = ALLAPOT[all || ''] || 'Nyitott';
-    const f = felirat(ab, 'Állapot')[0]; let sel = null;
-    if (f) for (let p = f.parentElement; p && p !== ab.parentElement && !sel; p = p.parentElement) sel = [...p.querySelectorAll('select')].find(lat) || null;
-    if (!sel) sel = [...ab.querySelectorAll('select')].find(x => lat(x) && [...x.options].some(o => kis(o.text) === kis('Megtörtént')));
-    if (!sel) return false;
-    const op = [...sel.options].find(o => kis(o.text) === kis(cel)); if (!op) return false;
-    if (sel.value === op.value) return true;
-    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, op.value);
-    sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true }));
-    return true; };
+  async function allapotIr(ab, all) {
+    const re = ALL_RE[all || ''] || ALL_RE[''];
+    const jo = t => re.test(String(t || '').trim()) && !(all === 'yes' && ALL_RE.no.test(String(t || '')));
+    // a mező doboza: a felirattól felfelé az első ős, amiben lenyíló / gomb van (az ablakon belül)
+    let doboz = null;
+    for (const c of ['Állapot', 'Megvalósulás', 'Státusz']) { const f = felirat(ab, c)[0]; if (!f) continue;
+      for (let p = f.parentElement; p && p !== ab.parentElement; p = p.parentElement) if ([...p.querySelectorAll('select,button,[role="combobox"],[role="radio"],[aria-haspopup],input[type="radio"]')].some(lat)) { doboz = p; break; }
+      if (doboz) break; }
+    // natív lenyíló
+    const sel = (doboz && [...doboz.querySelectorAll('select')].find(lat)) || [...ab.querySelectorAll('select')].find(x => lat(x) && [...x.options].some(o => ALL_RE.yes.test(o.text)));
+    if (sel) { const op = [...sel.options].find(o => jo(o.text)); if (!op) return false; if (sel.value === op.value) return true;
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, op.value);
+      sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })); return true; }
+    if (!doboz) return false;
+    // gombsor / rádiógombok: a megfelelő feliratú elemre kattintunk
+    const gombok = [...doboz.querySelectorAll('button,[role="radio"],[role="button"],label')].filter(x => lat(x) && !x.closest('#sfejPanel'));
+    const gb = gombok.find(x => jo(x.innerText || x.getAttribute('aria-label') || x.title));
+    if (gb && gombok.length > 1) { await elemKatt(gb); await var_(200); return true; }
+    // egyedi lenyíló: ha már a jó érték látszik, kész; különben kinyitjuk, és az új elemek közül választunk
+    const trig = doboz.querySelector('[role="combobox"],[aria-haspopup],button') || doboz;
+    if (jo(trig.innerText)) return true;
+    const elotte = new Set([...document.querySelectorAll('*')].filter(lat));
+    await elemKatt(trig); await var_(350);
+    const uj = [...document.querySelectorAll('[role="option"],[role="menuitem"],[role="menuitemradio"],li,button,div,span')].filter(x => lat(x) && !elotte.has(x) && !x.closest('#sfejPanel') && x.children.length <= 1 && (x.innerText || '').trim());
+    const cel = uj.find(x => jo(x.innerText)); if (cel) { await elemKatt(cel); await var_(250); return true; }
+    if (uj.length) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await var_(200); }
+    return false; }
   // az „Időpont típusa” csempéi közül a megadott kiválasztása (gomb, címke, div – amelyik épp)
   async function tipusValaszt(ab, tip) {
     if (!tip) return true;
@@ -287,24 +332,29 @@
     '#039be5': 'Égszínkék', '#616161': 'Szürke', '#3f51b5': 'Indigó', '#0b8043': 'Zöld', '#d50000': 'Élénk vörös' };
   const szinNev = hex => { const h = String(hex || '').toLowerCase(); if (GCAL_EJ[h]) return GCAL_EJ[h]; const c = rgb(h); if (!c) return '';
     let best = '', bt = Infinity; for (const [n, x] of Object.entries(EJ_SZINEK)) { const d = rgb(x), t = (d[0] - c[0]) ** 2 + (d[1] - c[1]) ** 2 + (d[2] - c[2]) ** 2; if (t < bt) { bt = t; best = n; } } return best; };
-  async function szinValaszt(ab, hex) {
-    const nev = szinNev(hex); if (!nev) return 0;
+  // a szín neve: a Sikerfüzet a párosításban választott Journal-színt küldi (e.szinNev); régi adatnál a hex-ből közelítünk
+  const esemSzin = e => (e.szinNev && EJ_SZINEK[e.szinNev]) ? e.szinNev : szinNev(e.szin);
+  // a színkorong: a szín neve szövegként, vagy a title / aria-label attribútumában
+  const szinElemek = (gy, nev) => [...gy.querySelectorAll('*')].filter(x => lat(x) && !x.closest('#sfejPanel')
+    && ([...x.childNodes].some(n => n.nodeType === 3 && kis(n.textContent) === kis(nev)) || kis(x.getAttribute('title')) === kis(nev) || kis(x.getAttribute('aria-label')) === kis(nev)));
+  const szinGyoker = ab => { const f = felirat(ab, 'Szín')[0]; if (f) for (let p = f.parentElement; p && p !== ab.parentElement; p = p.parentElement) { if (szinElemek(p, 'Fekete').length || szinElemek(p, 'Kék').length) return p; } return ab; };
+  async function szinValaszt(ab, nev) {
+    if (!nev) return 0;
     for (let k = 0; k < 2; k++) { const ok = await szinKatt(ab, nev); if (!ok) return 0; await var_(200); if (szinKijelolt(ab, nev) !== false) return 1; }
-    return 1; }
+    return 0; }
   // ki van-e jelölve a szín (pipa / aria-checked / aria-pressed / kiemelt keret) – ha nem eldönthető: null
   function szinKijelolt(ab, nev) {
-    const jel = [...ab.querySelectorAll('*')].filter(x => lat(x) && [...x.childNodes].some(n => n.nodeType === 3 && kis(n.textContent) === kis(nev)));
+    const jel = szinElemek(szinGyoker(ab), nev);
     const cs = jel[0] && (jel[0].closest('button,[role="radio"],[role="option"],label,li') || jel[0].parentElement); if (!cs) return null;
     const a = cs.getAttribute('aria-checked') || cs.getAttribute('aria-pressed') || cs.getAttribute('aria-selected'); if (a) return a === 'true';
-    const inp = cs.querySelector('input[type=radio],input[type=checkbox]'); if (inp) return inp.checked;
+    const inp = cs.querySelector('input[type=radio],input[type=checkbox]') || (cs.htmlFor && document.getElementById(cs.htmlFor)); if (inp) return inp.checked;
     return null; }
   async function szinKatt(ab, nev) {
-    // a „Szín” rész a felirata alatt; benne a szín neve pontosan
-    let gy = ab; const f = felirat(ab, 'Szín')[0]; if (f) for (let p = f.parentElement; p && p !== ab.parentElement; p = p.parentElement) { if (felirat(p, 'Fekete').length || felirat(p, 'Kék').length) { gy = p; break; } }
-    const jel = [...gy.querySelectorAll('*')].filter(x => lat(x) && !x.closest('#sfejPanel') && [...x.childNodes].some(n => n.nodeType === 3 && kis(n.textContent) === kis(nev)));
+    const jel = szinElemek(szinGyoker(ab), nev);
     if (!jel.length) return 0;
     const cel = jel[0].closest('button,[role="radio"],[role="option"],label,li') || jel[0];
     await elemKatt(cel);
+    const r = cel.querySelector('input[type="radio"]') || (cel.htmlFor && document.getElementById(cel.htmlFor)); if (r && !r.checked) { r.click(); await var_(100); }
     return 1; }
   // az idő beírása: a Journal időmezői maszkolt / saját komponensek, a sima értékadás nem mindig jut át –
   // ezért kijelölés + „gépelés” (insertText), és ellenőrizzük, hogy tényleg az lett-e az érték
@@ -357,42 +407,49 @@
     const foglalt = (x, y) => { let el = document.elementFromPoint(x, y); for (let i = 0; el && i < 7; i++, el = el.parentElement) { if (/\b\d{1,2}:\d{2}\s*[-–]\s*\d{1,2}:\d{2}\b/.test(el.innerText || '') && el.getBoundingClientRect().height < 900) return true; } return false; };
     const ujE = ab => /új időpont/.test(kis(ab.innerText));
     const megse = async () => { const m = gombSzoveg(document, 'Mégse')[0]; if (m) m.click(); else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await var_(400); };
-    const kulcs = e => `${allKod(e.all)}|${e.k}-${e.v}`;
+    // ami egyszer HIBÁTLANUL átment, és azóta nem változott (cím, idő, típus, szín, megvalósulás), azt nem nyitjuk meg újra
+    const kulcs = e => `v2|${allKod(e.all)}|${e.k}-${e.v}|${e.tip}|${esemSzin(e)}|${kis(e.cim)}`;
     // az ablak kitöltése (új és meglévő időpontnál is)
+    // eredmény: 0 = a mentés nem sikerült, 1 = elmentve, de valami nem állt be (jövő körben újra megpróbáljuk), 2 = minden rendben
     async function kitolt(ab, e, uj) {
+      const hibaE = [];
       const inp = [...ab.querySelectorAll('input,textarea')].filter(lat);
       // a típus meglévő időpontnál is (a Journal a típushoz alapszínt rendelhet – a színt ezért mindig a típus UTÁN állítjuk)
-      if (!(await tipusValaszt(ab, e.tip))) hiba.push(e.cim + ' (típus: ' + e.tip + ')');
+      if (!(await tipusValaszt(ab, e.tip))) { hibaE.push('típus'); hiba.push(e.cim + ' (típus: ' + e.tip + ')'); }
       if (uj) { const cimIn = inp.find(i => /^cím/i.test(i.placeholder || '')) || inp.find(i => i.type === 'text'); ir(cimIn, e.cim); }
       const idoMezok = () => [...ab.querySelectorAll('input')].filter(i => lat(i) && (i.type === 'time' || /^\d{1,2}\s*[:.]\s*\d{2}$/.test(String(i.value).trim())));
       let im = idoMezok(); const okK = im[0] ? await idoIr(im[0], e.k) : 0; await var_(200);
       im = idoMezok(); const okV = im[1] ? await idoIr(im[1], e.v) : 0; await var_(150);
-      if (!okK || !okV) hiba.push(e.cim + ' (időpont: ' + e.k + '–' + e.v + ')');
+      if (!okK || !okV) { hibaE.push('idő'); hiba.push(e.cim + ' (időpont: ' + e.k + '–' + e.v + ')'); }
       const holIn = mezoFelirat(ab, ['Hol', 'Helyszín'], 'input,textarea') || inp.find(i => /zoom|helysz|hol/i.test(i.placeholder || ''));
       if (holIn && e.hol && !String(holIn.value || '').trim()) szovegIr(holIn, e.hol);
       const jgIn = mezoFelirat(ab, ['Jegyzet', 'Megjegyzés', 'Leírás', 'Megjegyzések'], 'textarea,input') || [...ab.querySelectorAll('textarea')].find(lat);
       if (jgIn && e.jegyzet && jgIn !== holIn && !String(jgIn.value || '').trim()) szovegIr(jgIn, e.jegyzet);
-      allapotIr(ab, e.all);
-      if (e.szin && !(await szinValaszt(ab, e.szin))) naplo.push(`! ${e.d.slice(5)} ${e.cim}: a színt (${szinNev(e.szin)}) nem találtam az ablakban`);
-      if (!e.szin) naplo.push(`! ${e.d.slice(5)} ${e.cim}: a Sikerfüzet nem küldött színt (frissítsd a Sikerfüzet oldalát)`);
+      if (!(await allapotIr(ab, e.all))) { hibaE.push('megvalósulás'); naplo.push(`! ${e.d.slice(5)} ${e.cim}: a megvalósulást (${ALL_NEV[e.all || '']}) nem tudtam beállítani`); }
+      const szn = esemSzin(e);
+      if (szn && !(await szinValaszt(ab, szn))) { hibaE.push('szín'); naplo.push(`! ${e.d.slice(5)} ${e.cim}: a színt (${szn}) nem tudtam kiválasztani`); }
+      if (!szn) naplo.push(`! ${e.d.slice(5)} ${e.cim}: a Sikerfüzet nem küldött színt (frissítsd a Sikerfüzet oldalát)`);
       await var_(250);
-      const ment = gombSzoveg(ab, 'Mentés')[0]; if (!ment) return false;
-      ment.click(); return !!(await varjRa(() => !ablak(), 4000));
+      const ment = gombSzoveg(ab, 'Mentés')[0]; if (!ment) return 0;
+      ment.click(); if (!(await varjRa(() => !ablak(), 4000))) return 0;
+      return hibaE.length ? 1 : 2;
     }
     for (const e of hetben) {
+      ell();
       const o = napOszlopok().find(x => x.md === e.d.slice(5)); if (!o) { hiba.push(e.cim); continue; }
       const reg = sfejKesz[e.id];
       const [hh, mm] = e.k.split(':').map(Number);
       let c = oraCimke(hh, o.el.getBoundingClientRect().left); if (c) { c.scrollIntoView({ block: 'center' }); await var_(250); }
       const lev = levelCimNap(e.cim, o);
+      if (lev && reg === kulcs(e)) { naplo.push(`= ${e.d.slice(5)} ${e.cim}: változatlan`); continue; }
       if (lev) {
         // megvan ezen a napon: mindig átnézzük (idő, szín, megvalósulás), mert közben bármelyik oldalon változhatott
         const ab = await meglevotNyit(lev); if (!ab) { hiba.push(e.cim + ' (frissítés: nem nyílt meg a szerkesztő)'); naplo.push(`✕ ${e.d.slice(5)} ${e.cim}: nem nyílt meg`); continue; }
         if (ujE(ab)) { await megse(); hiba.push(e.cim + ' (frissítés)'); continue; }
         { const ci = [...ab.querySelectorAll('input')].find(i => lat(i) && /^cím/i.test(i.placeholder || '')) || [...ab.querySelectorAll('input')].find(i => lat(i) && i.type === 'text');
           if (ci && kis(ci.value) !== kis(e.cim)) { naplo.push(`– ${e.d.slice(5)} ${e.cim}: másik időpont nyílt meg (${ci.value})`); await megse(); continue; } }
-        const szinOk = e.szin ? szinNev(e.szin) : '';
-        if (await kitolt(ab, e, false)) { fr++; sfejKesz[e.id] = kulcs(e); await chrome.storage.local.set({ sfejKesz }); naplo.push(`✓ ${e.d.slice(5)} ${e.cim}: frissítve${szinOk ? ' (' + szinOk + ')' : ''}`); }
+        const szinOk = esemSzin(e), ki = await kitolt(ab, e, false);
+        if (ki) { fr++; if (ki === 2) sfejKesz[e.id] = kulcs(e); else delete sfejKesz[e.id]; await chrome.storage.local.set({ sfejKesz }); naplo.push(`✓ ${e.d.slice(5)} ${e.cim}: frissítve${szinOk ? ' (' + szinOk + ')' : ''} · ${ALL_NEV[e.all || '']}`); }
         else { hiba.push(e.cim + ' (frissítés: mentés nem sikerült)'); naplo.push(`✕ ${e.d.slice(5)} ${e.cim}: mentés nem sikerült`); await megse(); }
         await var_(400); continue;
       }
@@ -410,7 +467,8 @@
       const datIn = [...ab.querySelectorAll('input[type="date"]')][0];
       if (datIn) ir(datIn, e.d);
       else if (!kis(ab.innerText).includes(kis(datSz))) { await megse(); hiba.push(e.cim + ' (dátum)'); continue; }
-      if (await kitolt(ab, e, true)) { db++; sfejKesz[e.id] = kulcs(e); await chrome.storage.local.set({ sfejKesz }); naplo.push(`+ ${e.d.slice(5)} ${e.cim}: felvéve${e.szin ? ' (' + szinNev(e.szin) + ')' : ''}`); }
+      const ki = await kitolt(ab, e, true);
+      if (ki) { db++; if (ki === 2) sfejKesz[e.id] = kulcs(e); else delete sfejKesz[e.id]; await chrome.storage.local.set({ sfejKesz }); naplo.push(`+ ${e.d.slice(5)} ${e.cim}: felvéve${esemSzin(e) ? ' (' + esemSzin(e) + ')' : ''} · ${ALL_NEV[e.all || '']}`); }
       else { hiba.push(e.cim); naplo.push(`✕ ${e.d.slice(5)} ${e.cim}: felvétel nem sikerült`); await megse(); }
       await var_(500);
     }
@@ -477,6 +535,7 @@
   // (Cél / Van, időpontok, 3-2-1), és ha val, rákérdez a validálásra. keplet: a hónapok havi képlete is.
   async function inditas(cim, lepesek, keplet) {
     if (!lepesek.length) { rajz('Nincs kitöltendő hét.'); return; }
+    allj = false;
     await chrome.storage.local.set({ sfejFeladat: { cim, lepesek, keplet: !!keplet, kepl: [], i: 0, vissza: location.pathname, db: 0, idp: 0, idfr: 0, h321: 0, dupla: 0, val: [], valKi: [], hiba: [] } });
     folytat();
   }
@@ -496,19 +555,20 @@
           rajz(vege + nap); panel.querySelector('[data-all]').style.cssText += ';max-height:60vh;overflow:auto;font-size:12px';
           return;
         }
+        ell();
         const s = f.lepesek[f.i], hoUt = `/month/${s.ev}/${+s.ho}`, kw = s.kw;
         const fej = `${f.cim}\n${kw}. hét (${f.i + 1} / ${n})`;
         const stop = `<button data-stop style="${gomb};margin-top:8px;background:#fff;color:#0f2a52">Leállítás</button>`;
-        const stopKot = () => { const b = panel.querySelector('[data-stop]'); if (b) b.onclick = async () => { await chrome.storage.local.remove('sfejFeladat'); rajz('Leállítva.'); }; };
+        const stopKot = () => { const b = panel.querySelector('[data-stop]'); if (b) b.onclick = async () => { allj = true; b.disabled = true; b.textContent = 'Leállítás…'; await chrome.storage.local.remove('sfejFeladat'); }; };
         rajz(fej, stop, false); stopKot();
         let ott = f.nav === kw;
         if (!ott) {
           // a hónap havi képlete (az „Egész hónap” futtatásnál), amikor a hónap oldalán állunk
-          if (f.keplet && location.pathname === hoUt && !f.kepl.includes(hoUt) && await varjRa(() => kartya('Havi képlet'), 4000)) { honapKitolt(s.ev, s.ho); f.kepl.push(hoUt); await chrome.storage.local.set({ sfejFeladat: f }); await var_(1500); }
+          if (f.keplet && location.pathname === hoUt && !f.kepl.includes(hoUt) && await varjRa(() => kartya('Havi képlet'), 4000)) { honapKitolt(s.ev, s.ho); f.kepl.push(hoUt); await mentF(f); await var_(1500); }
           let link = await varjRa(() => hetLink(kw), 3000);
-          if (!link && location.pathname !== hoUt && f.hoNav !== f.i) { f.hoNav = f.i; await chrome.storage.local.set({ sfejFeladat: f }); location.href = hoUt; return; }
+          if (!link && location.pathname !== hoUt && f.hoNav !== f.i) { f.hoNav = f.i; await mentF(f); location.href = hoUt; return; }
           if (!link) link = await varjRa(() => hetLink(kw), 6000);
-          if (link) { f.nav = kw; f.fazis = ''; await chrome.storage.local.set({ sfejFeladat: f });
+          if (link) { f.nav = kw; f.fazis = ''; await mentF(f);
             const elotte = location.href; link.click(); await varjRa(() => location.href !== elotte, 4000); await var_(600); ott = true; }
         }
         let ok = false;
@@ -523,13 +583,13 @@
             await var_(1800);   // az Erfolgsjournal automatikus mentésének ideje
             if (!(adat.esem && adat.esem.length) && !f.vartEsem) { f.vartEsem = 1; rajz(`${fej} – várakozás az időpontokra a Sikerfüzetből…`, stop, false); stopKot();
               await varjRa(() => adat && Array.isArray(adat.esem), 20000); }
-            if (adat.esem && adat.esem.length) { rajz(`${fej} – időpontok`, stop, false); stopKot();
-              try { const r = await idopontokKitolt(); f.idp += r.db; f.idfr += (r.fr || 0); if (r.hiba.length) f.hiba.push(...r.hiba.map(x => `${kw}. hét: ${x}`)); } catch (_) {} }
-            rajz(`${fej} – 3-2-1`, stop, false); stopKot();
-            try { const r = await h321Kitolt(kw); f.h321 += r.db; f.dupla += (r.torolt || 0); if (r.hiba.length) f.hiba.push(...r.hiba.map(x => `${kw}. hét 3-2-1: ${x}`)); } catch (_) {}
+            ell(); if (adat.esem && adat.esem.length) { rajz(`${fej} – időpontok`, stop, false); stopKot();
+              try { const r = await idopontokKitolt(); f.idp += r.db; f.idfr += (r.fr || 0); if (r.hiba.length) f.hiba.push(...r.hiba.map(x => `${kw}. hét: ${x}`)); } catch (x) { if (allj) throw x; f.hiba.push(`${kw}. hét időpontok: ${x.message}`); } }
+            ell(); rajz(`${fej} – 3-2-1`, stop, false); stopKot();
+            try { const r = await h321Kitolt(kw); f.h321 += r.db; f.dupla += (r.torolt || 0); if (r.hiba.length) f.hiba.push(...r.hiba.map(x => `${kw}. hét 3-2-1: ${x}`)); } catch (x) { if (allj) throw x; f.hiba.push(`${kw}. hét 3-2-1: ${x.message}`); }
             f.hetOssz = `${f.db - elotte.db} mező, ${f.idp - elotte.idp} időpont, ${f.h321 - elotte.h321} név a 3-2-1-be`;
             if (s.val) f.fazis = 'val';
-            await chrome.storage.local.set({ sfejFeladat: f });
+            await mentF(f);
           }
         } else if (ott) ok = true;   // validálásra vár (az oldal közben újratöltődött)
         if (ott && s.val && f.fazis === 'val') {
@@ -537,15 +597,18 @@
           let v = f.valMind ? 'igen' : null;
           if (!v) { const tobb = f.lepesek.slice(f.i + 1).some(x => x.val);
             v = await valKerdes(`${kw}. hét kitöltve: ${f.hetOssz || '–'}.\n\nNézd át a hetet (kattints a sötét háttérre, és a panel félreáll). Validálod (Hét lezárása)?`, tobb); }
-          if (v === 'stop') { await chrome.storage.local.remove('sfejFeladat'); rajz('Leállítva.'); return; }
+          if (v === 'stop') { allj = true; ell(); }
           if (v === 'mind') { f.valMind = true; v = 'igen'; }
           if (v === 'igen') { rajz(`${fej} – validálás…`, '', false); const r = await hetValidal(); if (r.ok) f.val.push(kw); else { f.valKi.push(kw); f.hiba.push(`${kw}. hét validálás: ${r.uzi}`); } }
           else f.valKi.push(kw);
           f.fazis = '';
         }
         if (!ok) f.hiba.push(kw + '. hét');
-        f.i++; f.nav = null; f.hoNav = null; f.fazis = ''; await chrome.storage.local.set({ sfejFeladat: f });
+        f.i++; f.nav = null; f.hoNav = null; f.fazis = ''; await mentF(f);
       }
+    } catch (x) {
+      if (x && x.message === STOP) { try { await chrome.storage.local.remove('sfejFeladat'); } catch (_) {} rajz('Leállítva. Ami eddig beíródott, az a Journalban marad.'); }
+      else rajz('Hiba történt: ' + (x && x.message || x));
     } finally { futFolyik = false; }
   }
   // a választható futtatások lépései
@@ -563,10 +626,10 @@
       if (sfejAuto && Date.now() - sfejAuto.ido < 30 * 60 * 1000 && location.pathname !== sfejAuto.ut && !/^\/(month|week)\//.test(location.pathname)) {
         const { sfejFeladat } = await chrome.storage.local.get('sfejFeladat');
         if (!sfejFeladat && !sfejAuto.at) { await chrome.storage.local.set({ sfejAuto: { ...sfejAuto, at: 1 } }); location.href = sfejAuto.ut; return; } } } catch (_) {}
-    try { const { sfejFeladat: f } = await chrome.storage.local.get('sfejFeladat'); if (f) { if (!adat) adat = await adatKer(); if (adat && (kartya('CÉL / VAN') || kartya('3-2-1 · Saját pénzem') || kartya('Havi képlet'))) { folytat(); return; } } } catch (_) {}
+    try { const { sfejFeladat: f } = await chrome.storage.local.get('sfejFeladat'); if (f) { if (!adat) adat = await adatKer(); if (adat && (kartya('CÉL / VAN') || kartya321('3-2-1 · Saját pénzem') || kartya('Havi képlet'))) { folytat(); return; } } } catch (_) {}
     const hoM = location.pathname.match(/month\/(\d{4})\/(\d{1,2})/);
     const kulcs = location.pathname;
-    const havi = hoM && kartya('Havi képlet'), heti = !havi && (kartya('CÉL / VAN') || kartya('3-2-1 · Saját pénzem'));
+    const havi = hoM && kartya('Havi képlet'), heti = !havi && (kartya('CÉL / VAN') || kartya321('3-2-1 · Saját pénzem'));
     if (!havi && !heti) { if (utolso !== kulcs) { utolso = kulcs; panel.remove(); } return; }
     if (bezart === kulcs || (utolso === kulcs && panel.isConnected)) return;
     utolso = kulcs;
@@ -594,13 +657,13 @@
          <button data-kit style="${gomb};background:#22c55e;color:#06260f">Kitöltés</button></div>`, false);
       panel.querySelector('[data-kit]').onclick = () => { const kw = +panel.querySelector('[data-het]').value; panel.querySelector('[data-all]').textContent = hetKitolt(kw); };
       { const b3 = document.createElement('button'); b3.style.cssText = gomb + ';margin-top:6px;width:100%;background:#fff;color:#0f2a52'; b3.textContent = '3-2-1 kitöltése a választott hétre';
-        doboz.appendChild(b3); b3.onclick = async () => { b3.disabled = true; b3.textContent = 'Beírás…'; const kw = +panel.querySelector('[data-het]').value; const r = await h321Kitolt(kw);
+        doboz.appendChild(b3); b3.onclick = async () => { allj = false; b3.disabled = true; b3.textContent = 'Beírás…'; const kw = +panel.querySelector('[data-het]').value; const r = await h321Kitolt(kw);
           b3.textContent = r.nincs ? 'Erre a hétre nincs 3-2-1 lista a Sikerfüzetben' : `${r.db} név beírva ✓${r.torolt ? ` · ${r.torolt} duplikált sor törölve` : ''}${r.hiba.length ? ' · nem sikerült: ' + r.hiba.length : ''}`; if (r.hiba.length) b3.title = r.hiba.join('\n'); b3.disabled = false; }; }
       { const bv = document.createElement('button'); bv.style.cssText = gomb + ';margin-top:6px;width:100%;background:#fff;color:#0f2a52'; bv.textContent = 'Hét validálása (Hét lezárása)…';
         doboz.appendChild(bv); bv.onclick = async () => { const kw = +panel.querySelector('[data-het]').value; if (!confirm(`Validálod (lezárod) a ${kw}. hetet az Erfolgsjournalban? Előtte nézd át a számokat.`)) return;
           bv.disabled = true; bv.textContent = 'Validálás…'; const r = await hetValidal(); bv.textContent = r.ok ? 'Validálva ✓' : 'Nem sikerült: ' + r.uzi; bv.disabled = false; }; }
       if (adat.esem && adat.esem.length) { const b = document.createElement('button'); b.style.cssText = gomb + ';margin-top:6px;width:100%;background:#fff;color:#0f2a52'; b.textContent = 'Időpontok beírása erre a hétre';
-        doboz.appendChild(b); b.onclick = async () => { b.disabled = true; b.textContent = 'Beírás…'; const r = await idopontokKitolt();
+        doboz.appendChild(b); b.onclick = async () => { allj = false; b.disabled = true; b.textContent = 'Beírás…'; const r = await idopontokKitolt();
           b.textContent = `${r.db} időpont beírva${r.fr ? `, ${r.fr} frissítve` : ''} ✓${r.hiba.length ? ' · nem sikerült: ' + r.hiba.length : ''}`; if (r.hiba.length) b.title = r.hiba.join('\n');
           const all = panel.querySelector('[data-all]'); all.textContent = (r.naplo || []).join('\n') || 'Nincs teendő ezen a héten.'; all.style.cssText += ';max-height:50vh;overflow:auto;font-size:12px'; }; }
     }
