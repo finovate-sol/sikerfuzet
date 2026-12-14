@@ -8887,13 +8887,21 @@ Vállalkozás nyitásának átbeszélése`, '']
     function clNyit(id, elore){
         const reg = id ? clById(id) : null;
         if(id && !reg) return;
+        // gépen jobb oldali panel (mint a 10 perces füzet adatlapja): egyszerre egy, egy másik cél a helyére nyílik
+        document.querySelectorAll('.cl-panel-ov [data-ezx]').forEach(x => x.click());
         const g = JSON.parse(JSON.stringify(reg || Object.assign(clUresCel(), elore || {})));
-        let ujKep = null;          // a most feltöltött, még nem mentett borítókép
+        let ujKep = null;         // a most feltöltött, még nem mentett borítókép
         const eldob = () => { if(ujKep){ deletePrivat(clUid(), 'kep_' + ujKep).catch(() => {}); ujKep = null; } };
         const ov = ezModal(reg ? escM(reg.name || 'Cél') : 'Új cél', '<div id="clMod"></div>',
             `${reg ? '<button type="button" class="btn ez-torol" id="clmDel">Törlés</button>' : ''}<span class="ez-hely"></span>
              <button type="button" class="btn" data-ezx>Mégse</button><button type="button" class="btn primary ez-gb-kek" id="clmMent">${reg ? 'Mentés' : 'Létrehozás'}</button>`, eldob);
-        ov.querySelector('.modal').classList.add('cl-modal');
+        ov.querySelector('.modal').classList.add('cl-modal'); ov.classList.add('cl-panel-ov');
+        document.querySelectorAll('#celokBody [data-clnyit]').forEach(x => x.classList.toggle('cl-nyitott', !!reg && x.dataset.clnyit === reg.id));
+        document.body.classList.add('cl-panel-nyitva');   // gépen a lista keskenyebb lesz, hogy a panel ne takarja
+        { const pg = document.getElementById('page-celok');   // másik oldalra lépve a panel bezárul
+          if(pg) new MutationObserver((_, m) => { if(!ov.isConnected) return m.disconnect(); if(pg.hidden){ m.disconnect(); ov.querySelector('[data-ezx]')?.click(); } }).observe(pg, { attributes: true, attributeFilter: ['hidden'] }); }
+        new MutationObserver((_, m) => { if(ov.isConnected) return; m.disconnect();
+            if(!document.querySelector('.cl-panel-ov')){ document.body.classList.remove('cl-panel-nyitva'); document.querySelectorAll('#celokBody .cl-nyitott').forEach(x => x.classList.remove('cl-nyitott')); } }).observe(document.body, { childList: true });
         const rajz = () => { const b = ov.querySelector('.modal-body'), fel = b.scrollTop; ov.querySelector('#clMod').innerHTML = clModalHtml(g, reg); b.scrollTop = fel; clKepBetolt(); };
         const olvas = () => ov.querySelectorAll('[data-clm]').forEach(el => {
             const f = el.dataset.clm; let v = el.value;
