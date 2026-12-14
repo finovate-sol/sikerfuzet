@@ -3735,7 +3735,7 @@ document.addEventListener('change', e => {
     for(const id of Object.values(PZ_PANEL)){ const el = document.getElementById(id); if(el) pzFvMo.observe(el, { childList:true, subtree:true, attributes:true, attributeFilter:['hidden'] }); }
     // az almenü a fejléc alatt indul: a fejléc magassága CSS-változóba
     const fej = document.getElementById('pzFej'), pg = document.getElementById('page-penzugyek');
-    const meret = () => { if(!fej || !pg) return; pg.style.setProperty('--pz-fejh', fej.offsetHeight + 'px'); pg.style.setProperty('--pz-alja', pzAlja() + 'px'); };
+    const meret = () => { if(!fej || !pg) return; pg.style.setProperty('--pz-fejh', fej.offsetHeight + 'px'); const al = pzAlja(); pg.style.setProperty('--pz-alja', al + 'px'); pg.style.setProperty('--pz-mag', (innerHeight - al) + 'px'); };
     if(fej && pg && window.ResizeObserver) new ResizeObserver(meret).observe(fej);
     addEventListener('resize', meret);
 })();
