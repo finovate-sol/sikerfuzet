@@ -334,3 +334,18 @@ html body .sz-javas svg:not(#_k):not(#_k) { width:13px; height:13px; }
 
 /* a kártyák minden megjelenési stílusban fehérek */
 html, html body, html body.sf-privat { --st-kartya:#fff !important; --st-k-ovb:#fff !important; }
+
+/* Gépen az oldalak fejléce görgetéskor fent marad. Lebegő elrendezésben a keret 10px-re van a képernyő
+   szélétől: a fejléc is ott áll meg (nem csúszik feljebb), és alul is ekkora sáv marad a tartalom alatt. */
+:root { --sf-ragad:0px; }
+@media (min-width:761px){
+    :root { --sf-ragad:10px; }   /* a fejléc ott áll meg, ahol nyugalomban is van: görgetéskor nem ugrik feljebb */
+    .main .sf-lapfej { position:sticky; top:var(--sf-ragad); z-index:30; background:#eef1f5; box-shadow:0 -24px 0 #eef1f5; padding-top:2px; padding-bottom:8px; margin-bottom:8px !important; }
+    body.sf-privat .main .sf-lapfej, html.sf-lebego body .main .sf-lapfej { background:var(--st-bg, #dde4f0); box-shadow:0 -24px 0 var(--st-bg, #dde4f0); }
+    html body.sf-privat .page.pv-fejes .pv-fej { top:var(--sf-ragad); box-shadow:0 -24px 0 var(--st-bg, #dde4f0); }
+    html body :is(#page-ugyfelek, #page-ketoras) .reg-bar { top:var(--sf-ragad); box-shadow:0 6px 16px rgba(15,47,95,.08), 0 -14px 0 0 #eef1f5 !important; }
+    html.sf-lebego body :is(#page-ugyfelek, #page-ketoras) .reg-bar { box-shadow:0 6px 16px rgba(15,47,95,.08), 0 -14px 0 0 var(--st-bg, #dde4f0) !important; }
+}
+@media (min-width:1001px){
+    html.sf-lebego body .layout.layout::after { content:""; display:block !important; position:fixed; left:0; right:0; bottom:0; height:10px; background:var(--st-bg, #dde4f0); z-index:29; pointer-events:none; }
+}

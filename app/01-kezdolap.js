@@ -1275,16 +1275,18 @@ if(store.load('sf_side_collapsed', false)){
             const priv = document.body.classList.contains('sf-privat');
             const lathato = tagok.filter(a => !a.hidden && a.dataset.ter !== (priv ? 'ovb' : 'priv'));
             const ny = LAPOS || !!nyit[k];
-            tagok.forEach(a => { a.classList.add('ng-al'); a.classList.toggle('ng-zart', !ny); });
-            g.classList.toggle('nyit', ny);
-            g.classList.toggle('van-akt', tagok.includes(akt));
-            g.classList.toggle('van-jel', tagok.some(a => a.querySelector('.nav-badge:not([hidden])')));
+            tagok.forEach(a => { if(!a.classList.contains('ng-al')) a.classList.add('ng-al'); if(a.classList.contains('ng-zart') === ny) a.classList.toggle('ng-zart', !ny); });
+            // csak a valódi változást írjuk vissza: a menüt figyelő MutationObserver különben minden képkockában újra lefuttatná
+            const kap = (el, c, v) => { if(el.classList.contains(c) !== v) el.classList.toggle(c, v); };
+            kap(g, 'nyit', ny);
+            kap(g, 'van-akt', tagok.includes(akt));
+            kap(g, 'van-jel', tagok.some(a => a.querySelector('.nav-badge:not([hidden])')));
             const n = g.querySelector('.ng-n'), db = String(lathato.length || '');
             if(n && n.textContent !== db) n.textContent = db;
             if(g.getAttribute('aria-expanded') !== String(ny)) g.setAttribute('aria-expanded', String(ny));
         });
         // A Jegyzetek csak az aktuális rész csoportjába tartozik.
-        links.forEach(a => { if(!csopOf(a)) a.classList.remove('ng-al', 'ng-zart'); });
+        links.forEach(a => { if(!csopOf(a) && (a.classList.contains('ng-al') || a.classList.contains('ng-zart'))) a.classList.remove('ng-al', 'ng-zart'); });
     };
     const kesobb = () => { if(!fut){ fut = true; requestAnimationFrame(frissit); } };
     const valt = g => {

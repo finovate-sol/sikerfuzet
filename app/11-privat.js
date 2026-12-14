@@ -4516,7 +4516,7 @@ function pvFejFrissit(){
     let fej = wrap.querySelector(':scope > .pv-fej');
     if(!fej){ fej = document.createElement('header'); fej.className = 'pv-fej'; wrap.prepend(fej);
         fej.addEventListener('click', e => { const b = e.target.closest('[data-pvfejg]'); if(!b) return; const src = (fej._src || [])[+b.dataset.pvfejg]; if(src && src.isConnected) src.click(); }); }
-    pg.classList.add('pv-fejes');
+    if(!pg.classList.contains('pv-fejes')) pg.classList.add('pv-fejes');
     const a = document.querySelector(`.nav a[data-page="${lap}"]`), cim = a ? ((a.querySelector('.nav-label') || a).textContent || '').trim() : (SZ_ROVID[lap] || '');
     const tx = el => el ? el.textContent.replace(/\s+/g, ' ').trim() : '';
     const hos = pg.querySelector('.sf-hos');
@@ -4539,7 +4539,7 @@ function pvFejFrissit(){
     if(!t){ fej.innerHTML = '<div class="pv-fej-t"></div><div class="pv-fej-ve"></div><div class="pv-fej-gombok"></div>'; t = fej.children[0]; ve = fej.children[1]; g = fej.children[2]; pvFejVeKezelo(ve); }
     const th = `<h1>${esc(cim)}</h1>${al ? `<p>${esc(al)}</p>` : ''}`;
     if(t._h !== th){ t.innerHTML = th; t._h = th; }
-    if(g._h !== gombok){ g.innerHTML = gombok; g._h = gombok; } g.hidden = !gombok;
+    if(g._h !== gombok){ g.innerHTML = gombok; g._h = gombok; } if(g.hidden !== !gombok) g.hidden = !gombok;   // csak változáskor: a .main figyelője különben újra lefuttatná
     pvFejVeFrissit(pg, fej, ve, lap);
 }
 // A tartalmat szűrő / váltó vezérlők (fülek, chipek, hónapléptető, kereső) gépen a fejlécbe kerülnek:
@@ -4578,7 +4578,7 @@ function pvFejVeFrissit(pg, fej, ve, lap){
         c.querySelectorAll('input, select, textarea').forEach((x, j) => { const o = e.querySelectorAll('input, select, textarea')[j]; if(o) x.value = o.value; });
         c.dataset.pvve = i; ve.appendChild(c); });
     ve._k = kulcs; ve._lap = lap; ve._sel = sel; ve._pg = pg;
-    ve.hidden = !eredetik.length;
+    if(ve.hidden !== !eredetik.length) ve.hidden = !eredetik.length;
     if(fu){ const u = pvUtKovet(ve, fu); if(u){ u.focus(); if(fs) try { u.setSelectionRange(fs[0], fs[1]); } catch(_){} } }
 }
 function pvFejVeKezelo(ve){
