@@ -529,13 +529,24 @@ const RD_LAKHELYZET_OPTS = [['Albérlet', 3], ['Szülőknél lakik', 3], ['Hitel
 const RD_LEGKISEBB_OPTS = [['0–3 év', 5], ['3–8 év', 5], ['8–12 év', 5], ['12–18 év', 4], ['Terveznek gyereket', 3], ['Nincs / felnőttek', 3]];
 const RD_KAPCSOLAT_OPTS = [['Távoli ismerős', 1], ['Régen beszéltek', 2], ['Ajánlásból (nem ismeri személyesen)', 3], ['Haveri kategória', 3], ['Jó ismerős', 4], ['Legjobb barát / közeli hozzátartozó', 5]];
 const RD_VAGYON_OPTS = [['Pénzügyi helyzet könnyítése', 1], ['Tud megtakarítani / meglévők átnézése', 3], ['Befektetés és megtakarítás is aktuális', 5]];
-const rdKorPont = v => { const n = parseInt(String(v || '').replace(/[^\d]/g, ''), 10); if(!n) return null;
+// Életkor: 5 éves sávok (a sávhatárok a két rating határaihoz igazodnak, így egy
+// sávon belül mindenki ugyanannyi pontot kap). A régi, számként beírt kor is működik.
+const RD_KOR_SAVOK = ['18 alatt', '18–19', '20–24', '25–29', '30–34', '35–39', '40–44', '45–49', '50–54', '55–59', '60–64', '65+'];
+// {n, sav}: n = a kor (sávnál az alsó határ), sav = sávból jött-e
+const rdKorErt = v => { const s = String(v || '').trim(); if(!s) return null;
+    if(/alatt/i.test(s)) return { n: 17, sav: true };
+    const m = s.match(/\d+/); if(!m) return null; const n = +m[0]; if(!n) return null;
+    return { n, sav: /[–\-+]/.test(s) }; };
+const rdKorCimke = v => { const s = String(v || '').trim(); return !s ? '' : /alatt|\+|év/.test(s) ? s : s + ' év'; };
+const rdKorSelect = (attr, v) => { const regi = String(v || '').trim();
+    return `<select ${attr}="eletkor"><option value=""></option>${regi && !RD_KOR_SAVOK.includes(regi) ? `<option value="${esc(regi)}" selected>${esc(rdKorCimke(regi))} (régi)</option>` : ''}${RD_KOR_SAVOK.map(s => `<option value="${s}"${s === regi ? ' selected' : ''}>${s}${/alatt|\+/.test(s) ? '' : ' év'}</option>`).join('')}</select>`; };
+const rdKorPont = v => { const k = rdKorErt(v); if(!k) return null; const n = k.n;
     return n < 18 ? 1 : n < 25 ? 2 : n < 35 ? 4 : n < 55 ? 5 : 2; };
 const rdOptPont = (l, v) => { const x = l.find(o => o[0] === v); return x ? x[1] : null; };
 function regRating(r){
     const d = (r && r.details) || {};
     const reszek = [
-        ['Életkor', rdKorPont(d.eletkor), d.eletkor ? d.eletkor + ' év' : ''],
+        ['Életkor', rdKorPont(d.eletkor), rdKorCimke(d.eletkor)],
         ['Lakáshelyzet', rdOptPont(RD_LAKHELYZET_OPTS, d.lakhelyzet), d.lakhelyzet],
         ['Legkisebb gyerek', rdOptPont(RD_LEGKISEBB_OPTS, d.legkisebb), d.legkisebb],
         ['Kapcsolat', rdOptPont(RD_KAPCSOLAT_OPTS, d.kapcsolat), d.kapcsolat],
@@ -548,7 +559,9 @@ function regRating(r){
 const KET_MUNKA_OPTS = [['Elégedetlen a munkahelyével', 5], ['Mellékállást keres', 4], ['Nem dolgozik', 3], ['Elégedett a munkahelyével', 2]];
 const KET_MOTIV_OPTS = [['Konkrét célja van', 5], ['Nyitott, érdeklődő', 3], ['Nem érdekli', 1]];
 const KET_FELLEP_OPTS = [['Kiemelkedő', 5], ['Jó', 4], ['Átlagos', 3], ['Gyenge', 2], ['Nagyon gyenge', 1]];
-const ketKorPont = v => { const n = parseInt(String(v || '').replace(/[^\d]/g, ''), 10); if(!n) return null;
+const ketKorPont = v => { const k = rdKorErt(v); if(!k) return null; const n = k.n;
+    // sávnál (alsó határ): 25–39 → 5, 20–24 és 40–49 → 4; régi számnál a régi határok
+    if(k.sav) return (n >= 25 && n <= 39) ? 5 : ((n >= 20 && n <= 24) || (n >= 40 && n <= 49)) ? 4 : 2;
     return (n >= 25 && n <= 40) ? 5 : ((n >= 20 && n <= 24) || (n >= 41 && n <= 50)) ? 4 : 2; };
 function ketRating(r){
     const d = (r && r.details) || {}, tob = (r && r.toborzas) || {};
@@ -556,7 +569,7 @@ function ketRating(r){
     const reszek = [
         ['Kapcsolat minősége', q ? { A:5, B:4, C:2 }[q] : null, q ? q + ' – ' + ketorasQualityLabel(q) : ''],
         ['Mennyire közeli', rdOptPont(RD_KAPCSOLAT_OPTS, d.kapcsolat), d.kapcsolat],
-        ['Életkor', ketKorPont(d.eletkor), d.eletkor ? d.eletkor + ' év' : ''],
+        ['Életkor', ketKorPont(d.eletkor), rdKorCimke(d.eletkor)],
         ['Munkahelyzet', rdOptPont(KET_MUNKA_OPTS, tob.munka), tob.munka],
         ['Motiváció', rdOptPont(KET_MOTIV_OPTS, tob.motivacio), tob.motivacio],
         ['Fellépés', rdOptPont(KET_FELLEP_OPTS, tob.fellepes), tob.fellepes]];
@@ -621,7 +634,7 @@ function rdAdatokFields(r, i, nyit){
         ${rdRatingDoboz(r)}
         <div class="rd-doboz"><div class="rd-doboz-c">Személyes adatok</div>
         <div class="rd-grid">
-            <div class="rd-field"><label>Életkor (év) <i class="rd-pt" title="Beleszámít a ratingbe">★</i></label><input data-d="eletkor" type="number" min="0" max="120" inputmode="numeric" value="${esc(String(r.details.eletkor||'').replace(/[^\d]/g,''))}"></div>
+            <div class="rd-field"><label>Életkor <i class="rd-pt" title="Beleszámít a ratingbe">★</i></label>${rdKorSelect('data-d', r.details.eletkor)}</div>
             <div class="rd-field"><label>Település</label><input data-ri="${i}" data-rf="lakhely" value="${esc(r.lakhely||'')}" placeholder="település"></div>
             ${f('miert','Miért gondolt rá')}
             ${fPont('lakhelyzet','Lakáshelyzet ★', RD_LAKHELYZET_OPTS)}
@@ -2913,7 +2926,7 @@ function openRegAddModal(){
                 <div><label for="naCity">Település</label><input id="naCity" type="text" autocomplete="off"></div>
                 <div class="na-sec sep">Amit az ajánláskor megtudunk</div>
                 <div class="na-two">
-                    <div><label for="naAge">Életkor</label><input id="naAge" type="text" autocomplete="off"></div>
+                    <div><label for="naAge">Életkor</label><select id="naAge"><option value=""></option>${RD_KOR_SAVOK.map(s => `<option value="${s}">${s}${/alatt|\+/.test(s) ? '' : ' év'}</option>`).join('')}</select></div>
                     <div><label for="naWhy">Miért gondolt rá</label><input id="naWhy" type="text" autocomplete="off"></div>
                 </div>
                 <div class="na-two">
@@ -3447,7 +3460,7 @@ async function regPdfImport(file, mod){
                                 <input type="text" data-rpif="phone" value="${esc(e.phone)}" placeholder="Telefonszám" aria-label="Telefonszám">
                                 <input type="text" data-rpif="lakhely" value="${esc(e.lakhely)}" placeholder="Település" aria-label="Település">
                             </div>
-                            <div class="rpi-info">${[e.details.eletkor ? e.details.eletkor + ' éves' : '', e.details.lakas, e.details.gyerekek, e.details.foglalkozas, e.details.miert ? 'Miért: ' + e.details.miert : '']
+                            <div class="rpi-info">${[e.details.eletkor ? (/^\d+$/.test(String(e.details.eletkor).trim()) ? e.details.eletkor + ' éves' : rdKorCimke(e.details.eletkor)) : '', e.details.lakas, e.details.gyerekek, e.details.foglalkozas, e.details.miert ? 'Miért: ' + e.details.miert : '']
                                 .filter(Boolean).map(esc).join(' · ')}${e.details.megjegyzes ? `<br><i>${esc(e.details.megjegyzes).replace(/\n/g, ' · ')}</i>` : ''}
                                 ${e.dup ? '<b class="rpi-dup">Már szerepel a füzetben</b>' : ''}</div>
                         </div>
@@ -3983,7 +3996,7 @@ function ketAdatokFields(r, tob, nyit){
         ${ketInfoTervHtml(r)}
         ${rdRatingDoboz(r, ketRating(r), 'Rating – mennyire jó munkatárs-jelölt')}
         <div class="rd-grid ket-rating-mezok">
-            <div class="rd-field"><label>Életkor (év) <i class="rd-pt" title="Beleszámít a ratingbe">★</i></label><input data-tobd="eletkor" type="number" min="0" max="120" inputmode="numeric" value="${esc(String(r.details.eletkor||'').replace(/[^\d]/g,''))}"></div>
+            <div class="rd-field"><label>Életkor <i class="rd-pt" title="Beleszámít a ratingbe">★</i></label>${rdKorSelect('data-tobd', r.details.eletkor)}</div>
             ${sel('data-tobd', 'kapcsolat', r.details.kapcsolat || '', 'Mennyire közeli', RD_KAPCSOLAT_OPTS)}
             ${sel('data-tobm', 'munka', tob.munka || '', 'Munkahelyzet', KET_MUNKA_OPTS)}
             ${sel('data-tobm', 'motivacio', tob.motivacio || '', 'Motiváció', KET_MOTIV_OPTS)}
