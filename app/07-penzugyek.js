@@ -2649,7 +2649,7 @@ function renderPzTorzs(){
         const hos = host.querySelector('.pz-t-mfej .pz-a-hos');
         if(hos) hos.insertAdjacentHTML('beforeend', `<span class="st-pz-csik" aria-hidden="true">${h.map((v, i) => `<i style="flex:${Math.max(1, v)};background:${SZ[Math.min(i, SZ.length - 1)]}"></i>`).join('')}</span>`);
         const hs = host.querySelector('.pz-t-mfej .pz-a-hos'); if(hs) hs.style.width = '100%';
-        const g = host.querySelector('.pz-t-mfej .pz-egy-gombok'); if(g){ g.classList.add('st-gombpar', 'ef'); host.appendChild(g); }
+        const g = host.querySelector('.pz-t-mfej .pz-egy-gombok'); if(g){ g.classList.add('st-gombpar', 'st-ef'); host.appendChild(g); }
     }
 }
 
