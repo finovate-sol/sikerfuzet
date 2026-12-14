@@ -8774,6 +8774,7 @@ Vállalkozás nyitásának átbeszélése`, '']
         // telefonon a területek sora vízszintesen gördül – a kiválasztott legyen látható
         const bal = body.querySelector('.cl-ter-bal'), on = bal && bal.querySelector('.cl-tc.on');
         if(on && bal.scrollWidth > bal.clientWidth) bal.scrollLeft = Math.max(0, on.offsetLeft - bal.offsetLeft - 8);
+        clPanelRajz();
     }
     // A célok borítóképei a privát tárolóban vannak (privat/{uid}_kep_…); egy
     // munkamenetben egyszer töltjük le őket.
@@ -8835,6 +8836,103 @@ Vállalkozás nyitásának átbeszélése`, '']
         };
     }
 
+    // ---- gépen: állandó Részletek-sáv a lista mellett (mint a Feladatoknál és a Tranzakcióknál) ----
+    // Üresen összesítőt mutat; egy célra kattintva előbb az áttekintés látszik, a szerkesztés külön fülön van.
+    var clKiv = null, clPFul = 'att';   // var: a clRender a deklaráció előtt is futhat
+    function clPanel(){
+        const pg = document.getElementById('page-celok'), w = pg && (pg.querySelector(':scope > .page-wrap') || pg); if(!w) return null;
+        let p = w.querySelector(':scope > #clReszlet');
+        if(!p){ p = document.createElement('aside'); p.id = 'clReszlet'; p.className = 'cl-p'; p.setAttribute('aria-label', 'A cél részletei'); w.appendChild(p); p.addEventListener('click', clPanelKatt); }
+        return p;
+    }
+    const clPanelAktiv = () => { const p = clPanel(); return !!(p && getComputedStyle(p).display !== 'none' && p.getClientRects().length); };
+    const clPanelFej = g => `<div class="cl-p-f"><b>Részletek</b><span class="cl-p-tipp">↑↓ lépkedés</span><button type="button" class="cl-p-x" data-clpzar aria-label="Bezárás">×</button></div>
+        <div class="cl-p-fulek" role="tablist">${[['att', 'Áttekintés'], ['szerk', 'Szerkesztés'], ['ak', 'Akciótervek']].map(([k, n]) => { const db = k === 'ak' ? clAkOf(g.id).length : 0;
+            return `<button type="button" role="tab" data-clpful="${k}" class="${clPFul === k ? 'on' : ''}" aria-selected="${clPFul === k}">${n}${db ? ` <em>${db}</em>` : ''}</button>`; }).join('')}</div>`;
+    function clPanelUres(){
+        const l = clOsszes(), ma = clToday(), ev = String(ma.getFullYear());
+        const nyitott = g => ['fut', 'nincs'].includes(clStat(g));
+        const nap = g => (new Date(g.due + 'T00:00:00') - ma) / 86400000;
+        const lejart = l.filter(g => nyitott(g) && g.due && nap(g) < 0).length;
+        const harminc = l.filter(g => nyitott(g) && g.due && nap(g) >= 0 && nap(g) <= 30).length;
+        const sor = (n, db, cls) => `<div class="cl-p-sor${cls ? ' ' + cls : ''}"><span>${n}</span><b>${db}</b></div>`;
+        return `<div class="cl-p-f"><b>Részletek</b></div><div class="cl-p-b cl-p-ures">
+            <span class="cl-p-uik">${clIc('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>')}</span>
+            <b>Nincs kiválasztott cél</b><p>Kattints egy célra – itt látod a haladását, és itt szerkesztheted is.</p>
+            <div class="cl-p-stat">${sor('Folyamatban', l.filter(g => clStat(g) === 'fut').length)}${sor('Lejárt határidő', lejart, lejart ? 'piros' : '')}${sor('Idén elérve', l.filter(g => clStat(g) === 'kesz' && clEv(g) === ev).length)}${sor('30 napon belül esedékes', harminc)}</div>
+            <button type="button" class="btn primary cl-p-uj" data-clpuj>+ Új cél</button></div>`;
+    }
+    function clPanelAtt(g){
+        const ma = clToday();
+        let halad = '';
+        if(clMert(g)){
+            if(CL_SRC[g.src].milestone) halad = `<div class="cl-p-meres">${clMileInfo(g).html}</div>`;
+            else { const now = clGoalNow(g), p = clPace(g, now), u = clGoalUnit(g), pct = Math.max(0, Math.min(100, Math.round(p.donePct))), us = u ? ' ' + escM(u) : '';
+                halad = `<div class="cl-p-kor-w"><span class="cl-p-kor" style="--p:${pct}"><i>${pct}%</i></span><span><b>${clFmt(now)} → ${clFmt(clNum(g.to))}${us}</b>
+                    <em>${p.state === 'done' ? 'A célt elérted' : `még ${clFmt(Math.abs(clNum(g.to) - now))}${us}`}${g.due ? ' · határidő: ' + escM(clDateLabel(g.due)) : ''}</em></span></div>`; }
+        }
+        const napok = g.due ? Math.round((new Date(g.due + 'T00:00:00') - ma) / 86400000) : null;
+        const nyitott = ['fut', 'nincs'].includes(clStat(g));
+        const hatra = napok == null || !nyitott ? '—' : napok > 0 ? (napok > 60 ? Math.round(napok / 30.44) + ' hónap' : napok + ' nap') : napok === 0 ? 'ma' : `${-napok} napja lejárt`;
+        const ak = clAkOf(g.id), kapcs = (g.kapcs || []).map(clById).filter(Boolean);
+        const akLi = a => `<li class="${a.done ? 'kesz' : ''}"><i></i><span>${escM(a.text || '')}${a.due ? `<em>${escM(clDateLabel(a.due))}</em>` : ''}</span></li>`;
+        return `<div class="cl-p-borito">${clFedo(g, 'cl-p-fedo')}</div>
+            <h3 class="cl-p-nev">${escM(g.name || '(névtelen cél)')}</h3>
+            <div class="cl-p-ch">${clTerek(g).map(clTerChip).join('')}${clEv(g) ? `<span class="cl-tchip cl-evc">${escM(clEv(g))}</span>` : ''}${g.neh ? `<span class="cl-tchip cl-evc">${escM(CL_NEH[g.neh])}</span>` : ''}</div>
+            ${halad}
+            <div class="cl-p-adat"><div><small>Státusz</small>${clStatPill(g)}</div><div><small>Hátralévő idő</small><b class="${napok != null && napok < 0 && nyitott ? 'piros' : ''}">${hatra}</b></div>
+                ${g.start ? `<div><small>Kezdés</small><b>${escM(clDateLabel(g.start))}</b></div>` : ''}${g.due ? `<div><small>Határidő</small><b>${escM(clDateLabel(g.due))}</b></div>` : ''}</div>
+            <div class="cl-p-cim">Következő lépések</div>
+            ${ak.length ? `<ul class="cl-p-ak">${ak.slice().sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0)).slice(0, 5).map(akLi).join('')}</ul>${ak.length > 5 ? `<button type="button" class="ez-link" data-clpful="ak">Mind a ${ak.length} akcióterv ›</button>` : ''}`
+                : '<p class="cl-p-halv">Még nincs akcióterv ehhez a célhoz.</p>'}
+            ${clSajat() ? '<button type="button" class="ez-link cl-p-akuj" data-clpak>+ akcióterv</button>' : ''}
+            ${kapcs.length ? `<div class="cl-p-cim">Kapcsolódó célok</div><div class="cl-p-kapcs">${kapcs.map(x => `<button type="button" data-clpvalt="${escM(x.id)}">${escM(x.name || '(névtelen cél)')}</button>`).join('')}</div>` : ''}
+            ${g.leiras ? `<div class="cl-p-cim">Leírás, jegyzet</div><p class="cl-p-leiras">${escM(g.leiras)}</p>` : ''}`;
+    }
+    function clPanelAk(g){
+        const ak = clAkOf(g.id);
+        return `${ak.length ? `<ul class="cl-p-ak">${ak.map(a => `<li class="${a.done ? 'kesz' : ''}"><i></i><span>${escM(a.text || '')}${a.due ? `<em>${escM(clDateLabel(a.due))}</em>` : ''}</span></li>`).join('')}</ul>`
+            : '<p class="cl-p-halv">Még nincs akcióterv ehhez a célhoz.</p>'}
+            <p class="cl-p-halv">Az akciótervek a Bedolgozás oldalon folytatódnak, ott pipálhatod ki őket.</p>
+            ${clSajat() ? '<button type="button" class="btn primary cl-p-akuj" data-clpak>+ akcióterv</button>' : ''}`;
+    }
+    // force: akkor is újrarajzol, ha épp nyitva van a szerkesztő (különben a lista frissülése nem dobja el a gépelést)
+    function clPanelRajz(force){
+        const p = clPanel(); if(!p) return;
+        if(clPFul === 'szerk' && !force){ if(p.querySelector('.cl-p-urlap')) return; clPFul = 'att'; }
+        const g = clKiv ? clById(clKiv) : null; if(clKiv && !g) clKiv = null;
+        document.querySelectorAll('#celokBody [data-clnyit]').forEach(x => x.classList.toggle('cl-nyitott', !!g && x.dataset.clnyit === g.id));
+        if(!g){ p.innerHTML = clPanelUres(); return; }
+        if(clPFul === 'szerk'){ p.innerHTML = clPanelFej(g) + '<div class="cl-p-szerk"></div>'; clNyit(g.id, null, p.querySelector('.cl-p-szerk')); return; }
+        p.innerHTML = clPanelFej(g) + `<div class="cl-p-b">${clPFul === 'ak' ? clPanelAk(g) : clPanelAtt(g)}</div>`;
+        clKepBetolt();
+    }
+    function clPanelKatt(e){
+        const c = s => e.target.closest(s); let b;
+        if((b = c('[data-clpful]'))){ clPFul = b.dataset.clpful; clPanelRajz(true); return; }
+        if(c('[data-clpzar]')){ clKiv = null; clPFul = 'att'; clPanelRajz(true); return; }
+        if(c('[data-clpuj]')){ document.getElementById('clNew')?.click(); return; }
+        if(c('[data-clpak]')){ if(clKiv) clAddAkcio(clKiv); return; }
+        if((b = c('[data-clpvalt]'))){ clKiv = b.dataset.clpvalt; clPFul = 'att'; clPanelRajz(true); }
+    }
+    // ↑↓: lépkedés a célok között (a lista sorrendjében), ha nem mezőben gépelünk
+    document.addEventListener('keydown', e => {
+        if((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || !clKiv || e.altKey || e.metaKey || e.ctrlKey) return;
+        const pg = document.getElementById('page-celok'); if(!pg || pg.hidden || !clPanelAktiv()) return;
+        if(e.target.closest && e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+        if([...document.querySelectorAll('.modal-overlay')].some(o => o.getClientRects().length)) return;
+        const ids = [...new Set([...document.querySelectorAll('#celokBody [data-clnyit]')].map(x => x.dataset.clnyit))];
+        const i = ids.indexOf(clKiv), j = i + (e.key === 'ArrowDown' ? 1 : -1); if(i < 0 || j < 0 || j >= ids.length) return;
+        e.preventDefault(); clKiv = ids[j]; clPFul = 'att'; clPanelRajz(true);
+        document.querySelector(`#celokBody [data-clnyit="${CSS.escape(clKiv)}"]`)?.scrollIntoView({ block: 'nearest' });
+    });
+    function clUrlapHely(hely, foot, onZar){
+        hely.innerHTML = `<div class="cl-p-urlap"><div class="modal-body"><div id="clMod"></div></div><div class="modal-foot">${foot}</div></div>`;
+        const ov = hely.firstElementChild;
+        ov.addEventListener('click', e => { if(!e.target.closest('[data-ezx]')) return; ov.remove(); if(onZar) onZar(); clPFul = 'att'; clPanelRajz(true); });
+        return ov;
+    }
+
     // ---- egy cél ablaka: megnézés, szerkesztés, új cél ----
     function clUresCel(){ return { name:'', ter:['sz'], tip:'cel', neh:0, ev:'', stat:'nincs', start:'', due:'', hor:'', kapcs:[], leiras:'', src:'' }; }
     function clModalHtml(g, reg){
@@ -8884,24 +8982,27 @@ Vállalkozás nyitásának átbeszélése`, '']
         ${reg ? `<div class="cl-m-ak"><span>${ak.length ? `${ak.filter(a => a.done).length}/${ak.length} akcióterv kész` : 'Nincs még akcióterv'}</span><button type="button" class="ez-link" id="clmAk">+ akcióterv (Bedolgozás)</button></div>` : ''}
         <div class="ez-uz" id="clmUz"></div>`;
     }
-    function clNyit(id, elore){
+    function clNyit(id, elore, hely){
         const reg = id ? clById(id) : null;
         if(id && !reg) return;
-        // gépen jobb oldali panel (mint a 10 perces füzet adatlapja): egyszerre egy, egy másik cél a helyére nyílik
-        document.querySelectorAll('.cl-panel-ov [data-ezx]').forEach(x => x.click());
+        // gépen a meglévő cél az állandó Részletek-sávban nyílik (hely: a sáv szerkesztő füle)
+        if(!hely && reg && clPanelAktiv()){ clKiv = reg.id; clPFul = 'att'; clPanelRajz(true); return; }
+        // különben jobb oldali lebegő panel (mint a 10 perces füzet adatlapja): egyszerre egy, egy másik cél a helyére nyílik
+        if(!hely) document.querySelectorAll('.cl-panel-ov [data-ezx]').forEach(x => x.click());
         const g = JSON.parse(JSON.stringify(reg || Object.assign(clUresCel(), elore || {})));
         let ujKep = null;         // a most feltöltött, még nem mentett borítókép
         const eldob = () => { if(ujKep){ deletePrivat(clUid(), 'kep_' + ujKep).catch(() => {}); ujKep = null; } };
-        const ov = ezModal(reg ? escM(reg.name || 'Cél') : 'Új cél', '<div id="clMod"></div>',
-            `${reg ? '<button type="button" class="btn ez-torol" id="clmDel">Törlés</button>' : ''}<span class="ez-hely"></span>
-             <button type="button" class="btn" data-ezx>Mégse</button><button type="button" class="btn primary ez-gb-kek" id="clmMent">${reg ? 'Mentés' : 'Létrehozás'}</button>`, eldob);
-        ov.querySelector('.modal').classList.add('cl-modal'); ov.classList.add('cl-panel-ov');
+        const foot = `${reg ? '<button type="button" class="btn ez-torol" id="clmDel">Törlés</button>' : ''}<span class="ez-hely"></span>
+             <button type="button" class="btn" data-ezx>Mégse</button><button type="button" class="btn primary ez-gb-kek" id="clmMent">${reg ? 'Mentés' : 'Létrehozás'}</button>`;
+        const ov = hely ? clUrlapHely(hely, foot, eldob) : ezModal(reg ? escM(reg.name || 'Cél') : 'Új cél', '<div id="clMod"></div>', foot, eldob);
+        if(!hely){ ov.querySelector('.modal').classList.add('cl-modal'); ov.classList.add('cl-panel-ov');
         document.querySelectorAll('#celokBody [data-clnyit]').forEach(x => x.classList.toggle('cl-nyitott', !!reg && x.dataset.clnyit === reg.id));
         document.body.classList.add('cl-panel-nyitva');   // gépen a lista keskenyebb lesz, hogy a panel ne takarja
         { const pg = document.getElementById('page-celok');   // másik oldalra lépve a panel bezárul
           if(pg) new MutationObserver((_, m) => { if(!ov.isConnected) return m.disconnect(); if(pg.hidden){ m.disconnect(); ov.querySelector('[data-ezx]')?.click(); } }).observe(pg, { attributes: true, attributeFilter: ['hidden'] }); }
         new MutationObserver((_, m) => { if(ov.isConnected) return; m.disconnect();
             if(!document.querySelector('.cl-panel-ov')){ document.body.classList.remove('cl-panel-nyitva'); document.querySelectorAll('#celokBody .cl-nyitott').forEach(x => x.classList.remove('cl-nyitott')); } }).observe(document.body, { childList: true });
+        }
         const rajz = () => { const b = ov.querySelector('.modal-body'), fel = b.scrollTop; ov.querySelector('#clMod').innerHTML = clModalHtml(g, reg); b.scrollTop = fel; clKepBetolt(); };
         const olvas = () => ov.querySelectorAll('[data-clm]').forEach(el => {
             const f = el.dataset.clm; let v = el.value;

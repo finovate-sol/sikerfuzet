@@ -1814,6 +1814,71 @@ button.tp-party:hover { background:#ffedd5; }
     html body .modal-overlay.cl-panel-ov > .modal.cl-modal > :is(.modal-head, .modal-foot) { flex:none; }
     #celokBody .cl-nyitott { outline:2px solid var(--blue, #2f55a4); outline-offset:-2px; }
 }
-@media (min-width:1200px){
-    html body.cl-panel-nyitva #page-celok #celokBody { margin-right:554px; }
+
+/* Célok gépen: állandó Részletek-sáv a lista mellett – ugyanaz a szélesség (--sf-reszlet), mint a Feladatoknál
+   és a Tranzakcióknál. Üresen összesítő, kiválasztott célnál Áttekintés / Szerkesztés / Akciótervek. */
+#clReszlet { display:none; }
+@media (min-width:1061px){
+    html body.sf-privat #page-celok.pv-fejes > .page-wrap { display:grid; grid-template-columns:minmax(0,1fr) var(--sf-reszlet, 400px); grid-template-rows:auto minmax(0,1fr); column-gap:14px; }
+    html body.sf-privat #page-celok.pv-fejes > .page-wrap > .pv-fej { grid-column:1 / -1; grid-row:1; }
+    html body.sf-privat #page-celok.pv-fejes > .page-wrap > #celokBody { grid-column:1; grid-row:2; }
+    html body.sf-privat #page-celok.pv-fejes > .page-wrap > #clReszlet { grid-column:2; grid-row:2; display:flex; flex-direction:column; min-height:0; overflow:hidden;
+        background:#fff; border-radius:18px; box-shadow:0 2px 10px rgba(15,23,42,.06); }
 }
+#clReszlet .cl-p-f { flex:none; display:flex; align-items:center; gap:10px; padding:16px 18px 10px; }
+#clReszlet .cl-p-f b { font-size:15px; color:#0f172a; }
+#clReszlet .cl-p-tipp { margin-left:auto; font-size:11.5px; color:#8a94a8; }
+#clReszlet .cl-p-x { width:28px; height:28px; border-radius:9px; border:0; background:#f1f4f8; color:#5b6680; font-size:18px; line-height:1; cursor:pointer; }
+#clReszlet .cl-p-x:hover { background:#e6ebf2; color:#0f172a; }
+#clReszlet .cl-p-fulek { flex:none; display:flex; gap:4px; margin:0 14px 6px; padding:4px; background:#f1f4f8; border-radius:12px; }
+#clReszlet .cl-p-fulek button { flex:1; border:0; background:transparent; border-radius:9px; padding:7px 6px; font-weight:600; font-size:12.5px; line-height:1.2; color:#5b6680; cursor:pointer; white-space:nowrap; }
+#clReszlet .cl-p-fulek button.on { background:#fff; color:#0f172a; box-shadow:0 1px 4px rgba(15,23,42,.1); }
+#clReszlet .cl-p-fulek em { font-style:normal; font-size:11px; background:#e3e9f3; color:#2f55a4; border-radius:8px; padding:1px 6px; margin-left:2px; }
+#clReszlet .cl-p-b { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:8px 18px 18px; }
+#clReszlet .cl-p-ures { display:flex; flex-direction:column; align-items:center; text-align:center; padding-top:28px; }
+#clReszlet .cl-p-uik { width:54px; height:54px; border-radius:16px; background:#eef3fb; color:#2f55a4; display:grid; place-items:center; margin-bottom:12px; }
+#clReszlet .cl-p-uik svg { width:26px; height:26px; }
+#clReszlet .cl-p-ures > b { font-size:15px; color:#0f172a; }
+#clReszlet .cl-p-ures > p { font-size:13px; color:#6b7894; margin:6px 0 18px; max-width:280px; line-height:1.45; }
+#clReszlet .cl-p-stat { align-self:stretch; border:1px solid #edf0f5; border-radius:14px; overflow:hidden; margin-bottom:16px; text-align:left; }
+#clReszlet .cl-p-sor { display:flex; justify-content:space-between; padding:10px 14px; font-size:13px; color:#3b4660; }
+#clReszlet .cl-p-sor + .cl-p-sor { border-top:1px solid #edf0f5; }
+#clReszlet .cl-p-sor b { color:#0f172a; }
+#clReszlet .cl-p-sor.piros b, #clReszlet .piros { color:#d0333f; }
+#clReszlet .cl-p-uj { align-self:stretch; }
+#clReszlet .cl-p-borito .cl-p-fedo { display:flex; position:relative; width:100%; height:120px; border-radius:14px; overflow:hidden; align-items:center; justify-content:center; }
+#clReszlet .cl-p-borito .cl-p-fedo img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+#clReszlet .cl-p-borito .cl-p-fedo svg { width:34px; height:34px; }
+#clReszlet .cl-p-borito .cl-p-fedo em { position:absolute; left:10px; top:10px; right:auto; bottom:auto; width:auto; height:auto; font-weight:700; font-size:11px; line-height:1; font-style:normal; background:rgba(255,255,255,.92); color:#3b4660; padding:4px 8px; border-radius:8px; }
+#clReszlet .cl-p-nev { font-size:18px; line-height:1.3; margin:14px 0 8px; color:#0f172a; }
+#clReszlet .cl-p-ch { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px; }
+#clReszlet .cl-p-kor-w { display:flex; align-items:center; gap:14px; padding:12px 14px; background:#f6f8fb; border-radius:14px; margin-bottom:14px; }
+#clReszlet .cl-p-kor { --p:0; flex:none; width:58px; height:58px; border-radius:50%; display:grid; place-items:center; background:conic-gradient(#2f55a4 calc(var(--p) * 1%), #e3e9f3 0); }
+#clReszlet .cl-p-kor i { width:44px; height:44px; border-radius:50%; background:#f6f8fb; display:grid; place-items:center; font-weight:800; font-size:12.5px; line-height:1; font-style:normal; color:#0f172a; }
+#clReszlet .cl-p-kor-w b { display:block; font-size:13.5px; color:#0f172a; }
+#clReszlet .cl-p-kor-w em { display:block; font-style:normal; font-size:12px; color:#6b7894; margin-top:3px; }
+#clReszlet .cl-p-meres { padding:12px 14px; background:#f6f8fb; border-radius:14px; margin-bottom:14px; }
+#clReszlet .cl-p-adat { display:grid; grid-template-columns:1fr 1fr; gap:10px 14px; margin-bottom:6px; }
+#clReszlet .cl-p-adat small { display:block; font-size:11px; color:#8a94a8; margin-bottom:3px; }
+#clReszlet .cl-p-adat b { font-size:13px; color:#0f172a; }
+#clReszlet .cl-p-cim { font-weight:700; font-size:11px; line-height:1; letter-spacing:.06em; text-transform:uppercase; color:#8a94a8; margin:18px 0 8px; }
+#clReszlet .cl-p-ak { list-style:none; margin:0; padding:0; }
+#clReszlet .cl-p-ak li { display:flex; gap:10px; align-items:flex-start; padding:8px 0; font-size:13px; color:#1e293b; }
+#clReszlet .cl-p-ak li + li { border-top:1px solid #f0f2f6; }
+#clReszlet .cl-p-ak li i { flex:none; width:16px; height:16px; border-radius:5px; border:1.5px solid #c3cbd8; margin-top:1px; }
+#clReszlet .cl-p-ak li.kesz i { background:#2f9e62; border-color:#2f9e62; }
+#clReszlet .cl-p-ak li.kesz span { color:#8a94a8; text-decoration:line-through; }
+#clReszlet .cl-p-ak em { display:block; font-style:normal; font-size:11.5px; color:#8a94a8; margin-top:2px; }
+#clReszlet .cl-p-halv { font-size:13px; color:#8a94a8; margin:6px 0; }
+#clReszlet .cl-p-akuj { margin-top:8px; }
+#clReszlet .cl-p-kapcs { display:flex; flex-wrap:wrap; gap:6px; }
+#clReszlet .cl-p-kapcs button { border:1px solid #e3e8ef; background:#fff; border-radius:10px; padding:6px 10px; font-weight:600; font-size:12.5px; line-height:1.2; color:#2f55a4; cursor:pointer; }
+#clReszlet .cl-p-leiras { font-size:13px; line-height:1.5; color:#3b4660; white-space:pre-wrap; margin:0; }
+#clReszlet .cl-p-szerk { flex:1; min-height:0; min-width:0; display:flex; }
+#clReszlet .cl-p-urlap { flex:1; min-height:0; min-width:0; width:100%; display:flex; flex-direction:column; }
+#clReszlet .cl-p-urlap .cl-m-seg { max-width:100%; overflow-x:auto; scrollbar-width:none; }
+#clReszlet .cl-p-urlap .cl-m-terek { flex-wrap:wrap; }
+#clReszlet .cl-p-urlap > .modal-body { display:block; flex:1; min-height:0; min-width:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; padding:8px 18px 12px; max-height:none; }
+#clReszlet .cl-p-urlap > .modal-foot { flex:none; display:flex; gap:8px; align-items:center; padding:12px 18px; border-top:1px solid #edf0f5; }
+#clReszlet .cl-p-urlap > .modal-foot .ez-hely { flex:1; }
+#celokBody [data-clnyit] { scroll-margin:12px; }
