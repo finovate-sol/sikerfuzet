@@ -3483,7 +3483,10 @@
                 allDayEnd: v.isAllDay ? new Date(`${v.dE}T00:00:00`) : null, attendees: meghivott(), calId: calWrap.hidden ? undefined : calSel.value });
             if (isClientSrc && typeof window.sfMarkResult === "function")
                 window.sfMarkResult(o.srcList, o.srcIndex, status === "yes" ? "ok" : status === "no" ? "no" : "pending");
+            const szvNev = $("#qcTitle").value.trim(), szvEh = type.unit ? $("#qcUnit").value : "";
             close(); initCalendar();
+            if (status === "yes" && type.label === "Szerviz" && typeof window.sfSzervizValidalva === "function")
+                setTimeout(() => { try { window.sfSzervizValidalva({ extendedProperties: { private: priv } }, szvNev, szvEh); } catch(e){ console.warn(e); } }, 150);
         }
 
         function szerkPatch(){
@@ -3522,6 +3525,9 @@
             }
             if (status !== status0 && typeof window.sfApplyResultFromEvent === "function")
                 window.sfApplyResultFromEvent(ev, status === "yes" ? "ok" : status === "no" ? "no" : "pending");
+            // Szerviz ✅ megtörtént: rákérdez, lett-e egység (új kötés) – az ügyfél lezárásához és a Havi terv validálásához
+            const szervizValid = status === "yes" && status0 !== "yes" && EVENT_TYPES[curType].label === "Szerviz" && typeof window.sfSzervizValidalva === "function";
+            const szvNev = $("#qcTitle").value.trim(), szvEh = EVENT_TYPES[curType].unit ? $("#qcUnit").value : "";
             // áthelyezés másik naptárba (sorozatnál a teljes sorozat)
             if (!calWrap.hidden && calSel.dataset.eredeti && calSel.value !== calSel.dataset.eredeti){
                 const sor = isRecurring(ev);
@@ -3532,6 +3538,7 @@
                 }
             }
             close(); initCalendar();
+            if (szervizValid) setTimeout(() => { try { window.sfSzervizValidalva(ev, szvNev, szvEh); } catch(e){ console.warn(e); } }, 150);
         }
 
         async function mentUjFeladat(){
