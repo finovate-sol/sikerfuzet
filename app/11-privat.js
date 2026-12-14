@@ -4547,7 +4547,8 @@ function pvFejFrissit(){
 // saját kezelői így változatlanul működnek). A „sor” lapokon sok a vezérlő: ott a cím alatti sorba kerülnek.
 const PV_FEJ_VE = { celok: ['.cl-tabs', '.cl-szuro'], gardrob: ['.gdr-szem', '.gdr-ful'], onismeret: ['.oi-fulek'], enaplo: ['.nl-tabok', '.nl-fej'],
     edzes: ['.ez-tabok'], emberek: ['.em-szuro'], kiszemelt: ['.ksz-chipek'], mentesek: ['.mt-szur'] };
-const PV_FEJ_SOR = ['celok'];
+const PV_FEJ_SOR = [];
+const PV_FEJ_LENY = { celok: { '.cl-tabs': 'Nézet', '.cl-szuro': 'Terület' } };   // ezek a fejlécben lenyíló választók, hogy minden egy sorba férjen
 const PV_FEJ_GOMB = { celok: '#clNotion, #clNew' };
 const pvUt = (gyoker, el) => { const u = []; while(el && el !== gyoker){ const p = el.parentElement; if(!p) return null; u.unshift([...p.children].indexOf(el)); el = p; } return el === gyoker ? u : null; };
 const pvUtKovet = (gyoker, u) => u.reduce((e, i) => e && e.children[i], gyoker);
@@ -4560,7 +4561,20 @@ function pvFejVeFrissit(pg, fej, ve, lap){
     // fókusz a másolatban: az újrarajzolás után ugyanoda kerül vissza
     const fa = document.activeElement, fu = ve.contains(fa) ? pvUt(ve, fa) : null, fs = fu && fa.selectionStart != null ? [fa.selectionStart, fa.selectionEnd] : null;
     ve.innerHTML = '';
-    eredetik.forEach((e, i) => { const c = e.cloneNode(true); c.removeAttribute('id'); c.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
+    const leny = PV_FEJ_LENY[lap] || {};
+    eredetik.forEach((e, i) => {
+        const cimke = leny[sel[i]];
+        if(cimke){   // sok gomb: a fejlécben lenyíló választó lesz belőle (+ a benne lévő választók másolata)
+            const c = document.createElement('div'); c.className = 'pv-lenyilo'; c.dataset.pvve = i;
+            const gombok = [...e.querySelectorAll('button')];
+            if(gombok.length){ const s = document.createElement('select'); s.dataset.pvgomb = ''; s.setAttribute('aria-label', cimke);
+                gombok.forEach((b, j) => { const o = document.createElement('option'); o.value = j; o.textContent = cimke + ': ' + b.textContent.replace(/\s+/g, ' ').trim();
+                    if(b.classList.contains('on') || b.getAttribute('aria-selected') === 'true' || b.getAttribute('aria-pressed') === 'true') o.selected = true; s.appendChild(o); });
+                c.appendChild(s); }
+            e.querySelectorAll('select').forEach((x, j) => { const s = x.cloneNode(true); s.removeAttribute('id'); s.value = x.value; s.dataset.pvsel = j; c.appendChild(s); });
+            ve.appendChild(c); return;
+        }
+        const c = e.cloneNode(true); c.removeAttribute('id'); c.querySelectorAll('[id]').forEach(x => x.removeAttribute('id'));
         c.querySelectorAll('input, select, textarea').forEach((x, j) => { const o = e.querySelectorAll('input, select, textarea')[j]; if(o) x.value = o.value; });
         c.dataset.pvve = i; ve.appendChild(c); });
     ve._k = kulcs; ve._lap = lap; ve._sel = sel; ve._pg = pg;
@@ -4582,7 +4596,16 @@ function pvFejVeKezelo(ve){
         e.preventDefault(); e.stopPropagation();   // a lap saját kezelője csak az eredetin fusson le, egyszer
         const o = eredeti(el); if(o) o.click();
     });
-    const tovabb = tip => e => { const t = e.target; if(!t.matches('input, select, textarea')) return; const o = eredeti(t); if(!o) return;
+    const tovabb = tip => e => { const t = e.target; if(!t.matches('input, select, textarea')) return;
+        if(t.dataset.pvgomb != null || t.dataset.pvsel != null){   // a lenyíló választóból: az eredeti gomb / választó
+            if(tip !== 'change') return;
+            const gy = t.closest('[data-pvve]'), s = (ve._sel || [])[+gy.dataset.pvve], fej = ve.closest('.pv-fej');
+            const oc = s && [...ve._pg.querySelectorAll(s)].find(x => !fej.contains(x)); if(!oc) return;
+            if(t.dataset.pvgomb != null){ const b = oc.querySelectorAll('button')[+t.value]; if(b) b.click(); }
+            else { const o = oc.querySelectorAll('select')[+t.dataset.pvsel]; if(o){ o.value = t.value; o.dispatchEvent(new Event('change', { bubbles: true })); } }
+            return;
+        }
+        const o = eredeti(t); if(!o) return;
         o.value = t.value; o.dispatchEvent(new Event(tip, { bubbles: true })); };
     ve.addEventListener('input', tovabb('input'));
     ve.addEventListener('change', tovabb('change'));
