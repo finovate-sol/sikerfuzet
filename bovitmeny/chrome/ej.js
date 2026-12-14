@@ -565,8 +565,11 @@
       if (uj) { const cimIn = inp.find(i => /^cím/i.test(i.placeholder || '')) || inp.find(i => i.type === 'text'); ir(cimIn, e.cim); }
       const idoMezok = () => [...ab.querySelectorAll('input')].filter(i => lat(i) && (i.type === 'time' || /^\d{1,2}\s*[:.]\s*\d{2}$/.test(String(i.value).trim())));
       let im = idoMezok(); const okK = im[0] ? await idoIr(im[0], e.k) : 0; await var_(200);
-      im = idoMezok(); const okV = im[1] ? await idoIr(im[1], e.v) : 0; await var_(150);
-      if (!okK || !okV) { hibaE.push('idő'); hiba.push(e.cim + ' (időpont: ' + e.k + '–' + e.v + ')'); }
+      // ha a vége a kezdés előtt van (éjfélen átnyúló esemény), a Journal nem fogadná el – a vége 23:30 lesz
+      const pp = t => String(t || '').trim().replace(/^(\d):/, '0$1:'), vege = pp(e.v) && pp(e.k) && pp(e.v) < pp(e.k) ? (pp(e.k) < '23:30' ? '23:30' : '23:59') : e.v;
+      if (vege !== e.v) naplo.push(`! ${e.d.slice(5)} ${e.cim}: a vége (${e.v}) a kezdés előtt van – ${vege}-ra állítottam`);
+      im = idoMezok(); const okV = im[1] ? await idoIr(im[1], vege) : 0; await var_(150);
+      if (!okK || !okV) { hibaE.push('idő'); hiba.push(e.cim + ' (időpont: ' + e.k + '–' + vege + ')'); }
       const holIn = mezoFelirat(ab, ['Hol', 'Helyszín'], 'input,textarea') || inp.find(i => /zoom|helysz|hol/i.test(i.placeholder || ''));
       if (holIn && e.hol && !String(holIn.value || '').trim()) szovegIr(holIn, e.hol);
       const jgIn = mezoFelirat(ab, ['Jegyzet', 'Megjegyzés', 'Leírás', 'Megjegyzések'], 'textarea,input') || [...ab.querySelectorAll('textarea')].find(lat);
