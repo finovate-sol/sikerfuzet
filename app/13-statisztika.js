@@ -445,10 +445,25 @@ function stSzamol(uid, s, e, ugyf, pill){
     tal.forEach(({ u }) => { const t = {}; stTomb(u.sz).forEach(([k, n, resz, t0, t1]) => { const x = t[k] || (t[k] = { n, resz, ms: 0 }); x.ms += t1 - t0; });
         Object.entries(t).forEach(([k, x]) => { const o = oldal[k] || (oldal[k] = { n: x.n, resz: x.resz, ms: 0, db: 0, elso: Infinity });
             o.ms += x.ms; o.db++; o.elso = Math.min(o.elso, (u.sz.find(z => z[0] === k) || [])[3] - u.t0); }); });
+    // Szerviz → Kötés: a megtörtént (✅) szerviz-eseményekből hánynál lett kötés. Az ügyfél a cím neve alapján.
+    // Minden kötést (szervizből-lezárás egységgel, vagy felvett ügylet) a nála nem későbbi, legutóbbi ✅ szerviznek
+    // tulajdonítunk (30 napon belül) – a lezárást gyakran napokkal később jelölik, ezért a szerviz időpontjához kötjük.
+    const napK = d => { const y = new Date(d); y.setHours(0, 0, 0, 0); return +y; };
+    const szMind = naptar.filter(x => x.tip === 'SZ' && x.all === 'yes'), szKot = new Set();
+    sajat.forEach(r => { const nev = gkNorm(r.name); if(!nev) return;
+        const sajEv = szMind.filter(x => stEvNev(x.cim) === nev); if(!sajEv.length) return;
+        const n = typeof regLezNaplo === 'function' ? stTomb(regLezNaplo(r)) : [];
+        const datumok = n.filter((z, j) => z && z.d && z.honnan === 'Szerviz' && (z.es != null ? +z.es > 0 : j === n.length - 1 && parseFloat(String(r.egyseg || '').replace(',', '.')) > 0)).map(z => z.d)
+            .concat(stTomb(r.ugyletek).filter(u => u && u.datum && u.allapot !== 'nem').map(u => u.datum + 'T12:00:00'));
+        datumok.forEach(d => { const k = napK(d);
+            const elo = sajEv.filter(x => napK(x.nap) <= k && k - napK(x.nap) <= 30 * 86400000).sort((a, b) => new Date(b.nap) - new Date(a.nap))[0];
+            if(elo) szKot.add(elo); }); });
+    const szEv = ev.filter(x => x.tip === 'SZ' && x.all === 'yes');
+    const stSzervizKotott = x => szKot.has(x);
     const funnel = { kontakt: hivott.filter(x => x.e === 'ok' || x.e === 'no').length, hivott: hivott.length, idopont: hivott.filter(x => x.e === 'ok').length,
         elemzes: ev.filter(x => x.tip === 'E' && x.all === 'yes').length, ta: ev.filter(x => x.tip === 'TA' && x.all === 'yes').length, kotes: kot.filter(x => x.honnan !== 'Szerviz' && (x.es > 0 || regStatusNorm(x.r.status) === 'Lezárt – Ügyfél')).length,
         // külön ág: megtörtént (✅) szerviz → szervizből lett kötés (a lezárás-naplóban „előtte: Szerviz”, egységgel)
-        szerviz: ev.filter(x => x.tip === 'SZ' && x.all === 'yes').length, szkotes: kot.filter(x => x.honnan === 'Szerviz' && x.es > 0).length };
+        szerviz: szEv.length, szkotes: szEv.filter(stSzervizKotott).length };
     return { m, ulesek, tal, elemz, celek, celDb, kihagy, oldal, mezok, korr, funnel, vanPill: pill.some(Boolean), tpDb: tp.length };
 }
 // a jó tartomány: a mentett beállítás, különben a javasolt alap
