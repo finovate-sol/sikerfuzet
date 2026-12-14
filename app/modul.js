@@ -815,7 +815,13 @@
     // Google Naptár („Telt szín”) stílus: fehér szöveg, a világos Banánon sötét; az elmúlt esemény halványabb
     // (a Google „múltbeli események fényerejének csökkentése” alapbeállítása szerint)
     const gTextColor = (hex, mult) => { const h = String(hex || "#000").replace("#", ""); const yiq = (parseInt(h.substr(0,2),16)*299 + parseInt(h.substr(2,2),16)*587 + parseInt(h.substr(4,2),16)*114) / 1000;
-        return yiq >= 150 ? (mult ? "rgba(31,31,31,.72)" : "#1f1f1f") : (mult ? "rgba(255,255,255,.92)" : "#ffffff"); };
+        return yiq >= 110 ? (mult ? "rgba(31,31,31,.72)" : "#1f1f1f") : (mult ? "rgba(255,255,255,.92)" : "#ffffff"); };
+    // A Google Naptár mai (világosabb) eseményszínei a klasszikus colorId-színek helyett – a Google felületéről mérve
+    const G_MODERN = { "#7986cb":"#a1a9ea", "#33b679":"#93e1c0", "#8e24aa":"#cd74e6", "#e67c73":"#f2a8a2", "#f6bf26":"#f9d265",
+        "#f4511e":"#fa8f62", "#039be5":"#6ac6f2", "#616161":"#c2c2c2", "#3f51b5":"#4a86e8", "#0b8043":"#009152", "#d50000":"#fa573c", "#1f5fd0":"#4a86e8" };
+    const gModern = hex => G_MODERN[String(hex || "").toLowerCase()] || hex;
+    // Az esemény naptárának színe (a Google bal oldali kis csíkja, ha az esemény színe eltér a naptárétól)
+    const evNaptarSzin = ev => { if (ev._kulso) return ev._szin || ""; try { const a = activeCalendarId(); const c = (calLista || []).find(x => a === "primary" ? x.primary : x.id === a) || (calLista || []).find(x => calOwnId ? x.id === calOwnId : x.primary); return (c && c.szin) || ""; } catch(_){ return ""; } };
     const gMultHex = hex => calSotet() ? mixHex(hex, CAL_SOTET_ALAP, .45) : mixHex(hex, "#ffffff", .35);
     // Két szín keverése (t = a második szín aránya) – a "világos" esemény-stílushoz.
     function mixHex(hex, to, t){
@@ -1535,8 +1541,8 @@
                     } else {
                         // "split"-nél egy egysoros chipen nincs hely két sávra –
                         // itt a telt színnel egyezik meg.
-                        chip.style.background = hex;
-                        chip.style.color = calStyle === "solid" ? gTextColor(hex) : contrastTextColor(hex);
+                        chip.style.background = calStyle === "solid" ? gModern(hex) : hex;
+                        chip.style.color = calStyle === "solid" ? gTextColor(gModern(hex)) : contrastTextColor(hex);
                     }
                     chip.style.fontWeight = calStyle === "solid" ? "500" : "600";
                     chip.draggable = true;
@@ -1603,7 +1609,8 @@
             const left = `calc(${t.idx*colPct}% + ${(calStyle === "apple" ? 2 : GST ? 1 : 3) + indent}px + ${slotW} * ${t.slot})`;
             const width = `calc(${slotW}${t.slots > 1 ? " - 3px" : ""})`;
             const hh = pad2(t.s.getHours()) + ":" + pad2(t.s.getMinutes());
-            const hhKiir = (calStyle === "apple" || calStyle === "solid") && !t.folyt ? `${t.s.getHours()}:${pad2(t.s.getMinutes())}–${t.e.getHours()}:${pad2(t.e.getMinutes())}` : hh;
+            const hhKiir = GST && !t.folyt ? `${hh} – ${pad2(t.e.getHours())}:${pad2(t.e.getMinutes())}`
+                : calStyle === "apple" && !t.folyt ? `${t.s.getHours()}:${pad2(t.s.getMinutes())}–${t.e.getHours()}:${pad2(t.e.getMinutes())}` : hh;
             const div = document.createElement("div");
             const isTask = t.kind === "task";
             // A feladatoknak (isTask) saját, calStyle-tól független megjelenésük
@@ -1635,9 +1642,11 @@
                 div.style.color = "#ffffff";
             } else if (mode === "solid"){
                 // Google Naptár: teli típusszín, fehér szöveg (a világos Banánon sötét); a már elmúlt esemény halványabb
-                const mult = t.e < new Date();
-                div.style.background = mult ? gMultHex(t.hex) : t.hex;
-                div.style.color = gTextColor(t.hex, mult);
+                const mult = t.e < new Date(), gh = gModern(t.hex);
+                div.style.background = mult ? gMultHex(gh) : gh;
+                div.style.color = gTextColor(gh, mult);
+                const nsz = evNaptarSzin(t.ev);
+                if (nsz && nsz.toLowerCase() !== String(t.hex).toLowerCase() && gModern(nsz) !== gh){ div.style.borderLeft = "4px solid " + nsz; div.classList.add("wk-g-csik"); }
                 if (mult) div.classList.add("wk-g-mult");
             } else {   // "split" – teli alapszín, az alsó sávban sötétít
                 div.style.background = t.hex;
@@ -1693,7 +1702,7 @@
             const label = isTask ? (t.clean || "(névtelen)") : statusTitle(t.clean, t.status);
             // Google-stílusban a rövid eseménynél (nem fér ki külön időpont-sor) a cím után vesszővel az idő, egy sorban
             const gEgysor = mode === "solid" && !showTime && !t.folyt;
-            const titleHtml = `<span class="wk-ev-title" style="-webkit-line-clamp:${lines}">${dot}${escM(label)}${gEgysor ? `<span class="wk-g-ido">, ${t.s.getHours()}:${pad2(t.s.getMinutes())}</span>` : ""}</span>`;
+            const titleHtml = `<span class="wk-ev-title" style="-webkit-line-clamp:${lines}">${dot}${escM(label)}${gEgysor ? `<span class="wk-g-ido">, ${pad2(t.s.getHours())}:${pad2(t.s.getMinutes())}</span>` : ""}</span>`;
             // Google Meet: az időpont mellé kerül egy kattintható ikon, mert a
             // blokk magassága ritkán enged meg még egy teljes sort. A kattintást
             // a naptár kattintáskezelője átengedi (.wk-ev-meet), így az esemény
@@ -2591,7 +2600,8 @@
             if (i >= 0 && i < 42) (byDay[i] = byDay[i] || []).push({ task: t, ds });
         });
         const szinek = hex => calStyle === "apple" ? { bg: appleBg(hex), tx: appleTx(hex), cs: appleHex(hex) }
-                                                    : { bg: hex, tx: calStyle === "solid" ? gTextColor(hex) : contrastTextColor(hex), cs: hex };
+                                                    : calStyle === "solid" ? { bg: gModern(hex), tx: gTextColor(gModern(hex)), cs: gModern(hex) }
+                                                    : { bg: hex, tx: contrastTextColor(hex), cs: hex };
         const ido = d => d.getHours() + ":" + pad2(d.getMinutes());
         let hetekHtml = "";
         for (let w = 0; w < 6; w++){
@@ -11887,7 +11897,7 @@ Vállalkozás nyitásának átbeszélése`, '']
     // Megosztott beállítás (config/app.calendarStyle), hogy a csapat ugyanazt lássa.
     const CAL_STYLES = [
         { key:"apple",    name:"Apple",         desc:"A macOS Naptár mintájára: lapos, halvány rács, az esemény a szín halvány tónusa teli bal csíkkal, Apple-színekkel; hétvége szürkén, piros most-vonal." },
-        { key:"solid",    name:"Telt szín",     desc:"Az esemény teljes felülete a típus színe, fehér szöveggel. Erős, messziről is jól elkülönülő blokkok." },
+        { key:"solid",    name:"Google",        desc:"A Google Naptár kinézete: a Google betűje, méretei és mai színei, telt eseményblokkok." },
         { key:"light",    name:"Világos",       desc:"Halvány, pasztell háttér színes bal szegéllyel és sötét szöveggel. Visszafogottabb, sűrű naptárnál nyugodtabb kép." },
         { key:"gradient", name:"Gradiens",      desc:"A blokk teli felülete átlós színátmenetet kap, a típus színe köré, lágy izzó árnyékkal. Élénkebb, \"prémiumabb\" hatás, mint a lapos telt szín." },
         { key:"split",    name:"Kétszínű sáv",  desc:"A teljes blokk színes marad: felül a cím az alapszínen, egy határozottan sötétebb alsó sávban az időpont/helyszín. Sehol nincs fehér felület – a legerősebb, legszínesebb stílus." },

@@ -2099,15 +2099,18 @@ async function renderPrezik(){
     // Egyetlen közös lista: mindenki ugyanazokat a prezentációkat használja, feltölteni / szerkeszteni csak az admin tud.
     // (A régi saját prezentációk csak az adminnak látszanak, „Közzététel” gombbal – a többieknél rejtve maradnak.)
     const admin = !!window.sfIsAdmin, kozos = pziSablonok(d), regi = admin ? d.lista.map(p => ({ ...p, regi: 1 })) : [];
-    host.innerHTML = `<div class="sb-fej"><div><h2>Prezentációk</h2><p>Indítsd el egy kattintással teljes képernyőn – ügyféltalálkozón, bemutatón, csapatmegbeszélésen.</p></div>
+    host.innerHTML = `<div class="sb-fej pzi-lista-fej"><div><h2>Prezentációk</h2><p>Indítsd el egy kattintással teljes képernyőn – ügyféltalálkozón, bemutatón, csapatmegbeszélésen.</p></div>
             ${admin ? `<span class="pzi-sz-fg"><label class="btn" title="PDF vagy képek (a PowerPointot előbb mentsd PDF-ként)">⤒ Feltöltés<input type="file" accept="application/pdf,.pdf,image/*,.pptx,.ppt,.key" multiple hidden data-pzifajl></label>
             <button type="button" class="btn primary" data-pziuj>+ Új prezentáció</button></span>` : ''}</div>
         ${admin ? `<div class="pzi-drop" data-pzidrop>Húzd ide a prezentációt (PDF vagy képek) – vagy használd a <b>Feltöltés</b> gombot. Feltöltés után mindenkinél megjelenik. PowerPointból: <i>Fájl → Mentés másként → PDF</i>.</div>` : ''}
         ${kozos.length ? `<div class="pzi-racs">${kozos.map(pziKartya).join('')}</div>` : '<p class="pzi-ures">Még nincs elérhető prezentáció.</p>'}
         ${regi.length ? `<div class="pzi-cim">Korábbi saját prezentációid</div><p class="pzi-ures" style="margin:-4px 0 10px">Ezeket csak te látod. A <b>Közzététel</b> gombbal mindenki számára elérhetővé teheted őket.</p><div class="pzi-racs">${regi.map(pziKartya).join('')}</div>` : ''}
         ${admin && (d.rejtettSablonok || []).length ? `<p class="pzi-ures" style="margin-top:12px;"><button type="button" class="pz-link" data-pzisablonvissza>Törölt beépített prezentációk visszaállítása (${d.rejtettSablonok.length})</button></p>` : ''}`;
-    pziSkala(); pziKepekBetolt(host);
+    pziSkala(); pziKepekBetolt(host); pziFejHatter(host);
 }
+// A rögzített fejléc háttere = az oldal tényleges háttere (téma, Lebegő mód szerint), hogy ne látsszon külön sávnak
+function pziFejHatter(host){ const f = host.querySelector('.pzi-lista-fej'); if(!f) return; let e = f.parentElement;
+    while(e){ const c = getComputedStyle(e).backgroundColor; if(c && !/rgba\(0, 0, 0, 0\)|transparent/.test(c)){ f.style.setProperty('--pzi-fej-bg', c); return; } e = e.parentElement; } }
 // A kis előnézetek 1280×720-as diát kicsinyítenek a dobozuk szélességére.
 function pziSkala(){ document.querySelectorAll('#page-prezik .pzi-elo-bel').forEach(b => { const w = b.parentElement.clientWidth; if(w) b.style.setProperty('--sk', w / 1280); }); }
 addEventListener('resize', () => { if(prvLap('prezik')){ pziSkala(); pziEdKeret(); } });
