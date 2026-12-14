@@ -8796,7 +8796,7 @@ Vállalkozás nyitásának átbeszélése`, '']
         body.onclick = e => {
             const c = s => e.target.closest(s);
             let b;
-            if((b = c('[data-clnez]'))){ clNezet = b.dataset.clnez; clRender(); return; }
+            if((b = c('[data-clnez]'))){ clNezet = b.dataset.clnez; clRender(); const cb = document.getElementById('celokBody'); if(cb) cb.scrollTop = 0; return; }   // új nézet a tetejéről (gépen a lista saját keretben görög)
             if((b = c('[data-clmobstat]'))){ clMobStat = b.dataset.clmobstat; clRender(); return; }
             if((b = c('[data-clcsop]'))){
                 const k = b.dataset.clcsop; clCsukva.has(k) ? clCsukva.delete(k) : clCsukva.add(k);
