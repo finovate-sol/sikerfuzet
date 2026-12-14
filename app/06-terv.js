@@ -987,12 +987,13 @@ function haviTablaHtml(ranges, weekStartOf, cwIdx){
     for(let w = 0; w < n; w++){
         const cur = w === cwIdx, wk = haviData.weeks[w], hF = haviForrasok(haviAnchor, w), auto = hF.ki, hHiany = hF.hiany.length;
         const ures = auto.some((v, i) => v && String((i < 8 ? wk.van[i] : wk.szv) ?? '').trim() === '');
-        const gorg = haviGorgNyit.has(w);
+        // görgetés: az aktuális héten (a 2. héttől) mindig látszik, nem kell gombbal bekapcsolni
+        const gorg = w >= 1 && cur; if(gorg) haviGorgNyit.add(w);
         // a hét saját fejléce (mint régen): név, KW, dátum, Aktuális jelölés és a hét gombjai
         const csuk = haviCsuk.has(haviCsukKulcs(w)), rejt = csuk ? ' hv-rejt' : '';
         if(w > 0) sorok += `<tr class="hv-het-koz" aria-hidden="true"><td colspan="${HAVI_METRICS.length + 2}"></td></tr>`;
         sorok += `<tr class="hv-het-fejsor${cur ? ' cur' : ''}${csuk ? ' csuk' : ''}" data-hvcsuk="${w}"><td colspan="${HAVI_METRICS.length + 2}"><div class="hv-het-fej"><span class="hv-csuk-ny">▾</span><b>${w + 1}. hét</b><span class="hv-kw">KW ${haviWeekKW(haviAnchor, w)}</span><span>${esc(ranges[w])}</span>
-                <span class="hv-het-fej-g">${w >= 1 && cur ? `<button type="button" class="hv-mini${gorg ? ' on' : ''}" data-hvgorg="${w}" title="Az előző hetek eredményeivel újraszámolja, mennyi kell ezen a héten">↻ Görgetés</button>` : ''}${weekStartOf(w) <= new Date() ? `<button type="button" class="hv-mini${ures ? ' on' : ''}" data-hvauto="${w}"${hHiany ? ` data-figy="${hHiany}"` : ''} title="${hHiany ? `⚠ ${hHiany} lebeszélt időpont nem látszik a naptárban. ` : ''}A hét Van mezőit a Sikerfüzetből számolt értékekre állítja – a már kitöltötteket is (pl. ha utólag pipáltál be egy eseményt). Előtte megmutatja, mi változik.">${hHiany ? `⚠ ${hHiany} · ` : ''}Számok felvitele</button>` : ''}${cur ? '<span class="ev-most-c">Aktuális</span>' : ''}</span></div></td></tr>`;
+                <span class="hv-het-fej-g">${weekStartOf(w) <= new Date() ? `<button type="button" class="hv-mini${ures ? ' on' : ''}" data-hvauto="${w}"${hHiany ? ` data-figy="${hHiany}"` : ''} title="${hHiany ? `⚠ ${hHiany} lebeszélt időpont nem látszik a naptárban. ` : ''}A hét Van mezőit a Sikerfüzetből számolt értékekre állítja – a már kitöltötteket is (pl. ha utólag pipáltál be egy eseményt). Előtte megmutatja, mi változik.">${hHiany ? `⚠ ${hHiany} · ` : ''}Számok felvitele</button>` : ''}${cur ? '<span class="ev-most-c">Aktuális</span>' : ''}</span></div></td></tr>`;
         // Cél és Van egymás alatt: egy hét = két sor, metrikánként egy oszlop
         sorok += `<tr class="hv-het-sor hv-sor-cel${cur ? ' ev-most' : ''}${rejt}"><td class="ev-month"><span class="hv-het-kis">Cél</span></td>`
             + HAVI_METRICS.map((m, i) => { const szamolt = String(haviData.formula[i] ?? '').trim() !== '';
