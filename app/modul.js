@@ -3522,6 +3522,8 @@
             }
             if (status !== status0 && typeof window.sfApplyResultFromEvent === "function")
                 window.sfApplyResultFromEvent(ev, status === "yes" ? "ok" : status === "no" ? "no" : "pending");
+            // Megtörtént-re jelölt Tanácsadás / Szerviz: rákérdez az eredményre (az ablak bezárása után)
+            const megtortent = status === "yes" && status0 !== "yes" ? [(ev.extendedProperties && ev.extendedProperties.private) || {}, EVENT_TYPES[curType].label, $("#qcTitle").value] : null;
             // áthelyezés másik naptárba (sorozatnál a teljes sorozat)
             if (!calWrap.hidden && calSel.dataset.eredeti && calSel.value !== calSel.dataset.eredeti){
                 const sor = isRecurring(ev);
@@ -3532,6 +3534,7 @@
                 }
             }
             close(); initCalendar();
+            if (megtortent && typeof window.sfEsemenyMegtortent === "function") window.sfEsemenyMegtortent(...megtortent);
         }
 
         async function mentUjFeladat(){

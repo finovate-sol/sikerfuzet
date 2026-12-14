@@ -2605,6 +2605,27 @@ function regLezEgysegKerdes(idx, was){
         alcim: szerviz ? 'Szervizből zárod – lett új kötés a szervizen? Ha igen, hány egység?' : '' });
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-taer]'); if(b){ e.preventDefault(); regTaEredmenyModal(+b.dataset.taer); } });
+// Naptár: egy Tanácsadás / Szerviz esemény „Megtörtént”-re jelölve → ugyanaz az eredmény-ablak, mint a TA gombon
+// (mi lett, hány egység, mit kötött, státusz átállítása). Az ügyfél az esemény kapcsolatából (sfRegId) vagy a névből.
+window.sfEsemenyMegtortent = function(priv, tipus, cim){
+    if(tipus !== 'Tanácsadás' && tipus !== 'Szerviz') return;
+    if(window.sfViewedUid && window.sfCurrentUser && window.sfViewedUid !== window.sfCurrentUser.uid) return;
+    priv = priv || {};
+    let idx = priv.sfRegId ? registry.findIndex(r => r && r.id != null && String(r.id) === String(priv.sfRegId)) : -1;
+    if(idx < 0){
+        const k = regAjKulcs(cim);
+        if(k) idx = registry.findIndex(r => r && !r.mt && regAjKulcs(r.name) === k);
+    }
+    if(idx < 0){   // a címben benne van az ügyfél teljes neve – a leghosszabb egyező név nyer
+        const nk = v => ' ' + String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+        const c = nk(cim); let leg = 0;
+        registry.forEach((r, i) => { if(!r || r.mt) return; const n = nk(r.name); if(n.trim().split(' ').length >= 2 && n.length > leg && c.includes(n)){ idx = i; leg = n.length; } });
+    }
+    const r = registry[idx]; if(!r || r.mt || regIsClosed(r.status)) return;
+    const szerviz = tipus === 'Szerviz' || regStatusNorm(r.status) === 'Szerviz';
+    regTaEredmenyModal(idx, { e: 'siker', uj: szerviz, szerviz,
+        alcim: szerviz ? 'Megtörtént a szerviz – lett új kötés? Ha igen, hány egység?' : 'Megtörtént a tanácsadás – mi lett az eredménye?' });
+};
 // A Tervezet-készítőben az ügyfélnek letöltött tervezetek (app-2.js: tvUgyfelhezMent / tvuNezo)
 function regTervezetHtml(r, i){
     const l = r.tervezetek || [];
