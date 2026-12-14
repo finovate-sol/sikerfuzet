@@ -33,7 +33,9 @@ function pzNum(v){
     const n = parseFloat(s);
     return isNaN(n) ? null : n;
 }
-const pzFt = n => n == null ? '—' : new Intl.NumberFormat('hu-HU').format(Math.round(n));
+// ezres tagolás a négyjegyű számoknál is (8 900 Ft), ahogy a nagyobbaknál
+const PZ_FT_FMT = new Intl.NumberFormat('hu-HU', { useGrouping: 'always' });
+const pzFt = n => n == null ? '—' : PZ_FT_FMT.format(Math.round(n));
 const pzSum = (arr, k) => { let s = null; arr.forEach(m => { if(m[k] != null) s = (s||0) + m[k]; }); return s; };
 function pzMonths(year){
     const key = String(year);
@@ -384,7 +386,7 @@ const pzTranzHiba = new Set();            // hónapok, amelyeket nem sikerült a
 const PZ_TABS = [
     ['attek','Áttekintés'], ['honap','Hónap'], ['naplo','Tranzakciók'], ['nyilv','Nyilvántartások'], ['terv','Tervező'],
 ];
-const PZ_NYILV = [ ['tarca','Pénztárcák'], ['elofiz','Előfizetések'], ['vagyon','Vagyon'], ['hitel','Hitelek'], ['kint','Kintlévőségek'], ['cel','Célok'], ['kivan','Kívánságlista'] ];
+const PZ_NYILV = [ ['tarca','Pénztárcák'], ['elofiz','Előfizetések'], ['vagyon','Vagyon'], ['hitel','Hitelek'], ['kint','Kintlévőségek'], ['cel','Megtakarítási célok'], ['kivan','Kívánságlista'] ];
 // Amelyik nyilvántartásban van adat, az saját fület kap – ne bújjon el a
 // Nyilvántartások alatt. A többi (még üres) a "Továbbiak" fül mögött marad.
 const PZ_NYILV_MEZO = { tarca: 'penztarca' };
@@ -3416,6 +3418,12 @@ function pzAramIgazit(){
 // A Pénzügyek fejléce EGY sáv: cím, fülek (tabletta), a Tervező külön, a
 // hónapléptető, és csak az adott fülhöz tartozó gombok ikonként. A korábbi
 // három sáv (cím, fülek, hónap-kártya) kb. 170 px volt, ez kb. 55 px.
+let pzFejTobbNyit = false;
+document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-pzfejtobb]');
+    if(b){ pzFejTobbNyit = !pzFejTobbNyit; renderPzFej(); return; }
+    if(pzFejTobbNyit){ pzFejTobbNyit = false; setTimeout(renderPzFej, 0); }   // a menüpont saját kezelője előbb lefut
+});
 const PZ_HO_ROV = ['jan.','febr.','márc.','ápr.','máj.','jún.','júl.','aug.','szept.','okt.','nov.','dec.'];
 function renderPzFej(){
     const host = document.getElementById('pzFej'); if(!host) return;
@@ -3430,8 +3438,11 @@ function renderPzFej(){
         ? (pzAEdit ? `<button type="button" class="btn" id="pzAAlap" title="Az eredeti sorrend és láthatóság">Visszaállítás</button>
                       <button type="button" class="btn primary pz-a-kesz" id="pzAEditBtn">Kész</button>`
                    : ikon('pzAEditBtn', 'racs', 'Elrendezés – a kártyák sorrendje, mérete, láthatósága'))
-        : pzView === 'honap' ? ikon('pzKeretBtn', 'csuszka', 'Havi keretek') + ikon('pzKatBtn', 'cimke', 'Kategóriák')
-        : pzView === 'naplo' ? ikon('pzKatBtn', 'cimke', 'Kategóriák') : '';
+        : pzView === 'honap' ? ikon('pzKeretBtn', 'csuszka', 'Havi keretek') : '';
+    // a ritkábban használt műveletek (kategóriák, importálás, szabályok…) egy „…” menüben, hogy a fejléc ne legyen zsúfolt
+    const mp = (attr, ik, n) => `<button type="button" role="menuitem" ${attr}>${pzSvg(ik)}<span>${n}</span></button>`;
+    const tobbMenu = `<span class="pz-fej-tobb-w"><button type="button" class="pz-fej-ik${pzFejTobbNyit ? ' on' : ''}" data-pzfejtobb title="További műveletek" aria-label="További műveletek" aria-expanded="${pzFejTobbNyit}"><svg viewBox="0 0 24 24" aria-hidden="true" style="fill:currentColor;stroke:none"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg></button>
+        ${pzFejTobbNyit ? `<span class="pz-fej-menu" role="menu">${mp('data-pzkatbtn', 'cimke', 'Kategóriák')}${mp('data-pzimportbtn', 'importal', 'Importálás (CSV)')}${['naplo', 'honap'].includes(pzView) ? mp('data-pzszabbtn', 'ismetles', 'Szabályok') + mp('data-pzduplabtn', 'ismetles', 'Duplikátumok') + mp('data-pztgossz=""', 'cimke', 'Címkék összesítője') : ''}</span>` : ''}</span>`;
     const [ev, ho] = pzTHo.split('-').map(Number);
     const hasz = pzHasznaltNyilv(), tobbi = PZ_NYILV.filter(([k]) => !hasz.includes(k));
     const nyOn = k => pzView === 'nyilv' && pzNyilv === k;
@@ -3464,7 +3475,7 @@ function renderPzFej(){
             <button type="button" data-pzho="${pzHoLep(pzTHo,1)}" aria-label="Következő hónap">›</button>
             ${pzTHo !== pzMaHo() ? `<button type="button" class="pz-fej-ma" data-pzho="${pzMaHo()}" title="Ugrás a mai hónapra">Ma</button>` : ''}
         </div>` : ''}
-        <div class="pz-fej-gombok">${gombok}${ikon('pzImportBtn', 'importal', 'Tranzakciók importálása (CSV)')}<button type="button" class="pz-fej-ik pz-fej-uj" data-pzuj title="Új tétel" aria-label="Új tétel"><svg viewBox="0 0 24 24" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round"><path d="M12 5v14M5 12h14"/></svg></button></div>
+        <div class="pz-fej-gombok">${gombok}${tobbMenu}<button type="button" class="pz-fej-ik pz-fej-uj" data-pzuj title="Új tétel" aria-label="Új tétel"><svg viewBox="0 0 24 24" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round"><path d="M12 5v14M5 12h14"/></svg></button></div>
         ${pzBurgerHtml()}
         <h2 class="pz-fej-mcim">${esc(pzAloldalNev())}</h2>
         ${hoFul && !['naplo', 'attek', 'honap'].includes(pzView) ? pzMobHokHtml('pzFejMhok') : ''}`;
@@ -3534,7 +3545,7 @@ function pzSbRajz(){
     const ossz = tarcak.reduce((x, w) => x + (w.o || 0), 0);
     const pont = (k, c, db) => `<button type="button" class="pz-sb-p${on(k) ? ' on' : ''}" data-pzsb="${k}">${pzSbIk(k)}<span>${c}</span>${db ? `<em>${db}</em>` : ''}</button>`;
     m.innerHTML = `<nav class="pz-sb-l">${pont('attek', 'Összkép')}${pont('naplo', 'Tranzakciók')}${pont('honap', 'Hónap · keretek')}${pont('tarca', 'Tárcák', tarcak.length)}
-            ${pont('elofiz', 'Előfizetések', elofDb)}${pont('vagyon', 'Nettó vagyon')}${pont('kint', 'Kintlévőségek')}${pont('cel', 'Célok')}${pont('kivan', 'Kívánságlista')}
+            ${pont('elofiz', 'Előfizetések', elofDb)}${pont('vagyon', 'Nettó vagyon')}${pont('kint', 'Kintlévőségek')}${pont('cel', 'Megtakarítási célok')}${pont('kivan', 'Kívánságlista')}
             ${pont('terv', 'Tervező')}${pont('beall', 'Beállítások')}</nav>
         ${tarcak.length ? `<div class="pz-sb-v"><div class="pz-sb-vf"><span>Vagyon</span><b>${pzFt(ossz)} Ft</b></div>
             ${tarcak.map(w => `<button type="button" class="pz-sb-t${pzView === 'naplo' && pzNTarca === w.id ? ' on' : ''}" data-pzsbtarca="${esc(w.id)}" title="${esc(w.n || '')} – tranzakciói">
@@ -4966,7 +4977,7 @@ async function renderPzNaplo(){
                 ${pzJelol ? `<span class="j"><span class="pz-jelolo" aria-hidden="true">${pzJelolt.has(t.id) ? '✓' : ''}</span></span>` : ''}
                 <span class="nev"><span class="pz-fk-n">${pzTetelIkHtml(t, ik, 'pz-ikon') || pzIk(ik.i, ik.c)}<span class="pz-fk-nt"><span class="t">${esc(pzNevTiszta(t.m) || t.a || t.k || (atu ? 'Átutalás' : '—'))}</span>${t.ido ? `<small class="pz-ido pz-ido-al">${esc(t.ido)}</small>` : ''}</span>${pzIsmetlodo(t) ? ism : ''}${t.kh ? `<i class="pz-ism pz-kh-ik" title="Kihagyva a kimutatásokból">${pzKhIk}</i>` : ''}</span></span>
                 <span class="kat">${atu ? `<span class="pz-fk-chip sz-kek">⇄ Átutalás</span>` : t.k ? `<span class="pz-fk-chip sz-${esc(ik.c)}"><i></i>${esc(t.k)}${t.a ? ' · ' + esc(t.a) : ''}</span>` : '<span class="pz-fk-chip pz-fk-nincs">Kategorizálatlan</span>'}${pzTgHtml(t)}</span>
-                <span class="w">${atu ? `${esc(a ? a.n : '?')} → ${esc(b2 ? b2.n : '?')}` : w ? esc(w.n) : '<span class="pz-halvany">—</span>'}</span>
+                <span class="w" title="${esc(atu ? `${a ? a.n : '?'} → ${b2 ? b2.n : '?'}` : w ? w.n : '')}">${atu ? `${esc(a ? a.n : '?')} → ${esc(b2 ? b2.n : '?')}` : w ? esc(w.n) : '<span class="pz-halvany">—</span>'}</span>
                 <span class="r o${t.t === 'bev' ? ' pz-up' : atu ? ' pz-atu-o' : ''}">${jelO}${pzFt(t.o)} Ft</span>
             </div>`;
         };
@@ -4979,7 +4990,8 @@ async function renderPzNaplo(){
                 return napSor(d, nt) + `<div class="pz-nap-sorok pz-fk-kartya" data-pznap="${esc(d)}">${nt.map(sor).join('')}</div>`; }).join('');
         const hoLista = pzKerEv ? (pzSz.rend === 'regi' ? hok.slice() : hok.slice().reverse()) : [pzTHo].concat(plusz);
         const test = hoLista.map((m, mi) => { const ml = lista.filter(t => String(t.d).startsWith(m));
-            return `<div data-pzhojel="${m}"></div>` + ((pzKerEv || mi) && ml.length ? `<div class="pz-ho-valt"><b>${esc(pzHoNev(m))}</b><span>${ml.length} tétel · ${elojel(egyenleg(ml))}</span></div>` : '') + sorok(ml); }).join('');
+            const ures = !pzKerEv && !mi && !ml.length ? `<div class="pz-fk-ures"><b>${['Januárban','Februárban','Márciusban','Áprilisban','Májusban','Júniusban','Júliusban','Augusztusban','Szeptemberben','Októberben','Novemberben','Decemberben'][+m.slice(5, 7) - 1]} még nincs tétel.</b>${plusz.some(x => lista.some(t => String(t.d).startsWith(x))) ? ' Lent a korábbi hónapok tételei.' : ''}</div>` : '';
+            return `<div data-pzhojel="${m}"></div>` + ures + ((pzKerEv || mi) && ml.length ? `<div class="pz-ho-valt"><b>${esc(pzHoNevKis(m))}</b><span>${ml.length} tétel · ${elojel(egyenleg(ml))}</span></div>` : '') + sorok(ml); }).join('');
         return `<div class="pz-fk${pzJelol ? ' jel' : ''}"><div class="pz-fk-fej">${pzJelol ? '<span></span>' : ''}<span>Megnevezés</span><span>Kategória</span><span>Tárca</span><span class="r">Összeg</span></div>${test}</div>${tovHtml}`;
     };
     const feed = (pzSz.rend === 'nagy' || pzSz.rend === 'kicsi')
@@ -4987,12 +4999,12 @@ async function renderPzNaplo(){
         : pzKerEv
         ? (pzSz.rend === 'regi' ? hok.slice() : hok.slice().reverse()).map(h => {
             const ht = lista.filter(t => String(t.d).startsWith(h));
-            return ht.length ? `<div class="pz-het"><span>${pzHoNev(h)}</span><span>${ht.length} tétel · ${elojel(egyenleg(ht))}</span></div>` + napokHtml(ht) : '';
+            return ht.length ? `<div class="pz-het"><span>${pzHoNevKis(h)}</span><span>${ht.length} tétel · ${elojel(egyenleg(ht))}</span></div>` + napokHtml(ht) : '';
         }).join('')
         : [pzTHo].concat(plusz).map((m, mi) => {
             const ml = lista.filter(t => String(t.d).startsWith(m)), mr = PZ_MONTHS[+m.slice(5, 7) - 1].toLowerCase();
             const mh = m === pzTHo ? hetek : pzHetek(m).slice().reverse();
-            return `<div data-pzhojel="${m}"></div>` + (mi && ml.length ? `<div class="pz-ho-valt"><b>${esc(pzHoNev(m))}</b><span>${ml.length} tétel · ${elojel(egyenleg(ml))}</span></div>` : '')
+            return `<div data-pzhojel="${m}"></div>` + (mi && ml.length ? `<div class="pz-ho-valt"><b>${esc(pzHoNevKis(m))}</b><span>${ml.length} tétel · ${elojel(egyenleg(ml))}</span></div>` : '')
                 + (pzSz.rend === 'regi' ? mh.slice().reverse() : mh).map(h => {
                 const ht = ml.filter(t => nap(t.d) >= h.tol && nap(t.d) <= h.ig);
                 return ht.length ? `<div class="pz-het"><span>${mr} ${h.tol}–${h.ig}.</span><span>${ht.length} tétel · ${elojel(egyenleg(ht))}</span></div>` + napokHtml(ht) : '';
