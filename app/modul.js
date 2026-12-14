@@ -3484,6 +3484,7 @@
             if (isClientSrc && typeof window.sfMarkResult === "function")
                 window.sfMarkResult(o.srcList, o.srcIndex, status === "yes" ? "ok" : status === "no" ? "no" : "pending");
             close(); initCalendar();
+            try { store.save("sf_stat_pub2", 0); } catch(_){}
         }
 
         function szerkPatch(){
@@ -3534,6 +3535,7 @@
                 }
             }
             close(); initCalendar();
+            try { store.save("sf_stat_pub2", 0); } catch(_){}   // a statisztika-pillanatkép frissüljön a következő megnyitáskor
             if (megtortent && typeof window.sfEsemenyMegtortent === "function") window.sfEsemenyMegtortent(...megtortent);
         }
 
@@ -4047,6 +4049,11 @@
                 const egesz = !!(ev.start && ev.start.date);
                 const { clean, status } = parseValidation(ev.summary || "");
                 const tp = splitEventTitle(clean);
+                // a címben jelölt típus (pl. „(TA)”) az első; ha nincs, az eseményablakban mentett típus (sfTipus) –
+                // így az utólag más típusra állított esemény nem a cím szavai (pl. „oktatás”) alapján számít
+                const mentT = ev.extendedProperties && ev.extendedProperties.private && ev.extendedProperties.private.sfTipus;
+                const mentTip = mentT && EVENT_TYPES.find(t => t.label === mentT);
+                if (mentTip && !(tp.type && tp.type.suffix)) tp.type = mentTip;
                 ki.push({ cim: ev.summary || "(nincs cím)", hely: ev.location || "", link: ev.htmlLink || "", egesz,
                     tol: egesz ? null : new Date(ev.start.dateTime), ig: egesz ? null : new Date(ev.end.dateTime),
                     nap: egesz ? new Date(ev.start.date + "T00:00:00") : new Date(ev.start.dateTime),
