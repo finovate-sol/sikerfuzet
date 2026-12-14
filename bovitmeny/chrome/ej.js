@@ -240,9 +240,14 @@
   // egy sor elemei egy oszlopban
   const cellaEl = (card, s, o, k) => !o[k] ? [] : [...card.querySelectorAll('*')].filter(e => { if (!lat(e) || e.closest('#sfejPanel')) return false; const r = e.getBoundingClientRect(), cx = kozep(r), cy = r.top + r.height / 2;
     return r.height && cx >= o[k].l && cx < o[k].r && cy > s.top && cy < s.bottom && r.width <= (o[k].r - o[k].l) + 30; });
-  const cellaTxt = els => (els.filter(e => !e.matches('input,textarea')).map(sajatSz).join(' ') + ' ' + els.filter(e => e.matches('input,textarea')).map(e => e.value || '').join(' ')).replace(/\s+/g, ' ').trim();
+  // egy elem „felirata”: szöveg, vagy ha csak ikon, akkor az aria-label / title / az ikon osztályneve (pl. lucide-circle-check)
+  const cimke = e => { const t = (e.innerText || '').replace(/\s+/g, ' ').trim(); const svg = e.matches('svg') ? e : e.querySelector('svg');
+    return [t, e.getAttribute('aria-label'), e.title, e.getAttribute('data-state'), e.getAttribute('data-value'), svg ? String(svg.getAttribute('class') || '') : ''].filter(Boolean).join(' '); };
+  const cellaTxt = els => (els.filter(e => !e.matches('input,textarea')).map(e => [sajatSz(e), e.getAttribute('aria-label'), e.title, e.matches('svg') ? String(e.getAttribute('class') || '') : ''].filter(Boolean).join(' ')).join(' ') + ' ' + els.filter(e => e.matches('input,textarea')).map(e => e.value || '').join(' ')).replace(/\s+/g, ' ').trim();
   const TIP_JO = szoveg => { const rok = TIP_ROKON[kis(szoveg)] || [kis(szoveg)]; return t => { const x = kis(t).replace(/^[–—-]\s*/, ''); return !!x && (x === kis(szoveg) || rok.some(r => x.startsWith(r.trim()))); }; };
-  const ERED_JO = { ok: t => /sikerült|✅|✓|✔/i.test(t) && !/nem|❌/i.test(t), no: t => /nem\s*sikerült|❌|sikertelen/i.test(t), pending: t => /nem\s*lett\s*hív|nem\s*hív/i.test(t) };
+  const ERED_NO = /nem\s*sikerült|❌|✕|✗|sikertelen|circle-x|x-circle|square-x|\bfail|\bno\b/i;
+  const ERED_JO = { ok: t => /sikerült|✅|✓|✔|check|success|\byes\b|\bok\b/i.test(t) && !/\bnem\b|nem\s|❌|✕|✗|circle-x|x-circle|fail|not.?called|nincs/i.test(t),
+    no: t => ERED_NO.test(t) && !/nem\s*lett\s*hív|not.?called/i.test(t), pending: t => /nem\s*lett\s*hív|nem\s*hív|not.?called|phone-off|phone-missed/i.test(t) };
   async function h321Lista(cim, lista, hetfo) {
     let card = kartya321(cim); if (!card) return { db: 0, hiba: [`nem találom: ${cim}`] };
     const masik = /pénzem/i.test(cim) ? 'saját karrierem' : 'saját pénzem';
@@ -267,15 +272,26 @@
       const sel = els.find(e => e.tagName === 'SELECT');
       if (sel) { const op = [...sel.options].find(x => jo(x.text)); if (!op) return 0; Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(sel, op.value);
         sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })); return 1; }
-      const elotte = new Set([...document.querySelectorAll('*')].filter(lat));
+      // a cellában közvetlenül választható gombok (pl. ✅ / ❌ ikonok egymás mellett)
+      const kozvetlen = els.filter(e => e.matches('button,[role="button"],[role="radio"]') && jo(cimke(e)));
+      if (kozvetlen.length === 1 && els.filter(e => e.matches('button,[role="button"],[role="radio"]')).length > 1) { await elemKatt(kozvetlen[0]); await var_(400); return 1; }
+      // „új” elem = ami tartalomra és helyre nézve kattintás előtt nem volt (ha a Journal az egész táblát újrarajzolja, a régi sorok nem számítanak újnak)
+      const jegy = x => { const r = x.getBoundingClientRect(); return x.tagName + '|' + cimke(x).slice(0, 40) + '|' + Math.round(r.left / 4) + ',' + Math.round((r.top + scrollY) / 4); };
+      const elotte = new Set([...document.querySelectorAll('*')].filter(lat).map(jegy));
       const g = els.find(e => e.matches('button,[role="combobox"],[role="button"],[aria-haspopup]')) || els.filter(e => sajatSz(e)).pop();
-      if (g) await elemKatt(g); else egerrel(t.o[k].l + 16, t.s.mid);
-      await var_(400);
-      const uj = [...document.querySelectorAll('[role="option"],[role="menuitem"],[role="menuitemradio"],li,button,label,div,span')]
-        .filter(x => lat(x) && !elotte.has(x) && !x.closest('#sfejPanel') && x.children.length <= 2 && (x.innerText || '').trim() && x.innerText.length < 60);
-      const cel = uj.find(x => jo(x.innerText));
-      if (cel) { await elemKatt(cel); await var_(350); if (cel.isConnected && lat(cel)) { cel.click(); await var_(250); } return 1; }
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await var_(200);
+      const nyit = async () => { if (g && g.isConnected) await elemKatt(g); else egerrel(t.o[k].l + 16, t.s.mid); await var_(400); };
+      await nyit();
+      const uj = [...document.querySelectorAll('[role="option"],[role="menuitem"],[role="menuitemradio"],[role="radio"],li,button,label,div,span')]
+        .filter(x => { if (!lat(x) || x.closest('#sfejPanel') || x.children.length > 3 || !cimke(x) || cimke(x).length >= 80 || elotte.has(jegy(x))) return false;
+          // a saját cella (kattintásra váltó jel) nem lista-elem
+          const r = x.getBoundingClientRect(), cx = kozep(r), cy = r.top + r.height / 2; return !(card.contains(x) && cx >= t.o[k].l && cx < t.o[k].r && cy > t.s.top - 2 && cy < t.s.bottom + 2); });
+      // a legbelső egyező elem (a teljes lista doboza is „tartalmazza” a szöveget – annak közepére kattintva rossz elem jönne)
+      const egyez = uj.filter(x => jo(cimke(x))), belso = egyez.filter(x => !egyez.some(y => y !== x && x.contains(y)));
+      const cel = belso.find(x => x.matches('[role="option"],[role="menuitem"],[role="menuitemradio"],[role="radio"],button,li')) || belso[0];
+      if (cel) { await elemKatt(cel); await var_(350); if (cel.isConnected && lat(cel) && !jo(cellaTxt(cellaEl(card, t.s, t.o, k)))) { cel.click(); await var_(250); } return 1; }
+      if (uj.length) { lastOpts = uj.slice(0, 12).map(cimke).join(' | '); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await var_(200); return 0; }
+      // nem nyílt lista: kattintásra váltó jel – addig kattintunk, amíg a kívánt állapot jön (legfeljebb 4×)
+      for (let i = 0; i < 4; i++) { const t2 = await sorKer(n); if (t2 && jo(cellaTxt(cellaEl(card, t2.s, t2.o, k)))) return 1; if (i < 3) { const els2 = t2 ? cellaEl(card, t2.s, t2.o, k) : []; const g2 = els2.find(e => e.matches('button,[role="button"]')) || els2.filter(e => sajatSz(e)).pop(); if (g2) await elemKatt(g2); else break; await var_(400); } }
       return 0; }
     // szöveg egy cellába (Jegyzetek): mezőbe, vagy rákattintva a megjelenő mezőbe; kézzel írt szöveget nem írunk felül
     async function cellaIr(n, k, v, regi) {
@@ -293,7 +309,7 @@
       m.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); m.blur(); await var_(300);
       return 1; }
     // duplikált nevek: az első sor marad, a későbbieket a sor törlés gombjával eltávolítjuk
-    let torolt = 0;
+    let torolt = 0, lastOpts = '';
     for (let k = 0; k < 40; k++) {
       ell(); const a = allapot(); if (!a) break;
       const volt = new Set(); const d = a.s.find(s => { if (!s.nev) return false; if (volt.has(s.nev)) return true; volt.add(s.nev); return false; });
@@ -339,7 +355,7 @@
           const dm = await varjRa(() => [...document.querySelectorAll('input[type="date"],input[placeholder*="dátum" i],input[placeholder*="éééé" i]')].find(i => lat(i) && !i.closest('#sfejPanel') && !String(i.value || '').trim()), 1500);
           if (dm) { if (dm.type === 'date') ir(dm, x.d); else szovegIr(dm, x.d.slice(0, 4) + '. ' + x.d.slice(5, 7) + '. ' + x.d.slice(8, 10) + '.'); dm.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await var_(300);
             const okG = [...document.querySelectorAll('button')].find(b => lat(b) && !b.closest('#sfejPanel') && /^(ok|mentés|kész|rendben|alkalmaz|beállít)$/i.test(kis(b.innerText))); if (okG) { await elemKatt(okG); await var_(300); } } }
-        if (!ok) hiba.push(`${x.n} (eredmény)`);
+        if (!ok) hiba.push(`${x.n} (eredmény${lastOpts ? ': a listában ez volt: ' + lastOpts : ''})`);
       }
       if (uj) db++;
       await var_(200);
