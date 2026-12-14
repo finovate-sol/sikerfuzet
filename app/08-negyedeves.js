@@ -496,6 +496,7 @@ const ejChrome = () => !!(navigator.userAgentData ? navigator.userAgentData.bran
 var EJ_BOV_KELL = '1.15.0';
 setTimeout(function ejTipusFelho(){ if(typeof prvBetolt !== 'function' || !window.sfCurrentUser) return setTimeout(ejTipusFelho, 3000);
     prvBetolt('beall').then(b => { if(b && b.ejTipus && !localStorage.getItem('sf_ej_tipus')) try { localStorage.setItem('sf_ej_tipus', JSON.stringify(b.ejTipus)); } catch(_){}
+        if(b && b.gcalSzin && window.sfGcalSzinFelhobol) try { window.sfGcalSzinFelhobol(b.gcalSzin); } catch(_){}
         if(b && b.ejSzin && !localStorage.getItem('sf_ej_szin')) try { localStorage.setItem('sf_ej_szin', JSON.stringify(b.ejSzin)); } catch(_){} }).catch(() => {}); }, 4000);  // a ejVerzioRegi-ben is (függvényként a korai kirajzoláshoz)
 const ejZipNev = () => `sikerfuzet-ej-${EJ_BOV_KELL}.zip`;
 function ejBovVerzio(){ return document.documentElement.dataset.sfejBov || ''; }

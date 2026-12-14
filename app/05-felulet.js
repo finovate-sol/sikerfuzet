@@ -745,6 +745,19 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
                 <div class="zb-sor"><span class="t"><b>${van ? 'Összekötve' : 'Nincs összekötve'}</b><span>${van ? 'A naptár és a feladatok elérhetők.' : 'Kösd össze, hogy a naptár és a feladatok megjelenjenek.'}</span></span>
                     ${van ? '<button type="button" class="btn" data-blnle>Leválasztás</button>' : '<button type="button" class="btn primary" data-blnko>Összekötés</button>'}</div>
                 <p class="zb-uzi" role="status"></p></section>`;
+            // Google Naptár: típusonként a szín – a Sikerfüzet ezzel menti az eseményt, és így is mutatja
+            if(window.GCAL_SZINEK && window.sfGcalTipusok){
+                const GS = window.GCAL_SZINEK, hexOf = id => (GS.find(x => x.id === id) || {}).hex || '#94a3b8';
+                const gsor = t => `<div class="bl-ejt-s bl-gcs"><span class="bl-ejt-n"><b>${esc(t.label)}</b>${t.colorId !== t.alap ? '<small>módosítva</small>' : ''}</span><span class="bl-ejt-sz"><i data-blgcsi style="background:${hexOf(t.colorId)}"></i><select data-blgcs="${esc(t.label)}" aria-label="${esc(t.label)} – Google-szín">${GS.map(c => `<option value="${c.id}"${c.id === t.colorId ? ' selected' : ''}>${esc(c.n)}</option>`).join('')}</select></span></div>`;
+                const tl = window.sfGcalTipusok();
+                host.insertAdjacentHTML('beforeend', `<section class="card bl-k bl-ejt bl-gcal"><h3>Google Naptár – típusok színe</h3>
+                    <p class="bl-megj">Melyik Sikerfüzet-típus milyen színnel legyen a Google Naptárban. A Sikerfüzet minden eseményt a típusa színével mutat és ment el, így a Google Naptárban is ugyanaz látszik. Ugyanazt a színt több típus is kaphatja.</p>
+                    <div class="bl-ejt-l">${tl.filter(t => t.ovb).map(gsor).join('')}</div>
+                    <h4 class="bl-ejt-h">Nem OVB-s típusok</h4>
+                    <div class="bl-ejt-l">${tl.filter(t => !t.ovb).map(gsor).join('')}</div>
+                    <p class="bl-megj">A már meglévő események a Google-ben a régi színükön maradnak, amíg nem szerkeszted őket. Az <b>Átszínezés</b> a saját naptáraidban 3 hónappal visszamenőleg és 12 hónapra előre minden eseményt a típusa színére állít (a típus nélküliek az Egyéb színét kapják).</p>
+                    <div class="bl-ej-g"><button type="button" class="btn" data-blgcsalap>Alapértelmezés</button><button type="button" class="btn primary" data-blgcsatsz>Meglévő események átszínezése…</button><span class="bl-ej-uzi" id="blGcsUzi" role="status"></span></div></section>`);
+            }
             const ej = window.sfEjBelep ? window.sfEjBelep.olvas() : null;
             host.insertAdjacentHTML('beforeend', `<section class="card bl-k bl-ej"><h3>Erfolgsjournal belépés</h3>
                 <p class="bl-megj">Ha megadod, a Chrome-bővítmény a kitöltéskor magától belép az Erfolgsjournalba. Csak ezen az eszközön tárolódik (a Sikerfüzet szerverére nem kerül fel).</p>
@@ -789,6 +802,29 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
             if(typeof window.sfAdmSzekcio === 'function') await window.sfAdmSzekcio(k, host);
         }
     }
+    // Google-szín párosítás: mentés (helyben és a fiókban), a korong frissítése
+    const blGcsMent = () => { const f = {}; document.querySelectorAll('[data-blgcs]').forEach(x => { f[x.dataset.blgcs] = x.value; });
+        const o = window.sfGcalSzinMent(f);
+        if(typeof prvBetolt === 'function') prvBetolt('beall').then(b => { if(Object.keys(o).length) b.gcalSzin = o; else delete b.gcalSzin; prvMent('beall'); }).catch(() => {});
+        if(typeof ejBovnekAd === 'function'){ try { ejEsem = null; ejBovnekAd(); } catch(_){} } };
+    document.addEventListener('change', e => { const s = e.target.closest && e.target.closest('[data-blgcs]'); if(!s) return;
+        const i = s.parentElement.querySelector('[data-blgcsi]'); if(i) i.style.background = ((window.GCAL_SZINEK || []).find(x => x.id === s.value) || {}).hex || '';
+        blGcsMent(); const u = document.getElementById('blGcsUzi'); if(u) u.textContent = 'Mentve ✓ – az új és a szerkesztett események már így mennek.'; });
+    document.addEventListener('click', async e => {
+        if(e.target.closest('[data-blgcsalap]')){ (window.sfGcalTipusok ? window.sfGcalTipusok() : []).forEach(t => { const x = document.querySelector(`[data-blgcs="${CSS.escape(t.label)}"]`); if(x){ x.value = t.alap; const i = x.parentElement.querySelector('[data-blgcsi]'); if(i) i.style.background = ((window.GCAL_SZINEK || []).find(c => c.id === t.alap) || {}).hex || ''; } });
+            blGcsMent(); const u = document.getElementById('blGcsUzi'); if(u) u.textContent = 'Visszaállítva.'; return; }
+        const g = e.target.closest('[data-blgcsatsz]'); if(!g || g.disabled) return;
+        const u = document.getElementById('blGcsUzi'), most = new Date(), tol = new Date(most.getFullYear(), most.getMonth() - 3, 1), ig = new Date(most.getFullYear() + 1, most.getMonth() + 1, 1);
+        g.disabled = true; if(u) u.textContent = 'Számolás…';
+        try {
+            const r = await window.sfGcalSzinIgazit(tol, ig, true);
+            if(!r.db){ if(u) u.textContent = 'Minden esemény már a típusa színén van ✓'; return; }
+            if(!confirm(`${r.db} esemény (vagy ismétlődő sorozat) színe változik a Google Naptárban, a típusuk szerint. Mehet?`)){ if(u) u.textContent = ''; return; }
+            const v = await window.sfGcalSzinIgazit(tol, ig, false, (k, n) => { if(u) u.textContent = `Átszínezés… ${k} / ${n}`; });
+            if(u) u.textContent = `Kész ✓ – ${v.kesz} esemény átszínezve${v.hiba ? `, ${v.hiba} nem sikerült (pl. nincs jogod módosítani)` : ''}.`;
+        } catch(x){ if(u) u.textContent = 'Nem sikerült: ' + (x && x.message || x); }
+        finally { g.disabled = false; }
+    });
     document.addEventListener('change', e => { const s = e.target.closest && e.target.closest('[data-blejtsz]'); if(!s) return;
         const i = s.parentElement.querySelector('[data-blejtszi]'); if(i) i.style.background = (window.EJ_SZINEK || {})[s.value] || 'transparent';
         const f = {}; document.querySelectorAll('[data-blejtsz]').forEach(x => { if(x.value !== (window.sfEjSzinAlap ? window.sfEjSzinAlap(x.dataset.blejtsz) : '')) f[x.dataset.blejtsz] = x.value; });

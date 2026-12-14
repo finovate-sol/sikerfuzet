@@ -354,7 +354,7 @@
             if (res.ok){ try { calCacheEsemeny(await res.json(), { calId: null }); } catch(_){} return id; }
             if (res.status !== 404 && res.status !== 410) throw await apiError(res, "Naptár-frissítés hiba");
         }
-        const ev = await createCalendarEvent({ summary, location: hely || "", colorId: "2", start, durationMin: perc || 60, calId: "primary" });
+        const ev = await createCalendarEvent({ summary, location: hely || "", colorId: (EVENT_TYPES.find(t => t.label === "Tanácsadás") || {}).colorId || "2", start, durationMin: perc || 60, calId: "primary" });
         return ev && ev.id;
     };
     window.sfSaveTimer = function(col, periodKey, seconds){
@@ -1774,6 +1774,20 @@
         { label: "Egyéb",       suffix: null, unit: false, colorId: "5", ovb: false }, // Citromsárga
         { label: "Sport",       suffix: null, unit: false, colorId: "3", ovb: false }, // Lila
     ];
+    // Típus → Google Naptár színe: a fenti az alapértelmezés, a Beállítások → Kapcsolatok alatt típusonként átállítható
+    // (sf_gcal_szin: { típus: colorId }). Az EVENT_TYPES-ba írjuk, így a megjelenítés, a mentés és a felismerés is ezt használja.
+    const EVENT_TYPES_ALAP_SZIN = Object.fromEntries(EVENT_TYPES.map(t => [t.label, t.colorId]));
+    const gcalSzinAlkalmaz = () => { let f = {}; try { f = JSON.parse(localStorage.getItem("sf_gcal_szin") || "{}") || {}; } catch(_){}
+        EVENT_TYPES.forEach(t => { t.colorId = (f[t.label] && /^([1-9]|1[01])$/.test(f[t.label])) ? f[t.label] : EVENT_TYPES_ALAP_SZIN[t.label]; }); };
+    gcalSzinAlkalmaz();
+    window.GCAL_SZINEK = [["1", "Levendula"], ["2", "Zsálya"], ["3", "Szőlő"], ["4", "Flamingó"], ["5", "Banán"], ["6", "Mandarin"], ["7", "Páva"], ["8", "Grafit"], ["9", "Áfonya"], ["10", "Bazsalikom"], ["11", "Paradicsom"]]
+        .map(([id, n]) => ({ id, n, hex: GCAL_HEX[id] }));
+    window.sfGcalTipusok = () => EVENT_TYPES.map(t => ({ label: t.label, colorId: t.colorId, alap: EVENT_TYPES_ALAP_SZIN[t.label], ovb: t.ovb }));
+    // mentés: csak az alapértelmezéstől eltérők; utána a naptár újrarajzol
+    window.sfGcalSzinMent = f => { const o = {}; Object.entries(f || {}).forEach(([l, c]) => { if (c && c !== EVENT_TYPES_ALAP_SZIN[l]) o[l] = c; });
+        try { if (Object.keys(o).length) localStorage.setItem("sf_gcal_szin", JSON.stringify(o)); else localStorage.removeItem("sf_gcal_szin"); } catch(_){}
+        gcalSzinAlkalmaz(); try { window.dispatchEvent(new CustomEvent("sf-gcal-szin")); } catch(_){} return o; };
+    window.sfGcalSzinFelhobol = f => { if (f && !localStorage.getItem("sf_gcal_szin")) window.sfGcalSzinMent(f); };
     // Az egyéni ismétlődés napjai (RRULE BYDAY kódok), hétfővel kezdve.
     // jsDay = a Date.getDay() szerinti sorszám, hogy az ejtés napját elő tudjuk jelölni.
     const RRULE_DAYS = [
@@ -3883,6 +3897,36 @@
         }).filter(Boolean);
     };
     window.sfUgyfelIdopontok = window.sfOvbIdopontok;   // régi név (korábbi hívók)
+    window.addEventListener("sf-gcal-szin", () => window.sfCalUjraRajz && window.sfCalUjraRajz());
+    // Google Naptár színeinek igazítása a típushoz: a saját (írható) naptárak eseményei a [tol, ig) időszakban.
+    // csakSzamol: csak megszámolja, mennyi változna. Ismétlődő eseménynél a sorozatot (fő eseményt) színezzük, egyszer.
+    // Eredmény: { db, kesz, hiba }
+    window.sfGcalSzinIgazit = async (tol, ig, csakSzamol, halad) => {
+        let token = getCalendarToken() || await silentOnce();
+        if (!token) throw new Error("A Google Naptár nincs összekötve.");
+        if (!calLista) calListaMentett();
+        const naptarak = [{ id: "primary" }, ...(calLista || []).filter(c => !calFoE(c) && c.iras && calCsopOf(c) === "sajat")];
+        const valt = []; const sorozat = new Set();
+        for (const c of naptarak){
+            let items; try { items = await fetchEvents(token, tol, ig, c.id); } catch(e){ if (e.status === 401){ token = await silentOnce(true); if (!token) throw e; items = await fetchEvents(token, tol, ig, c.id); } else continue; }
+            for (const ev of items){
+                if (ev.status === "cancelled" || (ev.extendedProperties && ev.extendedProperties.private && ev.extendedProperties.private.sfEdzes)) continue;
+                const cel = esemTipusa(ev, parseValidation(ev.summary || "").clean).colorId;
+                if (!cel || ev.colorId === cel) continue;
+                const id = ev.recurringEventId || ev.id; if (sorozat.has(c.id + "|" + id)) continue; sorozat.add(c.id + "|" + id);
+                valt.push({ cal: c.id, id, colorId: cel });
+            }
+        }
+        if (csakSzamol) return { db: valt.length, kesz: 0, hiba: 0 };
+        let kesz = 0, hiba = 0, i = 0;
+        const egy = async v => { const url = "https://www.googleapis.com/calendar/v3/calendars/" + encodeURIComponent(v.cal) + "/events/" + encodeURIComponent(v.id);
+            const h = tok => fetch(url, { method: "PATCH", headers: { Authorization: "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify({ colorId: v.colorId }) });
+            let res = await h(token); if (res.status === 401){ token = await silentOnce(true) || token; res = await h(token); }
+            if (res.ok) kesz++; else hiba++; if (halad) halad(kesz + hiba, valt.length); };
+        await Promise.all(Array.from({ length: 4 }, async () => { while (i < valt.length) await egy(valt[i++]).catch(() => { hiba++; }); }));
+        try { window.sfCalUjraRajz && window.sfCalUjraRajz(); } catch(_){}
+        return { db: valt.length, kesz, hiba };
+    };
     window.sfCalFoglalt = async (tol, ig, kiveve) => {
         let token = getCalendarToken() || await silentOnce();
         if (!token){ const e = new Error("Nincs Google Naptár kapcsolat."); e.kod = "token"; throw e; }
@@ -3940,10 +3984,8 @@
     // végül a naptár neve (pl. „Munka”, „Főállás”, „Sport”).
     function calIdoKat(type, colorId, naptarNev){
         if (type) return type.ovb ? "ovb" : type.label === "Munka" ? "munka" : type.label === "Sport" ? "sport" : "egyeb";
-        const c = String(colorId || "");
-        if (["2", "6", "7"].includes(c)) return "ovb";
-        if (c === "8") return "munka";
-        if (c === "3") return "sport";
+        const c = String(colorId || ""), szt = c && EVENT_TYPES.find(t => t.colorId === c);
+        if (szt) return szt.ovb ? "ovb" : szt.label === "Munka" ? "munka" : szt.label === "Sport" ? "sport" : "egyeb";
         const n = String(naptarNev || "").toLowerCase();
         if (/munka|főállás|foallas|\bwork\b|iroda/.test(n)) return "munka";
         if (/sport|edzés|edzes|futás/.test(n)) return "sport";
