@@ -3735,7 +3735,9 @@ document.addEventListener('change', e => {
     for(const id of Object.values(PZ_PANEL)){ const el = document.getElementById(id); if(el) pzFvMo.observe(el, { childList:true, subtree:true, attributes:true, attributeFilter:['hidden'] }); }
     // az almenü a fejléc alatt indul: a fejléc magassága CSS-változóba
     const fej = document.getElementById('pzFej'), pg = document.getElementById('page-penzugyek');
-    const meret = () => { if(!fej || !pg) return; pg.style.setProperty('--pz-fejh', fej.offsetHeight + 'px'); const al = pzAlja(); pg.style.setProperty('--pz-alja', al + 'px'); pg.style.setProperty('--pz-mag', (innerHeight - al) + 'px'); };
+    const meret = () => { if(!fej || !pg) return; pg.style.setProperty('--pz-fejh', fej.offsetHeight + 'px'); const al = pzAlja(); pg.style.setProperty('--pz-alja', al + 'px'); // a keret magassága: a lap tetejétől a főmenü aljáig (lebegő elrendezésben a lap nem a képernyő tetején indul)
+        const w = pg.querySelector('.page-wrap'); const t = w ? w.getBoundingClientRect().top + window.scrollY : 0;
+        pg.style.setProperty('--pz-mag', Math.max(320, innerHeight - al - t) + 'px'); };
     if(fej && pg && window.ResizeObserver) new ResizeObserver(meret).observe(fej);
     addEventListener('resize', meret);
 })();
