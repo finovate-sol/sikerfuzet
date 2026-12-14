@@ -3565,7 +3565,7 @@ function tdTkHtml(d, listak, MIC){
     const csopHtml = (maKesz ? `<div class="tk-maKesz"><span class="tk-maKesz-ik">${tdIk('kesz', 2.4)}</span><b>Mára mindent letudtál!</b><span>Szép munka volt – pihenj egy kicsit, megérdemled. 🌿</span></div>` : '') + csop.filter(x => x[2].length).map(([k, n, l]) => { const cs = tdCsuk.has(k);
         const ik = k === 'lej' ? '<i class="tk-cs-pont"></i>' : k === 'kesz' ? `<i class="tk-cs-pipa">${tdIk('pipa', 3)}</i>` : `<i class="tk-cs-nyil">${tdIk('nyil', 2.4)}</i>`;
         return `<section class="tk-cs tk-cs-${k}${cs ? ' csuk' : ''}"><button type="button" class="tk-cs-fej" data-tdcsuk="${k}" aria-expanded="${!cs}">${ik}<span>${n}</span><em>${l.length}</em></button>${cs ? '' : `<div class="tk-cs-l">${l.map(sor).join('')}</div>`}</section>`; }).join('')
-        || `<div class="tk-ures">${window.stoaIllu ? window.stoaIllu('check', { size: 84, seed: 3, tone: 'a' }) : tdIk('aktiv', 1.6)}<b>${q ? 'Nincs találat.' : tab === 'kesz' ? 'Még nincs kész feladat.' : d.lista.length ? 'Minden kész' : 'Még nincs feladat'}</b><span>${tab === 'kesz' ? '' : matchMedia('(max-width:760px)').matches ? 'Új feladatot a fenti ＋ gombbal veszel fel – írd be vagy mondd el, egy mondatból több feladat is lehet.' : 'Írd be, vagy mondd el lent – egy mondatból több feladat is lehet.'}</span></div>`;
+        || `<div class="tk-ures">${window.stoaIllu ? window.stoaIllu('check', { size: 84, seed: 3, tone: 'a' }) : tdIk('aktiv', 1.6)}<b>${q ? 'Nincs találat.' : tab === 'kesz' ? 'Még nincs kész feladat.' : d.lista.length ? 'Minden kész' : 'Még nincs feladat'}</b><span>${tab === 'kesz' ? '' : matchMedia('(max-width:760px)').matches ? 'Új feladatot a fenti ＋ gombbal veszel fel – írd be vagy mondd el, egy mondatból több feladat is lehet.' : 'Az „Új feladat” gombbal írd be vagy mondd el – egy mondatból több feladat is lehet.'}</span></div>`;
     const cim = tdSzuro || (TD_TK_NEZET.find(x => x[0] === tdNezet) || [, 'Mind'])[1];
     const fejSzin = tdSzuro ? tdSzin(tdSzuro) : tdNezet === 'lejart' ? '#e5484d' : tdNezet === 'kesz' ? '#2e9e6b' : '';
     const lejDb = nyitott.filter(x => x.d && x.d < ma).length;
@@ -3655,6 +3655,7 @@ document.addEventListener('input', e => { const el = e.target.closest && e.targe
     tdKer = el.value; const poz = el.selectionStart; renderTeendok().then(() => { const i = document.querySelector('#tdBody [data-tdker]'); if(i){ i.focus(); try { i.setSelectionRange(poz, poz); } catch(_){} } }); });
 document.addEventListener('keydown', e => {
     const ta = e.target.closest && e.target.closest('#tdBody .tk-r-cim'); if(ta && e.key === 'Enter'){ e.preventDefault(); ta.blur(); return; }
+    if(e.key === 'Escape' && tdUjLap && prvLap('teendok')){ tdUjLap = false; renderTeendok(); return; }
     if(e.key === 'Escape' && tdNyitId && prvLap('teendok') && !document.querySelector('#stRog')){ tdNyitId = ''; renderTeendok(); } });
 document.addEventListener('click', async e => {
     if(!e.target.closest('#tdBody')) return;
@@ -3666,9 +3667,8 @@ document.addEventListener('click', async e => {
     if(e.target.closest('[data-tdszlap]')){ tdSzLap = !tdSzLap; return renderTeendok(); }
     if((b = e.target.closest('[data-tdrendg]'))){ tdRend = b.dataset.tdrendg; tdTkMent(); return renderTeendok(); }
     if(e.target.closest('[data-tdujzar]')){ tdUjLap = false; return renderTeendok(); }
-    if(e.target.closest('[data-tdujfeladat]') && matchMedia('(max-width:760px)').matches){ tdUjLap = true; tdSzLap = false; await renderTeendok(); document.querySelector('#tdBody [data-tdinp]')?.focus(); return; }
-    if(e.target.closest('[data-tdujfeladat]')){ const i = document.querySelector('#tdBody [data-tdinp]'); if(i){ i.focus(); i.scrollIntoView({ block: 'nearest' }); } return; }
-    if(e.target.closest('[data-tdujlista]')){ const v = (prompt('Az új lista neve:') || '').trim(); if(!v) return; tdUjListak.add(v); tdSzuro = v; tdNyitId = ''; tdSzLap = false; tdUjLap = matchMedia('(max-width:760px)').matches;
+    if(e.target.closest('[data-tdujfeladat]')){ tdUjLap = true; tdSzLap = false; await renderTeendok(); document.querySelector('#tdBody [data-tdinp]')?.focus(); return; }
+    if(e.target.closest('[data-tdujlista]')){ const v = (prompt('Az új lista neve:') || '').trim(); if(!v) return; tdUjListak.add(v); tdSzuro = v; tdNyitId = ''; tdSzLap = false; tdUjLap = true;
         const i = await renderTeendok().then(() => document.querySelector('#tdBody [data-tdinp]')); if(i){ i.placeholder = `Új feladat a(z) „${v}” listába…`; i.dataset.tdlista = v; i.focus(); } return; }
     if((b = e.target.closest('[data-tdtorol]'))){ const box = b.closest('[data-tdreszlet]'); if(box) tdTkMezo(box.dataset.tdreszlet, b.dataset.tdtorol, ''); return; }
     if(e.target.closest('[data-tdeml]')){ const box = e.target.closest('[data-tdreszlet]'); if(box) tdTkMezo(box.dataset.tdreszlet, 'eml'); return; }
