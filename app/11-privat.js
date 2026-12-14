@@ -4248,7 +4248,7 @@ window.sfShowPrivMa = function(){ renderPrivMa(); };
 // Mindkét részre (SZEM és Sikerfüzet) ugyanaz a sáv, külön beállítással (sav / savOvb).
 // A középső hely fix és kiemelt (SZEM: Ma, Sikerfüzet: a kezdőlap); mellette 3 saját hely + Én / Menü.
 // a középső gombra koppintva félkörben kinyíló 4 kedvenc oldal (+ az 5. hely mindig „Minden”)
-const SZ_SAV_ALAP = { priv: ['privma', 'penzugyek', 'szokasok', 'enaplo'], ovb: ['home', 'feladatok', 'havi', 'ugyfelek'] };
+const SZ_SAV_ALAP = { priv: ['privma', 'teendok', 'penzugyek', 'szokasok'], ovb: ['home', 'feladatok', 'havi', 'ugyfelek'] };
 const SZ_KOZEP = { priv: 'privma', ovb: 'home' };
 const SZ_HELY = 4;
 let szSav = {}, szSavKert = false, szSavSzerk = false, szCsere = null;
@@ -4276,7 +4276,11 @@ function szSavLista(){
 function szSavTolt(){
     if(szSavKert || !ezUid()) return;
     szSavKert = true;
-    prvBetolt('beall').then(b => { if(b && Array.isArray(b.sav)) szSav.priv = b.sav; if(b && Array.isArray(b.savOvb)) szSav.ovb = b.savOvb; szAlsoFrissit(); }).catch(() => { szSavKert = false; });
+    prvBetolt('beall').then(b => { if(b && Array.isArray(b.sav)) szSav.priv = b.sav; if(b && Array.isArray(b.savOvb)) szSav.ovb = b.savOvb;
+        // egyszeri átállás: a Feladatok a Ma utáni (2.) helyre kerül, mint a Sikerfüzetben
+        if(b && !b.savTd2){ const l = (szSav.priv || SZ_SAV_ALAP.priv).filter(x => x !== 'teendok' && x !== 'privma');
+            szSav.priv = ['privma', 'teendok', ...l].slice(0, SZ_HELY); b.sav = szSav.priv; b.savTd2 = 1; try { prvMent('beall'); } catch(_){} }
+        szAlsoFrissit(); }).catch(() => { szSavKert = false; });
 }
 function szSavMent(l){
     const t = szTer(), k = szSavKulcs();
