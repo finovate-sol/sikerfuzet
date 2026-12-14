@@ -2474,10 +2474,12 @@ function regTaEredmenyModal(idx, opt){
     opt = opt || {};
     // státuszváltásból nyitva: az eredmény a választott lezárásból jön; szerviz után új eredmény (a régi egység nem öröklődik)
     const t = opt.e ? Object.assign({}, opt.uj ? {} : (r.taEredmeny || {}), { e: opt.e }) : (r.taEredmeny || {});
-    const ov = regModal(`TA eredménye – ${esc(r.name || 'ügyfél')}`, `${opt.alcim ? `<p class="ta-kerd">${esc(opt.alcim)}</p>` : ''}
-        <div class="ta-er">${TA_ERED.map(([k, n]) => `<label class="ta-er-o"><input type="radio" name="taEr" value="${k}"${(t.e || 'siker') === k ? ' checked' : ''}><span>${n}</span></label>`).join('')}</div>
+    // Szervizből lezárva: ugyanaz a folyamat, de a szerviz (új kötés) szövegével
+    const SZV_ERED = { siker: 'Sikeres – új kötés lett', gondolkodik: 'Gondolkodik / még nyitott', nem: 'Nem lett új kötés' };
+    const ov = regModal(`${opt.szerviz ? 'Szerviz eredménye' : 'TA eredménye'} – ${esc(r.name || 'ügyfél')}`, `${opt.alcim ? `<p class="ta-kerd">${esc(opt.alcim)}</p>` : ''}
+        <div class="ta-er">${TA_ERED.map(([k, n]) => `<label class="ta-er-o"><input type="radio" name="taEr" value="${k}"${(t.e || 'siker') === k ? ' checked' : ''}><span>${opt.szerviz ? SZV_ERED[k] : n}</span></label>`).join('')}</div>
         <div class="ta-es">${opt.terv || ''}${regTervHoOk(r.tervHo) && parseFloat(String(r.egyseg || '').replace(',', '.')) > 0 && !regIsClosed(r.status) ? `<p class="ta-terv">Tervezett: <b>${esc(r.egyseg)} EH</b> (${esc(regHoSzo(r.tervHo))})</p>` : ''}<label for="taEs">Hány egység (ES)?</label><input id="taEs" type="number" min="0" step="0.5" inputmode="decimal" value="${esc(t.es != null ? t.es : '')}" placeholder="0"></div>
-        <div><label for="taMegj">Megjegyzés</label><input id="taMegj" type="text" value="${esc(t.megj || '')}" placeholder="pl. mit kötött, mikor hívjuk vissza"></div>
+        <div><label for="taMegj">Megjegyzés</label><input id="taMegj" type="text" value="${esc(t.megj || '')}" placeholder="${opt.szerviz ? 'pl. mit kötött a szervizen, mi a következő lépés' : 'pl. mit kötött, mikor hívjuk vissza'}"></div>
         <label class="ta-st"><input type="checkbox" id="taStat" checked><span></span></label>`,
         `<button class="btn" data-tax>${opt.e ? 'Később' : 'Mégse'}</button><button class="btn primary" data-taok>Mentés</button>`);
     const er = () => (ov.querySelector('input[name="taEr"]:checked') || {}).value || 'siker';
@@ -2544,9 +2546,10 @@ function regLezEgysegKerdes(idx, was){
     const szerviz = was === 'Szerviz';
     // a lezáráskor elmentett terv (a státuszváltás már lezárta, ezért a naplóból)
     const u = regLezNaplo(r).slice(-1)[0] || {};
-    const terv = cel !== 'siker' ? '' : u.tervES ? `<p class="ta-terv">Tervezett: <b>${esc(u.tervES)} EH</b> (${esc(regHoSzo(u.tervHo))})</p>` : '<p class="ta-terv nincs">Nem volt tervezett egység – a terv–tény összevetésbe nem számít bele.</p>';
-    return regTaEredmenyModal(idx, { e: cel, uj: szerviz, terv,
-        alcim: szerviz ? 'Szervizből zárult – a szerviz előtt már volt tanácsadás. Mi lett az eredménye?' : 'Lezártad – mi lett a tanácsadás eredménye?' });
+    const terv = cel !== 'siker' ? '' : u.tervES ? `<p class="ta-terv">Tervezett: <b>${esc(u.tervES)} EH</b> (${esc(regHoSzo(u.tervHo))})</p>` : '';
+    // Tanácsadásról (vagy máshonnan) lezárva ugyanaz az ablak, mint a TA gombon; Szervizből a szerviz szövegével
+    return regTaEredmenyModal(idx, { e: cel, uj: szerviz, terv, szerviz,
+        alcim: szerviz ? 'Szervizből zárod – lett új kötés a szervizen? Ha igen, hány egység?' : '' });
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-taer]'); if(b){ e.preventDefault(); regTaEredmenyModal(+b.dataset.taer); } });
 // A Tervezet-készítőben az ügyfélnek letöltött tervezetek (app-2.js: tvUgyfelhezMent / tvuNezo)
@@ -2943,7 +2946,9 @@ let regAutoFdT = 0;
     const regOn = (ev, fn) => [tbl, document.getElementById('ugyMReg')].forEach(x => x && x.addEventListener(ev, fn));
     regOn('input', e=>{
         const t=e.target;
-        if(t.dataset.ri!==undefined && t.type!=='checkbox'){
+        // a legördülők (státusz, kezelő…) a 'change'-ben mennek: a böngésző előbb 'input'-ot is küld, és ha itt
+        // már átírnánk a státuszt, a 'change' nem látná a váltást (nem kérdezne rá a TA eredményére, és a lezárás-napló sem frissülne)
+        if(t.dataset.ri!==undefined && t.type!=='checkbox' && t.tagName!=='SELECT'){
             const idx=+t.dataset.ri;
             registry[idx][t.dataset.rf]=t.value;
             if(t.dataset.rf === 'egyseg') regTenyJelol(registry[idx]);   // lezárt ügyfélnél ez a tényleges egység
