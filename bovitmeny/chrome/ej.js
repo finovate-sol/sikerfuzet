@@ -123,7 +123,7 @@
   const sorElem = inp => { for (let p = inp.parentElement; p && p.parentElement; p = p.parentElement) { if (p.tagName === 'TR') return p;
       if ([...p.querySelectorAll('input,textarea')].filter(i => /név megad/i.test(i.placeholder || '')).length > 1) return null;
       if (p.querySelector('select')) return p; } return null; };
-  const TIP_ROKON = { 'elemzés': ['elemzés', 'el '], 'tanácsadás': ['tanácsadás', 'ta '], 'szerviz': ['szerviz', 'sz '], 'felvételi 1': ['felvételi 1', 'interjú 1', 'f1', 'interjú', 'felvételi'], 'felvételi 2': ['felvételi 2', 'interjú 2', 'f2', 'tob', 'info'] };
+  const TIP_ROKON = { 'elemzés': ['elemzés', 'el '], 'tanácsadás': ['tanácsadás', 'ta '], 'szerviz': ['szerviz', 'sz '], 'felvételi 1': ['fi', 'felvételi 1', 'interjú 1', 'f1', 'interjú', 'felvételi'], 'felvételi 2': ['tob', 'felvételi 2', 'interjú 2', 'f2'], 'fi': ['fi', 'felvételi'], 'tob': ['tob'], 'pg': ['pg'], 'info': ['info'], 'kávés találkozó': ['kávés', 'kávé'] };
   const selIr = (sel, szoveg) => { if (!sel || !szoveg) return 0; const rok = TIP_ROKON[kis(szoveg)] || [kis(szoveg)];
     const op = [...sel.options].find(o => kis(o.text) === kis(szoveg)) || [...sel.options].find(o => rok.some(r => kis(o.text).startsWith(r))) || [...sel.options].find(o => kis(o.text).startsWith(kis(szoveg).slice(0, 4)));
     if (!op || sel.value === op.value) return op ? 1 : 0;
@@ -163,11 +163,11 @@
     const elotte = new Set([...document.querySelectorAll('*')].filter(lat));
     const g = cella.querySelector('button,[role="combobox"],[role="button"],[aria-haspopup]') || cella.firstElementChild || cella; const r = g.getBoundingClientRect(); egerrel(r.left + r.width / 2, r.top + r.height / 2); await var_(350);
     const uj = [...document.querySelectorAll('[role="option"],[role="menuitem"],li,button,div,span')].filter(x => lat(x) && !elotte.has(x) && !x.closest('#sfejPanel') && x.children.length <= 1 && (x.innerText || '').trim());
-    const cel = uj.find(x => jo(x.innerText)); if (cel) { cel.click(); await var_(300); return 1; }
+    const cel = uj.find(x => jo(x.innerText)); if (cel) { await elemKatt(cel); await var_(300); if (cel.isConnected && lat(cel)) { cel.click(); await var_(250); } return 1; }
     if (uj.length) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await var_(200); }
     return 0; }
   // szöveg egy cellába: ha van benne mező, oda; ha nincs, rákattintunk (szerkeszthetővé válik), és a megjelenő mezőbe
-  async function cellaSzoveg(cella, v) {
+  async function cellaSzoveg(cella, v, felulir) {
     if (!cella || !v) return 0;
     const mezo = () => [...cella.querySelectorAll('input:not([type=checkbox]):not([type=radio]),textarea,[contenteditable="true"]')].find(lat);
     let m = mezo();
@@ -177,8 +177,8 @@
     if (!m) return 0;
     if (kis(m.value || m.innerText) === kis(v)) return 1;
     if (m.isContentEditable) { m.focus(); document.execCommand('selectAll', false); document.execCommand('insertText', false, v); }
-    else if (String(m.value || '').trim()) return 1;   // amit már beírtak, nem írjuk felül
-    else szovegIr(m, v);
+    else if (String(m.value || '').trim() && !(felulir && felulir(String(m.value).trim()))) return 1;   // amit már beírtak, nem írjuk felül (csak a régi, gépi bejegyzést)
+    else { if (String(m.value || '').trim()) { m.focus(); m.select && m.select(); } szovegIr(m, v); }
     m.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); m.blur(); await var_(250);
     return 1; }
   // a már elmentett sorokban a név sima szöveg (nem beviteli mező) – a sor első cellájából olvassuk
@@ -214,24 +214,41 @@
       const fel = p.parentElement; if (kis(fel.innerText).includes(masik)) break;
       p = fel; if ([...p.querySelectorAll('input,textarea,select,tr')].some(lat) && [...p.querySelectorAll('tr,input,textarea')].filter(lat).length >= 2) return p; }
     return null; };
-  async function h321Lista(cim, lista) {
+  async function h321Lista(cim, lista, hetfo) {
     let card = kartya321(cim); if (!card) return { db: 0, hiba: [`nem találom: ${cim}`] };
     const kartyaFriss = () => { if (!card.isConnected) card = kartya321(cim) || card; return card; };
     let db = 0; const hiba = [];
-    const torolt = await duplaTorol(card, new Set(lista.map(x => nevNorm(x.n))));
+    // a sikeres hívás dátuma: a névre szóló első időpont a hét hétfőjétől (a Sikerfüzet naptárából)
+    lista = lista.map(x => { if (x.d || x.e !== 'ok') return x; const nn = nevNorm(x.n);
+      const t = ((adat && adat.esem) || []).filter(e => e.d >= (hetfo || '') && nevNorm(e.cim).includes(nn)).sort((a, b) => a.d < b.d ? -1 : 1)[0];
+      return t ? { ...x, d: t.d } : x; });
+    // név szerint nincs duplikáció: a táblában kétszer szereplő nevekből az első sor marad (bárki is írta be)
+    const torolt = await duplaTorol(card, null);
     // egy sor kiegészítése: jegyzet (telefon), típus, eredmény – új és már meglévő sornál is, csak az üres / eltérő részeket
     async function sorKitolt(sor, x, nevInp) {
-      const jg = [...sor.querySelectorAll('input,textarea')].filter(i => lat(i) && i !== nevInp && !/név megad/i.test(i.placeholder || '') && !['checkbox', 'radio'].includes(i.type))[0];
-      // a jegyzet a telefonszám; a korábbi bővítmény „mire · telefon · jegyzet” formájú bejegyzését is kicseréljük
-      if (jg && x.j && (!String(jg.value || '').trim() || (/ · /.test(jg.value) && kis(jg.value) !== kis(x.j)))) { szovegIr(jg, x.j); await var_(200); }
       const cellak = () => [...(sor.isConnected ? sor : (sorok(kartyaFriss()).find(tr => sorNev(tr) === nevNorm(x.n)) || sor)).children].filter(lat);
+      // Jegyzetek = „telefonszám / jegyzet”; a korábban gépileg beírt (csak telefon, vagy „· ”-os) bejegyzést frissítjük, a kézzel írtat nem
+      if (x.j) { const regi = t => kis(t) === kis(x.j) || kis(t) === kis(x.tel || '') || / · /.test(t) || (x.tel && kis(t).startsWith(kis(x.tel)));
+        const jg = [...sor.querySelectorAll('input,textarea')].filter(i => lat(i) && i !== nevInp && !/név megad/i.test(i.placeholder || '') && !['checkbox', 'radio'].includes(i.type))[0];
+        if (jg) { const t = String(jg.value || '').trim(); if (!t || (regi(t) && kis(t) !== kis(x.j))) { szovegIr(jg, x.j); await var_(200); } }
+        else { const c = cellak()[1], t = c ? c.innerText.trim() : ''; if (c && kis(t) !== kis(x.j) && (/^[—–-]?$/.test(t) || regi(t))) await cellaSzoveg(c, x.j, regi); } }
+      // Típus = mire hívta (Elemzés / Tanácsadás / Szerviz; karriernél Felvételi)
       if (x.t && !(await listaValaszt(cellak()[2], x.t))) hiba.push(`${x.n} (típus: ${x.t})`);
       await var_(250);
-      // Eredmény = a Sikerfüzetben írt jegyzet (szöveg); ha üres, a ✓ / ✕ jelölés
-      const ec = cellak()[3];
-      if (x.er) { const marIrt = ec && !ec.querySelector('input,textarea,[contenteditable="true"]') && !/^[—–-]?$/.test(ec.innerText.trim());
-        if (!marIrt && !(await cellaSzoveg(ec, x.er))) hiba.push(`${x.n} (eredmény)`); }
-      else if (x.e && x.e !== 'pending') { const ok = (await listaValaszt(ec, '', EREDM_RE[x.e])) || (await eredmIr(sor.isConnected ? sor : ec.parentElement, x.e)); if (!ok) hiba.push(`${x.n} (eredmény)`); }
+      // Eredmény: ✅ Sikerült (dátum) / ❌ Nem sikerült / Nem lett hívva
+      const ec = cellak()[3], e = x.e || 'pending';
+      const RE = { ok: /sikerült|✅/i, no: /nem\s*sikerült|❌|sikertelen/i, pending: /nem\s*lett\s*hív|nem\s*hív/i }[e];
+      const most = ec ? ec.innerText.trim() : '';
+      if (ec && !(RE.test(most) && !(e === 'ok' && /nem/i.test(most)))) {
+        const reV = e === 'ok' ? { test: t => /sikerült|✅/i.test(t) && !/nem/i.test(t) } : RE;
+        let ok = await listaValaszt(ec, '', reV);
+        if (ok && e === 'ok' && x.d) {   // a sikeres hívás dátuma (az egyeztetett időpont napja), ha a Journal kéri
+          const dm = await varjRa(() => [...document.querySelectorAll('input[type="date"],input[placeholder*="dátum" i],input[placeholder*="éééé" i]')].find(i => lat(i) && !i.closest('#sfejPanel') && !String(i.value || '').trim()), 1500);
+          if (dm) { if (dm.type === 'date') ir(dm, x.d); else szovegIr(dm, x.d.slice(0, 4) + '. ' + x.d.slice(5, 7) + '. ' + x.d.slice(8, 10) + '.'); dm.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await var_(300);
+            const okG = [...document.querySelectorAll('button')].find(b => lat(b) && !b.closest('#sfejPanel') && /^(ok|mentés|kész|rendben|alkalmaz|beállít)$/i.test(kis(b.innerText))); if (okG) { await elemKatt(okG); await var_(300); } } }
+        if (!ok) ok = await cellaSzoveg(ec, e === 'ok' ? `✅ Sikerült${x.d ? ` (${x.d.slice(5, 7)}.${x.d.slice(8, 10)}.)` : ''}` : e === 'no' ? '❌ Nem sikerült' : 'Nem lett hívva');
+        if (!ok) hiba.push(`${x.n} (eredmény)`);
+      }
     }
     for (const x of lista) {
       ell(); kartyaFriss();
@@ -268,9 +285,13 @@
       for (const j of jelolt) { j.click(); if (await varjRa(van321, 4000)) break; }
     }
     if (!(await varjRa(van321, 6000))) return { db: 0, hiba: ['a 3-2-1 táblák nem találhatók (a Kontaktus oldalon sem)'] };
-    const a = (h.penz || []).length ? await h321Lista('3-2-1 · Saját pénzem', h.penz) : { db: 0, hiba: [] };
+    // a hét hétfője (ISO-hét) – a sikeres hívás dátumához
+    const ev = +((Object.entries(adat.honapok || {}).find(([, x]) => (x.hetek || []).some(y => y.kw === kw)) || ['0'])[0].split('-')[0]) || new Date().getFullYear();
+    const j4 = new Date(Date.UTC(ev, 0, 4)), hf = new Date(j4); hf.setUTCDate(j4.getUTCDate() - ((j4.getUTCDay() + 6) % 7) + (kw - 1) * 7);
+    const hetfo = hf.toISOString().slice(0, 10);
+    const a = (h.penz || []).length ? await h321Lista('3-2-1 · Saját pénzem', h.penz, hetfo) : { db: 0, hiba: [] };
     ell();
-    const b = (h.karr || []).length ? await h321Lista('3-2-1 · Saját karrierem', h.karr) : { db: 0, hiba: [] };
+    const b = (h.karr || []).length ? await h321Lista('3-2-1 · Saját karrierem', h.karr, hetfo) : { db: 0, hiba: [] };
     await var_(1500);   // a Journal automatikus mentése
     if (vissza && location.pathname !== vissza) { history.back(); await varjRa(() => location.pathname === vissza, 4000); await var_(800); }
     return { db: a.db + b.db, hiba: [...a.hiba, ...b.hiba], torolt: (a.torolt || 0) + (b.torolt || 0) };

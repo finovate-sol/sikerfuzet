@@ -392,9 +392,11 @@ function ejAdat(){
 function ej321(ho, w){
     try {
         const ck = tpHetCiklus(ho, w), most = tpCiklusKulcs(), d = (typeof PRV !== 'undefined' && PRV.tp_hetek) || null;
-        const CEL = { E: 'Elemzés', TA: 'Tanácsadás', SZ: 'Szerviz', F1: 'Felvételi 1', F2: 'Felvételi 2' };
-        // Journal 3-2-1: Jegyzetek = telefonszám, Típus = mire (E / TA / SZ, karriernél F1 / F2), Eredmény = a Sikerfüzet jegyzete
-        const ki = x => ({ n: String(x.name || '').trim(), j: String(x.phone || '').trim(), t: CEL[x.c] || x.c || '', er: String(x.j || '').trim(), e: x.e || 'pending' });
+        const CEL = { E: 'Elemzés', TA: 'Tanácsadás', SZ: 'Szerviz', F1: 'FI', F2: 'TOB', FI: 'FI', TOB: 'TOB', PG: 'PG', Info: 'Info', Kávés: 'Kávés találkozó' };
+        // Journal 3-2-1: Jegyzetek = telefonszám / jegyzet, Típus = mire (E / TA / SZ, karriernél F1 / F2), Eredmény = a ✓ / ✕ / – jelölés
+        // Jegyzetek = „telefonszám / jegyzet”, Típus = mire, Eredmény = ✅ Sikerült (dátum) / ❌ Nem sikerült / Nem lett hívva (e)
+        const ki = x => { const tel = String(x.phone || '').trim(), jg = String(x.j || '').trim();
+            return { n: String(x.name || '').trim(), j: [tel, jg].filter(Boolean).join(' / '), tel, t: CEL[x.c] || x.c || '', e: x.e || 'pending' }; };
         let pill = null;
         if(ck === most || (ck < most && d && d.ciklus === ck)){ const sor = l => hetSorok(l).map(({ r }) => { const m = HET_MEZO[l]; return { name: r.name, phone: r.phone, c: r[m.c], t: r[m.t], j: r[m.j], e: r[m.e] }; }); pill = { penz: sor('penz'), karr: sor('karr') }; }
         else if(ck < most && d && d.hetek && d.hetek[ck]) pill = d.hetek[ck];
@@ -515,14 +517,14 @@ function ejNyit(ho, mod){
 // Chrome (vagy Edge) kell a bővítményhez – más böngészőből a leírást mutatjuk
 const ejChrome = () => !!(navigator.userAgentData ? navigator.userAgentData.brands.some(b => /Chrom|Edge/i.test(b.brand)) : /Chrome|CriOS|Edg\//.test(navigator.userAgent) && !/Mobile|Android/.test(navigator.userAgent));
 // a telepített bővítmény a Sikerfüzet lapjára is jelzést tesz (<html data-sfej-bov="verzió">)
-var EJ_BOV_KELL = '1.20.0';
+var EJ_BOV_KELL = '1.21.0';
 setTimeout(function ejTipusFelho(){ if(typeof prvBetolt !== 'function' || !window.sfCurrentUser) return setTimeout(ejTipusFelho, 3000);
     prvBetolt('beall').then(b => { if(b && b.ejTipus && !localStorage.getItem('sf_ej_tipus')) try { localStorage.setItem('sf_ej_tipus', JSON.stringify(b.ejTipus)); } catch(_){}
         if(b && b.gcalSzin && window.sfGcalSzinFelhobol) try { window.sfGcalSzinFelhobol(b.gcalSzin); } catch(_){}
         if(b && b.ejSzin && !localStorage.getItem('sf_ej_szin')) try { localStorage.setItem('sf_ej_szin', JSON.stringify(b.ejSzin)); } catch(_){} }).catch(() => {}); }, 4000);  // a ejVerzioRegi-ben is (függvényként a korai kirajzoláshoz)
 const ejZipNev = () => `sikerfuzet-ej-${EJ_BOV_KELL}.zip`;
 function ejBovVerzio(){ return document.documentElement.dataset.sfejBov || ''; }
-function ejVerzioRegi(v){ const a = v.split('.').map(Number), b = '1.20.0'.split('.').map(Number); for(let i = 0; i < 3; i++){ if((a[i] || 0) !== b[i]) return (a[i] || 0) < b[i]; } return false; }
+function ejVerzioRegi(v){ const a = v.split('.').map(Number), b = '1.21.0'.split('.').map(Number); for(let i = 0; i < 3; i++){ if((a[i] || 0) !== b[i]) return (a[i] || 0) < b[i]; } return false; }
 function ejModal(belso){
     document.querySelectorAll('.ej-info-ov').forEach(x => x.remove());
     const ov = document.createElement('div'); ov.className = 'modal-overlay ej-info-ov';

@@ -518,10 +518,14 @@ const HET_TIPUS = ['Hívás', 'Üzenet', 'Személyes', 'Online'];
 // a lista mezői a nyilvántartás rekordján: zászló, eredmény, jegyzet, típus
 const HET_MEZO = { penz: { tp: 'tp', e: 'resPenz', j: 'tp321j', t: 'tp321t', c: 'tp321c' }, karr: { tp: 'karrierTp', e: 'resKarrier', j: 'kar321j', t: 'kar321t', c: 'kar321c' } };
 // mire hívta fel: ügyfélnél Elemzés / Tanácsadás / Szerviz, munkatárs-jelöltnél Felvételi 1 / 2 (mini chip a név mellett)
-const HET_CEL = { penz: [['E', 'Elemzés'], ['TA', 'Tanácsadás'], ['SZ', 'Szerviz']], karr: [['F1', 'Felvételi 1'], ['F2', 'Felvételi 2']] };
+// a karrier „mire” típusai az Erfolgsjournal 3-2-1 táblájával egyeznek (FI, TOB, PG, Info, Kávés találkozó)
+const HET_CEL = { penz: [['E', 'Elemzés'], ['TA', 'Tanácsadás'], ['SZ', 'Szerviz']], karr: [['FI', 'Felvételi interjú'], ['TOB', 'TOB'], ['PG', 'PG'], ['Info', 'Info'], ['Kávés', 'Kávés találkozó']] };
+// a korábbi F1 / F2 jelölés az új típusokra
+const H321_REGI = { F1: 'FI', F2: 'TOB' };
+const h321C = (l, r) => { const c = (r && r[HET_MEZO[l].c]) || ''; return l === 'karr' ? (H321_REGI[c] || c) : c; };
 // egy 3-2-1 sor – ugyanez a Havi terv „Aktuális hét” nézetében és a Sikerfüzet oldalsávjában (ott húzható a naptárba)
 function het321SorHtml(l, r, gi, sav){
-    const m = HET_MEZO[l], c = r[m.c] || '';
+    const m = HET_MEZO[l], c = h321C(l, r);
     const celSel = `<select class="h321-cel" data-h321="${l}:${gi}:c" data-v="${esc(c)}" title="Mire hívta fel" aria-label="Mire hívta fel"><option value="">mire?</option>${HET_CEL[l].map(([k, n]) => `<option value="${k}"${c === k ? ' selected' : ''} title="${n}">${k}</option>`).join('')}</select>`;
     // oldalsáv: kompakt sor – név, alatta telefon · mire · típus · jegyzet, jobbra ✕ / – / ✓ kapcsoló
     if(sav){ const e = r[m.e] || 'pending', kov = { pending: 'ok', ok: 'no', no: 'pending' }[e] || 'ok';
@@ -708,7 +712,7 @@ function hlRender(){
     const kov = nyit[0];
     const mh = document.getElementById('psMiniH'); if(mh) mh.textContent = (nyitDb('penz') + nyitDb('karr')) || '';
     const ossz = document.getElementById('hlOssz'); if(ossz) ossz.textContent = `${hetSorok(hlFul).length} / ${HET_SOR[hlFul]}`;
-    const tip = x => x.r[HET_MEZO[x.l].c] || '';
+    const tip = x => h321C(x.l, x.r);
     const huz = x => `draggable="true" data-name="${esc(x.r.name)}" data-list="${x.l === 'penz' ? 'money' : 'career'}" data-regidx="${x.gi}" title="Húzd a naptárba"`;
     const JEL = { ok: ['g', '✓', 'Lebeszélve'], no: ['p', '✕', 'Nem sikerült'], pending: ['y', '?', 'Még nincs'] };
     const szam = t => { const d = String(t || '').replace(/\D/g, ''); return d.length === 11 && d.startsWith('06') ? `${d.slice(0, 2)} ${d.slice(2, 4)} ${d.slice(4, 7)} ${d.slice(7)}` : (t || ''); };
