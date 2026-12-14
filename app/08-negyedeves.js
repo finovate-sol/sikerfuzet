@@ -436,16 +436,24 @@ function ejHash(){ try { return '#sfej=' + btoa(unescape(encodeURIComponent(JSON
 window.sfEjBelep = {
     kulcs(){ const u = window.sfCurrentUser && window.sfCurrentUser.uid; return u ? 'sf_ej_belep_' + u : null; },
     olvas(){ const k = this.kulcs(); if(!k) return null; const v = store.load(k, null); return v && v.email && v.jelszo ? v : null; },
-    ment(email, jelszo){ const k = this.kulcs(); if(!k) return; if(email && jelszo) store.save(k, { email, jelszo }); else { try { localStorage.removeItem(k); } catch(_){} } ejBovnekAd(); }
+    ment(email, jelszo){ const k = this.kulcs(); if(!k) return; if(email && jelszo) store.save(k, { email, jelszo }); else { try { localStorage.removeItem(k); } catch(_){} }
+        // a bővítménynek külön üzenetben: törölni csak kifejezett kérésre töröl (nem akkor, ha épp nem olvasható – pl. még nincs bejelentkezve a Sikerfüzetbe)
+        try { window.postMessage(email && jelszo ? { sfejBelep: { email, jelszo } } : { sfejBelepTorol: 1 }, location.origin); } catch(_){}
+        ejBovnekAd(); },
+    // induláskor (és a Kapcsolatok mentésekor) átadjuk a bővítménynek, hogy a Havi terv megnyitása nélkül is be tudjon lépni
+    atad(){ const v = this.olvas(); if(v && ejBovVerzio()) try { window.postMessage({ sfejBelep: v }, location.origin); } catch(_){} }
 };
+setTimeout(function ejBelepAtad(n){ if(!window.sfCurrentUser) return (n || 0) < 40 && setTimeout(() => ejBelepAtad((n || 0) + 1), 3000); window.sfEjBelep.atad(); }, 2500);
 // a bővítménynek (a Sikerfüzet lapján futó része) közvetlenül is átadjuk a számokat
 // az ügyfél-időpontokat (Google Naptár) a háttérben kérjük le, és amint megvannak, újra átadjuk
 let ejEsem = null, ejEsemFut = false;
+// a belépési adat csak akkor megy az átadással, ha van – hiányában NEM küldünk semmit (a régi bővítmény a hiányt törlésnek vette)
+const ejBelepUzi = () => { const v = window.sfEjBelep.olvas(); return v ? { belep: v } : {}; };
 function ejBovnekAd(ut){
-    if(typeof PRV !== 'undefined' && !PRV.tp_hetek && typeof prvBetolt === 'function' && window.sfCurrentUser) prvBetolt('tp_hetek').then(() => { try { if(ejBovVerzio()) window.postMessage({ sfejMent: Object.assign(ejAdat(), ejEsem ? { esem: ejEsem } : {}), ut: '', belep: window.sfEjBelep.olvas() }, location.origin); } catch(_){} }).catch(() => {});
+    if(typeof PRV !== 'undefined' && !PRV.tp_hetek && typeof prvBetolt === 'function' && window.sfCurrentUser) prvBetolt('tp_hetek').then(() => { try { if(ejBovVerzio()) window.postMessage({ sfejMent: Object.assign(ejAdat(), ejEsem ? { esem: ejEsem } : {}), ut: '', ...ejBelepUzi() }, location.origin); } catch(_){} }).catch(() => {});
     // az átadás csak akkor megy, ha a bővítmény látja ezt a lapot; az időpontokat viszont mindig előre lekérjük,
     // hogy a megnyitó link (#sfej=…) is vigye őket – akkor is, ha a lap a bővítmény telepítése előtt nyílt meg
-    const kuld = u => { if(!ejBovVerzio()) return; try { const a = ejAdat(); if(ejEsem) a.esem = ejEsem; window.postMessage({ sfejMent: a, ut: u || '', belep: window.sfEjBelep.olvas() }, location.origin); } catch(_){} };
+    const kuld = u => { if(!ejBovVerzio()) return; try { const a = ejAdat(); if(ejEsem) a.esem = ejEsem; window.postMessage({ sfejMent: a, ut: u || '', ...ejBelepUzi() }, location.origin); } catch(_){} };
     kuld(ut);
     if(ejEsemFut || typeof window.sfOvbIdopontok !== 'function' || (window.sfViewedUid && window.sfCurrentUser && window.sfViewedUid !== window.sfCurrentUser.uid)) return;
     ejEsemFut = true;
@@ -465,13 +473,13 @@ function ejAblak(ho){
 // Chrome (vagy Edge) kell a bővítményhez – más böngészőből a leírást mutatjuk
 const ejChrome = () => !!(navigator.userAgentData ? navigator.userAgentData.brands.some(b => /Chrom|Edge/i.test(b.brand)) : /Chrome|CriOS|Edg\//.test(navigator.userAgent) && !/Mobile|Android/.test(navigator.userAgent));
 // a telepített bővítmény a Sikerfüzet lapjára is jelzést tesz (<html data-sfej-bov="verzió">)
-var EJ_BOV_KELL = '1.13.0';
+var EJ_BOV_KELL = '1.14.0';
 setTimeout(function ejTipusFelho(){ if(typeof prvBetolt !== 'function' || !window.sfCurrentUser) return setTimeout(ejTipusFelho, 3000);
     prvBetolt('beall').then(b => { if(b && b.ejTipus && !localStorage.getItem('sf_ej_tipus')) try { localStorage.setItem('sf_ej_tipus', JSON.stringify(b.ejTipus)); } catch(_){}
         if(b && b.ejSzin && !localStorage.getItem('sf_ej_szin')) try { localStorage.setItem('sf_ej_szin', JSON.stringify(b.ejSzin)); } catch(_){} }).catch(() => {}); }, 4000);  // a ejVerzioRegi-ben is (függvényként a korai kirajzoláshoz)
 const ejZipNev = () => `sikerfuzet-ej-${EJ_BOV_KELL}.zip`;
 function ejBovVerzio(){ return document.documentElement.dataset.sfejBov || ''; }
-function ejVerzioRegi(v){ const a = v.split('.').map(Number), b = '1.13.0'.split('.').map(Number); for(let i = 0; i < 3; i++){ if((a[i] || 0) !== b[i]) return (a[i] || 0) < b[i]; } return false; }
+function ejVerzioRegi(v){ const a = v.split('.').map(Number), b = '1.14.0'.split('.').map(Number); for(let i = 0; i < 3; i++){ if((a[i] || 0) !== b[i]) return (a[i] || 0) < b[i]; } return false; }
 function ejModal(belso){
     document.querySelectorAll('.ej-info-ov').forEach(x => x.remove());
     const ov = document.createElement('div'); ov.className = 'modal-overlay ej-info-ov';

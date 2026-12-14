@@ -477,32 +477,71 @@
     return { db, fr, hiba, naplo };
   }
   // ---- automatikus belépés (e-mail + jelszó a Sikerfüzet beállításaiból) ----
-  const belepoMezok = () => { const js = [...document.querySelectorAll('input[type="password"]')].find(lat); if (!js) return null;
-    const gy = js.closest('form') || js.parentElement.closest('div,section,main') || document.body;
-    let em = [...gy.querySelectorAll('input')].find(i => lat(i) && i !== js && (i.type === 'email' || /mail|user|felhaszn|login/i.test(i.name + i.id + i.placeholder + i.autocomplete)));
-    if (!em) for (let p = js.parentElement; p && p !== document.body && !em; p = p.parentElement) em = [...p.querySelectorAll('input')].find(i => lat(i) && i !== js && ['email', 'text'].includes(i.type));
-    const gombok = [...(js.closest('form') || document).querySelectorAll('button,[type="submit"],[role="button"]')].filter(b => lat(b) && !b.closest('#sfejPanel'));
-    const gomb = gombok.find(b => b.type === 'submit') || gombok.find(b => /belép|bejelentkez|login|log in|sign in|anmeld|einlogg/i.test(b.innerText || b.value || ''));
-    return em ? { em, js, gomb } : null; };
+  // Kezeli: egylépéses űrlap (e-mail + jelszó), kétlépéses (előbb e-mail → Tovább, utána jelszó), és a kijelentkezett
+  // nyitóoldalt, ahol előbb a „Bejelentkezés” gombra kell kattintani.
+  const BELEP_RE = /^(belépés|belépek|bejelentkezés|bejelentkezem|login|log in|sign in|anmelden|einloggen|tovább|következő|next|weiter|continue)$/i;
+  const emailMezo = gy => { const l = [...gy.querySelectorAll('input')].filter(i => lat(i) && !i.closest('#sfejPanel') && i.type !== 'password' && i.type !== 'hidden');
+    return l.find(i => i.type === 'email' || /mail|user|felhaszn|login/i.test(i.name + ' ' + i.id + ' ' + i.placeholder + ' ' + i.autocomplete)) || (l.length === 1 && l[0].type === 'text' ? l[0] : null); };
+  const kuldGomb = gy => { const g = [...gy.querySelectorAll('button,[type="submit"],[role="button"]')].filter(b => lat(b) && !b.closest('#sfejPanel') && !b.disabled);
+    return g.find(b => b.type === 'submit') || g.find(b => BELEP_RE.test(kis(b.innerText || b.value))) || g.find(b => /belép|bejelentkez|login|sign in|anmeld|einlogg/i.test(b.innerText || b.value || '')); };
+  const belepoMezok = () => {
+    const js = [...document.querySelectorAll('input[type="password"]')].find(x => lat(x) && !x.closest('#sfejPanel'));
+    if (js) { const gy = js.closest('form') || js.parentElement.closest('div,section,main') || document.body;
+      let em = emailMezo(gy); for (let p = js.parentElement; p && p !== document.body && !em; p = p.parentElement) em = emailMezo(p);
+      return { em, js, gomb: kuldGomb(js.closest('form') || document), lepes: 'jelszo' }; }
+    // kétlépéses: csak az e-mail mező látszik
+    // (csak ha az oldalon alig van mező, és a gomb tényleg belépés / tovább – nehogy egy profil-oldal e-mail mezőjét töltsük ki)
+    const em = emailMezo(document); if (!em || kartya('CÉL / VAN') || kartya('Havi képlet')) return null;
+    const mind = [...document.querySelectorAll('input,textarea,select')].filter(x => lat(x) && !x.closest('#sfejPanel') && x.type !== 'hidden' && x.type !== 'checkbox');
+    const g = kuldGomb(em.closest('form') || document);
+    if (mind.length <= 2 && (em.type === 'email' || /mail/i.test(em.name + em.id + em.placeholder + em.autocomplete)) && g && /belép|bejelentkez|login|sign in|tovább|következő|next|weiter|continue|anmeld/i.test(g.innerText || g.value || ''))
+      return { em, js: null, gomb: g, lepes: 'email' };
+    return null; };
+  // kijelentkezett nyitóoldal: nincs űrlap, de van „Bejelentkezés” gomb / link, és az app tartalma nem látszik
+  const belepLink = () => { if (kartya('CÉL / VAN') || kartya('Havi képlet') || document.querySelector('input[type="password"]')) return null;
+    return [...document.querySelectorAll('a,button,[role="button"]')].find(e => lat(e) && !e.closest('#sfejPanel') && /^(belépés|bejelentkezés|login|log in|sign in|anmelden|einloggen)$/i.test(kis(e.innerText))) || null; };
+  // „gépelés” egy mezőbe: értékadás + input esemény; ha a keretrendszer nem vette át, insertText
+  const begepel = async (el, v) => { if (!el) return; el.focus(); ir(el, v); await var_(80);
+    if (el.value !== v) { el.focus(); try { el.select(); } catch (_) {} document.execCommand('selectAll', false); document.execCommand('insertText', false, v); el.dispatchEvent(new Event('change', { bubbles: true })); } };
+  const HIBA_RE = /hibás|helytelen|érvénytelen|nem megfelelő|sikertelen|invalid|incorrect|wrong|falsch|ungültig|not found|nem található/i;
+  const belepHiba = () => [...document.querySelectorAll('[role="alert"],.error,.alert,.toast,[class*="error"],[class*="Error"],[aria-live]')].some(e => lat(e) && !e.closest('#sfejPanel') && HIBA_RE.test(e.innerText || ''));
   let belepFolyik = false;
   async function belepes(m) {
     if (belepFolyik) return true; belepFolyik = true;
     try {
-      const { sfejBelep: b, sfejBelepProba: pr, sfejBelepRossz: rossz } = await chrome.storage.local.get(['sfejBelep', 'sfejBelepProba', 'sfejBelepRossz']);
-      // hibás adatokkal nem próbálkozunk újra (nehogy zárolják a fiókot) – csak ha a Sikerfüzetben megváltoztak
-      if (b && rossz && rossz === b.email + '\n' + b.jelszo) { rajz('A belépés nem sikerült.\nEllenőrizd az e-mailt és a jelszót a Sikerfüzetben (Beállítások → Kapcsolatok), vagy lépj be kézzel.'); return true; }
-      if (!b) { rajz('Az Erfolgsjournalba be kell lépni.\nHa a Sikerfüzet Beállítások → Kapcsolatok részében megadod az e-mailt és a jelszót, legközelebb magától belépek.'); return true; }
-      if (pr && Date.now() - pr < 45000) { rajz('A belépés nem sikerült.\nEllenőrizd az e-mailt és a jelszót a Sikerfüzetben (Beállítások → Kapcsolatok), vagy lépj be kézzel.'); return true; }
-      await chrome.storage.local.set({ sfejBelepProba: Date.now() });
-      rajz('Belépés az Erfolgsjournalba…');
-      ir(m.em, b.email); await var_(150); ir(m.js, b.jelszo); await var_(300);
-      if (m.gomb) m.gomb.click(); else { const f = m.js.closest('form'); if (f && f.requestSubmit) f.requestSubmit(); else m.js.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); }
-      // siker esetén eltűnik a jelszómező (vagy új oldal tölt be)
-      if (await varjRa(() => !belepoMezok(), 10000)) { await chrome.storage.local.remove(['sfejBelepProba', 'sfejBelepRossz']); panel.remove(); utolso = ''; }
-      else await chrome.storage.local.set({ sfejBelepRossz: b.email + '\n' + b.jelszo });
+      const { sfejBelep: b, sfejBelepProba: pr = [], sfejBelepHibas: rossz } = await chrome.storage.local.get(['sfejBelep', 'sfejBelepProba', 'sfejBelepHibas']);
+      const nincsAdat = 'Az Erfolgsjournalba be kell lépni.\nHa a Sikerfüzet Beállítások → Kapcsolatok részében megadod az e-mailt és a jelszót, legközelebb magától belépek.\n(Ha már megadtad: nyisd meg egyszer a Sikerfüzetet ebben a Chrome-ban, onnan átjön.)';
+      if (!b) { rajz(nincsAdat); return true; }
+      // a Journal kifejezetten hibásnak jelezte ezeket az adatokat – nem próbálkozunk újra (nehogy zárolják a fiókot), amíg a Sikerfüzetben meg nem változnak
+      if (rossz && rossz === b.email + '\n' + b.jelszo) { rajz('A belépés nem sikerült: az Erfolgsjournal hibásnak jelezte az e-mailt vagy a jelszót.\nJavítsd a Sikerfüzetben (Beállítások → Kapcsolatok), vagy lépj be kézzel.'); return true; }
+      // 10 percen belül legfeljebb 3 próbálkozás
+      const most = Date.now(), friss = (Array.isArray(pr) ? pr : [pr]).filter(t => most - t < 10 * 60 * 1000);
+      if (friss.length >= 3) { rajz('Háromszor próbáltam belépni, de nem sikerült.\nLépj be kézzel, vagy próbáld újra pár perc múlva.'); return true; }
+      if (friss.length && most - friss[friss.length - 1] < 8000) return true;   // épp most próbáltuk – várunk az oldalra
+      await chrome.storage.local.set({ sfejBelepProba: [...friss, most] });
+      rajz('Belépés az Erfolgsjournalba…', '', false);
+      if (m.em) { await begepel(m.em, b.email); await var_(200); }
+      if (m.lepes === 'email') {
+        // kétlépéses: Tovább, majd várunk a jelszómezőre
+        if (m.gomb) await elemKatt(m.gomb); else m.em.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        const js = await varjRa(() => [...document.querySelectorAll('input[type="password"]')].find(lat), 8000);
+        if (!js) { rajz('A belépés nem haladt tovább az e-mail után.\nLépj be kézzel.'); return true; }
+        m = { em: null, js, gomb: kuldGomb(js.closest('form') || document) };
+      }
+      await begepel(m.js, b.jelszo); await var_(300);
+      const g = m.gomb && m.gomb.isConnected ? m.gomb : kuldGomb(m.js.closest('form') || document);
+      if (g && !g.disabled) await elemKatt(g); else { const f = m.js.closest('form'); if (f && f.requestSubmit) f.requestSubmit(); else m.js.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); }
+      // siker: eltűnik a jelszómező (vagy új oldal tölt be); kifejezett hibaüzenetnél jelöljük hibásnak
+      const ered = await varjRa(() => belepHiba() ? 'hiba' : (!document.querySelector('input[type="password"]') || ![...document.querySelectorAll('input[type="password"]')].some(lat)) ? 'ok' : null, 15000);
+      if (ered === 'ok') { await chrome.storage.local.remove(['sfejBelepProba', 'sfejBelepHibas']); panel.remove(); utolso = ''; }
+      else if (ered === 'hiba') { await chrome.storage.local.set({ sfejBelepHibas: b.email + '\n' + b.jelszo }); rajz('Az Erfolgsjournal hibásnak jelezte az e-mailt vagy a jelszót.\nJavítsd a Sikerfüzetben (Beállítások → Kapcsolatok).'); }
+      else rajz('A belépés nem fejeződött be (lassú az oldal?).\nPár másodperc múlva újra megpróbálom.', '', false);
       return true;
     } finally { belepFolyik = false; }
   }
+  let belepLinkIdo = 0;
+  // a régi (1.12-es) „hibás” jelölés időtúllépésnél is rákerült – eldobjuk, az új csak kifejezett hibaüzenetnél jelöl
+  try { chrome.storage.local.remove('sfejBelepRossz'); } catch (_) {}
   // diagnosztika: hány OVB-időpont jött át a Sikerfüzetből a megadott hónapra
   const idopontSzoveg = (ev, ho) => {
     if (!adat || !Array.isArray(adat.esem)) return '\nOVB-időpontok: NEM jöttek át a Sikerfüzetből (nincs Google Naptár kapcsolat, vagy nyisd meg előbb a Sikerfüzet Havi tervét Chrome-ban).';
@@ -622,6 +661,7 @@
     if (futFolyik) return;
     // belépőoldal → belépünk; utána (ha a kitöltés még vár) a kért hónapra lépünk
     const bm = belepoMezok(); if (bm) { await belepes(bm); return; }
+    { const bl = belepLink(); if (bl && Date.now() - belepLinkIdo > 15000) { const { sfejBelep } = await chrome.storage.local.get('sfejBelep'); if (sfejBelep) { belepLinkIdo = Date.now(); await elemKatt(bl); return; } } }
     try { const { sfejAuto } = await chrome.storage.local.get('sfejAuto');
       if (sfejAuto && Date.now() - sfejAuto.ido < 30 * 60 * 1000 && location.pathname !== sfejAuto.ut && !/^\/(month|week)\//.test(location.pathname)) {
         const { sfejFeladat } = await chrome.storage.local.get('sfejFeladat');

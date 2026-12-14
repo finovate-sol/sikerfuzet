@@ -13,11 +13,21 @@ window.addEventListener('message', e => {
 });
 function mentes(e, o) {
   if (e.data.ut) o.sfejAuto = { ut: e.data.ut, ido: Date.now() };
-  // Erfolgsjournal belépés (Sikerfüzet → Beállítások → Kapcsolatok); ha ott törölték, itt is töröljük
-  if (e.data.belep && e.data.belep.email && e.data.belep.jelszo) o.sfejBelep = { email: e.data.belep.email, jelszo: e.data.belep.jelszo };
-  else if ('belep' in e.data) { try { chrome.storage.local.remove('sfejBelep'); } catch (_) {} }
+  // Erfolgsjournal belépés (Sikerfüzet → Beállítások → Kapcsolatok) – a hiánya NEM törlés (csak a kifejezett sfejBelepTorol üzenet töröl)
+  if (e.data.belep && e.data.belep.email && e.data.belep.jelszo) belepMent(e.data.belep);
   try { chrome.storage.local.set(o); } catch (_) {}
 }
+// új / módosított belépési adat: a korábbi „hibás” jelölést és a próbálkozás idejét töröljük, hogy újra megpróbálja
+function belepMent(b) {
+  chrome.storage.local.get('sfejBelep').then(r => { const reg = r && r.sfejBelep;
+    if (reg && reg.email === b.email && reg.jelszo === b.jelszo) return;
+    chrome.storage.local.set({ sfejBelep: { email: b.email, jelszo: b.jelszo } }); chrome.storage.local.remove(['sfejBelepHibas', 'sfejBelepProba']); }).catch(() => {});
+}
+window.addEventListener('message', e => {
+  if (e.source !== window || !e.data) return;
+  if (e.data.sfejBelep && e.data.sfejBelep.email && e.data.sfejBelep.jelszo) belepMent(e.data.sfejBelep);
+  if (e.data.sfejBelepTorol) { try { chrome.storage.local.remove(['sfejBelep', 'sfejBelepHibas', 'sfejBelepProba']); } catch (_) {} }
+});
 
 // ---- KGFB / Casco kalkulátor (biztositasbazis.net) ----
 // A Tervezet-készítő átadja a kitöltendő adatokat (sfkgfbInd) – a kgfb.js a kalkulátor oldalán olvassa;
