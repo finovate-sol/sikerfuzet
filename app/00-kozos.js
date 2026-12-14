@@ -5,7 +5,24 @@
 function todayKey(){ const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 
 // (eredetileg: 09-ugyfelek.js)
+// Ajánlások száma az Ajánló mezőkből: ahányszor az ügyfél neve más ügyfeleknél ajánlóként szerepel (ékezet, kis-nagybetű
+// és névsorrend nélkül). Csak növeljük: a kézzel beírt nagyobb szám megmarad (pl. ha nem minden ajánlott van felvéve).
+const regAjKulcs = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
+function regAjanlasSzinkron(){
+    if(!Array.isArray(registry)) return;
+    const db = new Map();
+    registry.forEach(r => { const k = r && regAjKulcs(r.ajanlo); if(k) db.set(k, (db.get(k) || 0) + 1); });
+    const mas = !!(window.sfViewedUid && window.sfCurrentUser && window.sfViewedUid !== window.sfCurrentUser.uid);
+    let valt = false;
+    registry.forEach((r, i) => {
+        if(!r) return; const k = regAjKulcs(r.name); if(!k || k.indexOf(' ') < 0) return;   // legalább kétszavas név
+        const n = db.get(k) || 0, most = parseFloat(String(r.ajanlasok || '').replace(',', '.')) || 0;
+        if(n > most){ r.ajanlasok = String(n); valt = true; if(!mas && typeof persistReg === 'function') persistReg(i); }
+    });
+    if(valt && !mas) store.save('sf_registry', registry);
+}
 function renderRegistry(){
+    try { regAjanlasSzinkron(); } catch(e){ console.warn('Ajánlások:', e); }
     regAllapotMent();
     const matched = regMatched();
     const card = document.getElementById('regTableCard');

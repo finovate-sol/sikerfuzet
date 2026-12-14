@@ -2989,6 +2989,11 @@ let regAutoFdT = 0;
             if(field==='portal' && t.checked) openKiertekeloModal(idx, t);
             if(field==='tanacsadas' && t.checked) regTaEredmenyModal(idx);
         }
+        else if(t.dataset.rf === 'ajanlo'){
+            // az ajánló ügyfél „ajánlások” száma azonnal kövesse (újrarajzolás nélkül, hogy a fókusz maradjon)
+            regAjanlasSzinkron();
+            document.querySelectorAll('input[data-rf="ajanlasok"]').forEach(x => { const r = registry[+x.dataset.ri]; if(r && x !== document.activeElement) x.value = r.ajanlasok || ''; });
+        }
         else if(t.dataset.rf === 'kezelo'){
             const uid = t.value;
             const emp = (window.sfEmployeesList || []).find(e => e.uid === uid);
