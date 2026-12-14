@@ -96,6 +96,7 @@ function stIdoNapok(esem, tol, ig){
         const n0 = d, n1 = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1), slot = new Array(96).fill(''), slotT = new Array(96).fill('');
         esem.forEach(x => {
             if(x.egesz || !x.tol || !x.ig) return;
+            if(x.all === 'no') return;   // elmaradt (❌) időpont: nem töltött idő – szabad időnek számít
             const a = Math.max(+x.tol, +n0), b = Math.min(+x.ig, +n1); if(b <= a) return;
             const k = PRI[x.kat] ? x.kat : 'egyeb';
             for(let i = Math.floor((a - n0) / 900000), i1 = Math.min(96, Math.ceil((b - n0) / 900000)); i < i1; i++){
@@ -162,7 +163,7 @@ function stMtOvb(o){
         <table class="st-ido-t"><thead><tr><th></th><th>Összesen</th><th>Hetente</th><th>Arány</th></tr></thead><tbody>${cs.map(x =>
             `<tr class="st-ovb-cs"><th><i style="background:${x.c}"></i>${esc(x.n)}</th><td>${stOraSz(x.p)}</td><td>${het(x.p)}</td><td>${Math.round(x.p / ossz * 100)}%</td></tr>`
             + (x.k === 'egyeb' ? '' : x.sorok.map(y => `<tr class="st-ovb-al"><th>${esc(y.tn)}</th><td>${stOraSz(y.p)}</td><td>${het(y.p)}</td><td>${Math.round(y.p / ossz * 100)}%</td></tr>`).join(''))).join('')}</tbody></table>
-        <div class="mt2-jav">${o.otNap} nap adatából. A típust az esemény címéből (pl. „Név (TA)”) vagy a típusválasztóból veszi; a típus nélküli, csak színnel OVB-snek jelölt események a „Típus nélkül” sorba kerülnek.</div></div>`;
+        <div class="mt2-jav">${o.otNap} nap adatából. A típust az esemény címéből (pl. „Név (TA)”) vagy a típusválasztóból veszi; a típus nélküli, csak színnel OVB-snek jelölt események a „Típus nélkül” sorba kerülnek. Az elmaradt (❌) időpontok nem számítanak bele.</div></div>`;
 }
 function stOvbCsapat(emb, idoL){
     const sorok = emb.map((x, i) => ({ x, o: idoL[i] })).filter(y => y.o && y.o.otNap);
@@ -242,8 +243,8 @@ function stMtKepzes(o){
         ${l.length ? `<div class="st-kepz-l">${l.map(k => `<div class="st-kepz-s${k.all === 'yes' ? ' ok' : k.all === 'no' ? ' no' : ''}"><span class="j">${jel(k)}</span><span class="d">${esc(nap(k))}</span><span class="c">${esc(k.cim.replace(/^(✅|❌)\s*/, ''))}</span><span class="t">${esc(stKepzesNev(k.t))}</span></div>`).join('')}</div>` : `<p class="mt2-ures">Ebben az időszakban nem volt ${stKepzPn() ? 'telefonparty vagy MT nyerő nap' : 'oktatás vagy tréning'} a naptárban.</p>`}
     </div>`;
 }
-// új részvétel-típusok (telefonparty, MT nyerő nap) → egyszeri azonnali újraközlés, hogy ne kelljen fél órát várni
-try { if(store.load('sf_stat_kepz_v', 0) !== 2){ store.save('sf_stat_pub2', 0); store.save('sf_stat_kepz_v', 2); } } catch(_){}
+// új részvétel-típusok (telefonparty, MT nyerő nap), elmaradt időpont kivéve az időből → egyszeri azonnali újraközlés, hogy ne kelljen fél órát várni
+try { if(store.load('sf_stat_kepz_v', 0) !== 3){ store.save('sf_stat_pub2', 0); store.save('sf_stat_kepz_v', 3); } } catch(_){}
 let stPubFut = false;
 async function stPublikal(eroltetett){
     if(stPubFut || imMas() || !window.sfCurrentUser || typeof window.sfStatIr !== 'function') return;
