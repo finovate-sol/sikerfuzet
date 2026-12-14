@@ -404,12 +404,12 @@ function ej321(ho, w){
     } catch(_){ return {}; }
 }
 // ===== Heti átvitel =====
-// A lezárandó hét: szombat 22:00-tól a folyó hét, előtte az előző (validálás szempontjából mindig a már véget ért / épp véget érő hét);
+// A lezárandó hét: szombattól (0:00) a folyó hét, előtte az előző (validálás szempontjából mindig a már véget ért / épp véget érő hét);
 // mellé a következő hét előkészítése (Cél, 3-2-1, időpontok). A hetek hétfőtől vasárnapig tartanak (haviKezdet hétfő).
 function ejHetfo(d){ const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x; }
 function ejHetLezarando(most){
     most = most || new Date(); const h = ejHetfo(most);
-    if(!(most.getDay() === 0 || (most.getDay() === 6 && most.getHours() >= 22))) h.setDate(h.getDate() - 7);
+    if(!(most.getDay() === 0 || most.getDay() === 6)) h.setDate(h.getDate() - 7);
     return h;
 }
 function ejHetInfo(hetfo){ const w = haviWeekForDate(hetfo); return { ev: w.monthDate.getFullYear(), ho: w.monthDate.getMonth() + 1, kw: haviWeekKW(w.monthDate, w.weekIdx), hoD: w.monthDate }; }
@@ -471,18 +471,37 @@ const ejTartam = hetfo => { const v = new Date(hetfo); v.setDate(v.getDate() + 6
 function ejAblak(ho){
     // a hetek elmentett 3-2-1 listája (privat/tp_hetek) legyen betöltve, mire a választásra kattint – különben a lezárt hetek listája nem menne át
     if(typeof PRV !== 'undefined' && !PRV.tp_hetek && typeof prvBetolt === 'function' && window.sfCurrentUser) prvBetolt('tp_hetek').catch(() => {});
-    const t = ejHetTerv().lepesek, z = ejHetLezarando(), k = new Date(z); k.setDate(k.getDate() + 7);
-    const [elo, kov] = t, hoTerv = new Date(ho.getFullYear(), ho.getMonth(), 1);
-    const opc = [
-        ['val', 'pipa', 'Előző hét validálása', `${elo.kw}. hét (${ejTartam(z)}) – Van számok, időpontok, 3-2-1, majd a Hét lezárása`, new Date(elo.ev, elo.ho - 1, 1)],
-        ['havi', 'naptar', 'Havi terv átvitele', `${ejHoNev(hoTerv)} – Célom pénzben / ES-ben és a havi képlet`, hoTerv],
-        ['het', 'lista', 'Minden a hétre', `${kov.kw}. hét (${ejTartam(k)}) – Cél / Van, időpontok, 3-2-1`, new Date(kov.ev, kov.ho - 1, 1)],
-        ['ho', 'tobb', ejSor.length > 1 ? `Minden – ${ejSor.length} hónap` : 'Minden a hónapra', `${ejSor.length > 1 ? 'a legrégebbitől (' + ejHoNev(hoTerv) + ')' : ejHoNev(hoTerv)} – havi terv, minden hét és időpont; a lezárt heteknél rákérdez a validálásra`, hoTerv]];
-    const IK = { pipa: '<path d="M20 6 9 17l-5-5"/>', naptar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', lista: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', tobb: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>' };
+    const [elo, kov] = ejHetTerv().lepesek, z = ejHetLezarando(), k = new Date(z); k.setDate(k.getDate() + 7);
+    const hoTerv = new Date(ho.getFullYear(), ho.getMonth(), 1), most = currentHaviWeek().monthDate;
+    const hoKulcs = d => `${d.getFullYear()}-${d.getMonth() + 1}`;
+    // hónapválasztó: 6 hónap vissza → a következő hónap; elmaradt hónapok esetén „mind” is
+    const hok = Array.from({ length: 8 }, (_, i) => new Date(most.getFullYear(), most.getMonth() - 6 + i, 1));
+    const sorTobb = ejSor.length > 1 ? ejSor.slice() : null;
+    const hoOpc = (sorTobb ? `<option value="*">Minden elmaradt – ${sorTobb.length} hónap</option>` : '') + hok.map(d => `<option value="${hoKulcs(d)}"${!sorTobb && +d === +hoTerv ? ' selected' : ''}>${ejHoNev(d)}</option>`).join('');
+    // hétválasztó: 8 hét vissza → a jövő hét (hétfőtől vasárnapig)
+    const hetek = Array.from({ length: 10 }, (_, i) => { const h = new Date(z); h.setDate(h.getDate() + (i - 8) * 7); return h; });
+    const hetOpc = hetek.map(h => { const inf = ejHetInfo(h); return `<option value="${inf.kw}|${inf.ev}-${inf.ho}"${+h === +z ? ' selected' : ''}>${inf.kw}. hét (${ejTartam(h)})</option>`; }).join('');
+    const IK = { pipa: '<path d="M20 6 9 17l-5-5"/>', tobb: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>', lista: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>' };
+    const ik = n => `<i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IK[n]}</svg></i>`;
     const ov = ejModal(`<h3>Mit vigyünk át az Erfolgsjournalba?</h3>
-        <div class="ej-val-l">${opc.map(([m, ik, c, al], i) => `<button type="button" class="ej-val${i === 0 ? ' f' : ''}" data-ejmod="${m}"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IK[ik]}</svg></i><span><b>${c}</b><small>${esc(al)}</small></span><em>›</em></button>`).join('')}</div>
-        <p class="ej-val-megj">Az Erfolgsjournal új lapon nyílik meg, és a kitöltés ott magától elindul. Futás közben a jobb felső sarokban követheted, és bármikor leállíthatod.</p>`);
-    ov.querySelectorAll('[data-ejmod]').forEach(b => b.onclick = () => { const o = opc.find(x => x[0] === b.dataset.ejmod); ov.remove(); ejNyit(o[4], o[0]); });
+        <div class="ej-val-l">
+            <button type="button" class="ej-val f" data-ejmod="heti">${ik('pipa')}<span><b>Előző hét validálása és zárása / Aktuális hét kitöltése</b>
+                <small><b>${elo.kw}. hét (${ejTartam(z)}):</b> Van számok a Havi tervből, időpontok ellenőrzése és megvalósulás, 3-2-1 eredmények, majd a Hét lezárása</small>
+                <small><b>${kov.kw}. hét (${ejTartam(k)}):</b> Cél számok, 3-2-1 lista, időpontok ellenőrzése</small></span><em>›</em></button>
+            <div class="ej-val ej-val-v">${ik('tobb')}<span><b>Egész hónap ellenőrzése és pótlása</b><small>Havi célok és képlet, minden hét számai, időpontjai, 3-2-1 listája; a lezárt heteket le is zárja</small>
+                <span class="ej-val-sor"><select data-ejho aria-label="Hónap">${hoOpc}</select><button type="button" class="btn primary" data-ejmod="ho">Indítás</button></span></span></div>
+            <div class="ej-val ej-val-v">${ik('lista')}<span><b>Egyedi hét</b><small>Egy választott hét kitöltése; ha már véget ért, le is zárja</small>
+                <span class="ej-val-sor"><select data-ejkw aria-label="Hét">${hetOpc}</select><button type="button" class="btn" data-ejmod="kw">Indítás</button></span></span></div>
+        </div>
+        <p class="ej-val-megj">Az Erfolgsjournal új lapon nyílik meg, és a kitöltés ott magától elindul. Futás közben a jobb felső sarokban követheted, és bármikor leállíthatod. A végén összesíti, mi történt – a Journalban talált, de a Sikerfüzetben nem szereplő időpontokat is.</p>`);
+    ov.querySelectorAll('[data-ejmod]').forEach(b => b.onclick = () => {
+        const m = b.dataset.ejmod;
+        if(m === 'heti'){ ov.remove(); ejSor = []; ejNyit(new Date(elo.ev, elo.ho - 1, 1), 'heti'); return; }
+        if(m === 'ho'){ const v = ov.querySelector('[data-ejho]').value; ov.remove();
+            if(v === '*'){ ejSor = sorTobb; const [y, mm] = sorTobb[0].split('-').map(Number); ejNyit(new Date(y, mm - 1, 1), 'ho'); return; }
+            const [y, mm] = v.split('-').map(Number); ejSor = [v]; ejNyit(new Date(y, mm - 1, 1), 'ho'); return; }
+        if(m === 'kw'){ const [kw, hk] = ov.querySelector('[data-ejkw]').value.split('|'), [y, mm] = hk.split('-').map(Number); ov.remove(); ejSor = [hk]; ejNyit(new Date(y, mm - 1, 1), 'kw:' + kw); }
+    });
 }
 function ejNyit(ho, mod){
     ejModAkt = mod || '';
@@ -496,14 +515,14 @@ function ejNyit(ho, mod){
 // Chrome (vagy Edge) kell a bővítményhez – más böngészőből a leírást mutatjuk
 const ejChrome = () => !!(navigator.userAgentData ? navigator.userAgentData.brands.some(b => /Chrom|Edge/i.test(b.brand)) : /Chrome|CriOS|Edg\//.test(navigator.userAgent) && !/Mobile|Android/.test(navigator.userAgent));
 // a telepített bővítmény a Sikerfüzet lapjára is jelzést tesz (<html data-sfej-bov="verzió">)
-var EJ_BOV_KELL = '1.16.0';
+var EJ_BOV_KELL = '1.17.0';
 setTimeout(function ejTipusFelho(){ if(typeof prvBetolt !== 'function' || !window.sfCurrentUser) return setTimeout(ejTipusFelho, 3000);
     prvBetolt('beall').then(b => { if(b && b.ejTipus && !localStorage.getItem('sf_ej_tipus')) try { localStorage.setItem('sf_ej_tipus', JSON.stringify(b.ejTipus)); } catch(_){}
         if(b && b.gcalSzin && window.sfGcalSzinFelhobol) try { window.sfGcalSzinFelhobol(b.gcalSzin); } catch(_){}
         if(b && b.ejSzin && !localStorage.getItem('sf_ej_szin')) try { localStorage.setItem('sf_ej_szin', JSON.stringify(b.ejSzin)); } catch(_){} }).catch(() => {}); }, 4000);  // a ejVerzioRegi-ben is (függvényként a korai kirajzoláshoz)
 const ejZipNev = () => `sikerfuzet-ej-${EJ_BOV_KELL}.zip`;
 function ejBovVerzio(){ return document.documentElement.dataset.sfejBov || ''; }
-function ejVerzioRegi(v){ const a = v.split('.').map(Number), b = '1.16.0'.split('.').map(Number); for(let i = 0; i < 3; i++){ if((a[i] || 0) !== b[i]) return (a[i] || 0) < b[i]; } return false; }
+function ejVerzioRegi(v){ const a = v.split('.').map(Number), b = '1.17.0'.split('.').map(Number); for(let i = 0; i < 3; i++){ if((a[i] || 0) !== b[i]) return (a[i] || 0) < b[i]; } return false; }
 function ejModal(belso){
     document.querySelectorAll('.ej-info-ov').forEach(x => x.remove());
     const ov = document.createElement('div'); ov.className = 'modal-overlay ej-info-ov';
