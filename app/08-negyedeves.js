@@ -443,7 +443,8 @@ window.sfEjBelep = {
     // induláskor (és a Kapcsolatok mentésekor) átadjuk a bővítménynek, hogy a Havi terv megnyitása nélkül is be tudjon lépni
     atad(){ const v = this.olvas(); if(v && ejBovVerzio()) try { window.postMessage({ sfejBelep: v }, location.origin); } catch(_){} }
 };
-setTimeout(function ejBelepAtad(n){ if(!window.sfCurrentUser) return (n || 0) < 40 && setTimeout(() => ejBelepAtad((n || 0) + 1), 3000); window.sfEjBelep.atad(); }, 2500);
+setTimeout(function ejBelepAtad(n){ if(!window.sfCurrentUser) return (n || 0) < 40 && setTimeout(() => ejBelepAtad((n || 0) + 1), 3000); window.sfEjBelep.atad();
+    if(typeof PRV !== 'undefined' && !PRV.tp_hetek && typeof prvBetolt === 'function') prvBetolt('tp_hetek').catch(() => {}); }, 2500);
 // a bővítménynek (a Sikerfüzet lapján futó része) közvetlenül is átadjuk a számokat
 // az ügyfél-időpontokat (Google Naptár) a háttérben kérjük le, és amint megvannak, újra átadjuk
 let ejEsem = null, ejEsemFut = false;
@@ -468,6 +469,8 @@ const ejHoNev = d => d.toLocaleDateString('hu-HU', { year: 'numeric', month: 'lo
 const ejTartam = hetfo => { const v = new Date(hetfo); v.setDate(v.getDate() + 6); const f = d => `${d.getMonth() + 1}. ${d.getDate()}.`; return `${f(hetfo)} – ${f(v)}`; };
 // Választó: mit vigyen át? (a hónap / hét a választásból jön, nem kell az Erfolgsjournalban újra kérdezni)
 function ejAblak(ho){
+    // a hetek elmentett 3-2-1 listája (privat/tp_hetek) legyen betöltve, mire a választásra kattint – különben a lezárt hetek listája nem menne át
+    if(typeof PRV !== 'undefined' && !PRV.tp_hetek && typeof prvBetolt === 'function' && window.sfCurrentUser) prvBetolt('tp_hetek').catch(() => {});
     const t = ejHetTerv().lepesek, z = ejHetLezarando(), k = new Date(z); k.setDate(k.getDate() + 7);
     const [elo, kov] = t, hoTerv = new Date(ho.getFullYear(), ho.getMonth(), 1);
     const opc = [
@@ -493,14 +496,14 @@ function ejNyit(ho, mod){
 // Chrome (vagy Edge) kell a bővítményhez – más böngészőből a leírást mutatjuk
 const ejChrome = () => !!(navigator.userAgentData ? navigator.userAgentData.brands.some(b => /Chrom|Edge/i.test(b.brand)) : /Chrome|CriOS|Edg\//.test(navigator.userAgent) && !/Mobile|Android/.test(navigator.userAgent));
 // a telepített bővítmény a Sikerfüzet lapjára is jelzést tesz (<html data-sfej-bov="verzió">)
-var EJ_BOV_KELL = '1.15.0';
+var EJ_BOV_KELL = '1.16.0';
 setTimeout(function ejTipusFelho(){ if(typeof prvBetolt !== 'function' || !window.sfCurrentUser) return setTimeout(ejTipusFelho, 3000);
     prvBetolt('beall').then(b => { if(b && b.ejTipus && !localStorage.getItem('sf_ej_tipus')) try { localStorage.setItem('sf_ej_tipus', JSON.stringify(b.ejTipus)); } catch(_){}
         if(b && b.gcalSzin && window.sfGcalSzinFelhobol) try { window.sfGcalSzinFelhobol(b.gcalSzin); } catch(_){}
         if(b && b.ejSzin && !localStorage.getItem('sf_ej_szin')) try { localStorage.setItem('sf_ej_szin', JSON.stringify(b.ejSzin)); } catch(_){} }).catch(() => {}); }, 4000);  // a ejVerzioRegi-ben is (függvényként a korai kirajzoláshoz)
 const ejZipNev = () => `sikerfuzet-ej-${EJ_BOV_KELL}.zip`;
 function ejBovVerzio(){ return document.documentElement.dataset.sfejBov || ''; }
-function ejVerzioRegi(v){ const a = v.split('.').map(Number), b = '1.15.0'.split('.').map(Number); for(let i = 0; i < 3; i++){ if((a[i] || 0) !== b[i]) return (a[i] || 0) < b[i]; } return false; }
+function ejVerzioRegi(v){ const a = v.split('.').map(Number), b = '1.16.0'.split('.').map(Number); for(let i = 0; i < 3; i++){ if((a[i] || 0) !== b[i]) return (a[i] || 0) < b[i]; } return false; }
 function ejModal(belso){
     document.querySelectorAll('.ej-info-ov').forEach(x => x.remove());
     const ov = document.createElement('div'); ov.className = 'modal-overlay ej-info-ov';

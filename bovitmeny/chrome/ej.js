@@ -217,7 +217,9 @@
   }
   async function h321Kitolt(kw) {
     const het = Object.values(adat.honapok || {}).flatMap(h => h.hetek || []).find(x => x.kw === kw);
-    const h = het && het.h321; if (!h || (!(h.penz || []).length && !(h.karr || []).length)) return { db: 0, hiba: [], nincs: true };
+    const h = het && het.h321; if (!h || (!(h.penz || []).length && !(h.karr || []).length)) {
+      const van = [...new Set(Object.values(adat.honapok || {}).flatMap(x => x.hetek || []).filter(x => x.h321 && ((x.h321.penz || []).length || (x.h321.karr || []).length)).map(x => x.kw))];
+      return { db: 0, hiba: [], nincs: true, van }; }
     const ful = gombSzoveg(document, '3-2-1 Kontaktusok')[0] || felirat(document, '3-2-1 Kontaktusok')[0]; if (ful) { ful.click(); await var_(700); }
     if (!(await varjRa(() => kartya321('3-2-1 · Saját pénzem') || kartya321('3-2-1 · Saját karrierem'), 6000))) return { db: 0, hiba: ['a 3-2-1 táblák nem találhatók'] };
     const a = (h.penz || []).length ? await h321Lista('3-2-1 · Saját pénzem', h.penz) : { db: 0, hiba: [] };
@@ -586,6 +588,7 @@
         const n = f.lepesek.length;
         if (f.i >= n) {
           const vege = `Kész ✓ – ${f.cim}: ${n} hét, ${f.db} mező kitöltve${f.idp ? `, ${f.idp} időpont beírva` : ''}${f.idfr ? `, ${f.idfr} állapot frissítve` : ''}${f.h321 ? `, ${f.h321} név a 3-2-1-be` : ''}${f.dupla ? `, ${f.dupla} duplikált 3-2-1 sor törölve` : ''}.`
+            + (f.n321 && f.n321.length ? `\n3-2-1: a Sikerfüzetben nincs lista a(z) ${f.n321.join(', ')}. hétre (csak az elmentett és a folyó hét listája megy át).` : '')
             + (f.val.length ? `\nValidálva: ${f.val.join(', ')}. hét` : '') + (f.valKi.length ? `\nNem validálva: ${f.valKi.join(', ')}. hét` : '')
             + (adat && Array.isArray(adat.esem) ? '' : '\nIdőpontok: nem jöttek át a Sikerfüzetből (Google Naptár kapcsolat?).') + (f.hiba.length ? '\nNem sikerült: ' + f.hiba.join(', ') : '');
           await chrome.storage.local.remove('sfejFeladat');
@@ -625,7 +628,7 @@
             ell(); if (adat.esem && adat.esem.length) { rajz(`${fej} – időpontok`, stop, false); stopKot();
               try { const r = await idopontokKitolt(); f.idp += r.db; f.idfr += (r.fr || 0); if (r.hiba.length) f.hiba.push(...r.hiba.map(x => `${kw}. hét: ${x}`)); } catch (x) { if (allj) throw x; f.hiba.push(`${kw}. hét időpontok: ${x.message}`); } }
             ell(); rajz(`${fej} – 3-2-1`, stop, false); stopKot();
-            try { const r = await h321Kitolt(kw); f.h321 += r.db; f.dupla += (r.torolt || 0); if (r.hiba.length) f.hiba.push(...r.hiba.map(x => `${kw}. hét 3-2-1: ${x}`)); } catch (x) { if (allj) throw x; f.hiba.push(`${kw}. hét 3-2-1: ${x.message}`); }
+            try { const r = await h321Kitolt(kw); if (r.nincs) (f.n321 = f.n321 || []).push(kw); f.h321 += r.db; f.dupla += (r.torolt || 0); if (r.hiba.length) f.hiba.push(...r.hiba.map(x => `${kw}. hét 3-2-1: ${x}`)); } catch (x) { if (allj) throw x; f.hiba.push(`${kw}. hét 3-2-1: ${x.message}`); }
             f.hetOssz = `${f.db - elotte.db} mező, ${f.idp - elotte.idp} időpont, ${f.h321 - elotte.h321} név a 3-2-1-be`;
             if (s.val) f.fazis = 'val';
             await mentF(f);
@@ -704,7 +707,7 @@
       panel.querySelector('[data-kit]').onclick = () => { const kw = +panel.querySelector('[data-het]').value; panel.querySelector('[data-all]').textContent = hetKitolt(kw); };
       { const b3 = document.createElement('button'); b3.style.cssText = gomb + ';margin-top:6px;width:100%;background:#fff;color:#0f2a52'; b3.textContent = '3-2-1 kitöltése a választott hétre';
         doboz.appendChild(b3); b3.onclick = async () => { allj = false; b3.disabled = true; b3.textContent = 'Beírás…'; const kw = +panel.querySelector('[data-het]').value; const r = await h321Kitolt(kw);
-          b3.textContent = r.nincs ? 'Erre a hétre nincs 3-2-1 lista a Sikerfüzetben' : `${r.db} név beírva ✓${r.torolt ? ` · ${r.torolt} duplikált sor törölve` : ''}${r.hiba.length ? ' · nem sikerült: ' + r.hiba.length : ''}`; if (r.hiba.length) b3.title = r.hiba.join('\n'); b3.disabled = false; }; }
+          b3.textContent = r.nincs ? `Erre a hétre nincs 3-2-1 lista a Sikerfüzetben${r.van && r.van.length ? ` – van: ${r.van.join(', ')}. hét` : ' (egyik hétre sem jött át lista – nyisd meg újra a Sikerfüzetből)'}` : `${r.db} név beírva ✓${r.torolt ? ` · ${r.torolt} duplikált sor törölve` : ''}${r.hiba.length ? ' · nem sikerült: ' + r.hiba.length : ''}`; if (r.hiba.length) b3.title = r.hiba.join('\n'); b3.disabled = false; }; }
       { const bv = document.createElement('button'); bv.style.cssText = gomb + ';margin-top:6px;width:100%;background:#fff;color:#0f2a52'; bv.textContent = 'Hét validálása (Hét lezárása)…';
         doboz.appendChild(bv); bv.onclick = async () => { const kw = +panel.querySelector('[data-het]').value; if (!confirm(`Validálod (lezárod) a ${kw}. hetet az Erfolgsjournalban? Előtte nézd át a számokat.`)) return;
           bv.disabled = true; bv.textContent = 'Validálás…'; const r = await hetValidal(); bv.textContent = r.ok ? 'Validálva ✓' : 'Nem sikerült: ' + r.uzi; bv.disabled = false; }; }
