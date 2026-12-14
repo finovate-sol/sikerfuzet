@@ -3644,7 +3644,7 @@ function pzPopZar(){ if(pzPopEl){ pzPopEl.remove(); pzPopEl = null; } }
 function pzPopNyit(gomb, osztaly, rajz){
     const ujra = pzPopEl && pzPopEl._gomb === gomb && pzPopEl._o === osztaly;
     pzPopZar(); if(ujra) return null;           // ugyanarra a gombra kattintva bezárul
-    const el = document.createElement('div'); el.className = 'pz-pop ' + osztaly; el._gomb = gomb; el._o = osztaly; el._rajz = rajz;
+    const el = document.createElement('div'); el.className = 'pz-pop ' + osztaly + (osztaly === 'pz-pop-sz' ? ' sf-szp' : ''); el._gomb = gomb; el._o = osztaly; el._rajz = rajz;
     document.body.appendChild(el); pzPopEl = el; pzPopRajz();
     return el;
 }
@@ -3671,30 +3671,34 @@ function pzHoPopHtml(){
             return `<button type="button" data-pzpopho="${h}" class="${h === pzTHo ? 'on' : ''}${h === ma ? ' ma' : ''}"${h > ma ? ' disabled' : ''}>${n}</button>`; }).join('')}</div>
         ${pzTHo !== ma ? `<button type="button" class="pz-pop-link" data-pzpopho="${ma}">Ugrás a mai hónapra</button>` : ''}`;
 }
-// --- szűrők: kompakt panel lenyíló mezőkkel; mezőnként egy érték („Mind” = nincs szűrés) ---
+// --- szűrők: a Célok szűrőjének mintájára chipekkel (fejléc: cím, törlés, ×; lent: „N tétel mutatása”) ---
+let pzSzLatottDb = 0;
 function pzSzPopHtml(){
     const osszes = Object.values(pzTranz).flat().filter(Boolean);
     const katok = [...new Set(osszes.map(t => t.k).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'hu'));
     const alok = pzSz.kat.length === 1 ? [...new Set(osszes.filter(t => t.k === pzSz.kat[0] && t.a).map(t => t.a))].sort((a, b) => a.localeCompare(b, 'hu')) : [];
     const tagek = [...new Set(osszes.flatMap(pzTg))].sort((a, b) => a.localeCompare(b, 'hu'));
     const tarcak = pzTorzsData ? (pzTorzsGet().penztarca || []) : [];
-    const opt = (l, akt) => l.map(([v, n]) => `<option value="${esc(v)}"${v === akt ? ' selected' : ''}>${esc(n)}</option>`).join('');
-    const tobb = (db) => db > 1 ? `<option value="__tobb" selected disabled>${db} kiválasztva</option>` : '';
     const db = pzSzAktivDb() + (pzKerTip !== 'mind' ? 1 : 0) + (pzNTarca ? 1 : 0) + (pzKerHat !== 'ho' ? 1 : 0);
-    const sor = (cim, belso) => `<label class="pz-pop-sor"><span>${cim}</span>${belso}</label>`;
-    return `<div class="pz-pop-cim"><b>Szűrők</b>${db ? '<button type="button" class="pz-pop-tor" data-pzpoptor>Törlés</button>' : ''}</div>
-        ${sor('Időszak', `<select data-pzpop="hat">${opt([['ho', 'Kiválasztott hónap'], ['ev', `${pzTHo.slice(0, 4)} egész éve`], ['idoszak', 'Tól–ig']], pzKerHat)}</select>`)}
-        ${pzKerHat === 'idoszak' ? `<div class="pz-pop-ket"><input type="date" data-pzpop="tol" value="${esc(pzKerTol)}" aria-label="Ettől"><input type="date" data-pzpop="ig" value="${esc(pzKerIg)}" aria-label="Eddig"></div>` : ''}
-        ${sor('Típus', `<select data-pzpop="tip">${opt([['mind', 'Mind'], ['ki', 'Kiadás'], ['bev', 'Bevétel'], ['atu', 'Átutalás']], pzKerTip)}</select>`)}
-        ${tarcak.length ? sor('Tárca', `<select data-pzpop="tarca">${opt([['', 'Összes tárca'], ...tarcak.map(w => [w.id, w.n || '—'])], pzNTarca)}</select>`) : ''}
-        ${sor('Kategória', `<select data-pzpop="kat">${tobb(pzSz.kat.length)}${opt([['', 'Mind'], ...katok.map(k => [k, k])], pzSz.kat.length === 1 ? pzSz.kat[0] : (pzSz.kat.length ? null : ''))}</select>`)}
-        ${alok.length ? sor('Alkategória', `<select data-pzpop="al">${tobb(pzSz.al.length)}${opt([['', 'Mind'], ...alok.map(a => [pzSz.kat[0] + '|' + a, a])], pzSz.al.length === 1 ? pzSz.al[0] : (pzSz.al.length ? null : ''))}</select>`) : ''}
-        ${tagek.length ? sor('Címke', `<select data-pzpop="tg">${tobb((pzSz.tg || []).length)}${opt([['', 'Mind'], ...tagek.map(t => [t, '#' + t])], (pzSz.tg || []).length === 1 ? pzSz.tg[0] : ((pzSz.tg || []).length ? null : ''))}</select>`) : ''}
-        <div class="pz-pop-sor"><span>Összeg (Ft)</span><div class="pz-pop-ket"><input type="text" inputmode="numeric" data-pzpop="min" value="${pzSz.min != null ? esc(pzFt(pzSz.min)) : ''}" placeholder="legalább">
+    const ch = (k, v, n, on, szin) => `<button type="button" class="sf-szch${on ? ' on' : ''}" data-pzpopc="${k}" data-v="${esc(v)}" aria-pressed="${!!on}">${szin ? `<i style="background:${szin}"></i>` : ''}${esc(n)}</button>`;
+    const blokk = (cim, belso) => `<div class="sf-szb"><b>${cim}</b><div class="sf-szchs">${belso}</div></div>`;
+    const katSzin = k => { const x = pzKatOf('ki', k) || pzKatOf('bev', k); return x ? (PZ_SZIN_EROS[x.c] || '') : ''; };
+    return `<div class="sf-szp-f"><b>Szűrő</b>${db ? '<button type="button" class="sf-szp-tor" data-pzpoptor>Szűrők törlése</button>' : ''}<button type="button" class="sf-szp-x" data-pzpopzar aria-label="Bezárás">×</button></div>
+        <div class="sf-szp-b">
+        ${blokk('Időszak', [['ho', 'Kiválasztott hónap'], ['ev', `${pzTHo.slice(0, 4)} egész éve`], ['idoszak', 'Tól–ig']].map(([v, n]) => ch('hat', v, n, pzKerHat === v)).join(''))}
+        ${pzKerHat === 'idoszak' ? `<div class="sf-szket"><input type="date" data-pzpop="tol" value="${esc(pzKerTol)}" aria-label="Ettől"><input type="date" data-pzpop="ig" value="${esc(pzKerIg)}" aria-label="Eddig"></div>` : ''}
+        ${blokk('Típus', [['mind', 'Mind'], ['ki', 'Kiadás'], ['bev', 'Bevétel'], ['atu', 'Átutalás']].map(([v, n]) => ch('tip', v, n, pzKerTip === v)).join(''))}
+        ${tarcak.length ? blokk('Tárca', [ch('tarca', '', 'Összes', !pzNTarca), ...tarcak.map(w => ch('tarca', w.id, w.n || '—', pzNTarca === w.id))].join('')) : ''}
+        ${katok.length ? blokk('Kategória', [ch('kat', '', 'Mind', !pzSz.kat.length), ...katok.map(k => ch('kat', k, k, pzSz.kat.includes(k), katSzin(k)))].join('')) : ''}
+        ${alok.length ? blokk('Alkategória', [ch('al', '', 'Mind', !pzSz.al.length), ...alok.map(a => ch('al', pzSz.kat[0] + '|' + a, a, pzSz.al.includes(pzSz.kat[0] + '|' + a)))].join('')) : ''}
+        ${tagek.length ? blokk('Címke', [ch('tg', '', 'Mind', !(pzSz.tg || []).length), ...tagek.map(t => ch('tg', t, '#' + t, (pzSz.tg || []).includes(t)))].join('')) : ''}
+        <div class="sf-szb"><b>Összeg (Ft)</b><div class="sf-szket"><input type="text" inputmode="numeric" data-pzpop="min" value="${pzSz.min != null ? esc(pzFt(pzSz.min)) : ''}" placeholder="legalább">
             <input type="text" inputmode="numeric" data-pzpop="max" value="${pzSz.max != null ? esc(pzFt(pzSz.max)) : ''}" placeholder="legfeljebb"></div></div>
-        ${sor('Rendezés', `<select data-pzpop="rend">${opt([['uj', 'Legújabb elöl'], ['regi', 'Legrégebbi elöl'], ['nagy', 'Legnagyobb összeg'], ['kicsi', 'Legkisebb összeg']], pzSz.rend)}</select>`)}
-        ${sor('Nézet', `<select data-pzpop="nezet">${opt([['lista', 'Lista'], ['kompakt', 'Kompakt'], ['tabla', 'Táblázat']], pzNezet)}</select>`)}
-        <label class="sf-kapcs pz-pop-kapcs"><input type="checkbox" data-pzpop="ism"${pzSz.ism ? ' checked' : ''}><i></i><span>Csak ismétlődő tételek</span></label>`;
+        ${blokk('Egyéb', ch('ism', pzSz.ism ? '' : '1', 'Csak ismétlődő tételek', pzSz.ism))}
+        ${blokk('Rendezés', [['uj', 'Legújabb elöl'], ['regi', 'Legrégebbi elöl'], ['nagy', 'Legnagyobb összeg'], ['kicsi', 'Legkisebb összeg']].map(([v, n]) => ch('rend', v, n, pzSz.rend === v)).join(''))}
+        ${blokk('Nézet', [['lista', 'Lista'], ['kompakt', 'Kompakt'], ['tabla', 'Táblázat']].map(([v, n]) => ch('nezet', v, n, pzNezet === v)).join(''))}
+        </div>
+        <div class="sf-szp-l"><button type="button" class="btn primary" data-pzpopzar>${pzSzLatottDb} tétel mutatása</button></div>`;
 }
 const pzGepFej = () => document.body.classList.contains('pz-sb-aktiv');
 // gépen a fejléc hónap-nyila és Szűrők gombja ezeket a paneleket nyitja (a lap többi kezelője előtt)
@@ -3711,6 +3715,19 @@ document.addEventListener('click', e => {
     if(ev){ pzPopEv += +ev.dataset.pzpopev; pzPopRajz(); return; }
     const ho = e.target.closest('[data-pzpopho]');
     if(ho){ pzTHo = ho.dataset.pzpopho; pzKerHat = 'ho'; pzCNyitva = ''; pzAKat = ''; pzPopZar(); pzFrissit(); return; }
+    if(e.target.closest('[data-pzpopzar]')){ pzPopZar(); return; }
+    const c = e.target.closest('[data-pzpopc]');
+    if(c){ const k = c.dataset.pzpopc, v = c.dataset.v;
+        const valt = (l, x) => !x ? [] : l.includes(x) ? l.filter(y => y !== x) : [...l, x];
+        if(k === 'hat'){ pzKerHat = v; if(v === 'idoszak' && !pzKerTol){ pzKerTol = pzTHo + '-01'; pzKerIg = pzMaStr(); } if(v === 'idoszak') pzStNaptar = false; renderPzFej(); }
+        else if(k === 'tip') pzKerTip = v; else if(k === 'tarca') pzNTarca = v;
+        else if(k === 'kat'){ pzSz.kat = valt(pzSz.kat, v); pzSz.al = []; }
+        else if(k === 'al') pzSz.al = valt(pzSz.al, v);
+        else if(k === 'tg') pzSz.tg = valt(pzSz.tg || [], v);
+        else if(k === 'ism') pzSz.ism = !!v;
+        else if(k === 'rend') pzSz.rend = v;
+        else if(k === 'nezet'){ pzNezet = v; try { localStorage.setItem('sf_pz_nezet', pzNezet); } catch(_){} }
+        renderPzFej(); renderPzNaplo().then(pzPopRajz); return; }
     if(e.target.closest('[data-pzpoptor]')){
         pzSz = { kat:[], al:[], tg:[], min:null, max:null, ism:false, rend:'uj' }; pzKerTip = 'mind'; pzNTarca = ''; pzKerHat = 'ho';
         renderPzFej(); renderPzNaplo().then(pzPopRajz); return; }
@@ -4882,6 +4899,7 @@ async function renderPzNaplo(){
     pzGorgOssz = {};
     [pzTHo].concat(plusz).forEach(m => { const ml = m === pzTHo ? listaHo : lista.filter(t => String(t.d).startsWith(m)); pzGorgOssz[m] = { be: pzOsszBe(ml), ki: pzOsszKi(ml) }; });
     const be = pzOsszBe(listaHo), ki = pzOsszKi(listaHo), nagy = Math.max(be, ki, 1);
+    pzSzLatottDb = (pzKerHat === 'ho' ? listaHo : lista).length;
     const szuro = pzNTarca ? pzTarcaOf(pzNTarca).n : '';
 
     // Hetekre, azon belül napokra bontva – hétfővel kezdődő hetek, a hónapon belül.

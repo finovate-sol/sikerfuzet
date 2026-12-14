@@ -6445,12 +6445,12 @@
         // A Szűrő gomb panelje – ugyanolyan, mint a Jegyzeteknél: nézetek, listák, prioritás, címke (Kanbanban is innen szűrsz)
         const tkSzDb = (fdListSel ? 1 : 0) + (fdPrio ? 1 : 0) + (fdTag ? 1 : 0);
         const tkGy = (attr, on, szin, cim, dbx, ik) => `<button type="button" class="jg-gy${on ? " on" : ""}" ${attr}>${ik ? `<span class="tk-gy-ik">${ik}</span>` : `<i style="--c:${szin}"></i>`}<span class="n">${escM(cim)}</span><span class="d">${dbx || ""}</span></button>`;
-        const tkSzuroPop = `<div class="jg-szpop tk-szuro-pop tk-szpop" role="dialog" aria-label="Szűrés"><nav class="card jg-sb">
+        const tkSzuroPop = `<div class="jg-szpop tk-szuro-pop tk-szpop sf-szp" role="dialog" aria-label="Szűrés"><div class="sf-szp-f"><b>Szűrő</b>${fdPrio || fdTag || fdListSel ? `<button type="button" class="sf-szp-tor" data-tkszurox>Szűrők törlése</button>` : ""}<button type="button" class="sf-szp-x" data-fdmszuro aria-label="Bezárás">×</button></div><nav class="card jg-sb">
                 <h4>Nézetek</h4>${TK_NEZET.map(([k, n]) => tkGy(`data-fdfilter="${k}" data-fxful="sajat"`, !mt && !fdListSel && fdFilter === k, "", n, k === "kesz" ? "" : db(k), tkIk(k))).join("")}
                 <h4>Listák</h4>${sorrend.map(l => tkGy(`data-fdlist="${escM(l.id)}" data-fxful="sajat"`, !mt && fdListSel === l.id, fdListColor(l.id), l.title, gtTasks.filter(t => t.listId === l.id && !taskIsDone(t)).length)).join("")}
                 <h4>Prioritás</h4><div class="jg-evek">${["", ...FD_PRIOS.slice().reverse()].map(o => `<button type="button" class="jg-ev${fdPrio === o ? " on" : ""}" data-tkprio="${escM(o)}">${o ? escM(o) : "Mind"}</button>`).join("")}</div>
                 ${(() => { const c = fdAllTags(); return c.length ? `<h4>Címke</h4><div class="jg-evek">${["", ...c].map(x => `<button type="button" class="jg-ev${fdTag === x ? " on" : ""}" data-tktag="${escM(x)}">${x ? "#" + escM(x) : "Mind"}</button>`).join("")}</div>` : ""; })()}
-            </nav><div class="jg-szlab">${fdPrio || fdTag || fdListSel ? `<button type="button" class="jg-szx" data-tkszurox>Szűrők törlése</button>` : "<span></span>"}<button type="button" class="btn primary" data-fdmszuro>${mt ? "Kész" : `${fulDb[tab]} feladat mutatása`}</button></div></div>`;
+            </nav><div class="jg-szlab"><button type="button" class="btn primary" data-fdmszuro>${mt ? "Kész" : `${fulDb[tab]} feladat mutatása`}</button></div></div>`;
         const mtNyitott = fxVanMt() ? pgAkciok.filter(a => a.leaderUid === pgOwnUid() && a.mtUid !== pgOwnUid() && !a.done).length : 0;
         // Telefonon a „Nézet és szűrés” alsó lap: minden beállítás egy helyen (a fejléc alatti sor elején lévő gombról nyílik)
         const tkSzLapHtml = () => { const cs = (attr, on, cim) => `<button type="button" class="tk-szl-c${on ? " on" : ""}" ${attr}>${cim}</button>`;
@@ -9869,8 +9869,8 @@ Vállalkozás nyitásának átbeszélése`, '']
             <input type="search" id="jgSearch" placeholder="Keresés a jegyzetekben…" value="${jgA(jgSearch)}">
             <span class="jg-szw"><button type="button" class="btn jg-szgomb${jgSzuroNyit ? " on" : ""}" data-jgszuro aria-expanded="${jgSzuroNyit}" title="Szűrés gyűjtemény, év és ember szerint">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6 7v6l-4 2v-8z"/></svg>Szűrő${jgSzuroDb() ? `<em>${jgSzuroDb()}</em>` : ""}</button>
-                ${jgSzuroNyit ? `<div class="jg-szpop" role="dialog" aria-label="Szűrés">${jgOldalHtml(jgFazis())}
-                    <div class="jg-szlab">${jgSzuroDb() ? `<button type="button" class="jg-szx" data-jgszurx>Szűrők törlése</button>` : "<span></span>"}<button type="button" class="btn primary" data-jgszuro>${n} jegyzet mutatása</button></div></div>` : ""}</span>
+                ${jgSzuroNyit ? `<div class="jg-szpop sf-szp" role="dialog" aria-label="Szűrés"><div class="sf-szp-f"><b>Szűrő</b>${jgSzuroDb() ? `<button type="button" class="sf-szp-tor" data-jgszurx>Szűrők törlése</button>` : ""}<button type="button" class="sf-szp-x" data-jgszuro aria-label="Bezárás">×</button></div>${jgOldalHtml(jgFazis())}
+                    <div class="jg-szlab"><button type="button" class="btn primary" data-jgszuro>${n} jegyzet mutatása</button></div></div>` : ""}</span>
             <div class="sf-seg jg-nezv" role="tablist" aria-label="Nézet"><button type="button" role="tab" class="${jgView === "tabla" ? "" : "on"}" data-jgview="kereso" aria-selected="${jgView !== "tabla"}">Lista</button><button type="button" role="tab" class="${jgView === "tabla" ? "on" : ""}" data-jgview="tabla" aria-selected="${jgView === "tabla"}">Táblázat</button></div>
             <select id="jgGroupSel" title="Csoportosítás">${JG_GROUPS.map(([k, lab]) => `<option value="${k}"${jgGroup === k ? " selected" : ""}>${escM(lab)}</option>`).join("")}</select>
             <button class="btn" id="jgImp" title="Jegyzetek behozása Notion-exportból" style="white-space:nowrap;">Import</button>

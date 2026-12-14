@@ -164,7 +164,8 @@ function regMobSelAthelyez(bar){
     if(!bar || !tools) return;
     if(!regMobSelek) regMobSelek = REG_MOB_SEL.map(([id, n]) => { const s = document.getElementById(id); return s ? [s.closest('label'), n] : null; }).filter(Boolean);
     if(matchMedia('(max-width:760px)').matches){
-        regMobSelek.forEach(([l, n]) => { const sor = document.createElement('div'); sor.className = 'reg-fp-sor reg-fp-mob'; sor.innerHTML = `<span>${n}</span>`; sor.appendChild(l); bar.appendChild(sor); });
+        const hova = bar.querySelector('.sf-szp-b') || bar;
+        regMobSelek.forEach(([l, n]) => { const sor = document.createElement('div'); sor.className = 'reg-fp-sor reg-fp-mob sf-szb'; sor.innerHTML = `<b>${n}</b>`; sor.appendChild(l); hova.appendChild(sor); });
     } else regMobSelek.forEach(([l]) => { if(!tools.contains(l)) tools.insertBefore(l, tools.querySelector('[data-oszlvalaszt]')); });
 }
 function renderRegFilters(){
@@ -196,23 +197,30 @@ function renderRegFilters(){
     const textFields = REG_FIELDS.filter(f => f.type === 'text');
     if(!textFields.some(f => f.key === regLive.field)) regLive.field = textFields[0].key;
     const textOpts = textFields.map(f => `<option value="${f.key}"${f.key===regLive.field?' selected':''}>${f.label}</option>`).join('');
-    bar.innerHTML = `<div class="reg-fp-fej"><b>Szűrők</b>${nActive ? '<button type="button" class="reg-fp-tor" data-fclear2>Törlés</button>' : ''}</div>
-        <label class="reg-fp-sor"><span>Státusz</span><select data-fsel="status"><option value="">Mind</option>${stDb > 1 ? `<option value="__tobb" selected disabled>${stDb} kiválasztva</option>` : ''}${statusOpts}</select></label>
-        ${hoOpts.length ? `<label class="reg-fp-sor"><span>Tervezett hónap</span><select data-fsel="tervHo">${valaszt('tervHo', hoOpts)}</select></label>` : ''}
-        ${cimkek.length ? `<label class="reg-fp-sor"><span>Címke</span><select data-fsel="tags">${valaszt('tags', cimkek.map(([t, db]) => [t, `#${t} (${db})`]))}</select></label>` : ''}
-        <label class="reg-fp-sor"><span>Jelölő</span><select data-fflag><option value="">Mind</option>${flagAkt.length > 1 ? `<option value="__tobb" selected disabled>${flagAkt.length} kiválasztva</option>` : ''}${REG_QUICK_FLAGS.map(k => { const fld = regFieldOf(k); return `<option value="${k}"${flagAkt.length === 1 && flagAkt[0] === k ? ' selected' : ''}>${esc(fld ? fld.label : k)}</option>`; }).join('')}</select></label>
-        <div class="reg-fp-sor"><span>Mező</span><div class="reg-fp-mezo"><select id="regFField">${textOpts}</select>
+    // A Célok szűrőjének mintájára: szakaszonként chipek (egy mezőn belül több is választható – VAGY kapcsolat)
+    const ch = (field, v, n, szin) => `<button type="button" class="sf-szch${regFilterIdx(field, v) >= 0 ? ' on' : ''}" data-fch="${esc(field)}" data-v="${esc(v)}">${szin ? `<i style="background:${szin}"></i>` : ''}${esc(n)}</button>`;
+    const mind = (fields, n) => `<button type="button" class="sf-szch${regFilters.some(f => fields.includes(f.field)) ? '' : ' on'}" data-fmind="${fields.join(',')}">${n}</button>`;
+    const blokk = (cim, belso) => `<div class="sf-szb"><b>${cim}</b><div class="sf-szchs">${belso}</div></div>`;
+    const latott = regMatched().length;
+    bar.innerHTML = `<div class="sf-szp-f"><b>Szűrő</b>${nActive ? '<button type="button" class="sf-szp-tor" data-fclear2>Szűrők törlése</button>' : ''}<button type="button" class="sf-szp-x" data-fzar aria-label="Bezárás">×</button></div>
+        <div class="sf-szp-b">
+        ${REG_STATUS.map(([g, items]) => blokk('Státusz · ' + esc(g),(g === REG_STATUS[0][0] ? mind(['status'], 'Mind') : '') + items.map(st => ch('status', st, st)).join(''))).join('')}
+        ${hoOpts.length ? blokk('Tervezett hónap', mind(['tervHo'], 'Mind') + hoOpts.map(([v, l]) => ch('tervHo', v, l)).join('')) : ''}
+        ${cimkek.length ? blokk('Címke', mind(['tags'], 'Mind') + cimkek.map(([t, db]) => ch('tags', t, `#${t} (${db})`, regTagSzin(t))).join('')) : ''}
+        ${blokk('Jelölő', mind(REG_QUICK_FLAGS, 'Mind') + REG_QUICK_FLAGS.map(k => { const fld = regFieldOf(k); return ch(k, 'true', fld ? fld.label : k); }).join(''))}
+        <div class="sf-szb"><b>Mező</b><div class="sf-szket reg-fp-mezo"><select id="regFField">${textOpts}</select>
             <input id="regFVal" type="text" placeholder="gépelj…" value="${esc(regLive.value)}" autocomplete="off">
             <button type="button" class="btn" id="regFAdd" title="Rögzíti, hogy egy másik mezőre is szűrhess">+</button></div></div>
-        <label class="sf-kapcs reg-fp-arch"><input type="checkbox" id="regFArch"${regShowArchived ? ' checked' : ''}><i></i><span>Archiváltak is${archTotal ? ` (${archTotal})` : ''}</span></label>`;
-    const csere = (field, v) => { regFilters = regFilters.filter(f => f.field !== field); if(v) regFilters.push({ field, value: v }); renderRegFilters(); renderRegistry(); };
-    bar.querySelectorAll('[data-fsel]').forEach(s => s.addEventListener('change', () => csere(s.dataset.fsel, s.value)));
-    bar.querySelector('[data-fflag]').addEventListener('change', e => { regFilters = regFilters.filter(f => !REG_QUICK_FLAGS.includes(f.field)); if(e.target.value) regFilters.push({ field: e.target.value, value: 'true' }); renderRegFilters(); renderRegistry(); });
+        ${blokk('Egyéb', `<button type="button" class="sf-szch${regShowArchived ? ' on' : ''}" data-farch>Archiváltak is${archTotal ? ` (${archTotal})` : ''}</button>`)}
+        </div>
+        <div class="sf-szp-l"><button type="button" class="btn primary" data-fzar>${latott} ügyfél mutatása</button></div>`;
+    bar.querySelectorAll('[data-fch]').forEach(b => b.addEventListener('click', () => regFilterToggle(b.dataset.fch, b.dataset.v)));
+    bar.querySelectorAll('[data-fmind]').forEach(b => b.addEventListener('click', () => { const l = b.dataset.fmind.split(','); regFilters = regFilters.filter(f => !l.includes(f.field)); renderRegFilters(); renderRegistry(); }));
+    bar.querySelectorAll('[data-fzar]').forEach(b => b.addEventListener('click', () => { regChipsOpen = false; renderRegFilters(); }));
+    bar.querySelector('[data-farch]')?.addEventListener('click', () => { regShowArchived = !regShowArchived; renderRegFilters(); renderRegistry(); });
     bar.querySelector('[data-fclear2]')?.addEventListener('click', () => { regFilters = []; regLive.value = ''; regShowArchived = false; renderRegFilters(); renderRegistry(); });
     // Telefonon a csoportosítás és a rendezés a Szűrők panelbe költözik – így az eszköztár egy sor marad.
     regMobSelAthelyez(bar);
-    const archBtn = document.getElementById('regFArch');
-    if(archBtn) archBtn.addEventListener('change', ()=>{ regShowArchived = archBtn.checked; renderRegFilters(); renderRegistry(); });
     const fieldSel = document.getElementById('regFField');
     const valEl = document.getElementById('regFVal');
     // Gépelés közben csak a listát és az aktív sávot rajzoljuk újra – a panelt
