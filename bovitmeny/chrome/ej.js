@@ -79,7 +79,10 @@
         const l = [...p.querySelectorAll('input')].filter(i => lat(i) && !['hidden', 'checkbox', 'radio'].includes(i.type) && (f.compareDocumentPosition(i) & Node.DOCUMENT_POSITION_FOLLOWING));
         if (l.length) return l[0]; } return null; };
     const nemMaradt = [];
+    // 'korr' mód: ha a Journal a beírt számhoz magától hozzáad (pl. a Kontaktushoz a 3-2-1 sorokat), a különbséget levonjuk,
+    // hogy a végeredmény a Sikerfüzet száma legyen
     const vanIr = (m, v) => { const f = felirat(card, m)[0]; if (!f) { hiany.push(m); return; } const el = vanMezo(f); if (!el) { hiany.push(m + ' (VAN mező)'); return; }
+      if (csakEll === 'korr') { const d = +String(el.value).replace(/\s/g, ''), c = +v; if (v !== '' && v != null && isFinite(d) && isFinite(c) && d > c) { ir(el, Math.max(0, c - (d - c))); nemMaradt.push(`${m}: ${d} → ${c} (a Journal +${d - c}-et hozzászámolt)`); } return; }
       if (!csakEll) db += ir(el, v); if (v !== '' && v != null && String(el.value).replace(/\s/g, '') !== String(v)) nemMaradt.push(m); };
     M.forEach((m, i) => vanIr(m, het.van[i]));
     vanIr('Szerviz', het.szv);
@@ -749,6 +752,7 @@
           const vege = `Kész ✓ – ${f.cim}: ${n} hét, ${f.db} mező kitöltve${f.idp ? `, ${f.idp} időpont beírva` : ''}${f.idfr ? `, ${f.idfr} állapot frissítve` : ''}${f.h321 ? `, ${f.h321} név a 3-2-1-be` : ''}${f.dupla ? `, ${f.dupla} duplikált 3-2-1 sor törölve` : ''}.`
             + (f.n321 && f.n321.length ? `\n3-2-1: a Sikerfüzetben nincs lista a(z) ${f.n321.join(', ')}. hétre (csak az elmentett és a folyó hét listája megy át).` : '')
             + (f.val.length ? `\nLezárva: ${f.val.join(', ')}. hét` : '') + (f.marLez && f.marLez.length ? `\nMár lezárva volt (vagy nem találtam a Hét lezárása gombot): ${f.marLez.join(', ')}. hét` : '') + (f.valKi.length ? `\nNem lezárva: ${f.valKi.join(', ')}. hét` : '')
+            + (f.korr && f.korr.length ? `\n\nVan szám igazítva (a Journal magától hozzáadott, ezt levontam):\n${f.korr.join('\n')}` : '')
             + (f.extra && f.extra.length ? `\n\nA Journalban van, a Sikerfüzetben nincs (nézd át, szükség esetén töröld):\n${f.extra.join('\n')}` : '')
             + (adat && Array.isArray(adat.esem) ? '' : '\nIdőpontok: nem jöttek át a Sikerfüzetből (Google Naptár kapcsolat?).') + (f.hiba.length ? '\nNem sikerült: ' + f.hiba.join(', ') : '');
           await chrome.storage.local.remove('sfejFeladat');
@@ -794,6 +798,7 @@
             { const uzi = hetKitolt(kw), m = uzi.match(/(\d+) mező/); f.db += m ? +m[1] : 0; ok = !!m;
               const nm = uzi.match(/Nem találtam: (.*)/); if (nm) f.hiba.push(`${kw}. hét Van: ${nm[1]}`);
               await var_(3000);   // az Erfolgsjournal automatikus mentése / újraszámolása
+              const korr = hetKitolt(kw, 'korr'); if (Array.isArray(korr) && korr.length) { await var_(3000); (f.korr = f.korr || []).push(...korr.map(x => `${kw}. hét ${x}`)); }
               const vissza = hetKitolt(kw, true); if (Array.isArray(vissza) && vissza.length) f.hiba.push(`${kw}. hét: a Journal felülírta a Van számot (${vissza.join(', ')}) – valószínűleg az időpontokból számolja`); }
             f.hetOssz = `${f.db - elotte.db} mező, ${f.idp - elotte.idp} időpont, ${f.h321 - elotte.h321} név a 3-2-1-be`;
             if (s.val) f.fazis = 'val';
