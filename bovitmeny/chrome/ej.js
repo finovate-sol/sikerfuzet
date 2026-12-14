@@ -348,7 +348,13 @@
       await var_(250);
       // Eredmény: ✅ Sikerült (dátum) / ❌ Nem sikerült / Nem lett hívva
       const e = x.e || 'pending', jo = ERED_JO[e] || ERED_JO.pending;
-      const t2 = await sorKer(n), mar = t2 && jo(cellaTxt(cellaEl(card, t2.s, t2.o, 'er')));
+      const t2 = await sorKer(n), ee = t2 ? cellaEl(card, t2.s, t2.o, 'er') : [];
+      // a Journalban az Eredmény sima szövegmező: a szöveget írjuk be (a korábban gépileg beírt / üres / csak jeles mezőt felülírjuk, a kézzel írtat nem)
+      const erMezo = ee.find(z => z.matches('textarea,input:not([type=checkbox]):not([type=radio]),[contenteditable="true"]'));
+      const erSz = e === 'ok' ? `✅ Sikerült${x.d ? ` (${x.d.slice(0, 4)}.${x.d.slice(5, 7)}.${x.d.slice(8, 10)}.)` : ''}` : e === 'no' ? '❌ Nem sikerült' : 'Nem lett hívva';
+      const erRegi = z => /^(✅|❌|✓|✔|✕|—|–|-)/.test(z) || /^(sikerült|nem sikerült|nem lett hívva|sikertelen)/i.test(z);
+      if (erMezo) { if (!(await cellaIr(n, 'er', erSz, erRegi))) hiba.push(`${x.n} (eredmény)`); }
+      const mar = erMezo || (t2 && jo(cellaTxt(ee)));
       if (!mar) {
         const ok = await valaszt(n, 'er', jo);
         if (ok && e === 'ok' && x.d) {   // a sikeres hívás dátuma, ha a Journal kéri
