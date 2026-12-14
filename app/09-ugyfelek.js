@@ -2478,7 +2478,10 @@ function regTaEredmenyModal(idx, opt){
     const SZV_ERED = { siker: 'Sikeres – új kötés lett', gondolkodik: 'Gondolkodik / még nyitott', nem: 'Nem lett új kötés' };
     const ov = regModal(`${opt.szerviz ? 'Szerviz eredménye' : 'TA eredménye'} – ${esc(r.name || 'ügyfél')}`, `${opt.alcim ? `<p class="ta-kerd">${esc(opt.alcim)}</p>` : ''}
         <div class="ta-er">${TA_ERED.map(([k, n]) => `<label class="ta-er-o"><input type="radio" name="taEr" value="${k}"${(t.e || 'siker') === k ? ' checked' : ''}><span>${opt.szerviz ? SZV_ERED[k] : n}</span></label>`).join('')}</div>
-        <div class="ta-es">${opt.terv || ''}${regTervHoOk(r.tervHo) && parseFloat(String(r.egyseg || '').replace(',', '.')) > 0 && !regIsClosed(r.status) ? `<p class="ta-terv">Tervezett: <b>${esc(r.egyseg)} EH</b> (${esc(regHoSzo(r.tervHo))})</p>` : ''}<label for="taEs">Hány egység (ES)?</label><input id="taEs" type="number" min="0" step="0.5" inputmode="decimal" value="${esc(t.es != null ? t.es : '')}" placeholder="0"></div>
+        <div class="ta-es">${opt.terv || ''}${regTervHoOk(r.tervHo) && parseFloat(String(r.egyseg || '').replace(',', '.')) > 0 && !regIsClosed(r.status) ? `<p class="ta-terv">Tervezett: <b>${esc(r.egyseg)} EH</b> (${esc(regHoSzo(r.tervHo))})</p>` : ''}<label for="taEs">Hány egység (ES)?</label><input id="taEs" type="number" min="0" step="0.5" inputmode="decimal" value="${esc(t.es != null ? t.es : '')}" placeholder="0">
+            <div class="ta-ugy"><div class="ta-ugy-fej"><b>Mit kötött?</b><small>az Ügyletekhez kerül</small></div><div class="ta-ugy-l"></div>
+            <button type="button" class="ta-ugy-uj" data-taugyuj>+ termék</button>
+            <datalist id="taTermekLista">${UGY_TERMEK.map(x => `<option value="${esc(x)}">`).join('')}</datalist></div></div>
         <div><label for="taMegj">Megjegyzés</label><input id="taMegj" type="text" value="${esc(t.megj || '')}" placeholder="${opt.szerviz ? 'pl. mit kötött a szervizen, mi a következő lépés' : 'pl. mit kötött, mikor hívjuk vissza'}"></div>
         <label class="ta-st"><input type="checkbox" id="taStat" checked><span></span></label>`,
         `<button class="btn" data-tax>${opt.e ? 'Később' : 'Mégse'}</button><button class="btn primary" data-taok>Mentés</button>`);
@@ -2488,10 +2491,32 @@ function regTaEredmenyModal(idx, opt){
         const st = ov.querySelector('.ta-st'); st.hidden = !cel || regStatusNorm(r.status) === cel;
         st.querySelector('span').textContent = `Státusz átállítása: ${cel}`; };
     ov.addEventListener('change', frissit); frissit();
+    // „Mit kötött?” – termék-sorok; mentéskor az ügyletek közé kerülnek (ta = az eredmény azonosítója, így módosításkor
+    // a korábban innen felvett sorok cserélődnek, nem duplázódnak)
+    const regiTa = !opt.uj && r.taEredmeny && r.taEredmeny.d ? r.taEredmeny.d : '';
+    const regiSor = regiTa ? (r.ugyletek || []).filter(u => u && u.ta === regiTa) : [];
+    const lista = ov.querySelector('.ta-ugy-l'), esI = ov.querySelector('#taEs');
+    let esKezi = esI.value !== '';
+    const sorHtml = u => `<div class="ta-ugy-s"><input class="ta-u-t" list="taTermekLista" placeholder="termék" value="${esc(u.termek || '')}">
+        <input class="ta-u-eh" inputmode="decimal" placeholder="EH" value="${esc(u.eh ?? '')}">
+        <input class="ta-u-d" inputmode="decimal" placeholder="díj (Ft)" value="${esc(u.dij === '' || u.dij == null ? '' : ugySzam(u.dij).toLocaleString('hu-HU'))}">
+        <select class="ta-u-g">${UGY_GYAK.map(x => `<option${(u.gyak || 'havi') === x ? ' selected' : ''}>${x}</option>`).join('')}</select>
+        <button type="button" class="ta-u-x" data-taugyx title="Sor törlése">✕</button></div>`;
+    const ujSor = u => { lista.insertAdjacentHTML('beforeend', sorHtml(u || {})); };
+    if(regiSor.length) regiSor.forEach(ujSor);
+    else { const m = String(t.megj || '').toLowerCase(), tal = UGY_TERMEK.find(x => m.includes(x.toLowerCase()));
+        ujSor({ termek: tal || '', eh: t.es != null && t.es !== '' ? t.es : '' }); }
+    const sorok = () => [...lista.querySelectorAll('.ta-ugy-s')].map(s => ({ termek: s.querySelector('.ta-u-t').value.trim(),
+        eh: s.querySelector('.ta-u-eh').value.trim(), dij: s.querySelector('.ta-u-d').value.trim(), gyak: s.querySelector('.ta-u-g').value }));
+    const esOssz = () => { if(esKezi) return; const l = sorok().filter(x => x.eh !== ''); if(l.length) esI.value = Math.round(l.reduce((a, x) => a + ugySzam(x.eh), 0) * 100) / 100; };
+    ov.addEventListener('input', e => { if(e.target === esI) esKezi = esI.value !== ''; else if(e.target.classList.contains('ta-u-eh')) esOssz(); });
     if(opt.e === 'siker') setTimeout(() => { const i = ov.querySelector('#taEs'); if(i){ i.focus(); i.select(); } }, 50);
     const zar = () => ov.remove();
     ov.addEventListener('click', e => {
         if(e.target === ov || e.target.closest('[data-tax]')) return zar();
+        if(e.target.closest('[data-taugyuj]')){ ujSor({}); lista.lastElementChild.querySelector('input').focus(); return; }
+        const sx = e.target.closest('[data-taugyx]');
+        if(sx){ sx.closest('.ta-ugy-s').remove(); esOssz(); return; }
         if(!e.target.closest('[data-taok]')) return;
         const e2 = er(), es = regEsSzam(ov.querySelector('#taEs').value);
         if(e2 === 'siker' && es === ''){ alert('Add meg, hány egységgel lett ügyfél.'); return; }
@@ -2500,6 +2525,15 @@ function regTaEredmenyModal(idx, opt){
         const cel = e2 === 'siker' ? 'Lezárt – Ügyfél' : e2 === 'nem' ? 'Lezárt – Nem ügyfél' : '';
         if(cel && !ov.querySelector('.ta-st').hidden && ov.querySelector('#taStat').checked) regSetStatus(r, cel);   // előbb a lezárás (ez menti a tervet)
         if(e2 === 'siker'){ r.egyseg = es; regTenyJelol(r); }
+        // ügyletek: a korábban innen felvett sorok helyére az új lista (csak sikeres eredménynél)
+        if(regiTa) r.ugyletek = (r.ugyletek || []).filter(u => !(u && u.ta === regiTa));
+        if(e2 === 'siker'){
+            const ma = new Date(), ho = `${ma.getFullYear()}-${String(ma.getMonth() + 1).padStart(2, '0')}`;
+            const uj = sorok().filter(x => x.termek || x.eh !== '' || x.dij !== '');
+            if(uj.length) (r.ugyletek = r.ugyletek || []).push(...uj.map(x => ({ termek: x.termek, dij: x.dij === '' ? '' : ugySzam(x.dij), gyak: x.gyak,
+                eh: x.eh === '' ? '' : ugySzam(x.eh), esely: 100, allapot: 'nyitott', ho, datum: ma.toISOString().slice(0, 10),
+                megj: opt.szerviz ? 'szervizen kötve' : 'tanácsadáson kötve', ta: r.taEredmeny.d })));
+        }
         store.save('sf_registry', registry); refreshMoneyCareer(); persistReg(idx); renderRegistry(); zar();
     });
 }
