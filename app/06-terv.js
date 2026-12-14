@@ -465,7 +465,7 @@ function ejHetSavEllenoriz(){
     sv.dataset.kulcs = hat.map(d => `sf_ejhet_kesz_${cu.uid}_${ejYmd(d)}`).join('|');
     sv.dataset.ho = `${a.hoD.getFullYear()}-${a.hoD.getMonth()}`;
     sv.dataset.elso = `${ejHetInfo(hat[0]).hoD.getFullYear()}-${ejHetInfo(hat[0]).hoD.getMonth()}`;
-    sv.innerHTML = `<i>${sfIkon('trend')}</i><span><b>Heti feladat: vidd át a hetet az Erfolgsjournalba</b><small>A ${a.kw}. hét lezárása (Van, időpontok, validálás) és a ${b.kw}. hét előkészítése (Cél, 3-2-1, időpontok). Az Erfolgsjournalban választod ki, mit futtasson.${regi ? ` <b>Még ${regi} korábbi hét sincs átvive</b> – az „Egész hónap” pótolja.` : ''}</small></span>
+    sv.innerHTML = `<i>${sfIkon('trend')}</i><span><b>Heti feladat: vidd át a hetet az Erfolgsjournalba</b><small>A ${a.kw}. hét lezárása (Van, időpontok, validálás) és a ${b.kw}. hét előkészítése (Cél, 3-2-1, időpontok). Megnyitáskor választod ki, mit futtasson, és az Erfolgsjournalban magától elindul.${regi ? ` <b>Még ${regi} korábbi hét sincs átvive</b> – az „Egész hónap” pótolja.` : ''}</small></span>
         <button type="button" class="btn primary" data-ejhetnyit>Megnyitás ›</button><button type="button" class="btn" data-ejhetkesz title="Átvittem és validáltam – a feladat eltűnik">Kész ✓</button>`;
 }
 document.addEventListener('click', e => {

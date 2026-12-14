@@ -10,7 +10,7 @@
     const o = { sfejAdat: adat, sfejIdo: Date.now() };
     // „auto”: a Sikerfüzet gombja indította → a havi oldalon magától indul az egész hónap kitöltése
     // (ha az Erfolgsjournal előbb a belépéshez irányít, a célhónapot a Sikerfüzet már átadta – azt nem írjuk felül)
-    if (adat && adat.auto && /^\/month\//.test(location.pathname)) o.sfejAuto = { ut: location.pathname, ido: Date.now() };
+    if (adat && adat.auto && /^\/month\//.test(location.pathname)) o.sfejAuto = { ut: location.pathname, ido: Date.now(), mod: typeof adat.auto === 'string' ? adat.auto : '' };
     // ha a címben nincsenek ügyfél-időpontok, de a Sikerfüzet már közvetlenül átadta őket, azokat megtartjuk
     chrome.storage.local.get('sfejAdat').then(r => { const reg = r && r.sfejAdat;
       if (adat && !adat.esem && reg && reg.esem) adat.esem = reg.esem; chrome.storage.local.set(o); }, () => chrome.storage.local.set(o));

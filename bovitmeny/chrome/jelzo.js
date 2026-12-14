@@ -12,7 +12,7 @@ window.addEventListener('message', e => {
   mentes(e, o);
 });
 function mentes(e, o) {
-  if (e.data.ut) o.sfejAuto = { ut: e.data.ut, ido: Date.now() };
+  if (e.data.ut) o.sfejAuto = { ut: e.data.ut, ido: Date.now(), mod: e.data.mod || '' };   // mod: a Sikerfüzetben választott feladat (val | het | ho | havi)
   // Erfolgsjournal belépés (Sikerfüzet → Beállítások → Kapcsolatok) – a hiánya NEM törlés (csak a kifejezett sfejBelepTorol üzenet töröl)
   if (e.data.belep && e.data.belep.email && e.data.belep.jelszo) belepMent(e.data.belep);
   try { chrome.storage.local.set(o); } catch (_) {}

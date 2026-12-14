@@ -679,7 +679,9 @@
       panel.querySelector('[data-ujra]').onclick = async () => { adat = await adatKer(); utolso = ''; vizsgal(); }; return; }
     if (havi) {
       // nem indul magától: a panelen választod ki, mit csináljon (a Sikerfüzet gombja csak ide nyitja)
-      try { const { sfejAuto } = await chrome.storage.local.get('sfejAuto'); if (sfejAuto && sfejAuto.ut === kulcs) await chrome.storage.local.remove('sfejAuto'); } catch (_) {}
+      // a Sikerfüzetben már kiválasztott feladat (val | het | ho | havi): magától indul, nem kérdezünk újra
+      let mod = '';
+      try { const { sfejAuto } = await chrome.storage.local.get('sfejAuto'); if (sfejAuto && sfejAuto.ut === kulcs) { if (Date.now() - sfejAuto.ido < 30 * 60 * 1000) mod = sfejAuto.mod || ''; await chrome.storage.local.remove('sfejAuto'); } } catch (_) {}
       kesz.add('ho:' + kulcs);
       const hl = hetLepesek(), hol = hoLepesek(hoM[1], hoM[2]), hoDb = new Set(hol.map(x => `${x.ev}-${x.ho}`)).size;
       const hetSzo = hl.length ? hl.map(x => x.val ? `${x.kw}. hét lezárása (Van, időpontok, validálás)` : `${x.kw}. hét előkészítése (Cél, 3-2-1, időpontok)`).join('\n') : '';
@@ -690,6 +692,10 @@
       panel.querySelector('[data-ujra]').onclick = () => { const r = honapKitolt(hoM[1], hoM[2]); panel.querySelector('[data-all]').textContent = r.uzi; };
       const hb = panel.querySelector('[data-honap]'); if (hb) hb.onclick = () => inditas(hoDb > 1 ? `${hoDb} hónap` : `${hoM[1]}. ${hoM[2]}. hónap`, hol, true);
       const wb = panel.querySelector('[data-heti]'); if (wb) wb.onclick = () => inditas('Heti átvitel', hl, false);
+      if (mod === 'val') { const l = hl.filter(x => x.val); if (l.length) inditas('Előző hét validálása', l, false); else rajz('Nincs validálandó hét.'); }
+      else if (mod === 'het') { const l = hl.filter(x => !x.val); if (l.length) inditas('Minden a hétre', l, false); else rajz('Nincs kitöltendő hét.'); }
+      else if (mod === 'ho') inditas(hoDb > 1 ? `${hoDb} hónap` : `${hoM[1]}. ${hoM[2]}. hónap`, hol, true);
+      else if (mod === 'havi') { const r = honapKitolt(hoM[1], hoM[2]); rajz('Havi terv átvitele\n' + r.uzi); }
     } else {
       // heti oldal: a hetet a felhasználó erősíti meg (nehogy rossz hétre kerüljön)
       rajz('Melyik hét számait írjam be (Cél és Van)?',
