@@ -4679,6 +4679,12 @@
     function taskIsDone(t){
         return t.status === "completed" || (t.listId && t.listId === pgListId && !!pgMeta(t).done);
     }
+    // mikor lett kész (ISO) – a Google mezője, a PG listán a notes-ban tárolt kipipálási idő
+    function taskKeszIdo(t){
+        if(t.completed) return String(t.completed);
+        if(t.listId && t.listId === pgListId){ try { return String(pgMeta(t).doneAt || ""); } catch(_){} }
+        return "";
+    }
     // A Google Tasks API a "due" mezőben csak a DÁTUMOT garantálja: a legtöbb
     // feladatnál 00:00Z-re vágja az időt. Ha mégis van benne óra/perc, kiírjuk.
     function taskDue(t){
@@ -4968,15 +4974,19 @@
             // A PG Modul a notes-ban tartja a saját metaadatát (típus, prioritás),
             // ezért itt maradunk annál – különben elvesznének a PG mezők.
             const meta = pgMeta(t); meta.done = done;
+            // a kipipálás ideje – a Ma nézet ebből tudja, hogy ma lett kész (sikerélmény: ott marad)
+            if(done) meta.doneAt = new Date().toISOString(); else delete meta.doneAt;
             await tasksFetch(`/lists/${t.listId}/tasks/${t.id}`, { method:"PATCH", body: JSON.stringify({ notes: JSON.stringify(meta) }) }, true);
             t.notes = JSON.stringify(meta);
             const p2 = pgTasks.find(x => x.id === t.id); if(p2) p2.notes = t.notes;
         } else {
             // Idegen listán a notes a felhasználó saját jegyzete – SOHA nem írjuk
             // felül; a Tasks API saját status mezőjét használjuk.
-            await tasksFetch(`/lists/${t.listId}/tasks/${t.id}`, { method:"PATCH",
+            const v = await tasksFetch(`/lists/${t.listId}/tasks/${t.id}`, { method:"PATCH",
                 body: JSON.stringify(done ? { status:"completed" } : { status:"needsAction", completed: null }) }, true);
             t.status = done ? "completed" : "needsAction";
+            // a befejezés ideje helyben is – különben a Ma nézet „ma kész” része nem látná, és a feladat eltűnne
+            if(done) t.completed = (v && v.completed) || new Date().toISOString(); else delete t.completed;
         }
     }
     // A naptár és a Feladatok panel közös, csendes betöltése: ha nincs Tasks
@@ -6513,14 +6523,14 @@
         if(fdListSel) return t.listId === fdListSel;
         const d = taskDue(t), ma = fdToday(), kesz = taskIsDone(t);
         // Ma: a mára esedékes / lejárt nyitottak, és amit ma pipáltál ki
-        if(fdFilter === "ma") return kesz ? (t.completed ? fdYmdL(new Date(t.completed)) === fdYmdL(fdMaL()) : false) : !!d && d.ymd <= ma;
+        if(fdFilter === "ma") return kesz ? (taskKeszIdo(t) ? fdYmdL(new Date(taskKeszIdo(t))) === fdYmdL(fdMaL()) : false) : !!d && d.ymd <= ma;
         if(fdFilter === "kozelgo") return !!d && d.ymd > ma;
         if(fdFilter === "lejart") return !kesz && !!d && d.ymd < ma;
         if(fdFilter === "kesz") return kesz;
         return true;
     }
     // a Mind fülön a kész feladatokból csak az elmúlt hét napé látszik
-    const tkFriss = t => { const c = String(t.completed || "").slice(0, 10); return !c || c >= fdYmdL(fdPlusz(-7)); };
+    const tkFriss = t => { const c = taskKeszIdo(t).slice(0, 10); return !c || c >= fdYmdL(fdPlusz(-7)); };
     function tkDatumSzo(due){
         if(!due) return "";
         const ma = fdToday(), tm = taskTimeLabel(due);
@@ -6578,7 +6588,7 @@
         const db = k => gtTasks.filter(t => fdInFilter(t, k)).length;
         // a fülek: Mind (nyitott + friss kész), Aktív, Kész
         const alap = gtTasks.filter(t => tkAlap(t) && fdInSide(t));
-        const nyitott = alap.filter(t => !taskIsDone(t)), keszek = alap.filter(t => taskIsDone(t)).sort((a, b) => String(b.completed || "").localeCompare(String(a.completed || "")));
+        const nyitott = alap.filter(t => !taskIsDone(t)), keszek = alap.filter(t => taskIsDone(t)).sort((a, b) => taskKeszIdo(b).localeCompare(taskKeszIdo(a)));
         const keszFriss = keszek.filter(tkFriss);
         // a kész feladatok csak a Ma (ma kipipáltak) és a Kész nézetben látszanak; máshol csak a nyitottak
         const keszFul = !fdListSel && fdFilter === "ma";
@@ -7381,7 +7391,7 @@
         document.querySelectorAll("[data-mtful]").forEach(b => b.classList.toggle("on", b.dataset.mtful === mtFul));
         const nyit = gtTasks.filter(t => { const d = taskDue(t); return !taskIsDone(t) && (mind || (d && d.ymd <= holnap)); })
             .sort((a, b) => { const da = taskDue(a), db = taskDue(b); if(!!da !== !!db) return da ? -1 : 1; return taskSortKey(a, b); });
-        const kesz = gtTasks.filter(t => taskIsDone(t) && (mtKeszMa.has(t.id) || String(t.completed || "").slice(0, 10) === ma));
+        const kesz = gtTasks.filter(t => taskIsDone(t) && (mtKeszMa.has(t.id) || (taskKeszIdo(t) && fdYmdL(new Date(taskKeszIdo(t))) === fdYmdL(fdMaL()))));
         const o = document.getElementById("mtOssz"); if(o) o.textContent = `${kesz.length} / ${kesz.length + nyit.length} kész`;
         // a Feladatok oldallal azonos, napokra bontott letisztult lista: napfejléc, sorban pipa · idő · cím · lista-pötty
         const sor = (t, done, datum) => { const d = taskDue(t), li = gtLists.find(x => x.id === t.listId);
