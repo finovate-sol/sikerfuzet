@@ -1467,7 +1467,8 @@
         if (!t._vet){ chip.dataset.gtask = t.id; chip.draggable = true; }
         chip.title = (t.title || "(névtelen feladat)") + " · " + (t.listTitle || "Feladatok")
             + (tm ? " · " + tm : "") + "\nKattints a kipipáláshoz, vagy húzd át másik napra / a rácsba időpontot adni neki";
-        chip.innerHTML = `<span class="wk-task-dot${done ? " done" : ""}" style="--c:#64748b"></span>`
+        if (gtMagan(t)){ chip.classList.add("gt-magan"); chip.title = "Magán · " + chip.title; }
+        chip.innerHTML = `<span class="wk-task-dot${done ? " done" : ""}" style="--c:${gtPontSzin(t)}"></span>`
             + (tm ? `<b>${tm}</b> ` : "") + escM(t.title || "(névtelen feladat)");
         return chip;
     }
@@ -1873,7 +1874,7 @@
             // Időponttal ellátott feladat a rácsban – húzható, mint bármi más.
             const gt = e.target.closest(".wk-gtask[data-gtask]");
             if (gt){
-                const t = gtTasks.find(x => x.id === gt.dataset.gtask);
+                const t = taskById(gt.dataset.gtask);
                 draggingEvent = null;
                 draggingTaskId = gt.dataset.gtask;
                 e.dataTransfer.effectAllowed = "move";
@@ -2069,7 +2070,7 @@
             // ugyanaz, mint a Feladatok panelről húzva.
             const gt = e.target.closest("[data-gtask]");
             if (gt){
-                const t = gtTasks.find(x => x.id === gt.dataset.gtask);
+                const t = taskById(gt.dataset.gtask);
                 draggingEvent = null;
                 draggingTaskId = gt.dataset.gtask;
                 e.dataTransfer.effectAllowed = "move";
@@ -2200,10 +2201,13 @@
             const gt = e.target.closest("[data-gtask]");
             if (gt){
                 if (gt.dataset.dragged){ delete gt.dataset.dragged; return; }
-                const t = gtTasks.find(x => x.id === gt.dataset.gtask);
+                const t = taskById(gt.dataset.gtask);
                 if(!t) return;
                 gt.style.opacity = ".5";
-                try { await taskSetDone(t, !taskIsDone(t)); refreshPGViews(); refreshCalTaskChips(); }
+                try { const kesz = !taskIsDone(t); await taskSetDone(t, kesz);
+                    // magán ismétlődő feladat: a következő alkalom is megszületik (mint a privát oldalon)
+                    if(kesz && gtMagan(t)) await fdSpawnNext(t);
+                    refreshPGViews(); refreshCalTaskChips(); }
                 catch(err){ gt.style.opacity = ""; alert("Nem sikerült frissíteni a feladatot: " + (err.message || err)); }
                 return;
             }
@@ -2642,7 +2646,7 @@
                     if (task){
                         const due = taskDue(task), tm = taskTimeLabel(due);
                         return `<span class="mev mev-task${taskIsDone(task) ? " done" : ""}${task._vet ? " gt-vet" : ""}" ${task._vet ? "" : `data-gtask="${task.id}"`} title="${escM(task.title||"")} · ${escM(task.listTitle||"")}">`
-                            + `<span class="wk-task-dot${taskIsDone(task) ? " done" : ""}" style="--c:#64748b"></span>`
+                            + `<span class="wk-task-dot${taskIsDone(task) ? " done" : ""}" style="--c:${gtPontSzin(task)}"></span>`
                             + `<span class="mh-cim">${escM(task.title || "(névtelen feladat)")}</span>` + (tm ? `<span class="mh-ido">${tm}</span>` : "") + `</span>`;
                     }
                     const { clean, status } = parseValidation(ev.summary);
@@ -2743,7 +2747,7 @@
                 const done = taskIsDone(task);
                 html += `<div class="ag-item ag-task${done ? " done" : ""}${task._vet ? " gt-vet" : ""}" ${task._vet ? 'title="Ismétlődő feladat – következő alkalom"' : `data-gtask="${task.id}" title="Kattints a kipipáláshoz"`}>
                     <span class="ag-time">${allDay ? "feladat" : pad2(ds.getHours())+":"+pad2(ds.getMinutes())}</span>
-                    <span class="wk-task-dot${done ? " done" : ""}" style="--c:#64748b"></span>
+                    <span class="wk-task-dot${done ? " done" : ""}" style="--c:${gtPontSzin(task)}"></span>
                     <span><span class="ag-title">${escM(task.title || "(névtelen feladat)")}</span><br><span class="ag-tasklist">${escM(task.listTitle || "Feladatok")}</span></span>
                     <span></span>
                 </div>`;
@@ -4160,19 +4164,23 @@
                     <span class="ev-switch"><input type="checkbox" data-lyid="${escM(c.id)}"${lathato(c) ? " checked" : ""}><span></span></span>
                 </label>`;
             };
+            // a magán feladatok (privát oldal, Google Tasks) külön kapcsolóval – csak ha már vannak magán listák
+            const maganSor = gtMaganListak.length ? `<label class="cal-ly-sor cal-ly-magan"><span class="cal-ly-pont" style="background:#9b59d0"></span>
+                <span class="cal-ly-nev"><b>Magán feladatok</b><small>a privát oldal feladatai</small></span>
+                <span class="ev-switch"><input type="checkbox" data-lymagan${calMaganBe() ? " checked" : ""}><span></span></span></label>` : "";
             const mind = calLista.slice().sort((a, b) => foE(b) - foE(a)), lista = mind.filter(c => calCsopOf(c) === lyFul);
             const db = k => mind.filter(c => calCsopOf(c) === k).length;
             // széles képernyőn a két oldal egymás mellett – egyből látszik mindkettő, a naptár a másik oszlopba húzható
             const szeles = innerWidth >= 860; overlay.querySelector(".cal-ly-modal").classList.toggle("ket", szeles);
             if (szeles){ const OSZ = [["sajat", "Saját"], ["csapat", "Csapat"]];
-                body.innerHTML = `<p class="cal-ly-sub">A naptárnézet fölötti <b>Saját / Csapat</b> váltóval lapozol a két oldal között. Egy naptárat a fogantyúnál (⋮⋮) megfogva a másik oszlopba húzhatsz.</p>
+                body.innerHTML = `<p class="cal-ly-sub">A naptárnézet fölötti <b>Saját / Csapat</b> váltóval lapozol a két oldal között. Egy naptárat a fogantyúnál (⋮⋮) megfogva a másik oszlopba húzhatsz.</p>${maganSor}
                     <div class="cal-ly-ket">${OSZ.map(([k, n]) => { const l = mind.filter(c => calCsopOf(c) === k);
                         return `<section class="cal-ly-osz" data-lyful="${k}" data-lyosz="${k}"><div class="cal-ly-oszf"><b>${n}</b><em>${l.length}</em><span data-lydb="${k}">Bekapcsolva: ${l.filter(lathato).length} / ${l.length}</span></div>
                             ${l.map(sor).join("") || `<p class="cal-ly-ures">Húzz ide egy naptárat.</p>`}</section>`; }).join("")}</div>`;
                 return; }
             body.innerHTML = `<div class="cal-ly-ful" role="tablist">${[["sajat", "Saját"], ["csapat", "Csapat"]].map(([k, n]) => `<button type="button" role="tab" data-lyful="${k}" class="${lyFul === k ? "on" : ""}" aria-selected="${lyFul === k}">${n}<em>${db(k)}</em></button>`).join("")}</div>
                 <p class="cal-ly-sub">A naptárnézet fölötti <b>Saját / Csapat</b> váltóval lapozol a két oldal között. Egy naptárat a bal oldali fogantyúnál megfogva a másik fülre húzhatsz.</p>
-                <div class="cal-ly-cs" id="calLyDb">Bekapcsolva: ${lista.filter(lathato).length} / ${lista.length}</div>${lista.map(sor).join("") || `<p class="cal-ly-ures">Ezen az oldalon még nincs naptár – húzz ide egyet a másik fülről.</p>`}`;
+                ${maganSor}<div class="cal-ly-cs" id="calLyDb">Bekapcsolva: ${lista.filter(lathato).length} / ${lista.length}</div>${lista.map(sor).join("") || `<p class="cal-ly-ures">Ezen az oldalon még nincs naptár – húzz ide egyet a másik fülről.</p>`}`;
         };
         // húzás a fogantyúval: a másik fülre engedve a naptár átkerül
         let huz = null;
@@ -4208,6 +4216,7 @@
             }
         });
         overlay.addEventListener("change", e => {
+            if (e.target.matches("[data-lymagan]")){ store.save("sf_cal_magan", e.target.checked); valtozott = true; return; }
             const i = e.target.closest("[data-lyid]"); if (!i) return;
             calLathato[i.dataset.lyid] = i.checked; calLathatoMent(); valtozott = true;
             overlay.querySelectorAll("[data-lydb]").forEach(d => { const l = [...overlay.querySelectorAll(`[data-lyosz="${d.dataset.lydb}"] [data-lyid]`)]; d.textContent = `Bekapcsolva: ${l.filter(x => x.checked).length} / ${l.length}`; });
@@ -4406,7 +4415,7 @@
             // Gyorsítótár: a hét körüli tágabb ablak (±1 hét) eseményei megmaradnak, így lapozáskor, napos görgetéskor,
             // mentés után azonnal a meglévő adatból rajzolunk, és a Google-ből csak a háttérben frissítünk.
             const ab = calAblak(rangeStart, rangeEnd);
-            const kulcs = [activeCalendarId(), foRejtve ? 1 : 0, ownCal ? 1 : 0, ...atfedok.map(c => c.id)].join("|");
+            const kulcs = [activeCalendarId(), foRejtve ? 1 : 0, ownCal ? 1 : 0, calMaganBe() ? "m" : "", ...atfedok.map(c => c.id)].join("|");
             const atfoz = (ev) => { const a = ev.start || {}, b = ev.end || a;
                 const sD = new Date(a.dateTime || (a.date + "T00:00:00")), eD = new Date(b.dateTime || (b.date + "T00:00:00"));
                 return eD > rangeStart && sD < rangeEnd || (+sD === +eD && sD >= rangeStart && sD < rangeEnd); };
@@ -4540,22 +4549,51 @@
     // A PG Modul csak a saját listáját kezeli. A Feladatok panel és a naptár
     // viszont MINDEN listát mutat, mert a felhasználó máshol is vezet feladatot.
     let gtLists = [], gtTasks = [], gtLoadedAt = 0;
+    // MAGÁN LISTÁK: a privát oldal feladatai is a Google Tasksban élnek, saját listákon.
+    // Ezek a listák NEM a Sikerfüzet Feladatok oldalára valók: a gtLists / gtTasks csak a
+    // többit tartja, a magánok a gtMaganListak / gtMaganTasks tömbökben vannak (a naptár
+    // kapcsolóval mutatja őket, a privát Feladatok oldal pedig csak ezeket használja).
+    // Hogy melyik lista magán, azt a task_meta "_magan" bejegyzése tárolja (+ helyi másolat).
+    let gtMaganListak = [], gtMaganTasks = [];
+    function gtMaganIdk(){
+        const m = taskMetaMap && taskMetaMap._magan;
+        if(m && Array.isArray(m.l)){ store.save("sf_gt_magan", m.l); return m.l; }
+        return store.load("sf_gt_magan", []) || [];
+    }
+    // Szétválogatás. A jelenlegi tömbökből dolgozik (amit közben a Feladatok oldal hozzáadott
+    // vagy törölt, az sem vész el); betöltéskor a friss teljes listát kapja.
+    function gtSzetvalaszt(listak, feladatok){
+        const mg = new Set(gtMaganIdk());
+        const L = listak || [...gtLists, ...gtMaganListak], T = feladatok || [...gtTasks, ...gtMaganTasks];
+        gtLists = L.filter(l => !mg.has(l.id)); gtMaganListak = L.filter(l => mg.has(l.id));
+        gtTasks = T.filter(t => !mg.has(t.listId)); gtMaganTasks = T.filter(t => mg.has(t.listId));
+    }
+    // Egy lista összes feladata – a Google laponként legfeljebb 100-at ad, ezért lapozunk.
+    async function gtListaFeladatai(l){
+        const ki = []; let tok = "";
+        for(let g = 0; g < 50; g++){
+            const d = await tasksFetch(`/lists/${l.id}/tasks?showCompleted=true&showHidden=true&maxResults=100${tok ? "&pageToken=" + encodeURIComponent(tok) : ""}`, { method:"GET" }, false);
+            ki.push(...(d.items || []).filter(t => !t.deleted).map(t => Object.assign({}, t, { listId: l.id, listTitle: l.title || "Feladatok" })));
+            tok = d.nextPageToken || ""; if(!tok) break;
+        }
+        return ki;
+    }
     async function loadAllTasks(interactive){
         const data = await tasksFetch("/users/@me/lists?maxResults=100", { method:"GET" }, interactive);
-        gtLists = (data.items || []).map(l => ({ id: l.id, title: l.title || "Feladatok" }));
+        const listak = (data.items || []).map(l => ({ id: l.id, title: l.title || "Feladatok" }));
         // Ha a PG lista már létezik, innen is megvan az id-je – nem kell külön
         // lekérdezés, és véletlenül sem hozunk létre újat.
-        const pg = gtLists.find(l => l.title === PG_LIST_TITLE);
+        const pg = listak.find(l => l.title === PG_LIST_TITLE);
         if(pg) pgListId = pg.id;
-        const per = await Promise.all(gtLists.map(async l => {
-            try {
-                const d = await tasksFetch(`/lists/${l.id}/tasks?showCompleted=true&showHidden=true&maxResults=100`, { method:"GET" }, false);
-                return (d.items || []).filter(t => !t.deleted)
-                    .map(t => Object.assign({}, t, { listId: l.id, listTitle: l.title || "Feladatok" }));
-            } catch(e){ return []; }   // egy lista hibája ne vigye el a többit
+        const per = await Promise.all(listak.map(async l => {
+            try { return await gtListaFeladatai(l); }
+            catch(e){ return []; }   // egy lista hibája ne vigye el a többit
         }));
-        gtTasks = per.flat();
+        // a magán listák jelölése a task_meta-ban van – a szétválogatás előtt legyen meg
+        try { await loadTaskMeta(); } catch(_){}
+        gtSzetvalaszt(listak, per.flat());
         gtLoadedAt = Date.now();
+        try { window.dispatchEvent(new CustomEvent("sf-gt-betoltve")); } catch(_){}
         // A PG Modul a saját listájával dolgozik tovább, ugyanabból a töltésből.
         pgTasks = gtTasks.filter(t => t.listId === pgListId).sort(pgTaskOrder);
         try { renderSbFd(); renderMai(); } catch(_){}
@@ -4913,7 +4951,7 @@
     // eseményeket is).
     function refreshCalTaskChips(){
         document.querySelectorAll("[data-gtask]").forEach(el => {
-            const t = gtTasks.find(x => x.id === el.dataset.gtask); if(!t) return;
+            const t = taskById(el.dataset.gtask); if(!t) return;
             const done = taskIsDone(t);
             el.classList.toggle("done", done);
             const dot = el.querySelector(".wk-task-dot");
@@ -4937,9 +4975,11 @@
             if(!gtLoadedAt || Date.now() - gtLoadedAt > 60000) await loadAllTasks(false);
             await loadTaskMeta();
             sfJelvenyFrissit();
-            return gtTasks;
+            return calMaganBe() ? gtTasks.concat(gtMaganTasks) : gtTasks;
         } catch(e){ return []; }
     }
+    // a naptárban a magán feladatok ki-be kapcsolhatók (alapból látszanak)
+    function calMaganBe(){ return store.load("sf_cal_magan", true) !== false; }
 
     const PG_PRIO_CLASS = { 'Alacsony': 'low', 'Közepes': 'mid', 'Magas': 'high' };
     const PG_PRIOS = ['Alacsony','Közepes','Magas'];
@@ -7478,8 +7518,82 @@
 
     // A feladat a SAJÁT listájában módosul – a Feladatok panel több listát mutat.
     function taskById(id){
-        return gtTasks.find(x => x.id === id) || pgTasks.find(x => x.id === id) || null;
+        return gtTasks.find(x => x.id === id) || pgTasks.find(x => x.id === id) || gtMaganTasks.find(x => x.id === id) || null;
     }
+    function gtMagan(t){ return !!t && gtMaganTasks.some(x => x.id === t.id); }
+    // a naptárban a magán feladat pöttye lila, a többié a megszokott szürke
+    function gtPontSzin(t){ return gtMagan(t) ? "#9b59d0" : "#64748b"; }
+
+    // ===== Híd a privát oldal felé (magán feladatok a Google Tasksban) =====
+    // A privát Feladatok oldal (11-privat.js) ezen keresztül olvas és ír: a Google-be
+    // menő rész a Tasks API-n, a többi mező (óra, prioritás, ismétlődés, emlékeztető…)
+    // a task_meta-ban, ugyanúgy, mint a Sikerfüzet feladatainál.
+    async function gtMaganJelol(listId, be){
+        const l = new Set(gtMaganIdk()); if(be) l.add(listId); else l.delete(listId);
+        const arr = [...l]; store.save("sf_gt_magan", arr);
+        await taskMetaSet("_magan", { l: arr });
+        gtSzetvalaszt();
+    }
+    const gtUjTask = (t, l) => Object.assign({}, t, { listId: l.id, listTitle: l.title || "Feladatok" });
+    window.sfGtMagan = {
+        // force: friss lekérés a Google-ből; interactive: hiányzó jognál felugró engedélykérés
+        async betolt(force, interactive){
+            if(force || !gtLoadedAt || Date.now() - gtLoadedAt > 60000) await loadAllTasks(!!interactive);
+            await loadTaskMeta();
+            return true;
+        },
+        betoltve: () => !!gtLoadedAt,
+        kapcsol: async () => { const t = await connectTasks(); if(t) await loadAllTasks(true); return !!t; },
+        listak: () => gtMaganListak,
+        osszesLista: () => [...gtLists, ...gtMaganListak],
+        feladatok: () => gtMaganTasks,
+        task: id => gtMaganTasks.find(x => x.id === id) || null,
+        meta: id => taskMetaOf(id),
+        metaSet: (id, patch) => taskMetaSet(id, patch),
+        // sok feladat mezői egyszerre (átköltöztetés) – egyetlen írással
+        async metaTobb(map){
+            const uid = (window.sfCurrentUser && window.sfCurrentUser.uid) || ""; if(!uid) return;
+            taskMetaMap = taskMetaMap || {};
+            Object.entries(map).forEach(([id, p]) => { taskMetaMap[id] = Object.assign({}, taskMetaMap[id], p); });
+            await saveTaskMeta(uid, Object.fromEntries(Object.keys(map).map(id => [id, taskMetaMap[id]])));
+        },
+        jelol: gtMaganJelol,
+        async ujLista(title){
+            const r = await tasksFetch("/users/@me/lists", { method:"POST", body: JSON.stringify({ title }) }, true);
+            const l = { id: r.id, title: r.title || title };
+            gtMaganListak.push(l); await gtMaganJelol(l.id, true);
+            return l;
+        },
+        async uj(listId, body){
+            const l = [...gtLists, ...gtMaganListak].find(x => x.id === listId) || { id: listId, title: "" };
+            const r = await tasksFetch(`/lists/${listId}/tasks`, { method:"POST", body: JSON.stringify(body) }, true);
+            const t = gtUjTask(r, l);
+            if(gtMaganIdk().includes(listId)) gtMaganTasks.push(t); else gtTasks.push(t);
+            return t;
+        },
+        async modosit(t, body){
+            const r = await tasksFetch(`/lists/${t.listId}/tasks/${t.id}`, { method:"PATCH", body: JSON.stringify(body) }, true);
+            Object.assign(t, r || body);
+            return t;
+        },
+        async torol(t){
+            await tasksFetch(`/lists/${t.listId}/tasks/${t.id}`, { method:"DELETE" }, true);
+            gtMaganTasks = gtMaganTasks.filter(x => x.id !== t.id);
+        },
+        // másik listába: a Google nem tud áthelyezni → új a célistán, aztán a régi törlése; a mezők átkötve
+        async athelyez(t, listId){
+            const l = gtMaganListak.find(x => x.id === listId) || { id: listId, title: "" };
+            const body = { title: t.title || "" };
+            if(t.due) body.due = t.due; if(t.notes) body.notes = t.notes; if(t.status === "completed") body.status = "completed";
+            const r = await tasksFetch(`/lists/${listId}/tasks`, { method:"POST", body: JSON.stringify(body) }, true);
+            const uj = gtUjTask(r, l);
+            const m = Object.assign({}, taskMetaOf(t));
+            if(Object.keys(m).length) await taskMetaSet(uj.id, m);
+            await tasksFetch(`/lists/${t.listId}/tasks/${t.id}`, { method:"DELETE" }, true);
+            gtMaganTasks = gtMaganTasks.filter(x => x.id !== t.id); gtMaganTasks.push(uj);
+            return uj;
+        },
+    };
     async function pgToggle(id, checked){
         const t = taskById(id); if(!t) return;
         if(!t.listId) t.listId = pgListId;
@@ -7515,6 +7629,8 @@
             const created = await tasksFetch(`/lists/${t.listId}/tasks`, { method:"POST", body: JSON.stringify(body) }, true);
             const mp = { hm: hm || "", rep: repKey, tg: taskTags(t).join(", ") };
             if(!toPg) mp.p = prio || "";
+            // magán feladatnál a privát oldal saját mezői is mennek tovább (ismétlődés részletei, emlékeztető, zászló)
+            if(gtMagan(t)){ const m0 = taskMetaOf(t); ["ism", "eml", "hang", "zas", "letr"].forEach(k => { if(m0[k] !== undefined) mp[k] = m0[k]; }); }
             if(created && created.id) await taskMetaSet(created.id, mp);
             await taskMetaSet(t.id, { rep: "" });     // a kipipált példány már nem ismétlődik
             await loadAllTasks(true);

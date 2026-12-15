@@ -2620,8 +2620,10 @@ let prvToltes = {};
 const prvNemFriss = k => prvHiba.has(k) || prvKesik.has(k);
 function prvBetolt(k){
     prvCache();
-    if(PRV[k]) return Promise.resolve(PRV[k]);
-    return prvToltes[k] || (prvToltes[k] = prvBetoltSzerverrol(k).finally(() => { delete prvToltes[k]; }));
+    // a Feladatok (teendok) a Google Tasksba költözés után onnan élnek – lásd tdGtKapu (11-privat.js)
+    const kapu = k === 'teendok' && typeof window.tdGtKapu === 'function' ? window.tdGtKapu : (x => x);
+    if(PRV[k]) return Promise.resolve(PRV[k]).then(kapu);
+    return (prvToltes[k] || (prvToltes[k] = prvBetoltSzerverrol(k).finally(() => { delete prvToltes[k]; }))).then(kapu);
 }
 // Közös kulcsok: nem a saját privát dokumentumban, hanem a csapat közös config/{k} dokumentumában
 // élnek – mindenki ugyanazt látja, írni csak az admin tud. Első betöltéskor az admin eddigi saját
@@ -2660,6 +2662,7 @@ async function prvBetoltSzerverrol(k){
                 prvKesik.delete(k);
                 if(!r2.ok){ prvHibaJel(k, pill); console.warn('Privát adat betöltése sikertelen:', k, r2.e); return; }
                 prvHiba.delete(k);
+                if(obj._gtKesz) return;   // Google Tasks módban a lista nem innen jön – nincs mit összefésülni
                 if(!r2.v){ if(JSON.stringify(obj) !== pill) prvMent(k); return; }
                 const m = sfKesoBeolvaszt(obj, pill, prvUj(k, r2.v));
                 if(m === 'fesult') prvMent(k); else if(m) sfHelyiMasolat(prvKulcs(k), obj);
@@ -2691,7 +2694,7 @@ async function prvUjraprobal(){
         if(kie !== prvUid || !r.ok) continue;
         const obj = PRV[k]; prvHiba.delete(k);
         const pill = prvHibaPill[k]; delete prvHibaPill[k];
-        if(!obj) continue;
+        if(!obj || obj._gtKesz) continue;
         if(!r.v){ if(pill && JSON.stringify(obj) !== pill) prvMent(k); sfKesoFrissit(); continue; }
         const m = sfKesoBeolvaszt(obj, pill || JSON.stringify(obj), prvUj(k, r.v));
         if(m === 'fesult') prvMent(k); else sfHelyiMasolat(prvKulcs(k), obj);
@@ -2705,7 +2708,14 @@ document.addEventListener('visibilitychange', () => { if(!document.hidden && prv
 // Ha a szerverről nem jött le, csak helyben mentünk – különben egy üres/régi
 // példánnyal írnánk felül azt, ami a szerveren van.
 function prvMent(k){
-    const adat = PRV[k]; if(!adat) return;
+    let adat = PRV[k]; if(!adat) return;
+    // Google Tasks módban a feladatlista a Google-be megy (szinkron), a Firestore-ba csak a beállítások
+    // és a költözés előtti lista (tartalék) – a Google-ből épített lista sosem írja felül.
+    if(k === 'teendok' && adat._gtKesz && typeof window.tdGtMent === 'function'){
+        window.tdGtMent(adat);
+        const ment = Object.assign({}, adat, { lista: adat._tartalek || [] }); delete ment._tartalek; delete ment._gtKesz;
+        adat = ment;
+    }
     if(k === 'prezik' && typeof pziKozosFigyel === 'function'){
         pziKozosFigyel();
         // a saját dokumentumba csak a saját prezentációk kerülnek – a sablonok a közös helyen vannak

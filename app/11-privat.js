@@ -3591,6 +3591,219 @@ async function tdImport(d){
     d.imp = [...(d.imp || []), 'emlek1']; d.szin = { Finovate: '#5f6b78', OTP: '#a08a63', Otthon: '#2f74ea', ...(d.szin || {}) }; prvMent('teendok');
     return true;
 }
+
+// ===== Magán feladatok a Google Tasksban =====
+// Az átköltöztetés után (d.gt.kesz) a feladatok a Google Tasks „magán” listáin élnek – így a
+// Sikerfüzet naptárában is megjelennek, és a Google Tasks appban is látszanak. A privát oldal
+// kódja továbbra is a megszokott d.lista tömbbel dolgozik: ezt a Google-ből építjük (tdGtKapu,
+// a prvBetolt hívja), a módosításokat pedig a prvMent → tdGtMent írja vissza (tdGtSzinkron).
+// Ami nem fér a Google Tasksba (óra, prioritás, ismétlődés, emlékeztető, zászló), az a Sikerfüzet
+// közös feladat-mellékadatai (task_meta) közé kerül. A Firestore-ban a költözés előtti lista
+// változatlanul megmarad tartaléknak (d.lista; memóriában d._tartalek).
+const TD_GT_PR = { 3: 'Magas', 2: 'Közepes', 1: 'Alacsony' };
+const tdGtP = s => ({ Magas: 3, 'Közepes': 2, Alacsony: 1 })[s] || 0;
+const tdIsmRep = i => !i ? '' : i.t === 'napi' ? 'nap' : i.t === 'heti' ? 'het' : 'honap';
+function tdRepIsm(rep, d){ const r = String(rep || ''); if(!r) return null;
+    const f = r.startsWith('egyedi:') ? r.split(':')[1] : r;
+    if(f === 'nap' || f === 'munkanap') return { t: 'napi' };
+    if(f === 'het' || f === 'ket_het') return { t: 'heti' };
+    if(f === 'honap') return { t: 'havi', ...(d ? { n: +d.slice(8, 10) } : {}) };
+    return null; }
+const tdGtB = () => window.sfGtMagan || null;
+const tdGtMod = d => !!(d && d.gt && d.gt.kesz);
+let tdGtD = null, tdGtPill = new Map(), tdGtSor = Promise.resolve(), tdGtPiszkos = false, tdGtFut = 0, tdGtEpitve = false, tdGtLetolt = 0, tdGtProba = 0, tdGtFrissFut = false, tdGtHiba = '';
+// Google-feladat + mellékadat → a privát oldal megszokott eleme
+function tdGtElem(t, m, l){
+    const d = t.due ? String(t.due).slice(0, 10) : '';
+    const repIsm = tdRepIsm(m.rep, d);
+    const ism = repIsm ? (m.ism && m.ism.t === repIsm.t ? m.ism : repIsm) : null;
+    const x = { id: t.id, n: t.title || '', d, ido: m.hm || '', l, ism, eml: !!m.eml, hang: !!m.hang,
+        kesz: t.status === 'completed' ? (m.kz || t.completed || t.updated || new Date().toISOString()) : '', letr: m.letr || t.updated || '' };
+    if(Array.isArray(m.kl) && m.kl.length) x.kl = m.kl.slice();
+    const p = tdGtP(m.p); if(p) x.p = p;
+    if(m.zas) x.zas = true;
+    if(t.notes) x.megj = t.notes;
+    return x; }
+// az összevetéshez: csak a mentendő mezők, egységes alakban
+const tdGtNorm = x => ({ n: x.n || '', d: x.d || '', ido: x.ido || '', l: x.l || '', ism: x.ism ? JSON.stringify(x.ism) : '', eml: !!x.eml, hang: !!x.hang,
+    k: !!x.kesz, kl: (x.kl || []).join(','), p: x.p || 0, zas: !!x.zas, megj: x.megj || '' });
+const tdGtBody = x => ({ title: x.n || '', ...(x.d ? { due: x.d + 'T00:00:00.000Z' } : {}), ...(x.megj ? { notes: x.megj } : {}), ...(x.kesz ? { status: 'completed' } : {}) });
+const tdGtMeta = x => ({ hm: x.ido || '', p: TD_GT_PR[x.p] || '', rep: tdIsmRep(x.ism), ism: x.ism || null, eml: !!x.eml, hang: !!x.hang, zas: !!x.zas,
+    kl: x.kl || [], letr: x.letr || new Date().toISOString(), kz: x.kesz || '' });
+const tdGtHibaSzov = e => { const s = String((e && e.message) || e || ''); return (e && e.status === 401) || /hozzáférés/i.test(s) ? 'Nincs Google-kapcsolat' : (s || 'ismeretlen hiba'); };
+function tdGtUjrarajz(){
+    if(prvLap('teendok')) renderTeendok();
+    if(prvLap('privma') && typeof renderPrivMa === 'function') renderPrivMa();
+    window.tdBadge && window.tdBadge(); }
+// A lista újraépítése a Google-adatból – HELYBEN: a tömb és a megmaradó elemek objektuma ugyanaz
+// marad, így a nyitott szerkesztőlap vagy egy „Visszavonás” továbbra is a jó elemre mutat.
+function tdGtEpit(d){
+    const B = tdGtB(); if(!B) return false;
+    const lc = new Map(B.listak().map(l => [l.id, l.title]));
+    const elotte = JSON.stringify(d.lista);
+    const regi = new Map(d.lista.map(x => [x.id, x]));
+    const ki = B.feladatok().filter(t => lc.has(t.listId)).map(t => { const x = tdGtElem(t, B.meta(t.id), lc.get(t.listId) || ''), o = regi.get(x.id);
+        if(!o) return x; Object.keys(o).forEach(k => delete o[k]); return Object.assign(o, x); });
+    d.lista.splice(0, d.lista.length, ...ki);
+    tdGtPill = new Map(d.lista.map(x => [x.id, tdGtNorm(x)])); tdGtEpitve = true;
+    return elotte !== JSON.stringify(d.lista); }
+// prvBetolt('teendok') után fut (10-edzes.js): Google-módban a listát a Google-ből adja
+window.tdGtKapu = async function(d){
+    if(!tdGtMod(d)) return d;
+    // a tartalék (költözés előtti) lista sosem látszik: helyette azonnal a legutóbb épített Google-lista
+    if(!d._gtKesz){ d._tartalek = d.lista; d.lista = tdGtD && tdGtD !== d ? tdGtD.lista : []; d._gtKesz = true; }
+    tdGtD = d;
+    // a Google-híd a modul.js-ben van, ami később töltődik be – addig várunk rá
+    for(let i = 0; i < 50 && !tdGtB(); i++) await new Promise(r => setTimeout(r, 100));
+    if(!tdGtB()) return d;
+    if(tdGtPiszkos || tdGtFut) return d;   // épp írunk a Google-be – a helyi lista a friss
+    const B = tdGtB();
+    if(!tdGtEpitve){
+        if(Date.now() - tdGtProba < 15000) return d;
+        tdGtProba = Date.now();
+        try { await B.betolt(false, false); tdGtLetolt = Date.now(); tdGtHiba = ''; if(!tdGtPiszkos && !tdGtFut) tdGtEpit(d); }
+        catch(e){ tdGtHiba = tdGtHibaSzov(e); }
+        return d;
+    }
+    // a naptárban vagy a Google Tasks appban történt változások: helyből azonnal, a Google-ből percenként
+    tdGtEpit(d);
+    if(Date.now() - tdGtLetolt > 60000 && !tdGtFrissFut){ tdGtFrissFut = true;
+        B.betolt(true, false).then(() => { tdGtLetolt = Date.now(); tdGtHiba = ''; if(tdGtPiszkos || tdGtFut || PRV.teendok !== d) return; if(tdGtEpit(d)) tdGtUjrarajz(); })
+            .catch(e => { tdGtHiba = tdGtHibaSzov(e); }).finally(() => { tdGtFrissFut = false; }); }
+    return d; };
+// prvMent('teendok') hívja Google-módban: a változásokat sorban, összevonva írjuk ki
+window.tdGtMent = function(d){
+    tdGtPiszkos = true;
+    tdGtSor = tdGtSor.then(() => tdGtSzinkron(d)).catch(e => {
+        console.warn('Google Tasks mentés:', e); tdGtPiszkos = false; tdGtHiba = tdGtHibaSzov(e);
+        stRToast('Nem sikerült menteni a Google Tasksba', tdGtHiba + ' – a lista a Google-ben lévő állapotra frissül.');
+        tdGtLetolt = 0; tdGtB() && tdGtB().betolt(true, false).then(() => { if(tdGtEpit(d)) tdGtUjrarajz(); }).catch(() => {});
+    }); };
+async function tdGtListaId(nev){
+    const B = tdGtB(); nev = nev || 'Otthon';
+    const l = B.listak().find(x => x.title === nev); if(l) return l.id;
+    return (await B.ujLista(nev)).id; }
+function tdGtIdCsere(regi, uj){
+    if(tdNyitId === regi) tdNyitId = uj;
+    if(tdUjak.has(regi)){ tdUjak.delete(regi); tdUjak.add(uj); } }
+async function tdGtSzinkron(d){
+    if(!tdGtPiszkos) return;
+    tdGtPiszkos = false; tdGtFut++;
+    const B = tdGtB(); let idValt = false;
+    try {
+        const tart = new Set((d._tartalek || []).map(x => x.id)), most = new Set();
+        for(const x of d.lista.slice()){
+            const regi = tdGtPill.get(x.id), uj = tdGtNorm(x);
+            if(!regi){
+                if(tart.has(x.id)){ most.add(x.id); continue; }   // a tartalékból ide tévedt elem – nem új feladat
+                const t = await B.uj(await tdGtListaId(x.l), tdGtBody(x));
+                await B.metaSet(t.id, tdGtMeta(x));
+                tdGtIdCsere(x.id, t.id); x.id = t.id; idValt = true;
+                tdGtPill.set(t.id, tdGtNorm(x)); most.add(t.id); continue;
+            }
+            most.add(x.id);
+            if(JSON.stringify(regi) === JSON.stringify(uj)) continue;
+            let t = B.task(x.id); if(!t){ tdGtPill.delete(x.id); continue; }   // közben máshol törölték
+            if(regi.l !== uj.l){ const regiId = x.id; t = await B.athelyez(t, await tdGtListaId(x.l)); tdGtPill.delete(regiId); tdGtIdCsere(regiId, t.id); x.id = t.id; idValt = true; most.add(t.id); }
+            const body = {};
+            if(regi.n !== uj.n) body.title = x.n || '';
+            if(regi.d !== uj.d) body.due = x.d ? x.d + 'T00:00:00.000Z' : null;
+            if(regi.megj !== uj.megj) body.notes = x.megj || '';
+            if(regi.k !== uj.k) Object.assign(body, uj.k ? { status: 'completed' } : { status: 'needsAction', completed: null });
+            if(Object.keys(body).length) await B.modosit(t, body);
+            const mp = {};
+            if(regi.ido !== uj.ido) mp.hm = x.ido || '';
+            if(regi.p !== uj.p) mp.p = TD_GT_PR[x.p] || '';
+            if(regi.ism !== uj.ism){ mp.rep = tdIsmRep(x.ism); mp.ism = x.ism || null; }
+            ['eml', 'hang', 'zas'].forEach(k => { if(regi[k] !== uj[k]) mp[k] = !!x[k]; });
+            if(regi.kl !== uj.kl) mp.kl = x.kl || [];
+            if(regi.k !== uj.k) mp.kz = x.kesz || '';
+            if(Object.keys(mp).length) await B.metaSet(t.id, mp);
+            tdGtPill.set(t.id, uj);
+        }
+        // törlés: ami eddig megvolt, de már nincs a listában. Ha egyszerre gyanúsan sok tűnne el
+        // (pl. egy hibás újratöltés miatt), inkább nem törlünk semmit, és a Google-ből frissítünk.
+        const torl = [...tdGtPill.keys()].filter(id => !most.has(id));
+        if(torl.length > 5 && torl.length > tdGtPill.size / 2){ console.warn('Túl sok törlés egyszerre – kihagyva:', torl.length); tdGtLetolt = 0; }
+        else for(const id of torl){ const t = B.task(id); if(t) await B.torol(t); tdGtPill.delete(id); }
+    } finally { tdGtFut--; }
+    if(tdGtPiszkos) return tdGtSzinkron(d);
+    if(idValt) tdGtUjrarajz();
+}
+
+// --- egyszeri átköltöztetés: a Firestore-ban tárolt lista → Google Tasks (magán listák) ---
+// Megszakadás után újraindítható: ami már átment, azt a d.gt.map jegyzi (régi id → Google id).
+let tdGtKoltozik = false;
+async function tdGtAtkoltoz(){
+    const B = tdGtB(); if(!B || tdGtKoltozik) return;
+    const d = await prvBetolt('teendok'); if(tdGtMod(d)) return;
+    if(prvNemFriss('teendok')){ alert('A feladataid még nem töltődtek le teljesen a szerverről. Próbáld újra pár másodperc múlva.'); return; }
+    try { await B.betolt(true, true); }
+    catch(e){ alert('Nem sikerült kapcsolódni a Google Tasks-hoz: ' + tdGtHibaSzov(e)); return; }
+    const lista = d.lista.filter(x => x && String(x.n || '').trim());
+    const nev = x => x.l || 'Otthon';
+    const nevek = [...new Set(lista.map(nev))];
+    // ha a Google-ben már van ugyanilyen nevű (nem magán) lista, a magán feladatok külön listába kerülnek
+    const cel = Object.fromEntries(nevek.map(n => [n, B.listak().some(l => l.title === n) || !B.osszesLista().some(l => l.title === n) ? n : n + ' (magán)']));
+    const sorok = nevek.map(n => { const l = lista.filter(x => nev(x) === n);
+        return `• ${cel[n]}: ${l.filter(x => !x.kesz).length} nyitott, ${l.filter(x => x.kesz).length} kész` + (cel[n] !== n ? `\n   (a Google-ben már van „${n}” lista, ezért ez külön listába kerül)` : ''); });
+    if(!confirm(`Feladatok átköltöztetése a Google Tasksba\n\n${lista.length} feladat kerül át:\n${sorok.join('\n')}\n\nUtána a feladataid a Google Tasksban élnek: a Sikerfüzet naptárában és a Google Tasks appban is látszanak. A mostani lista tartaléknak megmarad.\n\nIndulhat?`)) return;
+    tdGtKoltozik = true;
+    const ov = document.createElement('div'); ov.className = 'modal-overlay td-gt-ov';
+    ov.innerHTML = '<div class="modal td-gt-mod"><div class="modal-body"><b>Átköltöztetés a Google Tasksba…</b><p data-tdgtall>Előkészítés</p><div class="td-gt-sav"><i></i></div><small>Ne zárd be az appot, amíg tart.</small></div></div>';
+    document.body.appendChild(ov);
+    const all = (sz, pct) => { ov.querySelector('[data-tdgtall]').textContent = sz; if(pct != null) ov.querySelector('.td-gt-sav i').style.width = Math.round(pct) + '%'; };
+    d.gt = Object.assign({}, d.gt, { map: Object.assign({}, (d.gt || {}).map) });
+    const folytatas = Object.keys(d.gt.map).length > 0;
+    let meta = {}, kesz = 0;
+    const ment = async () => { const m = meta; meta = {}; if(Object.keys(m).length) await B.metaTobb(m); prvMent('teendok'); };
+    try {
+        const listaId = {};
+        for(const n of nevek){ const c = cel[n];
+            const l = B.listak().find(x => x.title === c) || await B.ujLista(c); listaId[n] = l.id;
+            if(c !== n){ d.szin = { ...(d.szin || {}) }; if(!d.szin[c]) d.szin[c] = tdSzin(n); } }
+        const hatra = lista.filter(x => !d.gt.map[x.id]);
+        const foglalt = new Set(Object.values(d.gt.map));
+        let i = 0, hiba = null;
+        // három szálon; az első hibánál mindegyik megáll (a már elindult kérés még befejeződik)
+        const munkas = async () => {
+            while(i < hatra.length && !hiba){ const x = hatra[i++], lid = listaId[nev(x)];
+                try {
+                    // újrakezdéskor: ha a feladat már átment, de a jegyzés elmaradt, nem hozzuk létre még egyszer
+                    let t = folytatas ? B.feladatok().find(y => y.listId === lid && !foglalt.has(y.id) && (y.title || '') === x.n && String(y.due || '').slice(0, 10) === (x.d || '')) : null;
+                    if(!t) t = await B.uj(lid, tdGtBody(x));
+                    foglalt.add(t.id); d.gt.map[x.id] = t.id; meta[t.id] = tdGtMeta(x); kesz++;
+                    all(`${kesz} / ${hatra.length} feladat átvive`, kesz / Math.max(1, hatra.length) * 100);
+                    if(Object.keys(meta).length >= 10) await ment();
+                } catch(e){ hiba = hiba || e; }
+            } };
+        await Promise.all([munkas(), munkas(), munkas()]);
+        if(hiba) throw hiba;
+        await ment();
+        d.gt.kesz = new Date().toISOString(); prvMent('teendok');
+        all('Kész!', 100);
+        tdGtEpitve = false; tdGtProba = 0; tdNyitId = '';
+        setTimeout(() => { ov.remove(); renderTeendok(); stRToast('Átköltöztetve a Google Tasksba', `${lista.length} feladat – a naptárban is látszanak`); }, 600);
+    } catch(e){
+        try { await ment(); } catch(_){}
+        ov.remove();
+        alert('Az átköltöztetés megszakadt: ' + tdGtHibaSzov(e) + `\n\n${kesz} feladat már átment. Nyomd meg újra az „Átköltöztetés” gombot – onnan folytatja, ahol abbamaradt, duplikálás nélkül.`);
+    } finally { tdGtKoltozik = false; }
+}
+// a Feladatok oldal tetején: költözés vagy kapcsolódás
+function tdGtSav(d){
+    if(typeof ezMasNezet === 'function' && ezMasNezet()) return '';
+    if(!tdGtB()) return '';
+    if(!tdGtMod(d)) return `<div class="td-gt-sav-b"><span class="td-gt-ik">G</span><div><b>Feladatok a Google Tasksban</b><span>Költöztesd át a feladataidat: a Sikerfüzet naptárában és a Google Tasks appban is látszanak majd.</span></div><button type="button" class="btn primary" data-tdgtkolt>Átköltöztetés</button></div>`;
+    if(tdGtHiba && !tdGtEpitve) return `<div class="td-gt-sav-b hiba"><span class="td-gt-ik">!</span><div><b>A Google Tasks nem érhető el</b><span>${esc(tdGtHiba)} – a feladataid a Google Tasksban vannak, kapcsolódj újra.</span></div><button type="button" class="btn primary" data-tdgtkapcs>Kapcsolódás</button></div>`;
+    return ''; }
+document.addEventListener('click', async e => {
+    if(e.target.closest('[data-tdgtkolt]')){ e.preventDefault(); return tdGtAtkoltoz(); }
+    const k = e.target.closest('[data-tdgtkapcs]'); if(!k) return;
+    e.preventDefault(); k.disabled = true;
+    try { await tdGtB().kapcsol(); tdGtHiba = ''; tdGtProba = 0; tdGtEpitve = false; tdGtLetolt = 0; }
+    catch(err){ tdGtHiba = tdGtHibaSzov(err); }
+    renderTeendok(); });
 // --- lista ---
 // ===== Feladatok – új elrendezés (ugyanaz, mint a Sikerfüzetben): nézetek + listák · fejléc · Mind / Aktív / Kész · csoportok · részletek =====
 let tdUjLap = false, tdSzLap = false;   // telefon: az új feladat sora és a „Nézet és szűrés” lap nyitva
@@ -3776,7 +3989,7 @@ async function renderTeendok(){
     if(tdSzuro && !listak.includes(tdSzuro)) tdSzuro = '';
     const MIC = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
     if(tdNyitId && !d.lista.some(x => x.id === tdNyitId)) tdNyitId = '';
-    host.innerHTML = tdTkHtml(d, listak, MIC);
+    host.innerHTML = tdGtSav(d) + tdTkHtml(d, listak, MIC);
     if(typeof stFejFrissit === 'function') stFejFrissit();
     window.tdBadge && window.tdBadge();
 }
