@@ -1712,7 +1712,12 @@
             const label = isTask ? (t.clean || "(névtelen)") : statusTitle(t.clean, t.status);
             // Google-stílusban a rövid eseménynél (nem fér ki külön időpont-sor) a cím után vesszővel az idő, egy sorban
             const gEgysor = mode === "solid" && !showTime && !t.folyt;
-            const titleHtml = `<span class="wk-ev-title" style="-webkit-line-clamp:${lines}">${dot}${escM(label)}${gEgysor ? `<span class="wk-g-ido">, ${pad2(t.s.getHours())}:${pad2(t.s.getMinutes())}</span>` : ""}</span>`;
+            // Akik elfogadták a meghívást: kis ikonok a jobb felső sarokban (a cím annyival beljebb törik)
+            // (meghívott eseménynél a szervező monogramja mellett balra; a szervező maga nem ismétlődik)
+            const szervMono = !isTask && evSzervMono(t.ev);
+            const avDb = isTask || t.height < 16 ? 0 : Math.min(evElfogadok(t.ev, szervMono).length, 3);
+            const avHtml = avDb ? elfogadoIkonok(t.ev, 3, szervMono) : "";
+            const titleHtml = `<span class="wk-ev-title" style="-webkit-line-clamp:${lines}${avDb ? `;padding-right:${avDb * 11 + 6 + (szervMono ? 19 : 0)}px` : ""}">${dot}${escM(label)}${gEgysor ? `<span class="wk-g-ido">, ${pad2(t.s.getHours())}:${pad2(t.s.getMinutes())}</span>` : ""}</span>`;
             // Google Meet: az időpont mellé kerül egy kattintható ikon, mert a
             // blokk magassága ritkán enged meg még egy teljes sort. A kattintást
             // a naptár kattintáskezelője átengedi (.wk-ev-meet), így az esemény
@@ -1727,10 +1732,10 @@
                 // "Kétszínű sáv": a cím és az időpont/helyszín külön, saját hátterű
                 // sávba kerül (lásd .wk-ev-split CSS) – a sötétebb alsó sávat a
                 // splitDeepHex adja, ugyanazzal a padY-jal, mint a többi stílus.
-                ? `<span class="wk-ev-del" title="Törlés">×</span>
+                ? `<span class="wk-ev-del" title="Törlés">×</span>${avHtml}
                     <div class="wk-ev-split-top" style="padding:${padY}px 7px 2px;">${titleHtml}</div>
                     ${(showTime || showLoc) ? `<div class="wk-ev-split-bot" style="background:${splitDeepHex(t.hex)};padding:2px 7px ${padY}px;">${timeLocHtml}</div>` : ""}`
-                : `<span class="wk-ev-del" title="Törlés">×</span>
+                : `<span class="wk-ev-del" title="Törlés">×</span>${avHtml}
                     ${titleHtml}
                     ${timeLocHtml}`;
             // Átméretezés: a blokk felső / alsó szélét húzva a kezdés / vége 15 percenként állítható
@@ -1738,7 +1743,6 @@
             if (!t.folyt && t.ev.start && t.ev.start.dateTime && evNapok(t.ev).length <= 1 && !(t.ev._kulso && !t.ev._iras))
                 div.insertAdjacentHTML("beforeend", '<span class="wk-ev-rs fel" title="Húzd: kezdés"></span><span class="wk-ev-rs le" title="Húzd: vége"></span>');
             // Meghívott esemény (más szervezte) a saját nézetben: a szervező monogramja a jobb felső sarokban.
-            const szervMono = !isTask && evSzervMono(t.ev);
             if (szervMono){
                 div.classList.add("wk-meghivott");
                 div.insertAdjacentHTML("beforeend", `<span class="wk-ev-szerv" style="background:${t.hex}" title="Meghívó: ${escM(szervMono.nev)}">${escM(szervMono.m)}</span>`);
@@ -2919,6 +2923,27 @@
     // A résztvevők válasza (elfogadta / elutasította) a szerkesztőben látszik.
     const ATT_STATE = { accepted:["Elfogadta","#16a34a"], declined:["Elutasította","#dc2626"],
                         tentative:["Talán","#d97706"], needsAction:["Nem válaszolt","#94a3b8"] };
+    // Az eseményblokk jobb felső sarkában: kis monogram-ikon mindenkiről (rajtam kívül), aki elfogadta a meghívást
+    const AV_SZINEK = ["#2563eb", "#16a34a", "#d97706", "#9333ea", "#db2777", "#0891b2", "#65a30d", "#dc2626"];
+    function evElfogadok(ev, szervNelkul){
+        const sz = szervNelkul && ev && ev.organizer ? String(ev.organizer.email || "").toLowerCase() : "";
+        return ((ev && ev.attendees) || []).filter(a => !a.self && !a.resource && a.responseStatus === "accepted"
+            && !(sz && String(a.email || "").toLowerCase() === sz));
+    }
+    function avMonogram(a){
+        const n = String(a.displayName || "").trim();
+        if (n){ const r = n.split(/\s+/).filter(Boolean); return ((r[0] || "")[0] + (r.length > 1 ? r[r.length - 1][0] : "")).toUpperCase(); }
+        const l = String(a.email || "?").split("@")[0].split(/[._-]+/).filter(Boolean);
+        return ((l[0] || "?")[0] + (l.length > 1 ? l[1][0] : "")).toUpperCase();
+    }
+    function elfogadoIkonok(ev, max, szervNelkul){
+        const l = evElfogadok(ev, szervNelkul); if (!l.length) return "";
+        const m = max || 3, lat = l.length > m ? l.slice(0, m - 1) : l;
+        const szin = a => { let h = 0; for (const c of String(a.email || a.displayName || "")) h = (h * 31 + c.charCodeAt(0)) | 0; return AV_SZINEK[Math.abs(h) % AV_SZINEK.length]; };
+        const nev = a => a.displayName ? `${a.displayName} (${a.email})` : a.email;
+        return `<span class="ev-avs${szervNelkul ? " ev-avs-szerv" : ""}" title="Elfogadta: ${escM(l.map(nev).join(", "))}">` + lat.map(a => `<span class="ev-av" style="background:${szin(a)}">${escM(avMonogram(a))}</span>`).join("")
+            + (l.length > lat.length ? `<span class="ev-av ev-av-tobb">+${l.length - lat.length}</span>` : "") + `</span>`;
+    }
     function attendeeStateHtml(ev){
         const list = ((ev && ev.attendees) || []).filter(a => !a.self && !a.resource);
         if (!list.length) return "";
