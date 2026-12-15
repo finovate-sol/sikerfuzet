@@ -882,8 +882,16 @@
     // Az esemény Sikerfüzet-típusa – EGY helyen, hogy a naptár színe és az Erfolgsjournal-átvitel ugyanazt lássa.
     // Sorrend: a mentéskor választott típus (sfTipus) → a cím kódja „(TA)” → a típus-szín (colorId) → kulcsszó a címben → Egyéb.
     // A naptár (amelyikben az esemény van) NEM számít.
+    // A mentett típus: a saját példányon a privát mezőben, a meghívottaknál a megosztott (shared) mezőben
+    // van – a privát mezőt és a színt (colorId) a Google nem adja át a meghívottaknak, a shared-et igen.
+    function evSfTipus(ev){
+        const x = ev && ev.extendedProperties;
+        return (x && x.private && x.private.sfTipus) || (x && x.shared && x.shared.sfTipus) || "";
+    }
+    // Új esemény / szervezőként mentett módosítás: a típus a megosztott mezőbe is (a meghívott nem írhatja)
+    const evSzervezo = ev => !ev || !ev.organizer || !!ev.organizer.self;
     function esemTipusa(ev, cleanTitle){
-        const p = ev && ev.extendedProperties && ev.extendedProperties.private && ev.extendedProperties.private.sfTipus;
+        const p = evSfTipus(ev);
         const mentett = p && EVENT_TYPES.find(t => t.label === p); if (mentett) return mentett;
         const sp = splitEventTitle(cleanTitle || ""); if (sp.type) return sp.type;
         const szin = ev && ev.colorId && EVENT_TYPES.find(t => t.colorId === ev.colorId); if (szin) return szin;
@@ -3074,7 +3082,8 @@
         const szinTipus = (szerk || o.masol) && ev && ev.colorId && EVENT_TYPES.find(t => t.colorId === ev.colorId);
         const priv0 = (ev && ev.extendedProperties && ev.extendedProperties.private) || {};
         // a mentéskor választott típus (sfTipus) az elsődleges – a szín több típusnál is ugyanaz lehet, ezért abból csak végső esetben
-        const mentettTipus = (szerk || o.masol) && priv0.sfTipus && EVENT_TYPES.find(t => t.label === priv0.sfTipus);
+        const mentettT0 = evSfTipus(ev);
+        const mentettTipus = (szerk || o.masol) && mentettT0 && EVENT_TYPES.find(t => t.label === mentettT0);
         let curType = Math.max(0, EVENT_TYPES.indexOf(mentettTipus || tipus0 || szinTipus || EVENT_TYPES.find(t => t.label === (fromClient ? "Tanácsadás" : "Egyéb"))));
         const travel0 = parseInt(priv0.sfTravelMin, 10) || 0;
         const dateStr = ymd(start), startStr = hmOf(start), endStr = hmOf(end);
@@ -3484,7 +3493,7 @@
             priv.sfTipus = type.label;
             await createCalendarEvent({ summary, description: descParts.length ? descParts.join("\n\n") : undefined, location: locInput.value.trim(), colorId: type.colorId,
                 start: v.sDt, durationMin: Math.max(15, Math.round((v.eDt - v.sDt) / 60000)), addMeet: !v.isAllDay && !!($("#qcMeet") && $("#qcMeet").checked),
-                recurrence: ujRec(), extendedProperties: Object.keys(priv).length ? { private: priv } : undefined, allDay: v.isAllDay,
+                recurrence: ujRec(), extendedProperties: { private: priv, shared: { sfTipus: type.label } }, allDay: v.isAllDay,
                 allDayEnd: v.isAllDay ? new Date(`${v.dE}T00:00:00`) : null, attendees: meghivott(), calId: calWrap.hidden ? undefined : calSel.value });
             if (isClientSrc && typeof window.sfMarkResult === "function")
                 window.sfMarkResult(o.srcList, o.srcIndex, status === "yes" ? "ok" : status === "no" ? "no" : "pending");
@@ -3508,6 +3517,7 @@
             const priv = { sfTipus: EVENT_TYPES[curType].label }, tm = utazas();
             if (tm > 0) priv.sfTravelMin = String(tm); else if (travel0 > 0) priv.sfTravelMin = "";
             if (Object.keys(priv).length) patch.extendedProperties = { private: priv };
+            if (evSzervezo(ev)) patch.extendedProperties = Object.assign({}, patch.extendedProperties, { shared: { sfTipus: priv.sfTipus } });
             return patch;
         }
         async function mentSzerk(){
@@ -4056,7 +4066,7 @@
                 const tp = splitEventTitle(clean);
                 // a címben jelölt típus (pl. „(TA)”) az első; ha nincs, az eseményablakban mentett típus (sfTipus) –
                 // így az utólag más típusra állított esemény nem a cím szavai (pl. „oktatás”) alapján számít
-                const mentT = ev.extendedProperties && ev.extendedProperties.private && ev.extendedProperties.private.sfTipus;
+                const mentT = evSfTipus(ev);
                 const mentTip = mentT && EVENT_TYPES.find(t => t.label === mentT);
                 if (mentTip && !(tp.type && tp.type.suffix)) tp.type = mentTip;
                 ki.push({ cim: ev.summary || "(nincs cím)", hely: ev.location || "", link: ev.htmlLink || "", egesz,
