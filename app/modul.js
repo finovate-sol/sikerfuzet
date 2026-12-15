@@ -6782,9 +6782,18 @@
         const keepSearch = focus && (focus.id === "fdSearch" || focus.id === "fdSearchM");
         const keepId = keepSearch ? focus.id : "";
         const selStart = keepSearch ? focus.selectionStart : 0;
-        const regiLista = body.querySelector('.fx-lista'), listaPoz = regiLista ? regiLista.scrollTop : 0;
+        // Görgetés megtartása: minden görgetett elem (lista, Kanban-oszlopok, részletek, oldal)
+        // osztálynév + sorszám alapján visszakapja a helyét. Safari (iPhone) a frissen beszúrt
+        // görgethető elemen néha elnyeli az első beállítást – ezért a következő képkockában még egyszer.
+        const gKulcs = el => { const c = el.className && el.className.baseVal === undefined ? String(el.className).trim() : ''; if(!c) return '';
+            return c + '#' + [...body.getElementsByClassName(c.split(/\s+/)[0])].filter(x => String(x.className).trim() === c).indexOf(el); };
+        const gPoz = [...body.querySelectorAll('*')].filter(e => e.scrollTop > 0 || e.scrollLeft > 0).map(e => [gKulcs(e), e.scrollTop, e.scrollLeft]).filter(x => x[0]);
         body.innerHTML = fdShellHtml();
-        fxMeret(); const ujLista = body.querySelector('.fx-lista'); if(ujLista && listaPoz) ujLista.scrollTop = listaPoz;
+        fxMeret();
+        const gVissza = () => { gPoz.forEach(([k, t, l]) => { const c = k.slice(0, k.lastIndexOf('#')), n = +k.slice(k.lastIndexOf('#') + 1);
+                const el = [...body.getElementsByClassName(c.split(/\s+/)[0])].filter(x => String(x.className).trim() === c)[n];
+                if(el){ if(el.scrollTop !== t) el.scrollTop = t; if(el.scrollLeft !== l) el.scrollLeft = l; } }); };
+        if(gPoz.length){ gVissza(); requestAnimationFrame(gVissza); }
         wireFeladatok();
         if(fdUjFokusz){ fdUjFokusz = false; const ni = document.getElementById("fdInput"); if(ni){ ni.focus(); ni.scrollIntoView({ block:"nearest" }); } }
         // telefonon a keresés / ··· kapszula az app fejlécébe kerül (a ☰ Feladatok sor jobb szélére)
