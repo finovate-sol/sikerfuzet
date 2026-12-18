@@ -6592,7 +6592,9 @@
         const keszFriss = keszek.filter(tkFriss);
         // a kész feladatok csak a Ma (ma kipipáltak) és a Kész nézetben látszanak; máshol csak a nyitottak
         const keszFul = !fdListSel && fdFilter === "ma";
-        const tab = fdFilter === "kesz" && !fdListSel ? "kesz" : keszFul ? tkTab : "aktiv";
+        // a Ma nézet mindig a nyitottakat és a ma kipipáltakat együtt mutatja (a Mind/Aktív/Kész fülek kikerültek –
+        // a Kész nézet a bal oldali Nézetek között és a Szűrőben van)
+        const tab = fdFilter === "kesz" && !fdListSel ? "kesz" : keszFul ? "mind" : "aktiv";
         const fulDb = { mind: nyitott.length + keszFriss.length, aktiv: nyitott.length, kesz: keszek.length };
         const nyl = tab === "kesz" ? [] : nyitott, kl = tab === "aktiv" ? [] : tab === "kesz" ? keszek.slice(0, 200) : keszFriss;
         // csoportok a rendezés szerint
@@ -6686,9 +6688,9 @@
             <section class="tk-kozep">
                 <div class="tk-kfej">
                     <span class="tk-kfej-ik"${fejSzin ? ` style="--tkf:${fejSzin}"` : ""}>${tkIk(mt ? "csoport" : "pipa", 2.8)}</span>
-                    <b>${escM(fejCim)}</b><em>${mt ? `${mtNyitott} nyitott` : `${fulDb[tab]} feladat${lejDb && tab !== "kesz" ? ` · <i>${lejDb} lejárt</i>` : ""}`}</em>
+                    <b>${escM(fejCim)}</b><em>${mt ? `${mtNyitott} nyitott` : keszFul ? `${nyitott.length} hátra${keszFriss.length ? ` · ${keszFriss.length} kész` : ""}${lejDb ? ` · <i>${lejDb} lejárt</i>` : ""}` : `${fulDb[tab]} feladat${lejDb && tab !== "kesz" ? ` · <i>${lejDb} lejárt</i>` : ""}`}</em>
                 ${mt ? `</div><div class="tk-lista tk-mt">${fxMtLapHtml()}</div>` : `
-                    ${keszFul && !tkKanban ? "" : `<span class="tk-fulek-he"></span>`}<div class="tk-fulek${keszFul && !tkKanban ? "" : " tk-rejt"}" role="tablist">${[["mind", "Mind"], ["aktiv", "Aktív"], ["kesz", "Kész"]].map(([k, n]) => `<button type="button" role="tab" class="${tab === k ? "on" : ""}" data-tktab="${k}" aria-selected="${tab === k}">${n}<em>${fulDb[k]}</em></button>`).join("")}</div>
+                    <span class="tk-fulek-he"></span>
                 </div>
                 ${tkKanban ? `<div class="tk-lista fx-lista tk-kb-w">${tkKanbanHtml(nyitott, fdFilter === "kesz" && !fdListSel ? keszek.slice(0, 200) : keszFriss)}</div>` : `<div class="tk-lista fx-lista">
                     ${akN.length && tab !== "kesz" ? `<section class="card pg-card fx-ak tk-ak"><div class="card-head"><h2>Akcióterv és feladat</h2><span class="pg-count">${akN.length} nyitott · a vezetődtől / Bedolgozásból</span></div><div class="card-body"><div class="pg-ak-list">${akN.map(pgAkcioRowHtml).join("")}</div></div></section>` : ""}

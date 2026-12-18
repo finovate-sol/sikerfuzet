@@ -3842,7 +3842,8 @@ function tdTkHtml(d, listak, MIC){
     const het = ezPlusz(ma, -7), friss = keszek.filter(x => (x.kl || []).includes(ma) || !x.kesz || x.kesz.slice(0, 10) >= het);
     // a kész feladatok csak a Ma (ma kipipáltak) és a Kész nézetben látszanak; máshol csak a nyitottak
     const keszFul = !tdSzuro && tdNezet === 'ma';
-    const tab = !tdSzuro && tdNezet === 'kesz' ? 'kesz' : keszFul ? tdTab : 'aktiv';
+    // a Ma nézet mindig a nyitottakat és a ma kipipáltakat együtt mutatja (a Mind/Aktív/Kész fülek kikerültek)
+    const tab = !tdSzuro && tdNezet === 'kesz' ? 'kesz' : keszFul ? 'mind' : 'aktiv';
     const fulDb = { mind: nyitott.length + friss.length, aktiv: nyitott.length, kesz: keszek.length };
     const nyl = tab === 'kesz' ? [] : nyitott, kl = tab === 'aktiv' ? [] : tab === 'kesz' ? keszek.slice(0, 200) : friss;
     const datumSor = (a, b) => (a.d || '9999').localeCompare(b.d || '9999') || (a.ido || '99').localeCompare(b.ido || '99');
@@ -3898,8 +3899,8 @@ function tdTkHtml(d, listak, MIC){
         <section class="tk-kozep">
             <div class="tk-kfej">
                 <span class="tk-kfej-ik"${fejSzin ? ` style="--tkf:${fejSzin}"` : ''}>${tdIk('pipa', 2.8)}</span>
-                <b>${esc(cim)}</b>${tdSzuro ? `<button type="button" class="tk-szin" data-tdszin="${esc(tdSzuro)}" aria-label="Lista színe" title="Lista színe" style="background:${tdSzin(tdSzuro)}"></button>` : ''}<em>${fulDb[tab]} feladat${lejDb && tab !== 'kesz' ? ` · <i>${lejDb} lejárt</i>` : ''}</em>
-                ${keszFul ? '' : '<span class="tk-fulek-he"></span>'}<div class="tk-fulek${keszFul ? '' : ' tk-rejt'}" role="tablist">${[['mind', 'Mind'], ['aktiv', 'Aktív'], ['kesz', 'Kész']].map(([k, n]) => `<button type="button" role="tab" class="${tab === k ? 'on' : ''}" data-tdtab="${k}" aria-selected="${tab === k}">${n}<em>${fulDb[k]}</em></button>`).join('')}</div>
+                <b>${esc(cim)}</b>${tdSzuro ? `<button type="button" class="tk-szin" data-tdszin="${esc(tdSzuro)}" aria-label="Lista színe" title="Lista színe" style="background:${tdSzin(tdSzuro)}"></button>` : ''}<em>${keszFul ? `${nyitott.length} hátra${friss.length ? ` · ${friss.length} kész` : ''}${lejDb ? ` · <i>${lejDb} lejárt</i>` : ''}` : `${fulDb[tab]} feladat${lejDb && tab !== 'kesz' ? ` · <i>${lejDb} lejárt</i>` : ''}`}</em>
+                <span class="tk-fulek-he"></span>
                 <label class="tk-rend">${tdIk('rend', 2)}<span>${{ datum: 'Dátum szerint', prio: 'Prioritás szerint', nev: 'Név szerint' }[tdRend]}</span><select data-tdrend aria-label="Rendezés">${[['datum', 'Dátum szerint'], ['prio', 'Prioritás szerint'], ['nev', 'Név szerint']].map(([k, n]) => `<option value="${k}"${tdRend === k ? ' selected' : ''}>${n}</option>`).join('')}</select>${tdIk('nyil', 2.4)}</label>
             </div>
             <div class="tk-lista">${csopHtml}</div>
