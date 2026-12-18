@@ -383,9 +383,18 @@ function ejAdat(){
         const d = loadHavi(ho), n = haviWeekRanges(ho).length, k0 = haviKezdet(ho.getFullYear(), ho.getMonth());
         const lez = w => { const t = new Date(k0); t.setDate(t.getDate() + w * 7); return t <= zarH ? 1 : 0; };   // lezárt hét → validálható
         honapok[`${ho.getFullYear()}-${ho.getMonth() + 1}`] = { celPenz: ejSzam(d.celPenz), celES: ejSzam(d.celES), formula: d.formula.map(ejSzam),
-            hetek: Array.from({ length: n }, (_, w) => ({ kw: haviWeekKW(ho, w), lez: lez(w), cel: d.weeks[w].cel.map(ejSzam), van: d.weeks[w].van.map(ejSzam), szv: ejSzam(d.weeks[w].szv), ...ej321(ho, w) })) };
+            hetek: Array.from({ length: n }, (_, w) => ({ kw: haviWeekKW(ho, w), lez: lez(w), cel: d.weeks[w].cel.map(ejSzam), van: ejVan(ho, w, d.weeks[w].van), szv: ejSzam(d.weeks[w].szv), ...ej321(ho, w) })) };
     });
     return { v: 1, akt: haviWeekKW(akt.monthDate, akt.weekIdx), honapok, het: ejHetTerv(), ...(ejSor.length ? { sor: ejSor.slice() } : {}) };
+}
+// a hét Van-számai; az üresen hagyott Ajánlások helyére a Sikerfüzet által számolt érték (a héten felvett, ajánlóval
+// rögzített új ügyfelek) – ezt a Havi terv csak javaslatként mutatja, így beírás nélkül nem ment volna át a Journalba
+function ejVan(ho, w, van){
+    const v = van.map(ejSzam);
+    if(String(v[7] ?? '').trim() === '' && typeof haviAutoErtek === 'function'){
+        try { const a = haviAutoErtek(ho, w); if(a && a[7] > 0) v[7] = String(a[7]); } catch(_){}
+    }
+    return v;
 }
 // a hét 3-2-1 listája (Saját pénzem / Saját karrierem): a folyó TP-ciklusban az élő lista, korábban az elmentett
 // { h321: { penz: [{ n, j, t, e }], karr: [...] } } – j: jegyzet (mire · telefon · jegyzet), t: típus, e: ok | no | pending

@@ -1019,7 +1019,7 @@ async function tvjFrissit(eroltet){
 // az aktuális változat állapota: null (nem kell) | { all: 'nincs'|'var'|'ok'|'vissza', d, h }
 function tvjAllapot(){
     if(!tvjKell()) return null;
-    const u = tvjEn(), h = tvjHash(), jo = new Set(tvjJovahagyok(u));
+    const u = tvjEn(), h = tvjHash(), kr = tvjKeresek.find(x => x.uid === u && x.hash === h), jo = new Set(tvjJovahagyok(u).concat((kr && kr.jo) || []));
     const d = tvjDontesek.filter(x => x.mt === u && x.hash === h && jo.has(x.uid)).sort((a, b) => (b.ido || 0) - (a.ido || 0))[0];
     if(d) return { all: d.ok ? 'ok' : 'vissza', d, h };
     if(tvjKeresek.some(x => x.uid === u && x.hash === h)) return { all: 'var', h };
@@ -1059,7 +1059,9 @@ async function tvjFeltolt(blob, db){
         const h = tvjHash(), kepek = await tvPdfKepek(blob, (n, m) => ir(`Küldés a vezetődnek… ${n} / ${m}`));
         for(let n = 1; n <= kepek.length; n++){ ir(`Küldés a vezetődnek… ${n} / ${kepek.length}`); await window.sfTvjIr(`tvjkp_${h}_${n}`, { col: 'tvjkp', hash: h, n, kep: kepek[n - 1] }); }
         const ugyfel = tvAlap.ugyfel || (tvAj[0] && tvAj[0].ugyfel) || '';
-        await window.sfTvjIr(`tvjk_${h}`, { col: 'tvjk', hash: h, db: kepek.length, ugyfel, nev: (window.sfCurrentUser || {}).name || '', ido: Date.now() });
+        // a jóváhagyók listája a kérésben: a vezető oldalán így nem kell újra kiszámolni (ott más csapat-beállítás /
+        // térkép lehet érvényben – emiatt előfordult, hogy a vezetőnél nem jelent meg a jóváhagyás)
+        await window.sfTvjIr(`tvjk_${h}`, { col: 'tvjk', hash: h, db: kepek.length, ugyfel, nev: (window.sfCurrentUser || {}).name || '', ido: Date.now(), jo: tvjJovahagyok(tvjEn()) });
         ir('Elküldve jóváhagyásra.');
         await tvjFrissit(true); tvjAllapotRajz();
     } catch(e){ ir(''); alert('Nem sikerült elküldeni: ' + (e.message || e)); }
@@ -1153,12 +1155,17 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-tvun
 // ---- vezetői oldal: kezdőlapi sáv + jóváhagyó ablak ----
 function tvjVaroLista(){
     const u = tvjEn(); if(!u) return [];
-    return tvjKeresek.filter(k => k.uid !== u && tvjSzint(k.uid) === 'mt' && tvjJovahagyok(k.uid).includes(u)
-        && !tvjDontesek.some(d => d.mt === k.uid && d.hash === k.hash && tvjJovahagyok(k.uid).includes(d.uid)))
+    // a kérésben tárolt jóváhagyók (új kérések); régi kérésnél a saját térkép / szintek alapján
+    const joK = k => Array.isArray(k.jo) && k.jo.length ? k.jo : (tvjSzint(k.uid) === 'mt' ? tvjJovahagyok(k.uid) : []);
+    return tvjKeresek.filter(k => k.uid !== u && joK(k).includes(u)
+        && !tvjDontesek.some(d => d.mt === k.uid && d.hash === k.hash && joK(k).includes(d.uid)))
         .sort((a, b) => (b.ido || 0) - (a.ido || 0));
 }
 async function tvjSav(){
-    const u = tvjEn(); if(!u || !Object.values(tvjMap()).includes(u)) return;
+    const u = tvjEn(); if(!u) return;
+    // a felettes-térkép később töltődik be – ha még nincs meg, pár másodperc múlva újra (különben csak 5 perc múlva jelenne meg)
+    if(!window.sfLathatoMap){ clearTimeout(tvjSav._t); tvjSav._t = setTimeout(tvjSav, 4000); return; }
+    if(!Object.values(tvjMap()).includes(u)) return;
     await tvjFrissit();
     const l = tvjVaroLista(), h = document.getElementById('page-home');
     let sv = document.getElementById('tvjSav');
