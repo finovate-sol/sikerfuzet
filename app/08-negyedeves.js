@@ -240,10 +240,26 @@ const incRend = (a, b) => ({ fut: 0, kesobb: 1, tervezet: 2, lezart: 3 }[incAlla
 const incDat = d => d ? d.slice(0, 10).replace(/-/g, '.') + '.' : '–';
 const incMent = () => { if(!incData || !incSajat(incData)) return; incIr('inc_' + incAktId, incData);
     const f = incLista.find(x => x.id === incAktId); if(f){ Object.assign(f, { nev: incData.nev, ful: incData.ful || '', szint: incData.szint, tol: incData.tol, ig: incData.ig }); incIr('inc_lista', { lista: incLista }); } };
-// egy résztvevő teljesítése: kritériumonként érték / cél
-const incTelj = r => { const k = incData.kriteriumok.filter(c => Number(c.cel) > 0); if(!k.length) return { db: 0, n: 0, pct: 0 };
-    const db = k.filter(c => (Number((r.ert || {})[c.id]) || 0) >= Number(c.cel)).length;
-    const pct = Math.round(k.reduce((a, c) => a + Math.min(1, (Number((r.ert || {})[c.id]) || 0) / Number(c.cel)), 0) / k.length * 100);
+// az időszak hónapjai ('ÉÉÉÉ-HH'), legfeljebb 24
+const HU_HO_ROV = ['jan.', 'febr.', 'márc.', 'ápr.', 'máj.', 'jún.', 'júl.', 'aug.', 'szept.', 'okt.', 'nov.', 'dec.'];
+function incHonapok(d){
+    if(!d || !/^\d{4}-\d{2}/.test(d.tol || '') || !/^\d{4}-\d{2}/.test(d.ig || '') || d.ig < d.tol) return [];
+    const l = []; let y = +d.tol.slice(0, 4), m = +d.tol.slice(5, 7); const vy = +d.ig.slice(0, 4), vm = +d.ig.slice(5, 7);
+    while((y < vy || (y === vy && m <= vm)) && l.length < 24){ l.push(`${y}-${String(m).padStart(2, '0')}`); m++; if(m > 12){ m = 1; y++; } }
+    return l;
+}
+const incHoNev = h => `${HU_HO_ROV[+h.slice(5, 7) - 1]}${h.slice(0, 4) !== String(new Date().getFullYear()) ? ' ' + h.slice(0, 4) : ''}`;
+// a táblázat oszlopai: időszakos kritérium = 1 oszlop; havi kritérium („Havonta”) = hónaponként 1 oszlop (kulcs: id@ÉÉÉÉ-HH)
+function incEgysegek(d){
+    const ho = incHonapok(d);
+    return (d.kriteriumok || []).flatMap(c => c.per === 'ho' && ho.length ? ho.map(h => ({ c, k: c.id + '@' + h, h })) : [{ c, k: c.id }]);
+}
+const incKrit = k => incData.kriteriumok.find(x => x.id === String(k).split('@')[0]);
+// egy résztvevő teljesítése: oszloponként érték / cél (havi kritériumnál minden hónapban el kell érni)
+const incTelj = r => { const k = incEgysegek(incData).filter(e => Number(e.c.cel) > 0); if(!k.length) return { db: 0, n: 0, pct: 0 };
+    const ert = e => Number((r.ert || {})[e.k]) || 0;
+    const db = k.filter(e => ert(e) >= Number(e.c.cel)).length;
+    const pct = Math.round(k.reduce((a, e) => a + Math.min(1, ert(e) / Number(e.c.cel)), 0) / k.length * 100);
     return { db, n: k.length, pct }; };
 function incRajz(){
     const body = document.getElementById('kovBody'); if(!body) return;
@@ -253,7 +269,7 @@ function incRajz(){
     if(incData){
         const d = incData, sz = ir && incSzerk, tobbCsapat = d.szint !== 'csapat';
         const nap = d.ig ? Math.ceil((new Date(d.ig + 'T23:59:59') - new Date()) / 86400000) : null;
-        const telj = d.resztvevok.map(incTelj), kesz = telj.filter(t => t.n && t.db === t.n).length;
+        const egys = incEgysegek(d), telj = d.resztvevok.map(incTelj), kesz = telj.filter(t => t.n && t.db === t.n).length;
         html += `<section class="card kov-sec inc-reszl"><div class="card-head"><h2><span class="inc-szint ${esc(d.szint)}">${esc(INC_SZINT[d.szint][0])}</span>${esc(d.nev || 'Névtelen incentive')}<em class="inc-all ${allNev[incAllapot(d)][1]}">${allNev[incAllapot(d)][0]}</em></h2>
             ${ir ? `<button class="btn-edit" data-incszerk>${sz ? '✓ Kész' : '✎ Beállítások'}</button>` : ''}</div><div class="card-body">
             ${sz ? `<div class="inc-beall">
@@ -262,27 +278,27 @@ function incRajz(){
                 <label>Szint<select data-incf="szint">${Object.entries(INC_SZINT).map(([k, [n, al]]) => `<option value="${k}"${d.szint === k ? ' selected' : ''}>${n} – ${al}</option>`).join('')}</select></label>
                 <label>Kezdete<input type="date" data-incf="tol" value="${esc(d.tol)}"></label><label>Vége<input type="date" data-incf="ig" value="${esc(d.ig)}"></label>
                 <label class="sz2">Leírás, jutalom<textarea data-incf="leiras" rows="2" placeholder="pl. Aki teljesíti: wellness hétvége">${esc(d.leiras)}</textarea></label>
-                <div class="sz2 inc-krit-sz"><b>Kritériumok</b><small>Mit kell elérni az időszak alatt – pl. 500 EH, 2 új munkatárs, 10 elemzés.</small>
-                    ${d.kriteriumok.map((c, i) => `<div class="inc-krit-s"><input data-inck="${i}|nev" value="${esc(c.nev)}" placeholder="Kritérium (pl. Termelés)"><input data-inck="${i}|cel" value="${esc(c.cel)}" inputmode="decimal" placeholder="Cél"><select data-inck="${i}|me">${INC_ME.map(m => `<option${c.me === m ? ' selected' : ''}>${m}</option>`).join('')}</select><button type="button" class="tv-x" data-inckx="${i}" title="Törlés">×</button></div>`).join('')}
+                <div class="sz2 inc-krit-sz"><b>Kritériumok</b><small>Mit kell elérni – pl. 500 EH az időszak alatt, vagy havonta 150 EH (ilyenkor a táblázatban hónaponként külön oszlop van, és minden hónapban el kell érni).</small>
+                    ${d.kriteriumok.map((c, i) => `<div class="inc-krit-s"><input data-inck="${i}|nev" value="${esc(c.nev)}" placeholder="Kritérium (pl. Termelés)"><input data-inck="${i}|cel" value="${esc(c.cel)}" inputmode="decimal" placeholder="Cél"><select data-inck="${i}|me">${INC_ME.map(m => `<option${c.me === m ? ' selected' : ''}>${m}</option>`).join('')}</select><select data-inck="${i}|per" title="Egész időszakra vagy havonta kell elérni"><option value=""${c.per === 'ho' ? '' : ' selected'}>az időszak alatt</option><option value="ho"${c.per === 'ho' ? ' selected' : ''}>havonta</option></select><button type="button" class="tv-x" data-inckx="${i}" title="Törlés">×</button></div>`).join('')}
                     <button type="button" class="btn" data-inckuj>+ Kritérium</button></div>
                 <div class="sz2 inc-torl"><button type="button" class="btn" data-inctorol>Incentive törlése</button></div></div>` : ''}
             <div class="inc-meta"><div><small>Időszak</small><b>${incDat(d.tol)} – ${incDat(d.ig)}</b></div><div><small>${nap == null ? 'Állapot' : nap < 0 ? 'Állapot' : 'Hátralévő idő'}</small><b>${nap == null ? 'Nincs dátum' : nap < 0 ? 'Lezárult' : nap + ' nap'}</b></div>
                 <div><small>Résztvevő</small><b>${d.resztvevok.length} fő</b></div><div><small>Teljesítette</small><b>${kesz} fő</b></div></div>
             ${d.leiras ? `<p class="inc-leiras">${esc(d.leiras)}</p>` : ''}
-            ${d.kriteriumok.length ? `<div class="inc-kritek">${d.kriteriumok.map(c => `<span><b>${esc(c.nev || 'Kritérium')}</b> ${c.cel ? `${Number(c.cel).toLocaleString('hu-HU')} ${esc(c.me || '')}` : ''}</span>`).join('')}</div>` : `<p class="kov-empty">${ir ? 'Adj meg kritériumokat a „✎ Beállítások” gombbal.' : 'Még nincsenek kritériumok.'}</p>`}
+            ${d.kriteriumok.length ? `<div class="inc-kritek">${d.kriteriumok.map(c => `<span><b>${esc(c.nev || 'Kritérium')}</b> ${c.cel ? `${Number(c.cel).toLocaleString('hu-HU')} ${esc(c.me || '')}${c.per === 'ho' ? ' / hó' : ''}` : ''}</span>`).join('')}</div>` : `<p class="kov-empty">${ir ? 'Adj meg kritériumokat a „✎ Beállítások” gombbal.' : 'Még nincsenek kritériumok.'}</p>`}
             <div class="card-head" style="padding:14px 0 8px;border:0"><h2 style="font-size:15px">Résztvevők</h2>${ir ? '<button class="btn-edit" data-incrujj>+ Résztvevő</button>' : ''}</div>
-            <div class="kov-table-wrap"><table class="kov inc-t"><thead><tr><th class="kov-num">#</th><th class="kov-resztvevo">Résztvevő</th><th class="kov-vezeto">Vezető / Beszervező</th>${tobbCsapat ? '<th class="kov-vezeto">Csapat</th>' : ''}
-                ${d.kriteriumok.map(c => `<th class="inc-k-th">${esc(c.nev || 'Kritérium')}<small>${c.cel ? Number(c.cel).toLocaleString('hu-HU') + ' ' + esc(c.me || '') : ''}</small></th>`).join('')}<th class="inc-k-th">Teljesítés</th><th></th></tr></thead><tbody>
+            <div class="kov-table-wrap inc-tw"><table class="kov inc-t"><thead><tr><th class="kov-num">#</th><th class="kov-resztvevo">Résztvevő</th><th class="kov-vezeto">Vezető / Beszervező</th>${tobbCsapat ? '<th class="kov-vezeto">Csapat</th>' : ''}
+                ${egys.map(e => `<th class="inc-k-th${e.h ? ' inc-ho' : ''}${e.h && e.h === incMa().slice(0, 7) ? ' most' : ''}">${esc(e.c.nev || 'Kritérium')}${e.h ? ` <span class="inc-ho-n">${esc(incHoNev(e.h))}</span>` : ''}<small>${e.c.cel ? Number(e.c.cel).toLocaleString('hu-HU') + ' ' + esc(e.c.me || '') + (e.h ? ' / hó' : '') : ''}</small></th>`).join('')}<th class="inc-k-th">Teljesítés</th><th></th></tr></thead><tbody>
             ${d.resztvevok.length ? d.resztvevok.map((r, i) => { const t = telj[i];
                 return `<tr><td class="kov-num" style="color:var(--muted);font-size:11px;">${i + 1}.</td>
                 <td class="kov-resztvevo"><input data-incr="${i}|resztvevo" value="${esc(r.resztvevo || '')}" placeholder="Név"${ir ? '' : ' readonly'}></td>
                 <td class="kov-vezeto"><input data-incr="${i}|vezeto" value="${esc(r.vezeto || '')}" placeholder="Vezető / beszervező"${ir ? '' : ' readonly'}></td>
                 ${tobbCsapat ? `<td class="kov-vezeto"><input data-incr="${i}|csapat" value="${esc(r.csapat || '')}" placeholder="Csapat"${ir ? '' : ' readonly'}></td>` : ''}
-                ${d.kriteriumok.map(c => { const v = Number((r.ert || {})[c.id]) || 0, ok = Number(c.cel) > 0 && v >= Number(c.cel), pc = Number(c.cel) > 0 ? Math.min(100, v / Number(c.cel) * 100) : 0;
-                    return `<td class="inc-k-td${ok ? ' ok' : ''}"><input data-incrv="${i}|${c.id}" value="${(r.ert || {})[c.id] ?? ''}" inputmode="decimal" placeholder="0"${ir ? '' : ' readonly'}><i><em style="width:${pc.toFixed(0)}%"></em></i></td>`; }).join('')}
+                ${egys.map(({ c, k }) => { const v = Number((r.ert || {})[k]) || 0, ok = Number(c.cel) > 0 && v >= Number(c.cel), pc = Number(c.cel) > 0 ? Math.min(100, v / Number(c.cel) * 100) : 0;
+                    return `<td class="inc-k-td${ok ? ' ok' : ''}"><input data-incrv="${i}|${k}" value="${(r.ert || {})[k] ?? ''}" inputmode="decimal" placeholder="0"${ir ? '' : ' readonly'}><i><em style="width:${pc.toFixed(0)}%"></em></i></td>`; }).join('')}
                 <td class="inc-k-td${t.n && t.db === t.n ? ' ok' : ''}"><b class="inc-pct">${t.n ? (t.db === t.n ? '✓ Teljesítve' : t.pct + '%') : '–'}</b></td>
                 <td>${ir ? `<button class="row-del" data-incrx="${i}" title="Törlés">✕</button>` : ''}</td></tr>`; }).join('')
-            : `<tr><td colspan="${d.kriteriumok.length + 5 + (tobbCsapat ? 1 : 0)}" class="kov-empty">Még nincs résztvevő.</td></tr>`}
+            : `<tr><td colspan="${egys.length + 5 + (tobbCsapat ? 1 : 0)}" class="kov-empty">Még nincs résztvevő.</td></tr>`}
             </tbody></table></div>
             ${tobbCsapat ? `<p class="inc-megj">Igazgatói / országos incentive: a több csapat résztvevőit itt egy közös listában vezetheted – a „Csapat” oszlopba írd, kinek a csapatából jön.</p>` : ''}
         </div></section>`;
@@ -313,14 +329,18 @@ function incRajz(){
         if(t.dataset.inck){ const [i, k] = t.dataset.inck.split('|'); incData.kriteriumok[+i][k] = t.value; incMent(); return; }
         if(t.dataset.incr){ const [i, k] = t.dataset.incr.split('|'); incData.resztvevok[+i][k] = t.value; incMent(); return; }
         if(t.dataset.incrv){ const [i, k] = t.dataset.incrv.split('|'), r = incData.resztvevok[+i]; r.ert = r.ert || {}; r.ert[k] = t.value.replace(',', '.').replace(/[^\d.]/g, ''); incMent();
-            const td = t.closest('td'), c = incData.kriteriumok.find(x => x.id === k), v = Number(r.ert[k]) || 0;
+            const td = t.closest('td'), c = incKrit(k), v = Number(r.ert[k]) || 0;
             if(td && c){ td.classList.toggle('ok', Number(c.cel) > 0 && v >= Number(c.cel)); const em = td.querySelector('em'); if(em) em.style.width = (Number(c.cel) > 0 ? Math.min(100, v / Number(c.cel) * 100) : 0).toFixed(0) + '%'; }
             const tr = t.closest('tr'), tt = incTelj(r), pt = tr && tr.querySelector('.inc-pct'); if(pt){ pt.textContent = tt.n ? (tt.db === tt.n ? '✓ Teljesítve' : tt.pct + '%') : '–'; pt.closest('td').classList.toggle('ok', !!tt.n && tt.db === tt.n); }
             return; }
     });
     // szint / dátum / kritérium változásakor a táblázat fejléce is frissül
     // (szövegmezőnél nem: a mező elhagyásakor az újrarajzolás elnyelné a következő kattintást – a „Kész” úgyis frissít)
-    body.addEventListener('change', e => { if(!kovNezet.startsWith('inc:') || !incData) return; const t = e.target; if((t.dataset.incf || t.dataset.inck) && (t.tagName === 'SELECT' || t.type === 'date')) incRajz(); });
+    // a dátummezőt nem rajzoljuk újra változáskor: gépelés közben (év, hónap, nap) minden lépés „change”, és az újrarajzolás
+    // kivenné a fókuszt – így csak a naptárválasztóval lehetett dátumot adni. A mező elhagyásakor frissítünk.
+    body.addEventListener('change', e => { if(!kovNezet.startsWith('inc:') || !incData) return; const t = e.target; if((t.dataset.incf || t.dataset.inck) && t.tagName === 'SELECT') incRajz(); });
+    body.addEventListener('focusout', e => { const t = e.target; if(!kovNezet.startsWith('inc:') || !incData || t.type !== 'date' || !t.dataset.incf) return;
+        setTimeout(() => { const f = document.activeElement; if(f && f.type === 'date' && f.dataset.incf && body.contains(f)) return; incRajz(); if(f && f.dataset && f.dataset.incf){ const u = body.querySelector(`[data-incf="${f.dataset.incf}"]`); if(u) u.focus(); } }, 120); });
 })();
 (function(){
     const body=document.getElementById('kovBody'); if(!body) return;
