@@ -4013,16 +4013,25 @@ window.tdBadge = function(){
     const gomb = document.querySelector('#szAlso [data-szmenj="teendok"]');
     const d = PRV.teendok;
     if(!d && !tdBadgeToltes && typeof prvBetolt === 'function' && window.sfCurrentUser && typeof szTer === 'function' && szTer() === 'priv'){ tdBadgeToltes = true; prvBetolt('teendok').then(() => window.tdBadge()).catch(() => {}); }
-    if(!gomb) return;
     const ma = ezMa(), n = d && Array.isArray(d.lista) ? d.lista.filter(x => !x.kesz && x.d && x.d <= ma).length : 0;
     const lejart = n && d.lista.some(x => !x.kesz && x.d && x.d < ma);
+    // a bal menüben is, a céges Feladatok jelvényével azonos módon (piros, ha van lejárt; különben semleges)
+    const link = document.querySelector('.nav a[data-page="teendok"]');
+    if(link){ let nb = link.querySelector('.nav-badge');
+        if(!n){ if(nb) nb.remove(); }
+        else { if(!nb){ nb = document.createElement('span'); nb.className = 'nav-badge'; link.appendChild(nb); }
+            nb.classList.toggle('semleges', !lejart); const sz = n > 99 ? '99+' : String(n); if(nb.textContent !== sz) nb.textContent = sz;
+            nb.title = `${n} feladat mára vagy lejárt` + (lejart ? ' (van köztük lejárt)' : ''); } }
+    if(!gomb) return;
     let b = gomb.querySelector('.szm-badge');
     if(!n){ if(b) b.remove(); gomb.removeAttribute('aria-description'); return; }
     if(!b){ b = document.createElement('b'); b.className = 'szm-badge'; gomb.appendChild(b); }
     const t = n > 9 ? '9+' : String(n); if(b.textContent !== t) b.textContent = t; b.classList.toggle('lej', !!lejart);
     gomb.setAttribute('aria-description', `${n} feladat ma vagy lejárt`);
 };
-setInterval(() => window.tdBadge(), 60000);
+// gyakrabban, hogy pipálás / felvétel után a jelvény magától igazodjon (csak a memóriából számol)
+setInterval(() => window.tdBadge(), 3000);
+window.addEventListener('sf-ter', () => setTimeout(() => window.tdBadge(), 0));
 async function tdMentUjak(l, toastCim){
     const d = await prvBetolt('teendok'); if(!Array.isArray(d.lista)) d.lista = [];
     const ujak = l.map(x => ({ id: prvUjId() + Math.random().toString(36).slice(2, 5), n: x.n, d: x.d || '', ido: x.ido || '', l: x.l || 'Otthon', ism: x.ism || null, eml: !!x.eml, hang: !!x.hang, kesz: '', letr: new Date().toISOString(), ...(x.p ? { p: x.p } : {}), ...(x.zas ? { zas: true } : {}), ...(x.megj ? { megj: x.megj } : {}) }));
@@ -4606,8 +4615,9 @@ window.sfShowPrivMa = function(){ renderPrivMa(); };
 // Mindkét részre (SZEM és Sikerfüzet) ugyanaz a sáv, külön beállítással (sav / savOvb).
 // A középső hely fix és kiemelt (SZEM: Ma, Sikerfüzet: a kezdőlap); mellette 3 saját hely + Én / Menü.
 // a középső gombra koppintva félkörben kinyíló 4 kedvenc oldal (+ az 5. hely mindig „Minden”)
-const SZ_SAV_ALAP = { priv: ['privma', 'teendok', 'penzugyek', 'szokasok'], ovb: ['home', 'feladatok', 'havi', 'ugyfelek'] };
-const SZ_KOZEP = { priv: 'privma', ovb: 'home' };
+// (a magán „Ma” oldal megszűnt – a Feladatok vette át a helyét)
+const SZ_SAV_ALAP = { priv: ['teendok', 'penzugyek', 'szokasok', 'enaplo'], ovb: ['home', 'feladatok', 'havi', 'ugyfelek'] };
+const SZ_KOZEP = { priv: 'teendok', ovb: 'home' };
 const SZ_HELY = 4;
 let szSav = {}, szSavKert = false, szSavSzerk = false, szCsere = null;
 const szTer = () => window.sfTer === 'priv' ? 'priv' : 'ovb';
@@ -4636,8 +4646,9 @@ function szSavTolt(){
     szSavKert = true;
     prvBetolt('beall').then(b => { if(b && Array.isArray(b.sav)) szSav.priv = b.sav; if(b && Array.isArray(b.savOvb)) szSav.ovb = b.savOvb;
         // egyszeri átállás: a Feladatok a Ma utáni (2.) helyre kerül, mint a Sikerfüzetben
-        if(b && !b.savTd2){ const l = (szSav.priv || SZ_SAV_ALAP.priv).filter(x => x !== 'teendok' && x !== 'privma');
-            szSav.priv = ['privma', 'teendok', ...l].slice(0, SZ_HELY); b.sav = szSav.priv; b.savTd2 = 1; try { prvMent('beall'); } catch(_){} }
+        // (a megszűnt Ma oldal helyére a Feladatok kerül)
+        if(b && !b.savMa0){ const l = (szSav.priv || SZ_SAV_ALAP.priv).filter(x => x !== 'teendok' && x !== 'privma');
+            szSav.priv = ['teendok', ...l].slice(0, SZ_HELY); b.sav = szSav.priv; b.savTd2 = 1; b.savMa0 = 1; try { prvMent('beall'); } catch(_){} }
         szAlsoFrissit(); }).catch(() => { szSavKert = false; });
 }
 function szSavMent(l){

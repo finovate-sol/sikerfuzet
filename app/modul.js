@@ -4646,6 +4646,12 @@
         const l = gtTasks.filter(t => { if(t.deleted || t.listId === pgListId || !String(t.title || "").trim() || taskIsDone(t)) return false;
             const d = taskDue(t); return !!d && d.d < holnap; });   // mára esedékes vagy már lejárt
         const kesik = l.some(t => { const d = taskDue(t); return d && d.d < ma; });
+        // telefonon az alsó sáv Feladatok gombján is (mint a magán oldalon)
+        const ag = document.querySelector('#szAlso [data-szmenj="feladatok"]');
+        if(ag){ let ab = ag.querySelector('.szm-badge');
+            if(!l.length){ if(ab) ab.remove(); }
+            else { if(!ab){ ab = document.createElement('b'); ab.className = 'szm-badge'; ag.appendChild(ab); }
+                const at = l.length > 9 ? '9+' : String(l.length); if(ab.textContent !== at) ab.textContent = at; ab.classList.toggle('lej', kesik); } }
         let b = link.querySelector('.nav-badge');
         if(!l.length){ if(b) b.remove(); return; }
         if(!b){ b = document.createElement('span'); b.className = 'nav-badge'; link.appendChild(b); }

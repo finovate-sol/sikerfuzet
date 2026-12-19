@@ -1458,7 +1458,7 @@ window.addEventListener('popstate', e => {
 (function(){
     const box = document.getElementById('sfTerBox'); if(!box) return;
     const lapTer = p => { const a = document.querySelector(`.nav a[data-page="${p}"]`); const t = a && a.dataset.ter; return t === 'priv' || t === 'ovb' ? t : null; };
-    const ALAP = { ovb: 'home', priv: 'privma' };
+    const ALAP = { ovb: 'home', priv: 'teendok' };   // a magán „Ma” oldal megszűnt: a Feladatok a kezdőlap
     let ter = store.load('sf_ter', 'ovb') === 'priv' ? 'priv' : 'ovb';
     const utolso = Object.assign({}, ALAP, store.load('sf_ter_lap', {}));
     function alkalmaz(){
@@ -1478,7 +1478,7 @@ window.addEventListener('popstate', e => {
     // Az adott rész lapja: az utoljára nyitott, ha még elérhető, különben az első látható.
     function menj(t){
         const ok = p => { const a = document.querySelector(`.nav a[data-page="${p}"]`); return a && !a.hidden && lapTer(p) === t && !(window.sfBlockedPages && window.sfBlockedPages.has(p)); };
-        // Privát módban mindig a Ma kezdőlap nyílik (ha elérhető), különben az utoljára nyitott lap.
+        // Privát módban mindig a Feladatok nyílik (ha elérhető), különben az utoljára nyitott lap.
         let p = (t === 'priv' ? [ALAP[t], utolso[t]] : [utolso[t], ALAP[t]]).find(ok);
         if(!p){ const a = [...document.querySelectorAll(`.nav a[data-ter="${t}"][data-page]`)].find(x => ok(x.dataset.page)); p = a ? a.dataset.page : 'jegyzetek'; }
         const a = document.querySelector(`.nav a[data-page="${p}"]`); if(a && !a.classList.contains('active')) a.click();
