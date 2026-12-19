@@ -397,9 +397,12 @@ window.SF_TEMAK = window.SF_TEMA_LISTA;
 // A Sikerfüzet (OVB) rész témái – ugyanaz a motor, csak a body:not(.sf-privat) alatt érvényes.
 // Az ügyfélnek szóló felületek (elemzőfüzet, bemutató, ajánláskérő) mindig az eredeti OVB-színekben maradnak.
 window.SF_OVB_TEMAK = window.SF_TEMA_LISTA;
-// Automatikus sötét mód: 'ki' | 'rendszer' (a telefon beállítása szerint) | 'este' (19 és 7 óra között). Ilyenkor mindkét rész az Éjszaka témát kapja.
-// Megjelenés: 'ki' (Világos) · 'be' (Sötét) · 'rendszer' (Automatikus, a telefon szerint). A régi „este” a Világosra áll.
-window.sfSotetMod = () => { try { const m = localStorage.getItem('sf_sotet'); return ['be', 'rendszer'].includes(m) ? m : 'ki'; } catch(e){ return 'ki'; } };
+// Megjelenés: 'ki' (Világos) · 'be' (Sötét). A régi „este” a Világosra áll.
+// Az „Automatikus” (rendszer szerinti) lehetőség megszűnt: aki azt választotta, annál egyszer a készülék
+// mostani beállítása szerinti Világos / Sötét marad meg.
+window.sfSotetMod = () => { try { let m = localStorage.getItem('sf_sotet');
+    if(m === 'rendszer'){ m = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'be' : 'ki'; localStorage.setItem('sf_sotet', m); }
+    return m === 'be' ? 'be' : 'ki'; } catch(e){ return 'ki'; } };
 window.sfSotetMost = () => { const m = window.sfSotetMod(); if(m === 'be') return true; if(m === 'rendszer') return !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches); return false; };
 // A színek fixek (az app-ikonokhoz igazítva): Sikerfüzet – kék, SZEM – grafit; sötét módban mindkettő Éjszaka.
 window.sfOvbTema = () => window.sfSotetMost() ? 'ejszaka' : 'kek';
@@ -712,15 +715,15 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
         `<button type="button" ${attr}="${k}" class="${akt === k ? 'on' : ''}" aria-pressed="${akt === k}"><i style="background:${h}"><b style="background:${a}"></b></i><span>${n}</span></button>`).join('')}</div>`;
     const blJel = k => {
         if(k === 'kapcs' && window.sfEjBelep && window.sfEjBelep.olvas()) return (window.sfNaptarKapcs && window.sfNaptarKapcs.van() ? 'Naptár ✓ · ' : '') + 'EJ ✓';
-        if(k === 'megj') return ({ ki: 'Világos', be: 'Sötét', rendszer: 'Automatikus' })[window.sfSotetMod()];
+        if(k === 'megj') return ({ ki: 'Világos', be: 'Sötét' })[window.sfSotetMod()];
         if(k === 'kapcs') return window.sfNaptarKapcs && window.sfNaptarKapcs.van() ? 'Naptár ✓' : '';
         return '';
     };
     async function blPanel(k, host){
         if(k === 'megj'){
-            // egyetlen beállítás: világos / sötét / automatikus (a színek fixek, a stílus egy)
-            host.innerHTML = `<section class="card bl-k"><h3>Megjelenés</h3><p class="bl-megj">Az „Automatikus” a telefon világos/sötét beállítását követi.</p>
-                <div class="zb-temak bl-temak bl-mod">${[['ki', 'Világos', '#eef1f5', '#ffffff'], ['be', 'Sötét', '#0f1724', '#22324a'], ['rendszer', 'Automatikus', 'linear-gradient(90deg,#eef1f5 50%,#0f1724 50%)', 'linear-gradient(90deg,#ffffff 50%,#22324a 50%)']].map(([k, n, bg, kt]) => {
+            // egyetlen beállítás: világos / sötét (a színek fixek, a stílus egy)
+            host.innerHTML = `<section class="card bl-k"><h3>Megjelenés</h3>
+                <div class="zb-temak bl-temak bl-mod">${[['ki', 'Világos', '#eef1f5', '#ffffff'], ['be', 'Sötét', '#0f1724', '#22324a']].map(([k, n, bg, kt]) => {
                     const on = window.sfSotetMod() === k;
                     return `<button type="button" data-blsotet="${k}" class="${on ? 'on' : ''}" aria-pressed="${on}"><i style="background:${bg}"><b style="background:${kt}"></b><b style="background:${kt}"></b></i><span>${n}</span></button>`; }).join('')}</div></section>`;
             // teszt: lebegő elrendezés (A – „Dia”) a Sikerfüzet felületén, gépen
