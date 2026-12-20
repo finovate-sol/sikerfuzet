@@ -1615,3 +1615,28 @@ html body.sf-privat .td-be:has(input:not(:placeholder-shown)) .mic { display:non
 .pz-fej-menu button { display:flex; align-items:center; gap:10px; width:100%; border:0; background:none; border-radius:9px; padding:9px 10px; font:inherit; font-size:13px; font-weight:600; color:#1b2a4a; text-align:left; cursor:pointer; white-space:nowrap; }
 .pz-fej-menu button:hover { background:#f1f4f8; }
 .pz-fej-menu svg { width:16px; height:16px; flex:none; fill:none; stroke:#5b6680; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+
+/* Alsó sáv – „label reveal”: csak ikonok, a kiválasztott fül kapszulává nyílik a felirattal (céges és magán).
+   A középső gomb helye középen marad: az aktív fül a saját térfelén nő, a másik térfél ikonjai ugyanannyival szélesednek. */
+@media (max-width:760px){
+    html body nav#szAlso.szm-also:not(.ures), html body.sf-privat nav#szAlso.szm-also:not(.ures), html:is(.sf-st-termeszet, .sf-st-tiszta) body.sf-privat nav#szAlso.szm-also:not(.ures) { left:8px !important; right:8px !important; gap:0 !important; --lr-g:4; --lr-n:calc(var(--szm-db, 4) / 2); }
+    html body nav#szAlso.szm-also .szm-t.fav { flex:1 1 0 !important; min-width:40px; flex-direction:row !important; gap:0 !important; padding:0 9px !important; box-sizing:border-box; position:relative;
+        transition:flex-grow .32s cubic-bezier(.2,.8,.2,1), background-color .2s, color .2s !important; }
+    html body nav#szAlso.szm-also .szm-t.fav > span:not(.szm-badge) { display:block; max-width:0 !important; opacity:0; overflow:hidden; white-space:nowrap; text-overflow:clip;
+        font-size:12px !important; font-weight:750; letter-spacing:-.01em; transition:max-width .32s cubic-bezier(.2,.8,.2,1), opacity .18s, margin .32s; }
+    html body nav#szAlso.szm-also .szm-t.fav.on { flex-grow:var(--lr-g) !important; align-self:center; height:44px; border-radius:999px !important; 
+        background:color-mix(in srgb, currentColor 15%, transparent) !important; }
+    html body nav#szAlso.szm-also .szm-t.fav.on > span:not(.szm-badge) { max-width:90px !important; opacity:1; margin-left:5px; text-overflow:ellipsis; }
+    html body nav#szAlso.szm-also .szm-t.fav svg { width:22px !important; height:22px !important; }
+    /* a másik térfél kiegyenlítése */
+    html body nav#szAlso.szm-also:has(.szm-t.on ~ .szm-hely) .szm-hely ~ .szm-t.fav,
+    html body nav#szAlso.szm-also:has(.szm-hely ~ .szm-t.on) .szm-t.fav:has(~ .szm-hely) { flex-grow:calc((var(--lr-n) - 1 + var(--lr-g)) / var(--lr-n)) !important; }
+    html body nav#szAlso.szm-also .szm-hely { flex:0 0 68px !important; }
+    html body.sf-privat nav#szAlso.szm-also .szm-hely { flex:0 0 58px !important; }
+    html body nav#szAlso.szm-also.keves { width:max-content !important; }
+    html body nav#szAlso.szm-also.keves .szm-t.fav { flex:0 0 52px !important; }
+    html body nav#szAlso.szm-also.keves .szm-t.fav.on { flex:0 0 auto !important; }
+    html body nav#szAlso.szm-also .szm-t.fav .szm-badge { position:absolute !important; top:6px !important; left:calc(50% + 4px) !important; }
+    html body nav#szAlso.szm-also .szm-t.fav.on .szm-badge { left:24px !important; top:2px !important; }
+    @media (prefers-reduced-motion:reduce){ html body nav#szAlso.szm-also .szm-t.fav, html body nav#szAlso.szm-also .szm-t.fav > span { transition:none !important; } }
+}
