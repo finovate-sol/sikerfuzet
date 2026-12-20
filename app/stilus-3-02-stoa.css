@@ -1699,3 +1699,60 @@ html body.sf-privat .td-be:has(input:not(:placeholder-shown)) .mic { display:non
     html[data-tabbar="c"] body button#szGomb.szm-gomb:not([hidden]) { width:38px !important; height:38px !important; margin-left:-19px !important; bottom:calc(var(--szm-le) + 6px) !important; color:#6b7280 !important; }
     html[data-tabbar="c"] body button#szGomb.szm-gomb:is(.akt, .ny) { color:var(--tb-ak, #2f55a4) !important; background:none !important; }
 }
+
+/* Alsó sáv – natív jellegű változatok (html[data-tabbar="n1|n2|n3"]): minden fül végig egyforma széles,
+   a felirat mindig látszik, semmi nem tolódik el; a középső gomb is fül (a felirata az aria-label).
+   n1 = iOS klasszikus (alulra tapadó sáv) · n2 = iOS 26 lebegő kapszula · n3 = Android (Material 3) */
+@media (max-width:760px){
+    html[data-tabbar^="n"] body nav#szAlso.szm-also:not(.ures):not(#_k) { --tb-ak:#2f55a4; --tb-ki:#7a8394; gap:0 !important; }
+    html[data-tabbar^="n"] body nav#szAlso.szm-also .szm-t.fav, html[data-tabbar^="n"] body nav#szAlso.szm-also .szm-t.fav.on,
+    html[data-tabbar^="n"] body nav#szAlso.szm-also:has(.szm-t.on ~ .szm-hely) .szm-hely ~ .szm-t.fav,
+    html[data-tabbar^="n"] body nav#szAlso.szm-also:has(.szm-hely ~ .szm-t.on) .szm-t.fav:has(~ .szm-hely) {
+        flex:1 1 0 !important; min-width:0; height:auto !important; align-self:stretch; flex-direction:column !important; justify-content:center; gap:3px !important;
+        padding:0 2px !important; background:none !important; border-radius:0 !important; color:var(--tb-ki) !important; transition:color .15s !important; }
+    html[data-tabbar^="n"] body nav#szAlso.szm-also .szm-t.fav > span:not(.szm-badge), html[data-tabbar^="n"] body nav#szAlso.szm-also .szm-t.fav.on > span:not(.szm-badge) {
+        max-width:100% !important; max-height:none; opacity:1; margin:0 !important; font-size:10.5px !important; font-weight:650; letter-spacing:0; text-overflow:ellipsis; transition:none; }
+    html[data-tabbar^="n"] body nav#szAlso.szm-also .szm-t.fav.on { color:var(--tb-ak) !important; }
+    html[data-tabbar^="n"] body nav#szAlso.szm-also .szm-t.fav svg { width:24px !important; height:24px !important; stroke-width:1.9 !important; }
+    html[data-tabbar^="n"] body nav#szAlso.szm-also .szm-t.fav.on svg { stroke-width:2.2 !important; }
+    html[data-tabbar^="n"] body nav#szAlso.szm-also .szm-hely { flex:1 1 0 !important; }
+    html[data-tabbar^="n"] body nav#szAlso.szm-also .szm-t.fav .szm-badge, html[data-tabbar^="n"] body nav#szAlso.szm-also .szm-t.fav.on .szm-badge { left:calc(50% + 5px) !important; top:3px !important; }
+    html[data-tabbar^="n"] body nav#szAlso.szm-also .szm-t.fav.on::after { content:none; }
+    /* a középső gomb: ugyanolyan fül, felirattal */
+    html[data-tabbar^="n"] body button#szGomb.szm-gomb:not([hidden]) { width:72px !important; margin-left:-36px !important; border-radius:0 !important; background:none !important;
+        display:flex !important; flex-direction:column; align-items:center; justify-content:center; gap:3px; color:var(--tb-ki, #7a8394) !important; }
+    html[data-tabbar^="n"] body button#szGomb.szm-gomb::after { content:attr(aria-label); font-size:10.5px; font-weight:650; line-height:1.2; color:inherit; white-space:nowrap; }
+    html[data-tabbar^="n"] body button#szGomb.szm-gomb i.x, html[data-tabbar^="n"] body button#szGomb.szm-gomb.ny i.fo { display:none !important; }
+    html[data-tabbar^="n"] body button#szGomb.szm-gomb.ny i.x { display:grid !important; opacity:1; transform:none; }
+    html[data-tabbar^="n"] body button#szGomb.szm-gomb i { grid-area:auto; line-height:0; }
+    html[data-tabbar^="n"] body button#szGomb.szm-gomb svg { width:24px !important; height:24px !important; stroke-width:1.9 !important; }
+    html[data-tabbar^="n"] body button#szGomb.szm-gomb:is(.akt, .ny) { color:#2f55a4 !important; background:none !important; }
+
+    /* n1 – iOS klasszikus: a képernyő aljára tapad, vékony felső vonal, homályos háttér */
+    html[data-tabbar="n1"] body nav#szAlso.szm-also:not(.ures):not(#_k) { left:0 !important; right:0 !important; bottom:0 !important; height:calc(52px + env(safe-area-inset-bottom)) !important;
+        padding:0 4px env(safe-area-inset-bottom) !important; border-radius:0 !important; border:0 !important; border-top:.5px solid rgba(15,23,42,.16) !important;
+        background:rgba(248,249,251,.86) !important; box-shadow:none !important; -webkit-backdrop-filter:blur(20px) saturate(1.8); backdrop-filter:blur(20px) saturate(1.8); }
+    html[data-tabbar="n1"] body button#szGomb.szm-gomb:not([hidden]) { height:52px !important; bottom:env(safe-area-inset-bottom) !important; }
+    html[data-tabbar="n1"] body .szm-fatyol { display:none !important; }
+
+    /* n2 – iOS 26: lebegő kapszula, az aktív fül mögött egyforma méretű kiemelés (nem nő, nem tol) */
+    html[data-tabbar="n2"] body nav#szAlso.szm-also:not(.ures):not(#_k) { left:16px !important; right:16px !important; height:60px !important; padding:4px !important; border-radius:999px !important; }
+    html[data-tabbar="n2"] body nav#szAlso.szm-also .szm-t.fav.on { background:rgba(15,23,42,.07) !important; border-radius:999px !important; }
+    html[data-tabbar="n2"] body button#szGomb.szm-gomb:not([hidden]) { height:52px !important; bottom:calc(var(--szm-le) + 4px) !important; border-radius:999px !important; width:64px !important; margin-left:-32px !important; }
+    html[data-tabbar="n2"] body button#szGomb.szm-gomb:is(.akt, .ny) { background:rgba(15,23,42,.07) !important; }
+
+    /* n3 – Android (Material 3): aljára tapadó sáv, az aktív ikon egy kis kapszulában */
+    html[data-tabbar="n3"] body nav#szAlso.szm-also:not(.ures):not(#_k) { left:0 !important; right:0 !important; bottom:0 !important; height:calc(64px + env(safe-area-inset-bottom)) !important;
+        padding:0 4px env(safe-area-inset-bottom) !important; border-radius:0 !important; border:0 !important; background:#f3f5f9 !important; box-shadow:0 -1px 0 rgba(15,23,42,.06) !important; }
+    html[data-tabbar="n3"] body nav#szAlso.szm-also .szm-t.fav { gap:4px !important; }
+    html[data-tabbar="n3"] body nav#szAlso.szm-also .szm-t.fav svg { box-sizing:content-box; padding:4px 18px; border-radius:999px; transition:background-color .2s; }
+    html[data-tabbar="n3"] body nav#szAlso.szm-also .szm-t.fav.on svg { background:color-mix(in srgb, #2f55a4 16%, transparent); }
+    html[data-tabbar="n3"] body nav#szAlso.szm-also .szm-t.fav.on { color:#1d2a3a !important; }
+    html[data-tabbar="n3"] body nav#szAlso.szm-also .szm-t.fav.on > span:not(.szm-badge) { font-weight:800; }
+    html[data-tabbar="n3"] body nav#szAlso.szm-also .szm-t.fav .szm-badge { left:calc(50% + 8px) !important; top:6px !important; }
+    html[data-tabbar="n3"] body button#szGomb.szm-gomb:not([hidden]) { height:64px !important; bottom:env(safe-area-inset-bottom) !important; gap:4px; }
+    html[data-tabbar="n3"] body button#szGomb.szm-gomb svg { box-sizing:content-box; padding:4px 18px; border-radius:999px; }
+    html[data-tabbar="n3"] body button#szGomb.szm-gomb:is(.akt, .ny) { color:#1d2a3a !important; }
+    html[data-tabbar="n3"] body button#szGomb.szm-gomb:is(.akt, .ny) svg { background:color-mix(in srgb, #2f55a4 16%, transparent); }
+    html[data-tabbar="n3"] body .szm-fatyol { display:none !important; }
+}
