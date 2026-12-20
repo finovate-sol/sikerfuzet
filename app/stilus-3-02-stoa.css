@@ -1663,3 +1663,39 @@ html body.sf-privat .td-be:has(input:not(:placeholder-shown)) .mic { display:non
     html body button#szGomb.szm-gomb.akt, html body button#szGomb.szm-gomb.ny { background:color-mix(in srgb, #111827 15%, transparent) !important; color:#111827 !important; box-shadow:none !important; }
     html body button#szGomb.szm-gomb:active { transform:translate3d(0,0,0) scale(.93); }
 }
+
+/* Alsó sáv – választható, kompaktabb változatok (html[data-tabbar]); mind „label reveal”: felirat csak az aktív fülön.
+   a = kompakt kapszula · b = ikon fölött felirat (Strava-szerű) · c = minimál, kiemelés háttér nélkül */
+@media (max-width:760px){
+    html[data-tabbar] body nav#szAlso.szm-also:not(.ures) { --tb-ak:#2f55a4; }
+    html[data-tabbar] body nav#szAlso.szm-also .szm-t .szm-badge { min-width:16px !important; height:16px !important; padding:0 4px !important; font:800 10px/16px 'DM Sans', sans-serif !important; border-radius:999px; box-shadow:0 0 0 2px #fff; }
+
+    /* A – kompakt kapszula, kék kiemelés */
+    html[data-tabbar="a"] body nav#szAlso.szm-also:not(.ures) { height:54px !important; left:14px !important; right:14px !important; padding:3px 4px !important; border-radius:20px !important; }
+    html[data-tabbar="a"] body nav#szAlso.szm-also .szm-t.fav.on { height:40px !important; color:var(--tb-ak) !important; background:color-mix(in srgb, var(--tb-ak) 13%, transparent) !important; }
+    html[data-tabbar="a"] body nav#szAlso.szm-also .szm-t.fav svg { width:21px !important; height:21px !important; }
+    html[data-tabbar="a"] body nav#szAlso.szm-also .szm-hely { flex:0 0 58px !important; }
+    html[data-tabbar="a"] body button#szGomb.szm-gomb:not([hidden]) { width:40px !important; height:40px !important; margin-left:-20px !important; bottom:calc(var(--szm-le) + 7px) !important; }
+    html[data-tabbar="a"] body button#szGomb.szm-gomb:is(.akt, .ny) { color:var(--tb-ak, #2f55a4) !important; background:color-mix(in srgb, #2f55a4 13%, transparent) !important; }
+
+    /* B – ikon fölött felirat (az aktív fülön), lekerekített négyzetes kiemelés */
+    html[data-tabbar="b"] body nav#szAlso.szm-also:not(.ures) { height:58px !important; left:14px !important; right:14px !important; padding:4px !important; border-radius:999px !important; --lr-g:1.5; }
+    html[data-tabbar="b"] body nav#szAlso.szm-also .szm-t.fav { flex-direction:column !important; justify-content:center; padding:0 4px !important; }
+    html[data-tabbar="b"] body nav#szAlso.szm-also .szm-t.fav > span:not(.szm-badge) { max-height:0; max-width:100% !important; margin:0 !important; font-size:10.5px !important; transition:max-height .28s cubic-bezier(.2,.8,.2,1), opacity .18s; }
+    html[data-tabbar="b"] body nav#szAlso.szm-also .szm-t.fav.on { height:50px !important; border-radius:999px !important; padding:0 10px !important; color:var(--tb-ak) !important; background:rgba(15,23,42,.07) !important; }
+    html[data-tabbar="b"] body nav#szAlso.szm-also .szm-t.fav.on > span:not(.szm-badge) { max-height:14px; margin-top:2px !important; }
+    html[data-tabbar="b"] body nav#szAlso.szm-also .szm-t.fav.on .szm-badge { left:calc(50% + 4px) !important; top:2px !important; }
+    html[data-tabbar="b"] body nav#szAlso.szm-also .szm-hely { flex:0 0 60px !important; }
+    html[data-tabbar="b"] body button#szGomb.szm-gomb:not([hidden]) { width:46px !important; height:46px !important; margin-left:-23px !important; bottom:calc(var(--szm-le) + 6px) !important; }
+    html[data-tabbar="b"] body button#szGomb.szm-gomb:is(.akt, .ny) { color:var(--tb-ak, #2f55a4) !important; background:rgba(15,23,42,.07) !important; }
+
+    /* C – minimál: alacsony sáv, nincs kiemelő háttér, az aktív fül színes ikon + felirat, alatta pötty */
+    html[data-tabbar="c"] body nav#szAlso.szm-also:not(.ures) { height:50px !important; left:16px !important; right:16px !important; padding:2px 4px !important; border-radius:999px !important; }
+    html[data-tabbar="c"] body nav#szAlso.szm-also .szm-t.fav.on { height:46px !important; color:var(--tb-ak) !important; background:none !important; }
+    html[data-tabbar="c"] body nav#szAlso.szm-also .szm-t.fav.on::after { content:""; position:absolute; left:50%; bottom:3px; width:4px; height:4px; margin-left:-2px; border-radius:50%; background:currentColor; }
+    html[data-tabbar="c"] body nav#szAlso.szm-also .szm-t.fav:not(.on) { color:#6b7280 !important; }
+    html[data-tabbar="c"] body nav#szAlso.szm-also .szm-t.fav svg { width:21px !important; height:21px !important; }
+    html[data-tabbar="c"] body nav#szAlso.szm-also .szm-hely { flex:0 0 54px !important; }
+    html[data-tabbar="c"] body button#szGomb.szm-gomb:not([hidden]) { width:38px !important; height:38px !important; margin-left:-19px !important; bottom:calc(var(--szm-le) + 6px) !important; color:#6b7280 !important; }
+    html[data-tabbar="c"] body button#szGomb.szm-gomb:is(.akt, .ny) { color:var(--tb-ak, #2f55a4) !important; background:none !important; }
+}
