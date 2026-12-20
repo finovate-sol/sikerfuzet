@@ -1,0 +1,77 @@
+/* ===== Iroda beosztás – tárgyalófoglalás (14-iroda.js) ===== */
+#page-iroda { --ir-kek:var(--sf-kek, #2f55a4); }
+#irodaBody .ir-per { display:inline-flex; align-items:center; gap:6px; background:rgba(15,23,42,.065); }
+#irodaBody .ir-per b { min-width:150px; text-align:center; font-size:13.5px; font-weight:750; color:var(--navy, #1d2a3a); white-space:nowrap; }
+.ir-osszeg { margin:0 0 12px; font-size:13px; color:var(--muted); }
+.ir-osszeg b { color:var(--navy, #1d2a3a); }
+.ir-jel.sajat { display:inline-block; vertical-align:-1px; margin:0 2px; width:10px; height:10px; border-radius:3px; background:#e7f6ec; border:1.5px solid #2f9e5b; }
+.ir-tolt { color:var(--muted); font-size:13px; margin:0 0 8px; }
+
+/* asztali: tárgyalók × napok */
+.ir-tabla-w { overflow-x:auto; background:var(--card, #fff); border:1px solid var(--border, #e6e9ee); border-radius:16px; }
+.ir-tabla { width:100%; border-collapse:separate; border-spacing:0; table-layout:fixed; min-width:calc(150px + var(--ir-nap, 5) * 130px); }
+.ir-tabla th, .ir-tabla td { border-bottom:1px solid var(--border, #e6e9ee); border-right:1px solid var(--border, #e6e9ee); vertical-align:top; }
+.ir-tabla tr > :last-child { border-right:0; }
+.ir-tabla tbody tr:last-child > * { border-bottom:0; }
+.ir-tabla thead th { padding:10px 10px 9px; text-align:left; font-size:12.5px; font-weight:750; color:var(--navy, #1d2a3a); background:rgba(15,23,42,.03); }
+.ir-tabla thead th span { display:block; }
+.ir-tabla thead th small { display:block; font-size:11.5px; font-weight:600; color:var(--muted); margin-top:1px; }
+.ir-tabla thead th.ma { color:var(--ir-kek); background:color-mix(in srgb, var(--ir-kek) 9%, transparent); }
+.ir-tabla thead th.ma small { color:var(--ir-kek); }
+.ir-th-terem { width:150px; }
+.ir-tabla th.ir-terem { width:150px; padding:12px; text-align:left; font-size:13.5px; font-weight:750; color:var(--navy, #1d2a3a); background:rgba(15,23,42,.02); }
+.ir-tabla td { padding:8px; height:64px; }
+.ir-tabla td.ma { background:color-mix(in srgb, var(--ir-kek) 4%, transparent); }
+.ir-tabla td.mult .ir-chip, .ir-nap.mult .ir-chip { opacity:.6; }
+
+.ir-chip { display:flex; flex-direction:column; align-items:flex-start; gap:1px; width:100%; margin:0 0 6px; padding:7px 9px; box-sizing:border-box; text-align:left;
+    border:0; border-left:3px solid var(--ir-kek); border-radius:9px; background:color-mix(in srgb, var(--ir-kek) 10%, #fff); font:inherit; color:var(--navy, #1d2a3a); cursor:pointer; }
+.ir-chip:hover { background:color-mix(in srgb, var(--ir-kek) 16%, #fff); }
+.ir-chip b { font-size:12.5px; font-weight:800; font-variant-numeric:tabular-nums; }
+.ir-chip span { font-size:12.5px; font-weight:650; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ir-chip small { font-size:11.5px; color:var(--muted); max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ir-chip.sajat { border-left-color:#2f9e5b; background:#e7f6ec; }
+.ir-chip[tabindex="-1"] { cursor:default; }
+.ir-szabad { display:block; padding:6px 2px; font-size:12px; color:var(--muted); opacity:.7; }
+.ir-plusz { display:block; width:100%; height:28px; border:1.5px dashed var(--border, #d6dbe3); border-radius:9px; background:none; color:var(--muted); font:inherit; font-size:16px; font-weight:700; cursor:pointer; opacity:0; transition:opacity .15s, border-color .15s, color .15s; }
+.ir-tabla td:hover .ir-plusz, .ir-plusz:focus-visible, .ir-tabla td:not(:has(.ir-chip)) .ir-plusz { opacity:1; }
+.ir-plusz:hover { border-color:var(--ir-kek); color:var(--ir-kek); }
+
+/* mobil: napokra bontva */
+.ir-napok { display:none; }
+@media (max-width:760px){
+    .ir-tabla-w { display:none; }
+    .ir-napok { display:flex; flex-direction:column; gap:12px; }
+    .ir-nap { background:var(--card, #fff); border:1px solid var(--border, #e6e9ee); border-radius:18px; padding:12px 14px 6px; }
+    .ir-nap.ma { border-color:color-mix(in srgb, var(--ir-kek) 45%, transparent); box-shadow:0 0 0 3px color-mix(in srgb, var(--ir-kek) 10%, transparent); }
+    .ir-nap h3 { margin:0 0 8px; font-size:16px; font-weight:800; color:var(--navy, #1d2a3a); }
+    .ir-nap h3 small { font-size:12.5px; font-weight:650; color:var(--muted); margin-left:4px; }
+    .ir-nap.ma h3 small { color:var(--ir-kek); }
+    .ir-nap-sor { display:grid; grid-template-columns:104px minmax(0, 1fr); gap:10px; padding:8px 0; border-top:1px solid var(--border, #e6e9ee); }
+    .ir-nap-terem { font-size:13px; font-weight:750; color:var(--navy, #1d2a3a); padding-top:7px; }
+    .ir-nap-fog .ir-plusz { opacity:1; height:34px; }
+    .ir-nap-fog .ir-szabad { padding-top:7px; }
+    #irodaBody .ir-per b { min-width:0; flex:1; }
+    #irodaBody .sf-lapfej-jobb { gap:8px; }
+}
+
+/* szerkesztő ablak */
+.ir-modal { max-width:460px; width:calc(100% - 32px); }
+.ir-urlap { display:flex; flex-direction:column; gap:12px; }
+.ir-urlap label { display:flex; flex-direction:column; gap:5px; font-size:12.5px; font-weight:750; color:var(--muted); }
+.ir-urlap input, .ir-urlap select { height:42px; box-sizing:border-box; border:1.5px solid var(--border, #e6e9ee); border-radius:12px; padding:0 12px; font:inherit; font-size:15px; font-weight:600; color:var(--text, #1d2a3a); background:var(--card, #fff); }
+.ir-urlap input:focus, .ir-urlap select:focus { outline:none; border-color:var(--ir-kek, #2f55a4); }
+.ir-ido { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.ir-hiba { margin:0; padding:9px 12px; border-radius:10px; background:#fdecec; color:#b42318; font-size:13px; font-weight:650; }
+.ir-gombok { display:flex; align-items:center; gap:8px; margin-top:4px; }
+.ir-gombok > span { flex:1; }
+.ir-torol { color:#b42318 !important; }
+.ir-t-sor { display:flex; gap:8px; margin-bottom:8px; }
+.ir-t-sor input { flex:1; min-width:0; }
+.ir-t-x { width:42px; height:42px; padding:0; font-size:20px; }
+.ir-t-uj { align-self:flex-start; }
+
+/* sötét mód */
+html.sf-sotet .ir-chip { background:color-mix(in srgb, var(--ir-kek) 22%, var(--card, #1c2230)); color:inherit; }
+html.sf-sotet .ir-chip.sajat { background:color-mix(in srgb, #2f9e5b 24%, var(--card, #1c2230)); }
+html.sf-sotet .ir-hiba { background:rgba(180,35,24,.2); color:#ffb4ab; }

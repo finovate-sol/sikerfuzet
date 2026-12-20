@@ -1426,6 +1426,7 @@ window.addEventListener('popstate', e => {
         if(p === 'gst' && typeof window.sfShowGst === 'function') window.sfShowGst();
         if(p === 'tudastar' && typeof window.sfShowTudastar === 'function') window.sfShowTudastar();
         if(p === 'statisztika' && typeof window.sfShowStatisztika === 'function') window.sfShowStatisztika();
+        if(p === 'iroda' && typeof window.sfShowIroda === 'function') window.sfShowIroda();
         if(p === 'penzugyek' && typeof window.sfShowPenzugyek === 'function') window.sfShowPenzugyek();
         if(p === 'celok' && typeof window.sfShowCelok === 'function') window.sfShowCelok();
         if(p === 'edzes' && typeof window.sfShowEdzes === 'function') window.sfShowEdzes();
