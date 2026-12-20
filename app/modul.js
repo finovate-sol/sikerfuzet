@@ -1,5 +1,5 @@
 // A Sikerfüzet index.html-jéből kiszervezve – a betöltési sorrend az index.html-ben számít.
-    import { requireAuth, logout, isConfigured, getCalendarToken, silentCalendarToken, hasAutoConnect, reconnectCalendar, reconnectCalendarTartalek, gcalVisszateresFeldolgoz, disconnectCalendar, gcalTorolEmail, connectTasks, connectCalendarList, getBedolgozas, saveBedolgozas, deleteBedolgozas, getBedSablon, saveBedSablon, getBedVezetoi, saveBedVezetoi, saveEmployeeName, getAppConfig, saveInfoDates, saveAppConfig, getConfigDoc, saveConfigDoc, getRegiSzemUidok, isAdmin, getAllowedUsers, addAllowedUser, removeAllowedUser, getMyTeamInfo, listTeamUsers, setAllowedUser, getTeams, saveTeam, deleteTeam, getTeamAppConfig, getAllEmployees, setEmployeeTorolve, migralCsapat3, csapatIgazitas, setAllowedZarolas, getClientsOf, atadUgyfelek, getStructure, saveStructure, getStructureHonapok, saveStructureHonap, getKarrierLetra, saveKarrierLetraMezok, saveKarrierTerv, getKovQuarter, saveKovQuarter, getClients, addClient, saveClient, deleteClient, addClientVerzio, getClientVerziok, addNaplo, getNaplo, getKuka, addSiker, getSikerekNekem, getSikereim, setSikerLatta, updateSiker, deleteSiker, getEmployees, saveActivityTimer, addActivityNap, addPreziNap, addLapNap, listActivityByCol, getActivityTimer, getAccessMap, getOsszesAccess, setKulsoTagok, getEmployeesByUids, saveAccessMap, isLeaderByAccess, getSubordinateUids, getHaviTerv, saveHaviTerv, getEvesTerv, saveEvesTerv, getPenzugyek, getPenzugyekStrict, savePenzugyek, getPzTranz, getPzTranzStrict, savePzTranz, getEdzesStrict, saveEdzes, stravaHivas, getPGs, addPG, savePG, deletePG, getAkciok, addAkcio, saveAkcio, deleteAkcio, getCelok, saveCelok, getPrivatStrict, savePrivat, deletePrivat, uploadCelKep, deleteCelKep, addCelImage, getCelImage, deleteCelImageDoc, getTaskMeta, saveTaskMeta, getNotes, addNote, saveNote, deleteNote, uploadNoteImage, deleteNoteImage, addNoteImage, getNoteImage, deleteNoteImageDoc, addPzSzamla, getPzSzamla, deletePzSzamla, getOnismeret, deleteOnismeret } from "../auth.js?v=113";
+    import { requireAuth, logout, isConfigured, getCalendarToken, silentCalendarToken, hasAutoConnect, reconnectCalendar, reconnectCalendarTartalek, gcalVisszateresFeldolgoz, disconnectCalendar, gcalTorolEmail, connectTasks, connectCalendarList, connectSheets, sheetsJog, getBedolgozas, saveBedolgozas, deleteBedolgozas, getBedSablon, saveBedSablon, getBedVezetoi, saveBedVezetoi, saveEmployeeName, getAppConfig, saveInfoDates, saveAppConfig, getConfigDoc, saveConfigDoc, getRegiSzemUidok, isAdmin, getAllowedUsers, addAllowedUser, removeAllowedUser, getMyTeamInfo, listTeamUsers, setAllowedUser, getTeams, saveTeam, deleteTeam, getTeamAppConfig, getAllEmployees, setEmployeeTorolve, migralCsapat3, csapatIgazitas, setAllowedZarolas, getClientsOf, atadUgyfelek, getStructure, saveStructure, getStructureHonapok, saveStructureHonap, getKarrierLetra, saveKarrierLetraMezok, saveKarrierTerv, getKovQuarter, saveKovQuarter, getClients, addClient, saveClient, deleteClient, addClientVerzio, getClientVerziok, addNaplo, getNaplo, getKuka, addSiker, getSikerekNekem, getSikereim, setSikerLatta, updateSiker, deleteSiker, getEmployees, saveActivityTimer, addActivityNap, addPreziNap, addLapNap, listActivityByCol, getActivityTimer, getAccessMap, getOsszesAccess, setKulsoTagok, getEmployeesByUids, saveAccessMap, isLeaderByAccess, getSubordinateUids, getHaviTerv, saveHaviTerv, getEvesTerv, saveEvesTerv, getPenzugyek, getPenzugyekStrict, savePenzugyek, getPzTranz, getPzTranzStrict, savePzTranz, getEdzesStrict, saveEdzes, stravaHivas, getPGs, addPG, savePG, deletePG, getAkciok, addAkcio, saveAkcio, deleteAkcio, getCelok, saveCelok, getPrivatStrict, savePrivat, deletePrivat, uploadCelKep, deleteCelKep, addCelImage, getCelImage, deleteCelImageDoc, getTaskMeta, saveTaskMeta, getNotes, addNote, saveNote, deleteNote, uploadNoteImage, deleteNoteImage, addNoteImage, getNoteImage, deleteNoteImageDoc, addPzSzamla, getPzSzamla, deletePzSzamla, getOnismeret, deleteOnismeret } from "../auth.js?v=114";
     const DEFAULT_RANKS = { R1:225, R2:425, R3:675, GST:1012 };
     const RANK_ORDER = ["R1","R2","R3","GST"];
 
@@ -341,6 +341,10 @@
     // csere: teljes felülírás (ha a naptár betöltött) – összefésüléskor a napokon belüli régi típus-kulcsok (pl. átírt vagy elmaradt esemény) bent ragadnának
     window.sfStatIr = function(ho, adat, csere){ const u = window.sfCurrentUser; if (!isConfigured || !u || !u.uid) return Promise.resolve();
         return saveActivityTimer(`${u.uid}_stat_${ho}`, Object.assign({ uid: u.uid, name: u.name || "", col: "stat", period: ho, updatedAt: Date.now() }, adat), !!csere); };
+    // Iroda beosztás: a közös Google-táblázathoz ugyanaz a Google-token kell, a táblázat-joggal (14-iroda.js)
+    window.sfSheetsJog = () => isConfigured && sheetsJog();
+    window.sfSheetsToken = async (frissit) => frissit ? (await silentOnce(true)) : (getCalendarToken() || await silentOnce());
+    window.sfSheetsCsatol = () => connectSheets();
     // Elemzőfüzet → Következő lépések: a tanácsadás a fő naptárba („Név (TA)”). Van id-val frissít, ha az esemény már nincs meg, újat ír.
     window.sfTaNaptarba = async function({ nev, start, perc, hely, id }){
         if (!getCalendarToken() && !(await silentOnce())) throw new Error("A naptár nincs összekötve.");
@@ -3516,7 +3520,7 @@
             }
             const tm = utazas(); if (tm > 0) priv.sfTravelMin = String(tm);
             priv.sfTipus = type.label;
-            await createCalendarEvent({ summary, description: descParts.length ? descParts.join("\n\n") : undefined, location: locInput.value.trim(), colorId: type.colorId,
+            const ujEv = await createCalendarEvent({ summary, description: descParts.length ? descParts.join("\n\n") : undefined, location: locInput.value.trim(), colorId: type.colorId,
                 start: v.sDt, durationMin: Math.max(15, Math.round((v.eDt - v.sDt) / 60000)), addMeet: !v.isAllDay && !!($("#qcMeet") && $("#qcMeet").checked),
                 recurrence: ujRec(), extendedProperties: { private: priv, shared: { sfTipus: type.label } }, allDay: v.isAllDay,
                 allDayEnd: v.isAllDay ? new Date(`${v.dE}T00:00:00`) : null, attendees: meghivott(), calId: calWrap.hidden ? undefined : calSel.value });
@@ -3524,6 +3528,9 @@
                 window.sfMarkResult(o.srcList, o.srcIndex, status === "yes" ? "ok" : status === "no" ? "no" : "pending");
             close(); initCalendar();
             try { store.save("sf_stat_pub2", 0); } catch(_){}
+            // Forgách utcai helyszín → iroda foglalása a közös táblázatban (14-iroda.js)
+            if (typeof window.sfIrodaEsemeny === "function")
+                window.sfIrodaEsemeny({ id: ujEv && ujEv.id, hely: locInput.value.trim(), start: v.sDt, end: v.eDt, egesz: v.isAllDay, tipus: type.label, suffix: type.suffix, cim: $("#qcTitle").value.trim() });
         }
 
         function szerkPatch(){
@@ -3576,6 +3583,11 @@
             }
             close(); initCalendar();
             try { store.save("sf_stat_pub2", 0); } catch(_){}   // a statisztika-pillanatkép frissüljön a következő megnyitáskor
+            if (typeof window.sfIrodaEsemeny === "function"){
+                const v = ertekek(), t = EVENT_TYPES[curType];
+                window.sfIrodaEsemeny({ id, hely: locInput.value.trim(), start: v.sDt, end: v.eDt, egesz: v.isAllDay, tipus: t.label, suffix: t.suffix, cim: $("#qcTitle").value.trim(),
+                    regi: { hely: (ev && ev.location) || "", start: ev && ev.start && (ev.start.dateTime || ev.start.date), end: ev && ev.end && (ev.end.dateTime || ev.end.date) } });
+            }
             if (megtortent && typeof window.sfEsemenyMegtortent === "function") window.sfEsemenyMegtortent(...megtortent);
         }
 

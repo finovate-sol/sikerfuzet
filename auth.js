@@ -29,6 +29,11 @@ const TASKS_SCOPE = "https://www.googleapis.com/auth/tasks";
 // token-kérésekbe – különben a még meg nem adott jog miatt elbukna.
 const CALLIST_SCOPE = "https://www.googleapis.com/auth/calendar.calendarlist.readonly";
 function hasCalListGrant() { try { return localStorage.getItem("sf_gcal_lista") === "1"; } catch (e) { return false; } }
+// Az Iroda beosztáshoz: a közös Google-táblázat olvasása/írása. Ezt is külön, gombnyomásra kérjük (connectSheets).
+const SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets";
+function hasSheetsGrant() { try { return localStorage.getItem("sf_gcal_sheets") === "1"; } catch (e) { return false; } }
+// a már megadott külön jogok is maradjanak a néma és a kódos kérésekben
+const extraScopes = () => (hasCalListGrant() ? [CALLIST_SCOPE] : []).concat(hasSheetsGrant() ? [SHEETS_SCOPE] : []);
 // Ebbe a kollekcióba kerülnek a belépni jogosult emailek (doc-id = email).
 const ALLOWLIST = "allowed_users";
 // Admin (info-időpontok beállítása)
@@ -1206,6 +1211,7 @@ function scopeMent(sc) {
     try {
         localStorage.setItem(GCAL_SCOPE_KULCS, sc);
         if (sc.includes(CALLIST_SCOPE)) localStorage.setItem("sf_gcal_lista", "1");
+        if (sc.includes(SHEETS_SCOPE)) localStorage.setItem("sf_gcal_sheets", "1");
     } catch (e) {}
 }
 const vanScope = sc => { try { return (localStorage.getItem(GCAL_SCOPE_KULCS) || "").includes(sc); } catch (e) { return false; } };
@@ -1231,14 +1237,14 @@ export async function serverCalendarToken() {
 // gombnyomásra hívjuk), a szerver ebből tartós kapcsolatot csinál. Egyben kéri a
 // naptár, a Google Tasks és a naptárlista jogát, hogy később ne kelljen újra.
 // null: a szerveres út nem elérhető (a hívó a régi módszerre vált).
-async function kodosOsszekotes() {
+async function kodosOsszekotes(extra) {
     if (!googleClientId || !functions || srvNincs) return null;
     await loadGis();
     const user = auth && auth.currentUser;
     const code = await new Promise((resolve, reject) => {
         const client = window.google.accounts.oauth2.initCodeClient({
             client_id: googleClientId,
-            scope: [CALENDAR_SCOPE, TASKS_SCOPE, CALLIST_SCOPE].join(" "),
+            scope: [...new Set([CALENDAR_SCOPE, TASKS_SCOPE, CALLIST_SCOPE, ...extraScopes(), ...(extra || [])])].join(" "),
             ux_mode: "popup",
             include_granted_scopes: true,
             login_hint: (user && user.email) || "",
@@ -1269,7 +1275,7 @@ function gcalAtiranyit() {
     try { sessionStorage.setItem(GCAL_ALLAPOT, st); localStorage.setItem(GCAL_ALLAPOT, st); } catch (e) {}
     const user = auth && auth.currentUser;
     const q = new URLSearchParams({ client_id: googleClientId, redirect_uri: gcalVisszateroCim(), response_type: "code",
-        scope: [CALENDAR_SCOPE, TASKS_SCOPE, CALLIST_SCOPE].join(" "), access_type: "offline", prompt: "consent",
+        scope: [...new Set([CALENDAR_SCOPE, TASKS_SCOPE, CALLIST_SCOPE, ...extraScopes()])].join(" "), access_type: "offline", prompt: "consent",
         include_granted_scopes: "true", state: st, login_hint: (user && user.email) || "" });
     location.assign("https://accounts.google.com/o/oauth2/v2/auth?" + q.toString());
 }
@@ -1298,7 +1304,7 @@ export async function gcalVisszateresFeldolgoz() {
 export async function disconnectCalendar() {
     if (isConfigured && functions && !srvNincs) await gcalHiv("gcalLevalaszt");
     srvUres = true; tokTorol();
-    try { localStorage.removeItem(GCAL_SCOPE_KULCS); localStorage.removeItem("sf_gcal_lista"); } catch (e) {}
+    try { localStorage.removeItem(GCAL_SCOPE_KULCS); localStorage.removeItem("sf_gcal_lista"); localStorage.removeItem("sf_gcal_sheets"); } catch (e) {}
 }
 // Admin: a hozzáférés elvételekor a munkatárs tárolt naptár-kapcsolata is törlődik.
 export async function gcalTorolEmail(email) {
@@ -1324,7 +1330,7 @@ export async function silentCalendarToken() {
         try {
             const client = window.google.accounts.oauth2.initTokenClient({
                 client_id: googleClientId,
-                scope: CALENDAR_SCOPE + " " + TASKS_SCOPE + (hasCalListGrant() ? " " + CALLIST_SCOPE : ""),
+                scope: [CALENDAR_SCOPE, TASKS_SCOPE, ...extraScopes()].join(" "),
                 prompt: "",                       // néma: csak már megadott jognál
                 login_hint: (user && user.email) || "",
                 callback: resp => {
@@ -1407,6 +1413,24 @@ export async function connectCalendarList() {
         tokMent(token);
         try { localStorage.setItem("sf_gcal_lista", "1"); } catch (e) {}
     }
+    return token;
+}
+
+// --- Google-táblázat jog kérése (Iroda beosztás) ---
+export function sheetsJog() { return hasSheetsGrant() || vanScope(SHEETS_SCOPE); }
+export async function connectSheets() {
+    if (!isConfigured || !auth) throw new Error("A Firebase nincs beállítva.");
+    if (sheetsJog()) { const srv = await serverCalendarToken(); if (srv && vanScope(SHEETS_SCOPE)) return srv; }
+    const kod = await kodosOsszekotes([SHEETS_SCOPE]);
+    if (kod) return kod;   // a ténylegesen megadott jogokat a scopeMent jegyzi fel
+    const provider = new GoogleAuthProvider();
+    provider.addScope(CALENDAR_SCOPE);
+    provider.addScope(SHEETS_SCOPE);
+    provider.setCustomParameters({ include_granted_scopes: "true" });
+    const result = await signInWithPopup(auth, provider);
+    const credential = GoogleAuthProvider.credentialFromResult(result);
+    const token = credential && credential.accessToken;
+    if (token) { tokMent(token); try { localStorage.setItem("sf_gcal_sheets", "1"); } catch (e) {} }
     return token;
 }
 

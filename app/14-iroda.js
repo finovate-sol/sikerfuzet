@@ -1,195 +1,314 @@
-// ===== IRODA BEOSZTÁS – tárgyalófoglalás =====
-// A csapat közös heti táblája: melyik tárgyaló mikor, kinek van lefoglalva.
-// Csak a vezető (és az admin) szerkeszti, a többiek látják. Tárolás a csapat
-// közös kov_quarters dokumentumaiban (a szabály: a csapat olvassa, a vezető írja):
-//   iroda_cfg            → { termek:[{id, nev}] }
-//   iroda_h_YYYY-MM-DD   → { lista:[{id, terem, nap, tol, ig, kinek, uid, megj}] }  (a hét hétfője)
+// ===== IRODA BEOSZTÁS – a közös Google-táblázat (IRODABEOSZTÁS) megjelenítése és írása =====
+// A táblázat a forrás: fülenként (A/B/C) egy hét, fülön belül irodánként egy blokk
+// („JUDIK IRODA … 2026.12.14-20.”, alatta a napok, majd óránként egy sor 8:00–22:00).
+// Egy óra foglalt, ha a cellában szöveg van VAGY ki van színezve (a többórás bejegyzés
+// gyakran csak az első cellában ír, a többit színezi).
+//  · Naptár-esemény Forgách utcai helyszínnel → a mentés után felajánlja a szabad irodákat,
+//    és a választottba beírja „Keresztnév (E)” formában (sfIrodaEsemeny, a modul.js hívja).
+//  · Az oldal heti naptárként mutatja a táblázatot; a vezető innen kézzel is foglalhat/törölhet.
+// A táblázat azonosítója a csapat közös beállítása (kov_quarters → iroda_cfg.sheetId).
 (function(){
-    const IR_ALAP_TERMEK = [{ id: 't1', nev: 'Nagy tárgyaló' }, { id: 't2', nev: 'Kis tárgyaló' }];
+    const IR_ALAP_SHEET = '1MJYkivLt2gPlwx2cD7N3LbEKSlk9WOEkolxUjJ-tcN8';
+    const IR_HELY_RE = /forg[aá]c[hs]|gold\s*irodah/i;
     const IR_NAPOK = ['Hétfő', 'Kedd', 'Szerda', 'Csütörtök', 'Péntek', 'Szombat', 'Vasárnap'];
-    const IR_NAP_R = ['H', 'K', 'Sze', 'Cs', 'P', 'Szo', 'V'];
-    let irHetfo = null, irTermek = null, irLista = [], irToltve = false, irGen = 0;
+    const IR_HONAP = ['jan.', 'febr.', 'márc.', 'ápr.', 'máj.', 'jún.', 'júl.', 'aug.', 'szept.', 'okt.', 'nov.', 'dec.'];
+    const IR_FOGL = 'sf_iroda_fogl', IR_NEV = 'sf_iroda_nev';
+    let irSheetId = null, irHetek = null, irHetKulcs = null, irHiba = '', irTolt = false, irSzuro = 'mind';
 
-    const irIrhat = () => !window.sfIsConfigured || !!window.sfIsAdmin || !!window.sfIsLeader || !!window.sfIsTeamAdmin;
+    const irVezeto = () => !window.sfIsConfigured || !!window.sfIsAdmin || !!window.sfIsLeader || !!window.sfIsTeamAdmin;
     const irPad = n => String(n).padStart(2, '0');
     const irDs = d => d.getFullYear() + '-' + irPad(d.getMonth() + 1) + '-' + irPad(d.getDate());
-    const irDp = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+    const irDp = s => { const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); };
     const irHetfoja = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
-    const irNapPlusz = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-    const irKulcs = h => 'iroda_h_' + irDs(h);
-    const irUjId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-    const irPerc = t => { const [h, m] = String(t || '0:0').split(':').map(Number); return h * 60 + (m || 0); };
-    const irEn = () => (window.sfCurrentUser && window.sfCurrentUser.uid) || '';
-    const irEnNev = () => { const u = window.sfCurrentUser || {}; return u.displayName || u.email || ''; };
-    const irRovidDat = s => { const d = irDp(s); return irPad(d.getMonth() + 1) + '.' + irPad(d.getDate()) + '.'; };
-    const irHonapok = ['jan.', 'febr.', 'márc.', 'ápr.', 'máj.', 'jún.', 'júl.', 'aug.', 'szept.', 'okt.', 'nov.', 'dec.'];
+    const irPlusz = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+    const irRovid = s => { const d = irDp(s); return irPad(d.getMonth() + 1) + '.' + irPad(d.getDate()) + '.'; };
+    const irSzep = s => s.charAt(0) + s.slice(1).toLowerCase();
+    const irTermNev = n => n.replace(/\s+/g, ' ').trim().split(' ').map(irSzep).join(' ');
 
-    async function irOlvas(k){
-        if(window.sfIsConfigured && typeof window.sfGetKovQuarter === 'function'){
-            try { const r = await window.sfGetKovQuarter(k); store.save('sf_kov_' + k, r || null); return r; } catch(e){ console.warn('Iroda beosztás olvasása:', e); }
+    // ---- beállítás (táblázat azonosító) ----
+    async function irCfg(){
+        if(irSheetId) return irSheetId;
+        let c = null;
+        try { if(window.sfIsConfigured && typeof window.sfGetKovQuarter === 'function') c = await window.sfGetKovQuarter('iroda_cfg'); } catch(e){}
+        irSheetId = (c && c.sheetId) || store.load('sf_iroda_sheet', null) || IR_ALAP_SHEET;
+        return irSheetId;
+    }
+
+    // ---- Google Sheets API ----
+    async function irApi(ut, opt){
+        const tok = await window.sfSheetsToken?.();
+        if(!tok) throw Object.assign(new Error('A Google-fiók nincs összekötve.'), { kod: 'nincs' });
+        const hiv = t => fetch('https://sheets.googleapis.com/v4/spreadsheets/' + ut, Object.assign({}, opt, { headers: Object.assign({ Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, (opt && opt.headers) || {}) }));
+        let r = await hiv(tok);
+        if(r.status === 401){ const t2 = await window.sfSheetsToken?.(true); if(t2) r = await hiv(t2); }
+        if(!r.ok){
+            let m = ''; try { m = ((await r.json()).error || {}).message || ''; } catch(e){}
+            const e = new Error(r.status === 403 ? 'Nincs hozzáférésed a táblázathoz (vagy hiányzik a táblázat-jog). ' + m : r.status === 404 ? 'A táblázat nem található.' : 'Táblázat-hiba (' + r.status + '): ' + m);
+            e.kod = r.status === 403 ? 'jog' : 'hiba'; throw e;
         }
-        return store.load('sf_kov_' + k, null);
+        return r.json();
     }
-    async function irIr(k, d){
-        store.save('sf_kov_' + k, d);
-        if(window.sfIsConfigured && typeof window.sfSaveKovQuarter === 'function') await window.sfSaveKovQuarter(k, d);
-    }
-    const irTermekLista = () => (irTermek && irTermek.length) ? irTermek : IR_ALAP_TERMEK;
-    const irTeremNev = id => (irTermekLista().find(t => t.id === id) || {}).nev || 'Törölt tárgyaló';
+    const irFeher = bg => !bg || (bg.red == null && bg.green == null && bg.blue == null) || ((bg.red ?? 0) > .96 && (bg.green ?? 0) > .96 && (bg.blue ?? 0) > .96);
+    const irSzin = bg => irFeher(bg) ? '' : `rgb(${Math.round((bg.red || 0) * 255)},${Math.round((bg.green || 0) * 255)},${Math.round((bg.blue || 0) * 255)})`;
+    // „2026.12.28-01.03.” → a hét hétfője
+    function irHetDatum(t){ const m = String(t || '').match(/(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})/); return m ? irHetfoja(new Date(+m[1], +m[2] - 1, +m[3])) : null; }
 
-    async function irBetolt(){
-        const gen = ++irGen, h = irHetfo;
-        const [cfg, het] = await Promise.all([irOlvas('iroda_cfg'), irOlvas(irKulcs(h))]);
-        if(gen !== irGen) return;
-        irTermek = (cfg && Array.isArray(cfg.termek)) ? cfg.termek : null;
-        irLista = (het && Array.isArray(het.lista)) ? het.lista : [];
-        irToltve = true; irRajz();
+    // Egy fül rácsából a heti irodablokkok
+    function irFulBont(tab, sheetId, sorok){
+        const cel = (r, c) => { const x = ((sorok[r] || {}).values || [])[c] || {}; return { t: String(x.formattedValue || '').trim(), bg: (x.effectiveFormat || {}).backgroundColor }; };
+        const ki = [];
+        sorok.forEach((sor, r) => ((sor && sor.values) || []).forEach((x, c) => {
+            const t = String((x && x.formattedValue) || '').trim();
+            if(!/IRODA|ROOM|TÁRGYAL/i.test(t) || /\d{4}\./.test(t)) return;
+            let het = null; for(let k = c + 1; k <= c + 9 && !het; k++) het = irHetDatum(cel(r, k).t);
+            if(!het) return;
+            const orak = [];
+            for(let rr = r + 3; rr < sorok.length; rr++){ const m = cel(rr, c).t.match(/^(\d{1,2})[:.](\d{2})$/); if(!m) break; orak.push({ h: +m[1], r: rr }); }
+            if(!orak.length) return;
+            const napok = [0, 1, 2, 3, 4, 5, 6].map(i => ({ nap: irDs(irPlusz(het, i)), c: c + 1 + i }));
+            const cellak = orak.map(o => napok.map(n => { const x = cel(o.r, n.c); return { t: x.t, szin: irSzin(x.bg), r: o.r, c: n.c }; }));
+            // színezett, üres cella: a fölötte lévő, ugyanolyan színű bejegyzés folytatása
+            for(let j = 0; j < napok.length; j++) for(let i = 0; i < cellak.length; i++){
+                const x = cellak[i][j]; x.fogl = !!(x.t || x.szin);
+                x.cimke = x.t || (x.szin && i > 0 && cellak[i - 1][j].szin === x.szin ? cellak[i - 1][j].cimke : (x.szin ? 'Foglalt' : ''));
+            }
+            ki.push({ tab, sheetId, het: irDs(het), nev: irTermNev(t), orak, napok, cellak });
+        }));
+        return ki;
     }
-    // írás előtt mindig a friss állapotot olvassuk, hogy két vezető ne írja felül egymást
-    async function irHetModosit(hetfo, fn){
-        const k = irKulcs(hetfo), d = await irOlvas(k), l = (d && Array.isArray(d.lista)) ? d.lista.slice() : [];
-        const uj = fn(l); if(!uj) return false;
-        await irIr(k, { lista: uj });
-        if(irDs(hetfo) === irDs(irHetfo)) irLista = uj;
-        return true;
+    async function irBeolvas(){
+        const id = await irCfg();
+        const meta = await irApi(id + '?fields=sheets.properties(title,sheetId)');
+        const fulek = (meta.sheets || []).map(s => s.properties);
+        const q = fulek.map(f => 'ranges=' + encodeURIComponent(`'${f.title.replace(/'/g, "''")}'!A1:Z80`)).join('&');
+        const adat = await irApi(id + '?includeGridData=true&' + q + '&fields=' + encodeURIComponent('sheets(properties(title,sheetId),data(rowData(values(formattedValue,effectiveFormat/backgroundColor))))'));
+        const hetek = {};
+        (adat.sheets || []).forEach(s => { const sorok = ((s.data || [])[0] || {}).rowData || [];
+            irFulBont(s.properties.title, s.properties.sheetId, sorok).forEach(b => { (hetek[b.het] = hetek[b.het] || { het: b.het, tab: b.tab, termek: [] }).termek.push(b); }); });
+        return hetek;
     }
-
-    function irFej(){
-        const v = irNapPlusz(irHetfo, 6), most = irDs(irAlapHet()) === irDs(irHetfo);
-        const cim = irHetfo.getMonth() === v.getMonth()
-            ? `${irHetfo.getFullYear()}. ${irHonapok[irHetfo.getMonth()]} ${irHetfo.getDate()}–${v.getDate()}.`
-            : `${irHetfo.getFullYear()}. ${irHonapok[irHetfo.getMonth()]} ${irHetfo.getDate()}. – ${irHonapok[v.getMonth()]} ${v.getDate()}.`;
-        const per = `<div class="st2-per ir-per"><button type="button" data-irlep="-1" aria-label="Előző hét">‹</button><b>${esc(cim)}</b><button type="button" data-irlep="1" aria-label="Következő hét">›</button></div>`;
-        const gombok = (most ? '' : '<button type="button" class="btn" data-irma>Mai hét</button>')
-            + (irIrhat() ? '<button type="button" class="btn" data-irtermek>Tárgyalók</button><button type="button" class="btn primary ir-uj" data-iruj>+ Foglalás</button>' : '');
-        return sfLapFej('Iroda beosztás', irIrhat() ? 'A tárgyalók heti foglalása – a csapat látja, te szerkesztheted.' : 'A tárgyalók heti foglalása. A beosztást a vezető készíti.',
-            `${per}${gombok}`);
-    }
-    function irSajat(f){ const en = irEn(); return (en && f.uid === en) || (!!f.kinek && f.kinek === irEnNev()); }
-    function irChip(f){
-        return `<button type="button" class="ir-chip${irSajat(f) ? ' sajat' : ''}" data-irf="${esc(f.id)}"${irIrhat() ? '' : ' tabindex="-1"'}>
-            <b>${esc(f.tol)}–${esc(f.ig)}</b><span>${esc(f.kinek || 'Foglalt')}</span>${f.megj ? `<small>${esc(f.megj)}</small>` : ''}</button>`;
-    }
-    function irRajz(){
-        const body = document.getElementById('irodaBody'); if(!body) return;
-        const termek = irTermekLista(), ma = irDs(new Date());
-        const napok = [0, 1, 2, 3, 4, 5, 6].map(i => irDs(irNapPlusz(irHetfo, i)));
-        // a hétvége csak akkor látszik, ha van rá foglalás
-        const lathato = napok.filter((n, i) => i < 5 || irLista.some(f => f.nap === n));
-        const ezen = (t, n) => irLista.filter(f => f.terem === t && f.nap === n).sort((a, b) => irPerc(a.tol) - irPerc(b.tol));
-        const ures = irIrhat() ? '' : '<span class="ir-szabad">Szabad</span>';
-        const plusz = (t, n) => irIrhat() ? `<button type="button" class="ir-plusz" data-iruj data-irt="${esc(t)}" data-irn="${n}" aria-label="Foglalás: ${esc(irTeremNev(t))}, ${irRovidDat(n)}">+</button>` : '';
-        const tabla = `<div class="ir-tabla-w"><table class="ir-tabla" style="--ir-nap:${lathato.length}"><thead><tr><th class="ir-th-terem">Tárgyaló</th>${lathato.map(n => { const i = napok.indexOf(n);
-                return `<th class="${n === ma ? 'ma' : ''}"><span>${IR_NAPOK[i]}</span><small>${irRovidDat(n)}</small></th>`; }).join('')}</tr></thead>
-            <tbody>${termek.map(t => `<tr><th class="ir-terem">${esc(t.nev)}</th>${lathato.map(n => { const l = ezen(t.id, n);
-                return `<td class="${n === ma ? 'ma' : ''}${n < ma ? ' mult' : ''}">${l.map(irChip).join('') || ures}${plusz(t.id, n)}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`;
-        // mobilon napokra bontva
-        const lista = `<div class="ir-napok">${lathato.map(n => { const i = napok.indexOf(n);
-            return `<section class="ir-nap${n === ma ? ' ma' : ''}${n < ma ? ' mult' : ''}"><h3>${IR_NAPOK[i]} <small>${irRovidDat(n)}${n === ma ? ' · ma' : ''}</small></h3>
-                ${termek.map(t => { const l = ezen(t.id, n);
-                    return `<div class="ir-nap-sor"><div class="ir-nap-terem">${esc(t.nev)}</div><div class="ir-nap-fog">${l.map(irChip).join('') || ures}${plusz(t.id, n)}</div></div>`; }).join('')}</section>`; }).join('')}</div>`;
-        const darab = irLista.length;
-        body.innerHTML = irFej() + (irToltve ? '' : '<p class="ir-tolt">Betöltés…</p>')
-            + `<div class="ir-osszeg">${darab ? `Ezen a héten <b>${darab}</b> foglalás` : 'Ezen a héten még nincs foglalás.'}${irLista.some(irSajat) ? ' · <span class="ir-jel sajat"></span> a tiéd' : ''}</div>`
-            + tabla + lista;
+    // írás: cellák értéke (törlésnél a háttérszín is)
+    async function irCellakIr(termek, cellak, szoveg, torol){
+        const id = await irCfg();
+        const kerek = cellak.map(x => ({ updateCells: { range: { sheetId: termek.sheetId, startRowIndex: x.r, endRowIndex: x.r + 1, startColumnIndex: x.c, endColumnIndex: x.c + 1 },
+            rows: [{ values: [torol ? {} : { userEnteredValue: { stringValue: szoveg } }] }], fields: torol ? 'userEnteredValue,userEnteredFormat.backgroundColor' : 'userEnteredValue' } }));
+        if(kerek.length) await irApi(id + ':batchUpdate', { method: 'POST', body: JSON.stringify({ requests: kerek }) });
     }
 
-    // ---- foglalás szerkesztése ----
+    // ---- időpont → órasorok ----
+    function irSorok(termek, nap, tol, ig){
+        const j = termek.napok.findIndex(n => n.nap === nap); if(j < 0) return null;
+        const t0 = tol.getHours() * 60 + tol.getMinutes(), t1 = ig.getHours() * 60 + ig.getMinutes() + (irDs(ig) > irDs(tol) ? 1440 : 0);
+        return termek.orak.map((o, i) => ({ o, i })).filter(({ o }) => o.h * 60 < t1 && (o.h + 1) * 60 > t0).map(({ i }) => termek.cellak[i][j]);
+    }
+    async function irFrissHetek(){ irHetek = await irBeolvas(); return irHetek; }
+
+    // ---- foglalások nyilvántartása (eseményazonosító → beírt cellák), hogy módosításkor ki tudjuk venni ----
+    const irFoglLista = () => store.load(IR_FOGL, {}) || {};
+    const irFoglMent = (id, f) => { const l = irFoglLista(); if(f) l[id] = f; else delete l[id]; store.save(IR_FOGL, l); };
+    async function irFoglTorol(id){
+        const f = id && irFoglLista()[id]; if(!f) return false;
+        const hetek = await irFrissHetek(), h = hetek[f.het], t = h && h.termek.find(x => x.nev === f.terem);
+        if(t){ const cel = []; t.cellak.forEach(sor => sor.forEach(x => { if(f.cellak.some(k => k[0] === x.r && k[1] === x.c) && x.t === f.szoveg) cel.push(x); }));
+            await irCellakIr(t, cel, '', true); }
+        irFoglMent(id, null); return true;
+    }
+
+    // ---- közös ablak ----
     function irModal(html){
         const ov = document.createElement('div'); ov.className = 'modal-overlay ir-ov';
         ov.innerHTML = `<div class="modal ir-modal">${html}</div>`;
         document.body.appendChild(ov);
-        const zar = () => { ov.remove(); document.removeEventListener('keydown', esc_); };
-        const esc_ = e => { if(e.key === 'Escape') zar(); };
-        document.addEventListener('keydown', esc_);
+        const zar = () => { ov.remove(); document.removeEventListener('keydown', ek); };
+        const ek = e => { if(e.key === 'Escape') zar(); };
+        document.addEventListener('keydown', ek);
         ov.addEventListener('click', e => { if(e.target === ov || e.target.closest('[data-irx]')) zar(); });
         return { ov, zar };
     }
-    function irFoglalasModal(f, alap){
-        if(!irIrhat()) return;
-        const uj = !f; f = f || { terem: (alap && alap.terem) || irTermekLista()[0].id, nap: (alap && alap.nap) || irDs(new Date() < irHetfo ? irHetfo : new Date()), tol: '09:00', ig: '10:00', kinek: '', megj: '' };
-        const emb = [...new Set([irEnNev(), ...(window.sfEmployeesList || []).filter(e => !e.torolve).map(e => e.name || e.email)].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'hu'));
-        const { ov, zar } = irModal(`<div class="modal-head"><h3>${uj ? 'Új foglalás' : 'Foglalás szerkesztése'}</h3><button type="button" class="modal-x" data-irx aria-label="Bezárás">&times;</button></div>
-            <div class="modal-body ir-urlap">
-                <label>Tárgyaló<select id="irTerem">${irTermekLista().map(t => `<option value="${esc(t.id)}"${t.id === f.terem ? ' selected' : ''}>${esc(t.nev)}</option>`).join('')}</select></label>
-                <label>Nap<input id="irNap" type="date" value="${esc(f.nap)}"></label>
-                <div class="ir-ido"><label>Kezdés<input id="irTol" type="time" step="900" value="${esc(f.tol)}"></label><label>Vége<input id="irIg" type="time" step="900" value="${esc(f.ig)}"></label></div>
-                <label>Ki használja<input id="irKinek" type="text" list="irEmb" autocomplete="off" placeholder="Munkatárs neve" value="${esc(f.kinek || '')}"><datalist id="irEmb">${emb.map(n => `<option value="${esc(n)}">`).join('')}</datalist></label>
-                <label>Megjegyzés<input id="irMegj" type="text" placeholder="pl. ügyféltalálkozó, betanítás" value="${esc(f.megj || '')}"></label>
-                <p class="ir-hiba" id="irHiba" hidden></p>
-                <div class="ir-gombok">${uj ? '' : '<button type="button" class="btn ir-torol" data-irtorol>Törlés</button>'}<span></span><button type="button" class="btn" data-irx>Mégse</button><button type="button" class="btn primary" data-irment>Mentés</button></div>
-            </div>`);
-        const $ = id => ov.querySelector('#' + id), hiba = t => { const p = $('irHiba'); p.textContent = t; p.hidden = !t; };
-        ov.addEventListener('click', async e => {
-            if(e.target.closest('[data-irtorol]')){
-                if(!confirm('Biztosan törlöd ezt a foglalást?')) return;
-                try { await irHetModosit(irHetfoja(irDp(f.nap)), l => l.filter(x => x.id !== f.id)); zar(); irRajz(); }
-                catch(err){ hiba('A törlés nem sikerült: ' + (err && err.message || err)); }
-                return;
-            }
-            if(!e.target.closest('[data-irment]')) return;
-            const d = { id: f.id || irUjId(), terem: $('irTerem').value, nap: $('irNap').value, tol: $('irTol').value, ig: $('irIg').value, kinek: $('irKinek').value.trim(), megj: $('irMegj').value.trim() };
-            if(!d.nap) return hiba('Add meg a napot.');
-            if(!d.tol || !d.ig) return hiba('Add meg a kezdést és a végét.');
-            if(irPerc(d.ig) <= irPerc(d.tol)) return hiba('A vége legyen később, mint a kezdés.');
-            const emp = (window.sfEmployeesList || []).find(x => (x.name || x.email) === d.kinek);
-            d.uid = emp ? emp.uid : (d.kinek && d.kinek === irEnNev() ? irEn() : '');
-            const ujHet = irHetfoja(irDp(d.nap)), regiHet = f.nap ? irHetfoja(irDp(f.nap)) : null;
-            let utkozes = null;
-            try {
-                const ok = await irHetModosit(ujHet, l => {
-                    l = l.filter(x => x.id !== d.id);
-                    utkozes = l.find(x => x.terem === d.terem && x.nap === d.nap && irPerc(x.tol) < irPerc(d.ig) && irPerc(d.tol) < irPerc(x.ig));
-                    return utkozes ? null : [...l, d];
-                });
-                if(!ok) return hiba(`Ütközik: ${irTeremNev(d.terem)} ekkor már foglalt (${utkozes.tol}–${utkozes.ig}${utkozes.kinek ? ', ' + utkozes.kinek : ''}).`);
-                // ha másik hétre került, a régi hétről kivesszük
-                if(!uj && regiHet && irDs(regiHet) !== irDs(ujHet)) await irHetModosit(regiHet, l => l.filter(x => x.id !== d.id));
-                zar();
-                if(irDs(ujHet) !== irDs(irHetfo)){ irHetfo = ujHet; irToltve = false; irRajz(); irBetolt(); } else irRajz();
-            } catch(err){ hiba('A mentés nem sikerült: ' + (err && err.message || err)); }
-        });
-        setTimeout(() => $(uj ? 'irKinek' : 'irTol')?.focus(), 30);
+    const irFej = (cim, al) => `<div class="modal-head"><div><h3>${cim}</h3>${al ? `<p class="ir-m-al">${al}</p>` : ''}</div><button type="button" class="modal-x" data-irx aria-label="Bezárás">&times;</button></div>`;
+    const irIdoSzo = (a, b) => `${a.getFullYear()}. ${IR_HONAP[a.getMonth()]} ${a.getDate()}. (${IR_NAPOK[(a.getDay() + 6) % 7].toLowerCase()}) ${irPad(a.getHours())}:${irPad(a.getMinutes())}–${irPad(b.getHours())}:${irPad(b.getMinutes())}`;
+    const irCsatolGomb = '<div class="ir-csatol"><p>Az Iroda beosztás a közös Google-táblázatot olvassa és írja. Ehhez egyszer engedélyezned kell a Sikerfüzetnek a Google-táblázatok elérését.</p><button type="button" class="btn primary" data-ircsatol>Google-táblázat összekötése</button></div>';
+    function irSajatNev(){
+        const m = store.load(IR_NEV, ''); if(m) return m;
+        const u = window.sfCurrentUser || {}, n = String(u.name || u.displayName || '').trim().split(/\s+/);
+        return n.length > 1 ? n[n.length - 1] : (n[0] || '');
     }
-    function irTermekModal(){
-        if(!irIrhat()) return;
-        let l = irTermekLista().map(t => ({ ...t }));
-        const sor = (t, i) => `<div class="ir-t-sor"><input type="text" data-irtn="${i}" value="${esc(t.nev)}" placeholder="Tárgyaló neve" aria-label="Tárgyaló neve"><button type="button" class="btn ir-t-x" data-irtx="${i}" aria-label="Tárgyaló törlése">&times;</button></div>`;
-        const { ov, zar } = irModal(`<div class="modal-head"><h3>Tárgyalók</h3><button type="button" class="modal-x" data-irx aria-label="Bezárás">&times;</button></div>
-            <div class="modal-body ir-urlap"><div id="irTl"></div><button type="button" class="btn ir-t-uj" data-irtuj>+ Új tárgyaló</button>
-            <p class="ir-hiba" id="irHiba" hidden></p>
-            <div class="ir-gombok"><span></span><button type="button" class="btn" data-irx>Mégse</button><button type="button" class="btn primary" data-irtment>Mentés</button></div></div>`);
-        const rajz = () => { ov.querySelector('#irTl').innerHTML = l.map(sor).join(''); };
+    function irToast(t){
+        const d = document.createElement('div'); d.className = 'ir-toast'; d.textContent = t; document.body.appendChild(d);
+        setTimeout(() => d.classList.add('ki'), 3200); setTimeout(() => d.remove(), 3700);
+    }
+
+    // ===== Naptár-esemény → iroda foglalása (a modul.js hívja mentés után) =====
+    window.sfIrodaEsemeny = async function(e){
+        try {
+            if(!e || !window.sfIsConfigured) return;
+            const most = IR_HELY_RE.test(e.hely || ''), volt = !!(e.regi && IR_HELY_RE.test(e.regi.hely || ''));
+            const ugyanaz = !!e.regi && volt && most && new Date(e.regi.start).getTime() === e.start.getTime() && new Date(e.regi.end).getTime() === e.end.getTime();
+            const vanFogl = !!(e.id && irFoglLista()[e.id]);
+            if(ugyanaz) return;   // sem a hely, sem az idő nem változott
+            // máshová vagy más időpontra került: a régi foglalást kivesszük
+            if(vanFogl){ try { await irFoglTorol(e.id); if(!most) irToast('Az iroda-foglalást kivettem a táblázatból.'); } catch(err){ console.warn('Iroda-foglalás törlése:', err); } }
+            if(!most || e.egesz) return;
+            irValaszto(e);
+        } catch(err){ console.warn('Iroda beosztás:', err); }
+    };
+    function irValaszto(e){
+        const tipusJel = e.suffix || e.tipus || '';
+        const { ov, zar } = irModal(irFej('Iroda foglalása', 'Forgách utca · ' + irIdoSzo(e.start, e.end)) + '<div class="modal-body ir-urlap" id="irVb"></div>');
+        const vb = ov.querySelector('#irVb'), zaro = t => `<div class="ir-gombok"><span></span><button type="button" class="btn" data-irx>${t}</button></div>`;
+        let allapot = [];
+        const rajz = async () => {
+            if(!window.sfSheetsJog?.()){ vb.innerHTML = irCsatolGomb + zaro('Most nem'); return; }
+            vb.innerHTML = '<p class="ir-tolt">Szabad irodák keresése…</p>';
+            let hetek; try { hetek = await irFrissHetek(); } catch(err){ vb.innerHTML = `<p class="ir-hiba">${esc(err.message)}</p>` + (err.kod === 'jog' || err.kod === 'nincs' ? irCsatolGomb : '') + zaro('Bezárás'); return; }
+            const nap = irDs(e.start), hk = irDs(irHetfoja(e.start)), h = hetek[hk];
+            if(!h){ vb.innerHTML = `<p class="ir-hiba">Ez a hét (${irRovid(hk)} kezdettel) még nincs benne az irodabeosztás táblázatában, ezért most nem tudok irodát foglalni. Az esemény elmentődött.</p>` + zaro('Rendben'); return; }
+            allapot = h.termek.map(t => { const s = irSorok(t, nap, e.start, e.end) || [], fogl = s.filter(x => x.fogl);
+                return { t, s, szabad: s.length > 0 && !fogl.length, kik: [...new Set(fogl.map(x => x.cimke))].join(', ') }; });
+            if(!allapot.some(a => a.s.length)){ vb.innerHTML = '<p class="ir-hiba">Erre az időpontra nincs sor a táblázatban (8:00 és 22:00 között lehet foglalni). Az esemény elmentődött.</p>' + zaro('Rendben'); return; }
+            const szabad = allapot.filter(a => a.szabad);
+            vb.innerHTML = `<label>Név a táblázatban<input id="irNev" type="text" value="${esc(irSajatNev())}" placeholder="Keresztnév" autocomplete="off"></label>
+                <p class="ir-elonez">Ezt írom be: <b id="irEl"></b></p>
+                ${szabad.length ? '<p class="ir-m-szov">Válaszd ki, melyik irodába kerüljön:</p>' : '<p class="ir-hiba">Ebben az időpontban egyik iroda sem szabad. Az esemény elmentődött, de irodát nem foglaltam.</p>'}
+                <div class="ir-termek">${allapot.map(a => `<button type="button" class="ir-terem-g${a.szabad ? ' szabad' : ''}" ${a.szabad ? `data-irvalaszt="${esc(a.t.nev)}"` : 'disabled'}>
+                    <b>${esc(a.t.nev)}</b><span>${a.szabad ? 'Szabad' : a.s.length ? 'Foglalt' + (a.kik ? ': ' + esc(a.kik) : '') : 'Nincs ilyen sor'}</span></button>`).join('')}</div>
+                <p class="ir-hiba" id="irHiba" hidden></p>` + zaro(szabad.length ? 'Most nem' : 'Rendben');
+            const el = () => { ov.querySelector('#irEl').textContent = `${ov.querySelector('#irNev').value.trim() || '…'}${tipusJel ? ' (' + tipusJel + ')' : ''}`; };
+            el(); ov.querySelector('#irNev').addEventListener('input', el);
+        };
+        ov.addEventListener('click', async ev => {
+            if(ev.target.closest('[data-ircsatol]')){ try { await window.sfSheetsCsatol(); } catch(err){ alert(err.message || err); } rajz(); return; }
+            const b = ev.target.closest('[data-irvalaszt]'); if(!b) return;
+            const nevEl = ov.querySelector('#irNev'), nev = nevEl.value.trim(); if(!nev){ nevEl.focus(); return; }
+            store.save(IR_NEV, nev);
+            const a = allapot.find(x => x.t.nev === b.dataset.irvalaszt), szoveg = nev + (tipusJel ? ' (' + tipusJel + ')' : '');
+            const hiba = t => { const p = ov.querySelector('#irHiba'); if(p){ p.textContent = t; p.hidden = false; } };
+            b.disabled = true; b.querySelector('span').textContent = 'Beírás…';
+            try {
+                // közben más is foglalhatott: frissen újra megnézzük
+                const h = (await irFrissHetek())[a.t.het], t = h && h.termek.find(x => x.nev === a.t.nev), s = t && irSorok(t, irDs(e.start), e.start, e.end);
+                if(!s || !s.length || s.some(x => x.fogl)){ await rajz(); hiba('Közben valaki lefoglalta ezt az irodát – válassz másikat.'); return; }
+                await irCellakIr(t, s, szoveg);
+                if(e.id) irFoglMent(e.id, { het: t.het, terem: t.nev, szoveg, cellak: s.map(x => [x.r, x.c]) });
+                zar(); irToast(`${t.nev} lefoglalva: ${szoveg}`);
+                const pg = document.getElementById('page-iroda'); if(pg && !pg.hidden) irBetolt();
+            } catch(err){ hiba('Nem sikerült beírni: ' + (err.message || err)); b.disabled = false; b.querySelector('span').textContent = 'Szabad'; }
+        });
         rajz();
-        ov.addEventListener('input', e => { const i = e.target.dataset.irtn; if(i != null) l[+i].nev = e.target.value; });
-        ov.addEventListener('click', async e => {
-            if(e.target.closest('[data-irtuj]')){ l.push({ id: 't' + irUjId(), nev: '' }); rajz(); ov.querySelector(`[data-irtn="${l.length - 1}"]`)?.focus(); return; }
-            const x = e.target.closest('[data-irtx]'); if(x){ l.splice(+x.dataset.irtx, 1); rajz(); return; }
-            if(!e.target.closest('[data-irtment]')) return;
-            const tiszta = l.map(t => ({ id: t.id, nev: t.nev.trim() })).filter(t => t.nev);
-            const p = ov.querySelector('#irHiba');
-            if(!tiszta.length){ p.textContent = 'Legalább egy tárgyaló kell.'; p.hidden = false; return; }
-            try { await irIr('iroda_cfg', { termek: tiszta }); irTermek = tiszta; zar(); irRajz(); }
-            catch(err){ p.textContent = 'A mentés nem sikerült: ' + (err && err.message || err); p.hidden = false; }
+    }
+
+    // ===== Az oldal: heti naptár a táblázatból =====
+    function irBlokkok(t, j){
+        // az egymást követő, azonos bejegyzésű órák egy blokkba
+        const ki = []; let akt = null;
+        t.cellak.forEach((sor, i) => { const x = sor[j];
+            if(x.fogl && akt && akt.cimke === x.cimke && akt.ig === i){ akt.ig = i + 1; akt.cel.push(x); return; }
+            akt = x.fogl ? { cimke: x.cimke, szin: x.szin, tol: i, ig: i + 1, cel: [x] } : null; if(akt) ki.push(akt); });
+        return ki;
+    }
+    function irChip(t, j, b){
+        const tol = t.orak[b.tol].h + ':00', ig = (t.orak[b.ig - 1].h + 1) + ':00';
+        const en = irSajatNev().toLowerCase(), sajat = !!en && b.cimke.toLowerCase().startsWith(en);
+        return `<button type="button" class="ir-chip${sajat ? ' sajat' : ''}${b.szin ? ' szines' : ''}"${b.szin ? ` style="--ir-szin:${b.szin}"` : ''} data-irblokk="${esc(t.nev)}|${j}|${b.tol}"${irVezeto() ? '' : ' tabindex="-1"'}>
+            <b>${tol}–${ig}</b><span>${esc(b.cimke)}</span></button>`;
+    }
+    function irRajz(){
+        const body = document.getElementById('irodaBody'); if(!body) return;
+        const kulcsok = Object.keys(irHetek || {}).sort();
+        if(irHetek && (!irHetKulcs || !irHetek[irHetKulcs])){
+            const ma = new Date(), alap = irDs(irHetfoja(ma.getDay() === 0 || ma.getDay() === 6 ? irPlusz(ma, 2) : ma));
+            irHetKulcs = irHetek[alap] ? alap : (kulcsok.find(k => k >= alap) || kulcsok[kulcsok.length - 1] || null);
+        }
+        const h = irHetek && irHetKulcs ? irHetek[irHetKulcs] : null, ix = kulcsok.indexOf(irHetKulcs);
+        let cim = '';
+        if(h){ const a = irDp(h.het), v = irPlusz(a, 6);
+            cim = a.getMonth() === v.getMonth() ? `${a.getFullYear()}. ${IR_HONAP[a.getMonth()]} ${a.getDate()}–${v.getDate()}.` : `${a.getFullYear()}. ${IR_HONAP[a.getMonth()]} ${a.getDate()}. – ${IR_HONAP[v.getMonth()]} ${v.getDate()}.`; }
+        const per = h ? `<div class="st2-per ir-per"><button type="button" data-irlep="-1" aria-label="Előző hét"${ix <= 0 ? ' disabled' : ''}>‹</button><b>${esc(cim)}</b><button type="button" data-irlep="1" aria-label="Következő hét"${ix >= kulcsok.length - 1 ? ' disabled' : ''}>›</button></div>` : '';
+        const gombok = `<a class="btn" href="https://docs.google.com/spreadsheets/d/${esc(irSheetId || IR_ALAP_SHEET)}/edit" target="_blank" rel="noopener">Táblázat ↗</a>`
+            + (h && irVezeto() ? '<button type="button" class="btn primary" data-iruj>+ Foglalás</button>' : '');
+        let tart = '';
+        if(window.sfIsConfigured && !window.sfSheetsJog?.()) tart = irCsatolGomb;
+        else if(irHiba) tart = `<p class="ir-hiba">${esc(irHiba)}</p>` + (/hozzáférés|összekötve/.test(irHiba) ? irCsatolGomb : '');
+        else if(!irHetek) tart = '<p class="ir-tolt">A táblázat betöltése…</p>';
+        else if(!h) tart = '<p class="ir-tolt">A táblázatban nem találtam heti beosztást.</p>';
+        else {
+            const termek = h.termek.filter(t => irSzuro === 'mind' || t.nev === irSzuro), ma = irDs(new Date()), ref = h.termek[0];
+            const napIx = [0, 1, 2, 3, 4, 5, 6].filter(j => j < 5 || h.termek.some(t => irBlokkok(t, j).length));
+            const szuro = `<div class="sf-seg ir-szuro">${[['mind', 'Mind']].concat(h.termek.map(t => [t.nev, t.nev.replace(/\s*iroda$/i, '')])).map(([k, n]) => `<button type="button" data-irszuro="${esc(k)}" class="${irSzuro === k ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>`;
+            const ossz = termek.reduce((s, t) => s + napIx.reduce((s2, j) => s2 + irBlokkok(t, j).length, 0), 0);
+            const plusz = (t, n) => irVezeto() ? `<button type="button" class="ir-plusz" data-iruj data-irt="${esc(t.nev)}" data-irn="${n}" aria-label="Foglalás: ${esc(t.nev)}, ${irRovid(n)}">+</button>` : '';
+            const tabla = `<div class="ir-tabla-w"><table class="ir-tabla" style="--ir-nap:${napIx.length}"><thead><tr><th class="ir-th-terem">Iroda</th>${napIx.map(j => { const n = ref.napok[j].nap;
+                    return `<th class="${n === ma ? 'ma' : ''}"><span>${IR_NAPOK[j]}</span><small>${irRovid(n)}</small></th>`; }).join('')}</tr></thead>
+                <tbody>${termek.map(t => `<tr><th class="ir-terem">${esc(t.nev)}</th>${napIx.map(j => { const n = t.napok[j].nap, bl = irBlokkok(t, j);
+                    return `<td class="${n === ma ? 'ma' : ''}${n < ma ? ' mult' : ''}">${bl.map(b => irChip(t, j, b)).join('') || (irVezeto() ? '' : '<span class="ir-szabad">Szabad</span>')}${plusz(t, n)}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`;
+            const lista = `<div class="ir-napok">${napIx.map(j => { const n = ref.napok[j].nap;
+                return `<section class="ir-nap${n === ma ? ' ma' : ''}${n < ma ? ' mult' : ''}"><h3>${IR_NAPOK[j]} <small>${irRovid(n)}${n === ma ? ' · ma' : ''}</small></h3>
+                    ${termek.map(t => { const bl = irBlokkok(t, j);
+                        return `<div class="ir-nap-sor"><div class="ir-nap-terem">${esc(t.nev)}</div><div class="ir-nap-fog">${bl.map(b => irChip(t, j, b)).join('') || (irVezeto() ? '' : '<span class="ir-szabad">Szabad</span>')}${plusz(t, n)}</div></div>`; }).join('')}</section>`; }).join('')}</div>`;
+            tart = `<div class="ir-sav">${szuro}<span class="ir-osszeg">${ossz ? `Ezen a héten <b>${ossz}</b> foglalás` : 'Ezen a héten még nincs foglalás.'}</span></div>` + tabla + lista;
+        }
+        body.innerHTML = sfLapFej('Iroda beosztás', 'A Forgách utcai irodák heti beosztása a közös Google-táblázatból. Forgách utcai eseménynél mentéskor felajánlja a szabad irodákat.', per + gombok) + tart;
+    }
+    async function irBetolt(){
+        if(irTolt) return; irTolt = true; irHiba = '';
+        try { await irCfg(); if(!window.sfIsConfigured || window.sfSheetsJog?.()) await irFrissHetek(); }
+        catch(err){ irHiba = err.message || String(err); }
+        irTolt = false; irRajz();
+    }
+
+    // vezetői kézi foglalás / törlés
+    function irKeziModal(alap){
+        const h = irHetek && irHetek[irHetKulcs]; if(!h || !irVezeto()) return;
+        const orak = h.termek[0].orak.map(o => o.h);
+        const { ov, zar } = irModal(irFej('Új foglalás', 'A közös táblázatba írja') + `<div class="modal-body ir-urlap">
+            <label>Iroda<select id="irTerem">${h.termek.map(t => `<option${t.nev === (alap && alap.terem) ? ' selected' : ''}>${esc(t.nev)}</option>`).join('')}</select></label>
+            <label>Nap<select id="irNap">${h.termek[0].napok.map((n, j) => `<option value="${n.nap}"${n.nap === (alap && alap.nap) ? ' selected' : ''}>${IR_NAPOK[j]} ${irRovid(n.nap)}</option>`).join('')}</select></label>
+            <div class="ir-ido"><label>Kezdés<select id="irTol">${orak.map(o => `<option value="${o}"${o === 9 ? ' selected' : ''}>${o}:00</option>`).join('')}</select></label>
+                <label>Vége<select id="irIg">${orak.map(o => `<option value="${o + 1}"${o + 1 === 10 ? ' selected' : ''}>${o + 1}:00</option>`).join('')}</select></label></div>
+            <label>Bejegyzés<input id="irSzov" type="text" placeholder="pl. Zoli (E), OKTATÁS" autocomplete="off"></label>
+            <p class="ir-hiba" id="irHiba" hidden></p>
+            <div class="ir-gombok"><span></span><button type="button" class="btn" data-irx>Mégse</button><button type="button" class="btn primary" data-irment>Beírás</button></div></div>`);
+        const $ = id => ov.querySelector('#' + id), hiba = t => { $('irHiba').textContent = t; $('irHiba').hidden = !t; };
+        setTimeout(() => $('irSzov').focus(), 30);
+        ov.addEventListener('click', async ev => {
+            if(!ev.target.closest('[data-irment]')) return;
+            const szov = $('irSzov').value.trim(), tol = +$('irTol').value, ig = +$('irIg').value;
+            if(!szov) return hiba('Írd be, mi kerüljön a táblázatba.');
+            if(ig <= tol) return hiba('A vége legyen később, mint a kezdés.');
+            try {
+                const hh = (await irFrissHetek())[h.het], t = hh && hh.termek.find(x => x.nev === $('irTerem').value);
+                const nap = $('irNap').value, a = irDp(nap), b = irDp(nap); a.setHours(tol); b.setHours(ig);
+                const s = t && irSorok(t, nap, a, b);
+                if(!s || !s.length) return hiba('Erre az időre nincs sor a táblázatban.');
+                const fog = s.filter(x => x.fogl); if(fog.length) return hiba('Ekkor már foglalt: ' + [...new Set(fog.map(x => x.cimke))].join(', '));
+                await irCellakIr(t, s, szov); zar(); irBetolt();
+            } catch(err){ hiba('Nem sikerült beírni: ' + (err.message || err)); }
+        });
+    }
+    function irBlokkModal(kulcs){
+        const [nev, j, tol] = kulcs.split('|'), h = irHetek && irHetek[irHetKulcs], t = h && h.termek.find(x => x.nev === nev); if(!t) return;
+        const b = irBlokkok(t, +j).find(x => x.tol === +tol); if(!b) return;
+        const ido = `${t.orak[b.tol].h}:00–${t.orak[b.ig - 1].h + 1}:00`;
+        const { ov, zar } = irModal(irFej(esc(b.cimke), `${esc(t.nev)} · ${IR_NAPOK[+j]} ${irRovid(t.napok[+j].nap)} · ${ido}`) + `<div class="modal-body ir-urlap">
+            <p class="ir-m-szov">Ez a foglalás a közös táblázatban van. Törléskor a cellák (szöveg és színezés) kiürülnek.</p>
+            <p class="ir-hiba" id="irHiba" hidden></p>
+            <div class="ir-gombok"><button type="button" class="btn ir-torol" data-irtorol>Törlés</button><span></span><button type="button" class="btn" data-irx>Bezárás</button></div></div>`);
+        ov.addEventListener('click', async ev => {
+            if(!ev.target.closest('[data-irtorol]') || !confirm('Biztosan törlöd ezt a foglalást a táblázatból?')) return;
+            try { await irCellakIr(t, b.cel, '', true); zar(); irBetolt(); }
+            catch(err){ const p = ov.querySelector('#irHiba'); p.textContent = 'Nem sikerült törölni: ' + (err.message || err); p.hidden = false; }
         });
     }
 
-    document.addEventListener('click', e => {
+    document.addEventListener('click', async e => {
         const body = document.getElementById('irodaBody'); if(!body || !body.contains(e.target)) return;
+        if(e.target.closest('[data-ircsatol]')){ try { await window.sfSheetsCsatol(); } catch(err){ alert(err.message || err); } irBetolt(); return; }
         const lep = e.target.closest('[data-irlep]');
-        if(lep){ irHetfo = irNapPlusz(irHetfo, 7 * +lep.dataset.irlep); irToltve = false; irLista = []; irRajz(); irBetolt(); return; }
-        if(e.target.closest('[data-irma]')){ irHetfo = irAlapHet(); irToltve = false; irLista = []; irRajz(); irBetolt(); return; }
-        if(e.target.closest('[data-irtermek]')){ irTermekModal(); return; }
-        const uj = e.target.closest('[data-iruj]');
-        if(uj){ irFoglalasModal(null, { terem: uj.dataset.irt, nap: uj.dataset.irn }); return; }
-        const ch = e.target.closest('[data-irf]');
-        if(ch && irIrhat()){ const f = irLista.find(x => x.id === ch.dataset.irf); if(f) irFoglalasModal({ ...f }); }
+        if(lep){ const k = Object.keys(irHetek || {}).sort(), i = k.indexOf(irHetKulcs) + +lep.dataset.irlep; if(k[i]){ irHetKulcs = k[i]; irRajz(); } return; }
+        const sz = e.target.closest('[data-irszuro]'); if(sz){ irSzuro = sz.dataset.irszuro; irRajz(); return; }
+        const uj = e.target.closest('[data-iruj]'); if(uj){ irKeziModal({ terem: uj.dataset.irt, nap: uj.dataset.irn }); return; }
+        const ch = e.target.closest('[data-irblokk]'); if(ch && irVezeto()) irBlokkModal(ch.dataset.irblokk);
     });
 
-    // hétvégén már a következő hét az érdekes
-    const irAlapHet = () => { const d = new Date(); return irHetfoja(d.getDay() === 6 || d.getDay() === 0 ? irNapPlusz(d, 2) : d); };
-    window.sfShowIroda = function(){
-        if(!irHetfo) irHetfo = irAlapHet();
-        irRajz(); irBetolt();
-    };
+    window.sfShowIroda = function(){ irRajz(); irBetolt(); };
 })();

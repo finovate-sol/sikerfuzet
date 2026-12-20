@@ -1,8 +1,9 @@
-/* ===== Iroda beosztás – tárgyalófoglalás (14-iroda.js) ===== */
+/* ===== Iroda beosztás – a közös Google-táblázat heti nézete és az irodaválasztó (14-iroda.js) ===== */
 #page-iroda { --ir-kek:var(--sf-kek, #2f55a4); }
 #irodaBody .ir-per { display:inline-flex; align-items:center; gap:6px; background:rgba(15,23,42,.065); }
 #irodaBody .ir-per b { min-width:150px; text-align:center; font-size:13.5px; font-weight:750; color:var(--navy, #1d2a3a); white-space:nowrap; }
-.ir-osszeg { margin:0 0 12px; font-size:13px; color:var(--muted); }
+.ir-osszeg { font-size:13px; color:var(--muted); }
+.ir-sav { display:flex; align-items:center; justify-content:space-between; gap:10px 16px; flex-wrap:wrap; margin:0 0 12px; }
 .ir-osszeg b { color:var(--navy, #1d2a3a); }
 .ir-jel.sajat { display:inline-block; vertical-align:-1px; margin:0 2px; width:10px; height:10px; border-radius:3px; background:#e7f6ec; border:1.5px solid #2f9e5b; }
 .ir-tolt { color:var(--muted); font-size:13px; margin:0 0 8px; }
@@ -66,12 +67,37 @@
 .ir-gombok { display:flex; align-items:center; gap:8px; margin-top:4px; }
 .ir-gombok > span { flex:1; }
 .ir-torol { color:#b42318 !important; }
-.ir-t-sor { display:flex; gap:8px; margin-bottom:8px; }
-.ir-t-sor input { flex:1; min-width:0; }
-.ir-t-x { width:42px; height:42px; padding:0; font-size:20px; }
-.ir-t-uj { align-self:flex-start; }
 
 /* sötét mód */
 html.sf-sotet .ir-chip { background:color-mix(in srgb, var(--ir-kek) 22%, var(--card, #1c2230)); color:inherit; }
 html.sf-sotet .ir-chip.sajat { background:color-mix(in srgb, #2f9e5b 24%, var(--card, #1c2230)); }
 html.sf-sotet .ir-hiba { background:rgba(180,35,24,.2); color:#ffb4ab; }
+
+/* a táblázat színezett bejegyzései (pl. OKTATÁS, MT NYERŐ) a saját színükkel */
+.ir-chip.szines { border-left-color:var(--ir-szin); background:color-mix(in srgb, var(--ir-szin) 20%, #fff); }
+.ir-chip.szines:hover { background:color-mix(in srgb, var(--ir-szin) 28%, #fff); }
+html.sf-sotet .ir-chip.szines { background:color-mix(in srgb, var(--ir-szin) 30%, var(--card, #1c2230)); }
+
+/* összekötés */
+.ir-csatol { background:var(--card, #fff); border:1px solid var(--border, #e6e9ee); border-radius:16px; padding:18px 20px; display:flex; flex-direction:column; align-items:flex-start; gap:12px; }
+.ir-csatol p { margin:0; font-size:14px; line-height:1.5; color:var(--text, #1d2a3a); max-width:620px; }
+.ir-modal .ir-csatol { border:0; padding:0; }
+
+/* irodaválasztó */
+.ir-m-al { margin:3px 0 0; font-size:13px; font-weight:600; color:var(--muted); }
+.ir-m-szov { margin:0; font-size:13.5px; color:var(--text, #1d2a3a); }
+.ir-elonez { margin:-4px 0 0; font-size:13px; color:var(--muted); }
+.ir-elonez b { color:var(--navy, #1d2a3a); }
+.ir-termek { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; }
+.ir-terem-g { display:flex; flex-direction:column; align-items:flex-start; gap:3px; min-height:62px; padding:10px 12px; box-sizing:border-box; text-align:left; border-radius:14px;
+    border:1.5px solid var(--border, #e6e9ee); background:rgba(15,23,42,.03); font:inherit; color:var(--muted); cursor:not-allowed; }
+.ir-terem-g b { font-size:14px; font-weight:800; color:inherit; }
+.ir-terem-g span { font-size:12px; font-weight:650; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ir-terem-g.szabad { cursor:pointer; color:#1f7a45; border-color:#9fd8b5; background:#ecf8f1; }
+.ir-terem-g.szabad b { color:var(--navy, #1d2a3a); }
+.ir-terem-g.szabad:hover { border-color:#2f9e5b; box-shadow:0 0 0 3px rgba(47,158,91,.15); }
+html.sf-sotet .ir-terem-g.szabad { background:rgba(47,158,91,.16); color:#8fe0b0; }
+.ir-toast { position:fixed; z-index:200; left:50%; bottom:calc(var(--szm-le, 16px) + 90px); transform:translateX(-50%); background:#14223a; color:#fff; font-size:14px; font-weight:650;
+    padding:11px 18px; border-radius:999px; box-shadow:0 10px 28px rgba(0,0,0,.25); transition:opacity .4s; max-width:calc(100% - 32px); }
+.ir-toast.ki { opacity:0; }
+@media (min-width:761px){ .ir-toast { bottom:32px; } }
