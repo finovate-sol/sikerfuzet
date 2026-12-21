@@ -4722,7 +4722,9 @@ function szAlsoFrissit(){
         // Stoa (szem-design/handoff): középen mindig a ＋ – a Rögzítés panelt nyitja
         const gh = stoa ? '<i class="fo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></i>' : `<i class="fo">${x ? x.svg : SZ_MIND_SVG}</i>`; if(gomb._html !== gh){ gomb.innerHTML = gh; gomb._html = gh; }
         gomb.classList.toggle('akt', !stoa && akt === kl);
-        gomb.setAttribute('aria-label', stoa ? 'Rögzítés' : x ? (SZ_ROVID[kl] || x.n) : 'Kezdőlap'); gomb.hidden = szSavSzerk; }
+        gomb.setAttribute('aria-label', stoa ? 'Rögzítés' : x ? (SZ_ROVID[kl] || x.n) : 'Kezdőlap'); gomb.hidden = szSavSzerk;
+        // rövid felirat a sávba (a „Sikerfüzet” túl hosszú, kilógna a kapszulából)
+        gomb.dataset.cimke = stoa ? 'Rögzítés' : kl === 'home' ? 'Füzet' : (gomb.getAttribute('aria-label') || ''); }
     nav.classList.toggle('szerk', szSavSzerk);
     if(szSavSzerk){
         // szerkesztéskor a sáv a 4 kedvencet mutatja (két ikonra koppintva helyet cserélnek) + Minden
@@ -5550,8 +5552,13 @@ window.sfShowEn = function(){
     // nyitott billentyűzetnél a sáv elrejtőzik (különben a billentyűzet fölé ugrana)
     const vv = window.visualViewport;
     if(vv){
-        const bill = () => { const b = window.innerHeight - vv.height > 150; nav.classList.toggle('bill', b); fatyol.classList.toggle('bill', b); fab.classList.toggle('bill', b); gomb.classList.toggle('bill', b); };
+        // csak akkor számít billentyűzetnek, ha tényleg szövegmező van fókuszban (nagyításnál / beragadt átméretezésnél nem tűnik el a sáv)
+        const irhato = () => { const a = document.activeElement; return !!a && (a.isContentEditable || (a.matches && a.matches('textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="range"]):not([type="color"]):not([type="file"])'))); };
+        const bill = () => { const b = irhato() && (vv.scale || 1) < 1.05 && window.innerHeight - vv.height > 150; nav.classList.toggle('bill', b); fatyol.classList.toggle('bill', b); fab.classList.toggle('bill', b); gomb.classList.toggle('bill', b); };
         vv.addEventListener('resize', bill);
+        document.addEventListener('focusout', () => setTimeout(bill, 80), true);
+        document.addEventListener('focusin', () => setTimeout(bill, 300), true);
+        document.addEventListener('visibilitychange', bill); addEventListener('pageshow', bill);
     }
 })();
 
