@@ -206,12 +206,6 @@
             akt = x.fogl ? { cimke: x.cimke, szin: x.szin, tol: i, ig: i + 1, cel: [x] } : null; if(akt) ki.push(akt); });
         return ki;
     }
-    function irChip(t, j, b){
-        const tol = t.orak[b.tol].h + ':00', ig = (t.orak[b.ig - 1].h + 1) + ':00';
-        const en = irSajatNev().toLowerCase(), sajat = !!en && b.cimke.toLowerCase().startsWith(en);
-        return `<button type="button" class="ir-chip${sajat ? ' sajat' : ''}${b.szin ? ' szines' : ''}"${b.szin ? ` style="--ir-szin:${b.szin}"` : ''} data-irblokk="${esc(t.nev)}|${j}|${b.tol}"${irVezeto() ? '' : ' tabindex="-1"'}>
-            <b>${tol}–${ig}</b><span>${esc(b.cimke)}</span></button>`;
-    }
     function irRajz(){
         const body = document.getElementById('irodaBody'); if(!body) return;
         const kulcsok = Object.keys(irHetek || {}).sort();
@@ -236,15 +230,23 @@
             const napIx = [0, 1, 2, 3, 4, 5, 6].filter(j => j < 5 || h.termek.some(t => irBlokkok(t, j).length));
             const szuro = `<div class="sf-seg ir-szuro">${[['mind', 'Mind']].concat(h.termek.map(t => [t.nev, t.nev.replace(/\s*iroda$/i, '')])).map(([k, n]) => `<button type="button" data-irszuro="${esc(k)}" class="${irSzuro === k ? 'on' : ''}">${esc(n)}</button>`).join('')}</div>`;
             const ossz = termek.reduce((s, t) => s + napIx.reduce((s2, j) => s2 + irBlokkok(t, j).length, 0), 0);
-            const plusz = (t, n) => irVezeto() ? `<button type="button" class="ir-plusz" data-iruj data-irt="${esc(t.nev)}" data-irn="${n}" aria-label="Foglalás: ${esc(t.nev)}, ${irRovid(n)}">+</button>` : '';
-            const tabla = `<div class="ir-tabla-w"><table class="ir-tabla" style="--ir-nap:${napIx.length}"><thead><tr><th class="ir-th-terem">Iroda</th>${napIx.map(j => { const n = ref.napok[j].nap;
-                    return `<th class="${n === ma ? 'ma' : ''}"><span>${IR_NAPOK[j]}</span><small>${irRovid(n)}</small></th>`; }).join('')}</tr></thead>
-                <tbody>${termek.map(t => `<tr><th class="ir-terem">${esc(t.nev)}</th>${napIx.map(j => { const n = t.napok[j].nap, bl = irBlokkok(t, j);
-                    return `<td class="${n === ma ? 'ma' : ''}${n < ma ? ' mult' : ''}">${bl.map(b => irChip(t, j, b)).join('') || (irVezeto() ? '' : '<span class="ir-szabad">Szabad</span>')}${plusz(t, n)}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`;
+            // óránként, mint a táblázatban: minden óra külön sor, a foglalt órában ott a bejegyzés
+            const en = irSajatNev().toLowerCase(), vez = irVezeto();
+            const cella = (t, j, h) => { const i = t.orak.findIndex(o => o.h === h); if(i < 0) return '<td class="ir-o"></td>';
+                const x = t.cellak[i][j], n = t.napok[j].nap, mult = n < ma ? ' mult' : '', mai = n === ma ? ' ma' : '';
+                if(!x.fogl) return `<td class="ir-o${mai}${mult}">${vez ? `<button type="button" class="ir-oc ures" data-iruj data-irt="${esc(t.nev)}" data-irn="${n}" data-iro="${h}" aria-label="Foglalás: ${esc(t.nev)}, ${irRovid(n)} ${h}:00">+</button>` : ''}</td>`;
+                const bl = irBlokkok(t, j).find(b => i >= b.tol && i < b.ig) || { tol: i }, sajat = !!en && x.cimke.toLowerCase().startsWith(en);
+                const fol = i > bl.tol ? ' kov' : '', vegig = bl.ig && i < bl.ig - 1 ? ' tovabb' : '';
+                return `<td class="ir-o fogl${sajat ? ' sajat' : ''}${x.szin ? ' szines' : ''}${fol}${vegig}${mai}${mult}"${x.szin ? ` style="--ir-szin:${x.szin}"` : ''}><button type="button" class="ir-oc" data-irblokk="${esc(t.nev)}|${j}|${bl.tol}" title="${esc(x.cimke)} · ${h}:00–${h + 1}:00"${vez ? '' : ' tabindex="-1"'}><span>${esc(x.cimke)}</span></button></td>`; };
+            const orak = [...new Set(termek.flatMap(t => t.orak.map(o => o.h)))].sort((x, y) => x - y);
+            const tabla = `<div class="ir-termek-k">${termek.map(t => `<section class="ir-terem-k"><h3>${esc(t.nev)}</h3><div class="ir-ora-w"><table class="ir-ora" style="--ir-oszl:${napIx.length}">
+                <thead><tr><th class="ir-ora-h"></th>${napIx.map(j => { const n = ref.napok[j].nap; return `<th class="${n === ma ? 'ma' : ''}"><span>${IR_NAPOK[j]}</span><small>${irRovid(n)}</small></th>`; }).join('')}</tr></thead>
+                <tbody>${t.orak.map(o => `<tr><th class="ir-ora-h">${o.h}:00</th>${napIx.map(j => cella(t, j, o.h)).join('')}</tr>`).join('')}</tbody></table></div></section>`).join('')}</div>`;
+            const rov = n => n.replace(/\s*iroda$/i, '').replace(/^meeting room$/i, 'Meeting');
             const lista = `<div class="ir-napok">${napIx.map(j => { const n = ref.napok[j].nap;
                 return `<section class="ir-nap${n === ma ? ' ma' : ''}${n < ma ? ' mult' : ''}"><h3>${IR_NAPOK[j]} <small>${irRovid(n)}${n === ma ? ' · ma' : ''}</small></h3>
-                    ${termek.map(t => { const bl = irBlokkok(t, j);
-                        return `<div class="ir-nap-sor"><div class="ir-nap-terem">${esc(t.nev)}</div><div class="ir-nap-fog">${bl.map(b => irChip(t, j, b)).join('') || (irVezeto() ? '' : '<span class="ir-szabad">Szabad</span>')}${plusz(t, n)}</div></div>`; }).join('')}</section>`; }).join('')}</div>`;
+                    <table class="ir-ora" style="--ir-oszl:${termek.length}"><thead><tr><th class="ir-ora-h"></th>${termek.map(t => `<th>${esc(rov(t.nev))}</th>`).join('')}</tr></thead>
+                    <tbody>${orak.map(h => `<tr><th class="ir-ora-h">${h}:00</th>${termek.map(t => cella(t, j, h)).join('')}</tr>`).join('')}</tbody></table></section>`; }).join('')}</div>`;
             tart = `<div class="ir-sav">${szuro}<span class="ir-osszeg">${ossz ? `Ezen a héten <b>${ossz}</b> foglalás` : 'Ezen a héten még nincs foglalás.'}</span></div>` + tabla + lista;
         }
         body.innerHTML = sfLapFej('Iroda beosztás', 'A Forgách utcai irodák heti beosztása a közös Google-táblázatból. Forgách utcai eseménynél mentéskor felajánlja a szabad irodákat.', per + gombok) + tart;
@@ -263,8 +265,8 @@
         const { ov, zar } = irModal(irFej('Új foglalás', 'A közös táblázatba írja') + `<div class="modal-body ir-urlap">
             <label>Iroda<select id="irTerem">${h.termek.map(t => `<option${t.nev === (alap && alap.terem) ? ' selected' : ''}>${esc(t.nev)}</option>`).join('')}</select></label>
             <label>Nap<select id="irNap">${h.termek[0].napok.map((n, j) => `<option value="${n.nap}"${n.nap === (alap && alap.nap) ? ' selected' : ''}>${IR_NAPOK[j]} ${irRovid(n.nap)}</option>`).join('')}</select></label>
-            <div class="ir-ido"><label>Kezdés<select id="irTol">${orak.map(o => `<option value="${o}"${o === 9 ? ' selected' : ''}>${o}:00</option>`).join('')}</select></label>
-                <label>Vége<select id="irIg">${orak.map(o => `<option value="${o + 1}"${o + 1 === 10 ? ' selected' : ''}>${o + 1}:00</option>`).join('')}</select></label></div>
+            <div class="ir-ido"><label>Kezdés<select id="irTol">${orak.map(o => `<option value="${o}"${o === (alap && alap.ora != null ? alap.ora : 9) ? ' selected' : ''}>${o}:00</option>`).join('')}</select></label>
+                <label>Vége<select id="irIg">${orak.map(o => `<option value="${o + 1}"${o + 1 === (alap && alap.ora != null ? alap.ora + 1 : 10) ? ' selected' : ''}>${o + 1}:00</option>`).join('')}</select></label></div>
             <label>Bejegyzés<input id="irSzov" type="text" placeholder="pl. Zoli (E), OKTATÁS" autocomplete="off"></label>
             <p class="ir-hiba" id="irHiba" hidden></p>
             <div class="ir-gombok"><span></span><button type="button" class="btn" data-irx>Mégse</button><button type="button" class="btn primary" data-irment>Beírás</button></div></div>`);
@@ -306,7 +308,7 @@
         const lep = e.target.closest('[data-irlep]');
         if(lep){ const k = Object.keys(irHetek || {}).sort(), i = k.indexOf(irHetKulcs) + +lep.dataset.irlep; if(k[i]){ irHetKulcs = k[i]; irRajz(); } return; }
         const sz = e.target.closest('[data-irszuro]'); if(sz){ irSzuro = sz.dataset.irszuro; irRajz(); return; }
-        const uj = e.target.closest('[data-iruj]'); if(uj){ irKeziModal({ terem: uj.dataset.irt, nap: uj.dataset.irn }); return; }
+        const uj = e.target.closest('[data-iruj]'); if(uj){ irKeziModal({ terem: uj.dataset.irt, nap: uj.dataset.irn, ora: uj.dataset.iro ? +uj.dataset.iro : null }); return; }
         const ch = e.target.closest('[data-irblokk]'); if(ch && irVezeto()) irBlokkModal(ch.dataset.irblokk);
     });
 
