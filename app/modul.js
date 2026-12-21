@@ -2910,8 +2910,20 @@
         );
         let res = await doDel(token);
         if (res.status === 401 || res.status === 403){ token = await reconnectCalendar(); res = await doDel(token); }
+        // 404: nem abban a naptárban van, ahol kerestük (pl. másik saját naptárba került, vagy elavult a gyorsítótár) –
+        // megpróbáljuk a többi elérhető naptárban; ha sehol sincs, már törölve van, ez nem hiba
+        if (res.status === 404){
+            const elso = calIdFor(id), tobbi = [...new Set(["primary", calOwnId, ...((calLista || []).map(c => c.id))].filter(Boolean).map(c => encodeURIComponent(c)))].filter(c => c !== elso);
+            for (const c of tobbi){
+                const r = await fetch("https://www.googleapis.com/calendar/v3/calendars/" + c + "/events/" + encodeURIComponent(id), { method: "DELETE", headers: { Authorization: "Bearer " + token } }).catch(() => null);
+                if (r && (r.ok || r.status === 410)){ res = r; break; }
+            }
+            if (res.status === 404) res = { ok: true, status: 404 };
+        }
         if (!res.ok && res.status !== 410) throw await apiError(res, "Törlés hiba");
         calCacheTorol(id);
+        // ha ehhez az eseményhez iroda-foglalás tartozott a közös táblázatban, az is kikerül
+        try { if (typeof window.sfIrodaTorol === "function") window.sfIrodaTorol(id); } catch(_){}
         return true;
     }
 

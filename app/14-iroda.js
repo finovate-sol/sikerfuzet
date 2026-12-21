@@ -313,4 +313,10 @@
     });
 
     window.sfShowIroda = function(){ irRajz(); irBetolt(); };
+    // esemény törlésekor a hozzá tartozó foglalás is kikerül a táblázatból (ha a Sikerfüzetből került be)
+    window.sfIrodaTorol = async function(id){
+        if(!id || !irFoglLista()[id] || (window.sfIsConfigured && !window.sfSheetsJog?.())) return;
+        try { await irCfg(); if(await irFoglTorol(id)){ irToast('Az iroda-foglalás is törölve a táblázatból.'); if(document.querySelector('#page-iroda:not([hidden])')) irBetolt(); } }
+        catch(err){ irToast('Az iroda-foglalást nem sikerült törölni a táblázatból: ' + (err.message || err)); }
+    };
 })();
