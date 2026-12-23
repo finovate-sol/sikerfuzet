@@ -4772,18 +4772,12 @@ function stFejAdat(lap){
         if(lap === 'penzugyek' && typeof pzView !== 'undefined' && pzTorzsData){
             const ho = pzTHo, lista = pzTranz[ho] || [], hoN = PZ_MONTHS[+ho.slice(5, 7) - 1];
             const P = (kicker, fo, al) => ({ pz: true, modul: 'Pénzügyek', kicker, fo, al: al || '' });
-            const nT = pzTorzsGet().penztarca.length;
-            if(pzView === 'attek') return P(`Számlák egyenlege · ${nT} tárca`, ft(pzTarcaOssz()));
-            if(pzView === 'honap'){ const keretes = new Set(pzLista('ki').filter(k => (k.k || 0) > 0).map(k => k.n)), keret = pzKeretOssz();
-                const kk = lista.reduce((a, t) => a + (pzKi(t) && keretes.has(t.k || 'Egyéb') ? (t.o || 0) : 0), 0);
-                const hossz = pzHoHossz(ho), maHo = pzMaHo(), hatra = ho === maHo ? hossz - new Date().getDate() + 1 : ho > maHo ? hossz : 0;
-                return keret ? P(`${hoN} · még elkölthető`, ft(keret - kk), `a ${pzFt(keret)} Ft-os keretből${hatra ? `, ${hatra} nap van hátra` : ''}`) : P(`${hoN} · kiadás`, ft(pzOsszKi(lista)), 'nincs havi keret beállítva'); }
+            if(['attek', 'honap'].includes(pzView)) return P('', '');   // a fő szám a lap kék kártyáján van
             if(pzView === 'naplo'){ const l = (pzStSzurDb() || pzKer || pzKerHat !== 'ho') ? pzStSzurLista({ kt: pzKerTip, kat: pzSz.kat, al: pzSz.al, p: pzNTarca }) : lista;
                 return { pz: true, modul: 'Pénzügyek', egysor: [ft(-pzOsszKi(l)), `${l.length} tétel`, '+' + pzFt(pzOsszBe(l))], savCim: `Tranzakciók · ${hoN.toLowerCase()}` }; }
             if(pzView === 'nyilv'){
-                if(pzNyilv === 'tarca') return P(`Összesen · ${nT} tárca`, ft(pzTarcaOssz()));
                 if(pzNyilv === 'elofiz'){ const l = pzTorzsGet().elofiz || [], h = l.reduce((a, x) => a + pzElofizHaviResz(x), 0); return P(`Havonta · ${l.length} előfizetés`, ft(h), `évente kb. ${pzFt(Math.round(h * 12))} Ft`); }
-                if(pzNyilv === 'vagyon' || pzNyilv === 'hitel') return P('Eszközök − tartozás', ft(pzNetto()));
+                if(PZ_VAGYON_OLDAL.includes(pzNyilv)) return P('', '');
                 return P('', (PZ_NYILV.find(x => x[0] === pzNyilv) || [, 'Nyilvántartás'])[1]); }
             if(pzView === 'beall') return P('Pénzügyek', 'Beállítások');
             if(pzView === 'terv') return P('Éves terv', 'Tervező');

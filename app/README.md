@@ -14,6 +14,7 @@ Az `index.html` csak a váz (HTML + pár apró indító szkript). A stílusok é
 | `05-felulet.js` | oldal-hozzáférés, SZEM, menük, téma, mobil menü |
 | `06-terv.js` | havi terv, aktuális hét, éves terv |
 | `07-penzugyek.js` | pénzügyek (Stoa) |
+| `stilus-3-15-penzugyek-uj.css` | Pénzügyek: Összkép, Hónap · keretek, Vagyon, Tranzakciók felülete (`.pu-` előtag). A „még elkölthető” összeget a `pzKoltheto` számolja; a tárcák, vagyonelemek, kintlévőségek és tartozások egy oldalon vannak (`renderPzStNetto`) |
 | `08-negyedeves.js` | Negyedéves / Incentive, Erfolgsjournal |
 | `09-ugyfelek.js` | 10 perces és 2 órás füzet, elemzőfüzet, ügyletek |
 | `10-edzes.js` | edzés |
