@@ -521,10 +521,10 @@ async function stSavBetolt(){
 function stFej(emb){
     const per = `<div class="st2-per"><button type="button" data-steltol="-1" aria-label="Előző">‹</button><b>${esc(stCimke(stIdo, stEltol))}</b><button type="button" data-steltol="1" aria-label="Következő"${stEltol >= 0 || stIdo === 'teljes' ? ' disabled' : ''}>›</button></div>`;
     const ido = `<div class="sf-seg">${[['het', 'Hét'], ['ho', 'Hónap'], ['teljes', 'Teljes']].map(([k, n]) => `<button type="button" data-stido="${k}" class="${stIdo === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
-    const nez = `<div class="sf-seg">${[['cs', 'Csapat'], ['mt', 'Munkatárs']].map(([k, n]) => `<button type="button" data-stnezet="${k}" class="${stNezet === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+    const nez = false && `<div class="sf-seg">${[['cs', 'Csapat'], ['mt', 'Munkatárs']].map(([k, n]) => `<button type="button" data-stnezet="${k}" class="${stNezet === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
     const valaszt = false ? `<select class="st2-valaszt" data-stember aria-label="Munkatárs">${emb.map(e => `<option value="${esc(e.uid)}"${e.uid === stEmber ? ' selected' : ''}>${esc(e.name)}</option>`).join('')}</select>` : '';
     return sfLapFej('Statisztika', 'A teljes folyamat mérőszámai – a jó tartományhoz és a csapatátlaghoz képest',
-        `<div class="st2-szuro">${per}${ido}${valaszt}</div>`) + stLapFulek();
+        `<div class="st2-szuro">${per}${ido}</div>`) + stKorValaszto(emb) + stKorFej(emb) + stLapFulek();
 }
 // külön ág a tölcsér alatt: megtörtént szerviz → szervizből lett kötés
 function stSzervizAg(sz, k){
@@ -794,10 +794,24 @@ function stMtTalalkozok(x, csOldal, atl){
 }
 let stRajzSzam = 0;
 // ===== Statisztika aloldalai: Áttekintés · Folyamat · Munkatársak · Idő és képzés =====
-const ST_LAPOK = [['att', 'Áttekintés'], ['foly', 'Folyamat'], ['mk', 'Munkatársak'], ['ido', 'Idő és képzés']];
-let stLap = store.load('sf_st_lap', null) || (store.load('sf_st_nezet', 'cs') === 'mt' ? 'mk' : 'att');
+const ST_LAPOK = [['att', 'Áttekintés'], ['foly', 'Folyamat'], ['ido', 'Idő és képzés']];
+let stLap = store.load('sf_st_lap', 'att');
+// kit nézel: 'cs' = a csapat összesítve, egyébként egy munkatárs (vagy saját magad) uid-ja
+let stKor = store.load('sf_st_kor', 'cs');
 if(!ST_LAPOK.some(x => x[0] === stLap)) stLap = 'att';
 const stLapFulek = () => `<div class="st3-fulek st3-lapok" role="tablist">${ST_LAPOK.map(([k, n]) => `<button type="button" role="tab" data-stlap="${k}" class="${stLap === k ? 'on' : ''}" aria-selected="${stLap === k}">${n}</button>`).join('')}</div>`;
+function stKorValaszto(emb){
+    if(emb.length < 2) return '';
+    const en = emb.find(e => e.sajat), mas = emb.filter(e => !e.sajat), mt = stKor !== 'cs' && !(en && stKor === en.uid);
+    return `<div class="st3-kor" role="group" aria-label="Kit nézel?"><button type="button" data-stkor="cs" class="${stKor === 'cs' ? 'on' : ''}">👥 Csapat</button>`
+        + (en ? `<button type="button" data-stkor="${esc(en.uid)}" class="${stKor === en.uid ? 'on' : ''}">Én</button>` : '')
+        + `<select data-stember class="${mt ? 'on' : ''}" aria-label="Munkatárs"><option value="">Munkatárs…</option>${mas.map(e => `<option value="${esc(e.uid)}"${e.uid === stKor ? ' selected' : ''}>${esc(e.name)}</option>`).join('')}</select></div>`;
+}
+function stKorFej(emb){
+    if(stKor === 'cs') return `<div class="st3-korfej st3-kcs"><span class="ik">👥</span><div><b>Csapat</b><small>${emb.length} fő számai összesítve · kattints egy névre az egyéni nézethez</small></div></div>`;
+    const e = emb.find(x => x.uid === stKor) || {};
+    return `<div class="st3-korfej"><span class="st3-av">${esc(initialsTt(e.name))}</span><div><b>${esc(stTiszta(e.name))}${e.sajat ? ' <em>· saját</em>' : ''}</b><small>${e.sajat ? 'A saját statisztikád' : 'Egyéni statisztika'} · a csapatátlaghoz képest</small></div>${emb.length > 1 ? '<button type="button" data-stkor="cs" class="st3-gomb">← Vissza a csapathoz</button>' : ''}</div>`;
+}
 const stCimsor = (cim, al) => `<div class="st3-q"><h3>${cim}</h3>${al ? `<small>${al}</small>` : ''}</div>`;
 const stTiszta = n => String(n || '').replace(/ \(te\)$/, '');
 const stFt = v => (Math.round(v * 10) / 10).toLocaleString('hu-HU');
@@ -854,7 +868,7 @@ function stTeny(x, hv){
 function stEltelt(s, e){ if(stEltol !== 0 || stIdo === 'teljes') return 1; const m = Date.now(); return Math.max(0.02, Math.min(1, (m - s) / (e - s))); }
 
 // 1 · Hol tartunk a célhoz képest?
-function stCelBlokk(T, emb, s, e){
+function stCelBlokk(T, emb, s, e, egyNev){
     const fr = stEltelt(s, e), most = fr < 1, sum = k => T.reduce((a, t) => a + (t ? t[k] || 0 : 0), 0);
     const celSum = k => T.reduce((a, t) => a + (t && t.cel ? t.cel[k] || 0 : 0), 0);
     const kartya = (nev, k, me) => { const v = sum(k), c = celSum(k);
@@ -870,10 +884,10 @@ function stCelBlokk(T, emb, s, e){
     const nincsCel = emb.filter((x, i) => T[i] && !T[i].cel).map(x => stTiszta(x.name));
     const naptarbol = emb.filter((x, i) => T[i] && T[i].forras === 'naptar').map(x => stTiszta(x.name));
     const lab = stIdo === 'teljes' ? 'Az utolsó 12 hónap a naptár és a lezárások alapján – célok a Hónap és a Hét nézetben látszanak.'
-        : `A cél és a tény a munkatársak Havi tervéből összeadva${most ? ' · a függőleges vonal: ahol most kellene tartani' : ''}`
+        : `A cél és a tény ${egyNev ? `${esc(egyNev)} Havi tervéből` : 'a munkatársak Havi tervéből összeadva'}${most ? ' · a függőleges vonal: ahol most kellene tartani' : ''}`
             + (nincsCel.length ? ` · <b>Nincs havi cél:</b> ${esc(nincsCel.join(', '))}` : '')
             + (naptarbol.length ? ` · <b>Havi terv Van nélkül (naptárból számolva):</b> ${esc(naptarbol.join(', '))}` : '');
-    return stCimsor(`Hol tartunk ${stIdo === 'het' ? 'a heti' : stIdo === 'ho' ? 'a havi' : 'az év'} célhoz képest?`)
+    return stCimsor(`${egyNev ? (emb[0].sajat ? 'Hol tartasz' : `Hol tart ${esc(egyNev)}`) : 'Hol tartunk'} ${stIdo === 'het' ? 'a heti' : stIdo === 'ho' ? 'a havi' : 'az év'} célhoz képest?`)
         + `<div class="card st3-blk"><div class="st3-celek">${kartya('Egység', 'eh', 'EH')}${kartya('Kötés', 'kotes')}${kartya('Elemzés', 'elemzes')}${kartya('Időpont', 'idopont')}${szk}</div><p class="st3-lab">${lab}</p></div>`;
 }
 // 2 · Hol akad el a folyamat? (fő ág + szerviz-ág, és a legnagyobb veszteség egy mondatban)
@@ -944,22 +958,29 @@ function stKiFigyel(emb, adat, T, TE){
         <div class="st3-jelm"><span class="ok">jó</span><span class="fi">kicsit kilóg</span><span class="ro">figyelni kell</span><span class="nincs">nincs adat</span></div></div>`;
 }
 
-// Munkatárs nézet: a csapat kártyasora (kör = hány mutató van a jó tartományban, alatta a fő fókusz)
-function stMtSor(emb, adat){
-    return `<div class="st3-msor">${emb.map((e, i) => { const x = adat[i];
-        const l = x ? ST_M.map(mt => ({ mt, v: x.m[mt.k], d: stElteres(mt, x.m[mt.k]) })).filter(y => y.d != null) : [];
-        const jo = l.filter(y => y.d === 0).length, rossz = l.filter(y => y.d > 0).sort((a, b) => b.d - a.d)[0];
-        const ar = l.length ? jo / l.length : 0, c = !l.length ? '#cfd6e0' : ar >= .8 ? '#2f9e5b' : ar >= .5 ? '#f0a23b' : '#e5484d', K = 2 * Math.PI * 16;
-        return `<button type="button" class="st3-m${e.uid === stEmber ? ' on' : ''}" data-stmt="${esc(e.uid)}">
-            <span class="st3-mf"><span class="st3-av">${esc(initialsTt(e.name))}</span><span class="st3-mn"><b>${esc(e.name.replace(/ \(te\)$/, ''))}</b><small>${x ? `${x.funnel.elemzes} elemzés · ${x.funnel.kotes} kötés` : 'nincs adat'}</small></span>
-            <span class="st3-gy"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="none" stroke="#eef1f5" stroke-width="4"/><circle cx="20" cy="20" r="16" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(ar * K).toFixed(1)} ${K.toFixed(1)}" transform="rotate(-90 20 20)"/></svg><i>${l.length ? `${jo}/${l.length}` : '–'}</i></span></span>
-            <span class="st3-fo ${rossz ? (rossz.d > 0.2 ? 'ro' : 'fi') : 'ok'}">${rossz ? `Fókusz: ${esc(rossz.mt.r)} ${stMtF(rossz.mt, rossz.v).replace(/ n$/, ' nap')}` : l.length ? 'Minden mért mutató rendben' : 'Még nincs mért mutató'}</span></button>`; }).join('')}</div>`;
+// a Havi terv célja és Van-ja munkatársanként, ehhez és az előző időszakhoz
+async function stTenyek(emb, adat, s, e, ugyf, pill){
+    const elozo = stIdo === 'teljes' ? null : stTartomany(stIdo, stEltol - 1);
+    const [hv, hvE] = await Promise.all([Promise.all(emb.map(x => stHaviIdo(x.uid, s, e).catch(() => null))),
+        elozo ? Promise.all(emb.map(x => stHaviIdo(x.uid, elozo[0], elozo[1]).catch(() => null))) : null]);
+    const adatE = elozo ? emb.map((x, i) => { try { return stSzamol(x.uid, elozo[0], elozo[1], ugyf, pill[i]); } catch(_){ return null; } }) : null;
+    return { T: emb.map((x, i) => adat[i] || hv[i] ? stTeny(adat[i], hv[i]) : null),
+        TE: elozo ? emb.map((x, i) => adatE[i] || (hvE && hvE[i]) ? stTeny(adatE[i], hvE && hvE[i]) : null) : null };
+}
+// egyéni Áttekintés: a csapatátlaghoz képest
+function stCsapathoz(t, T){
+    const van = T.filter(Boolean), atl = k => van.length ? van.reduce((a, x) => a + (x[k] || 0), 0) / van.length : null;
+    const sor = (n, k, me) => { const v = t[k] || 0, a = atl(k), c = a == null || !a ? '' : v >= a ? 'fel' : 'le';
+        return `<div><span>${n}</span><b>${stFt(v)}${me ? ' ' + me : ''}</b><em class="${c}">csapat: ${a == null ? '–' : stFt(Math.round(a * 10) / 10)}</em></div>`; };
+    return stCimsor('A csapatátlaghoz képest') + `<div class="card st3-blk st3-lst st3-cmp">${sor('Egység', 'eh', 'EH')}${sor('Kötés', 'kotes')}${sor('Elemzés', 'elemzes')}${sor('Időpont', 'idopont')}${sor('Szerviz', 'szerviz')}${sor('Kötés szervizből', 'szkotes')}</div>`;
 }
 async function renderStatMutatok(host){
     const sajatRajz = ++stRajzSzam;
-    stNezet = stLap === 'mk' ? 'mt' : 'cs';
     const emb = ctrlEmberek(true);
-    if(!stEmber || !emb.some(e => e.uid === stEmber)) stEmber = (emb.find(e => !e.sajat) || emb[0] || {}).uid || '';
+    if(!ST_LAPOK.some(x => x[0] === stLap)) stLap = 'att';
+    if(emb.length < 2) stKor = (emb[0] || {}).uid || 'cs';
+    else if(stKor !== 'cs' && !emb.some(e => e.uid === stKor)) stKor = 'cs';
+    stNezet = stKor === 'cs' ? 'cs' : 'mt'; stEmber = stKor === 'cs' ? '' : stKor;
     if(!host.querySelector('.st2-szuro')) host.innerHTML = `<div class="st2">${stFej(emb)}${sfVaz()}</div>`;
     if(!window.sfViewedUid || window.sfViewedUid === (window.sfCurrentUser || {}).uid) await stPublikal(false);
     await stSavBetolt();
@@ -991,14 +1012,8 @@ async function renderStatMutatok(host){
         adat.filter(Boolean).forEach(x => Object.keys(f).forEach(k => f[k] += x.funnel[k] || 0));
         const idoSzov = stIdo === 'het' ? 'ezen a héten' : 'a kiválasztott időszakban';
         if(stLap === 'att'){
-            // a Havi terv célja és Van-ja munkatársanként, ehhez és az előző időszakhoz
-            const elozo = stIdo === 'teljes' ? null : stTartomany(stIdo, stEltol - 1);
-            const [hv, hvE] = await Promise.all([Promise.all(emb.map(x => stHaviIdo(x.uid, s, e).catch(() => null))),
-                elozo ? Promise.all(emb.map(x => stHaviIdo(x.uid, elozo[0], elozo[1]).catch(() => null))) : null]);
-            if(sajatRajz !== stRajzSzam || !host.isConnected) return;
-            const adatE = elozo ? emb.map((x, i) => { try { return stSzamol(x.uid, elozo[0], elozo[1], ugyf, pill[i]); } catch(_){ return null; } }) : null;
-            const T = emb.map((x, i) => adat[i] || hv[i] ? stTeny(adat[i], hv[i]) : null);
-            const TE = elozo ? emb.map((x, i) => adatE[i] || (hvE && hvE[i]) ? stTeny(adatE[i], hvE && hvE[i]) : null) : null;
+            const tn = await stTenyek(emb, adat, s, e, ugyf, pill); if(sajatRajz !== stRajzSzam || !host.isConnected) return;
+            const { T, TE } = tn;
             const fT = Object.assign({}, f, { eh: adat.filter(Boolean).reduce((t, x) => t + (x.funnel.eh || 0), 0), szeh: adat.filter(Boolean).reduce((t, x) => t + (x.funnel.szeh || 0), 0) });
             html += stCelBlokk(T, emb, s, e)
                 + `<div class="st3-ket"><div>${stCimsor('Hol akad el a folyamat?', 'a naptár és a hívások alapján · a szerviz külön ágon')}${stFolyBlokk(fT)}</div><div>${stKiemelesek(emb, T, TE, adat)}</div></div>`
@@ -1046,9 +1061,20 @@ async function renderStatMutatok(host){
             stMtTizperces(x),
             typeof ctrlLapHtml === 'function' ? ctrlLapHtml([e0], [la[i]]).replace(/ezen a héten/g, idoSzov) : '',
             `<div class="st2-kar"><h3>Elemzések és keresztértékesítés<small>csak ${esc(e0.name.replace(/ \(te\)$/, ''))} ügyfelei</small></h3><div class="st2-elemz mt2-elemz"></div></div>`
-        ].filter(Boolean);
-        html += stMtSor(emb, adat) + stMkKartya(e0, x, akt[i], cols, true, stMtFejl(x, atl))
-            + `<div class="mt2-racs">${dobozok.map(d => `<div class="mt2-cella">${d}</div>`).join('')}</div>`;
+        ];
+        const nev = stTiszta(e0.name);
+        if(stLap === 'att'){
+            const tn = await stTenyek(emb, adat, s, e, ugyf, pill); if(sajatRajz !== stRajzSzam || !host.isConnected) return;
+            const t = tn.T[i] || stTeny(x, null), fx = Object.assign({}, x.funnel);
+            html += stCelBlokk([t], [e0], s, e, nev)
+                + `<div class="st3-ket"><div>${stCimsor(`Hol akad el ${e0.sajat ? 'nálad' : 'nála'} a folyamat?`, 'a naptár és a hívások alapján · a szerviz külön ágon')}${stFolyBlokk(fx)}</div><div>${stCsapathoz(t, tn.T)}</div></div>`
+                + stCimsor(`${e0.sajat ? 'Mire figyelj' : 'Mire figyeljen'}?`, 'a folyamat szakaszai és a legnagyobb eltérések a jó tartománytól')
+                + `<div class="card st3-blk"><div class="st3-szak st3-szak-n">${stSzakAll(x, t).map(z => `<span class="${z.c || 'nincs'}">${z.n}</span>`).join('')}</div>${stMtFejl(x, atl)}</div>`;
+        } else if(stLap === 'foly'){
+            html += `<div class="mt2-racs">${[dobozok[0], dobozok[5], dobozok[6], dobozok[7], dobozok[8], dobozok[9], dobozok[10], dobozok[11], dobozok[12], dobozok[13], dobozok[14]].filter(Boolean).map(d => `<div class="mt2-cella">${d}</div>`).join('')}</div>`;
+        } else {
+            html += stMkKartya(e0, x, akt[i], cols, true) + `<div class="mt2-racs">${[dobozok[1], dobozok[2], dobozok[3], dobozok[4]].filter(Boolean).map(d => `<div class="mt2-cella">${d}</div>`).join('')}</div>`;
+        }
     }
     host.innerHTML = `<div class="st2">${html}</div>`;
     // a beágyazott részek: elemzések / keresztértékesítés és a havi alakulás
@@ -1086,10 +1112,11 @@ document.addEventListener('click', e => {
     if(!e.target.closest || !e.target.closest('.stat-gyoker[data-stat="attek"]')) return;
     const t = e.target.closest('[data-steltol]'); if(t){ stEltol = Math.min(0, stEltol + +t.dataset.steltol); statUjra(); return; }
     const i = e.target.closest('[data-stido]'); if(i){ stIdo = i.dataset.stido; stEltol = 0; store.save('sf_st_ido', stIdo); statUjra(); return; }
+    const kr = e.target.closest('[data-stkor]'); if(kr){ stKor = kr.dataset.stkor; store.save('sf_st_kor', stKor); statUjra(); scrollTo({ top: 0 }); return; }
     const lp = e.target.closest('[data-stlap]'); if(lp){ stLap = lp.dataset.stlap; store.save('sf_st_lap', stLap); statUjra(); return; }
     const n = e.target.closest('[data-stnezet]'); if(n){ stNezet = n.dataset.stnezet; store.save('sf_st_nezet', stNezet); statUjra(); return; }
-    const m = e.target.closest('[data-stmt]'); if(m){ stEmber = m.dataset.stmt; stNezet = 'mt'; stLap = 'mk'; store.save('sf_st_lap', stLap); statUjra(); scrollTo({ top: 0 }); return; }
+    const m = e.target.closest('[data-stmt]'); if(m){ stKor = m.dataset.stmt; store.save('sf_st_kor', stKor); statUjra(); scrollTo({ top: 0 }); return; }
     if(e.target.closest('[data-sttalmind]')){ stTalMind = !stTalMind; statUjra(); return; }
     const u = e.target.closest('[data-stules]'); if(u){ stNyitUles = stNyitUles === u.dataset.stules ? '' : u.dataset.stules; statUjra(); return; }
 });
-document.addEventListener('change', e => { const s = e.target.closest && e.target.closest('.stat-gyoker [data-stember]'); if(!s) return; stEmber = s.value; statUjra(); });
+document.addEventListener('change', e => { const s = e.target.closest && e.target.closest('.stat-gyoker [data-stember]'); if(!s || !s.value) return; stKor = s.value; store.save('sf_st_kor', stKor); statUjra(); scrollTo({ top: 0 }); });
