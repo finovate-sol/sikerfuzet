@@ -1267,7 +1267,7 @@ if(store.load('sf_side_collapsed', false)){
     [...nav.children].forEach(el => {
         let k = null, ter = el.dataset ? el.dataset.ter : '';
         if(el.matches('.nav-grp[data-navcsop]')) k = el.dataset.navcsop;
-        else if(el.matches('a[data-page]')) k = el.dataset.page === 'jegyzetek' ? 'eszk' : (el.dataset.navcs || 'fo-' + ter);
+        else if(el.matches('a[data-page], a[data-navcs]')) k = el.dataset.page === 'jegyzetek' ? 'eszk' : (el.dataset.navcs || 'fo-' + ter);
         if(!k) return;
         const d = dobozOf(k, ter === 'mind' ? '' : ter);
         if(!d.parentNode) nav.insertBefore(d, el);
@@ -1283,7 +1283,7 @@ if(store.load('sf_side_collapsed', false)){
     let fut = false;
     const frissit = () => {
         fut = false;
-        const links = [...nav.querySelectorAll('a[data-page]')];
+        const links = [...nav.querySelectorAll('a[data-page], a[data-vizsgak]')];
         const akt = links.find(a => a.classList.contains('active'));
         const aktCs = akt ? csopOf(akt) : '';
         // a Jegyzetek az aktuális rész csoportjának dobozába kerül (céges: Eszközök, magán: Gondolatok)
@@ -1318,7 +1318,7 @@ if(store.load('sf_side_collapsed', false)){
     // Ha egy csukott csoport oldalára jutunk (pl. másik oldalról ugrással), kinyitjuk.
     let elozoAkt = null;
     new MutationObserver(() => {
-        const akt = nav.querySelector('a[data-page].active');
+        const akt = nav.querySelector('a[data-page].active, a[data-vizsgak].active');
         if(akt && akt !== elozoAkt){ elozoAkt = akt; const k = csopOf(akt); if(k && nyit && !nyit[k]){ nyit[k] = true; store.save('sf_navnyit2', nyit); } }
         kesobb();
     }).observe(nav, { subtree:true, attributes:true, attributeFilter:['class','hidden'], childList:true });
