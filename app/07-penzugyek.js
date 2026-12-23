@@ -3620,12 +3620,12 @@ function pzSbRajz(){
     const ossz = tarcak.reduce((x, w) => x + (w.o || 0), 0);
     const pont = (k, c, db) => `<button type="button" class="pz-sb-p${on(k) ? ' on' : ''}" data-pzsb="${k}">${pzSbIk(k)}<span>${c}</span>${db ? `<em>${db}</em>` : ''}</button>`;
     m.innerHTML = `<nav class="pz-sb-l"><span class="pu-csop">Ez a hónap</span>${pont('attek', 'Összkép')}${pont('naplo', 'Tranzakciók')}${pont('honap', 'Hónap · keretek')}
-            <span class="pu-csop">Vagyon és tervek</span>${pont('vagyon', 'Vagyon')}${pont('elofiz', 'Előfizetések', elofDb)}${pont('cel', 'Megtakarítási célok')}${pont('kivan', 'Kívánságlista')}${pont('terv', 'Tervező')}
-            <span class="pu-csop"></span>${pont('beall', 'Beállítások')}</nav>
+            <span class="pu-csop">Vagyon és tervek</span>${pont('vagyon', 'Vagyon')}${pont('elofiz', 'Előfizetések', elofDb)}${pont('cel', 'Megtakarítási célok')}${pont('kivan', 'Kívánságlista')}${pont('terv', 'Tervező')}</nav>
         ${tarcak.length ? `<div class="pz-sb-v"><div class="pu-sbo"><span>Tárcákban összesen</span><b>${pzFt(ossz)} Ft</b></div>
             ${tarcak.map(w => `<button type="button" class="pz-sb-t${pzView === 'naplo' && pzNTarca === w.id ? ' on' : ''}" data-pzsbtarca="${esc(w.id)}" title="${esc(w.n || '')} – tranzakciói">
                 ${pzTarcaLogo(w, 'pz-sb-tl') || `<i class="pz-sb-ti">${esc(String(w.n || '?').slice(0, 1).toUpperCase())}</i>`}<span>${esc(w.n || '—')}</span><b${(w.o || 0) < 0 ? ' class="neg"' : ''}>${pzFt(w.o || 0)} Ft</b></button>`).join('')}
-            <button type="button" class="pz-sb-uj" data-pzsb="tarca">${pzSbIk('plusz')}Tárca hozzáadása</button></div>` : ''}`;
+            <button type="button" class="pz-sb-uj" data-pzsb="tarca">${pzSbIk('plusz')}Tárca hozzáadása</button></div>` : ''}
+        <nav class="pz-sb-l pu-sb-alul">${pont('beall', 'Beállítások')}</nav>`;
 }
 window.pzSbRajz = pzSbRajz;
 document.addEventListener('click', e => {
@@ -5046,14 +5046,15 @@ async function renderPzNaplo(){
     const fkHtml = () => {
         const N = (pzJelol ? 1 : 0) + 4;
         const ism = `<i class="pz-ism" title="Ismétlődő">${pzSvg('ismetles')}</i>`;
+        // a név alatti sor: időpont · kategória · alkategória · címkék
+        const al2 = (t, atu, ik) => [t.ido ? esc(t.ido) : '', atu ? 'Átutalás' : t.k ? `<i style="background:${PZ_SZIN_EROS[ik.c] || '#8a97a8'}"></i>${esc(t.k)}` : '<b>Kategorizálatlan</b>', atu || !t.a ? '' : esc(t.a)].filter(Boolean).join(' · ').replace(' · <i', ' <i') + pzTgHtml(t);   // az időpont után a színes pötty az elválasztó
         const sor = t => {
             const atu = t.t === 'atu', ik = atu ? { i:'atutal', c:'kek' } : pzIkon(t.k), w = t.p ? pzTarcaOf(t.p) : null;
             const a = atu ? pzTarcaOf(t.p) : null, b2 = atu ? pzTarcaOf(t.p2) : null, x = new Date(t.d + 'T12:00:00');
             const jelO = atu ? (pzNTarca ? (t.p2 === pzNTarca ? '+' : '−') : '') : t.t === 'bev' ? '+' : '−';
             return `<div class="pz-sorgomb pz-fk-sor${pzReszletId === t.id ? ' sel' : ''}${pzJelol && pzJelolt.has(t.id) ? ' jelolt' : ''}${t.kh ? ' pz-kh' : ''}" data-pztid="${esc(t.id)}" tabindex="0">
                 ${pzJelol ? `<span class="j"><span class="pz-jelolo" aria-hidden="true">${pzJelolt.has(t.id) ? '✓' : ''}</span></span>` : ''}
-                <span class="nev"><span class="pz-fk-n">${pzTetelIkHtml(t, ik, 'pz-ikon') || pzIk(ik.i, ik.c)}<span class="pz-fk-nt"><span class="t">${esc(pzNevTiszta(t.m) || t.a || t.k || (atu ? 'Átutalás' : '—'))}</span>${t.ido ? `<small class="pz-ido pz-ido-al">${esc(t.ido)}</small>` : ''}</span>${pzIsmetlodo(t) ? ism : ''}${t.kh ? `<i class="pz-ism pz-kh-ik" title="Kihagyva a kimutatásokból">${pzKhIk}</i>` : ''}</span></span>
-                <span class="kat">${atu ? `<span class="pz-fk-chip sz-kek">⇄ Átutalás</span>` : t.k ? `<span class="pz-fk-chip sz-${esc(ik.c)}"><i></i>${esc(t.k)}${t.a ? ' · ' + esc(t.a) : ''}</span>` : '<span class="pz-fk-chip pz-fk-nincs">Kategorizálatlan</span>'}${pzTgHtml(t)}</span>
+                <span class="nev"><span class="pz-fk-n">${pzTetelIkHtml(t, ik, 'pz-ikon') || pzIk(ik.i, ik.c)}<span class="pz-fk-nt"><span class="t">${esc(pzNevTiszta(t.m) || t.a || t.k || (atu ? 'Átutalás' : '—'))}</span><small class="pu-al2">${al2(t, atu, ik)}</small></span>${pzIsmetlodo(t) ? ism : ''}${t.kh ? `<i class="pz-ism pz-kh-ik" title="Kihagyva a kimutatásokból">${pzKhIk}</i>` : ''}</span></span>
                 <span class="w" title="${esc(atu ? `${a ? a.n : '?'} → ${b2 ? b2.n : '?'}` : w ? w.n : '')}">${atu ? `${esc(a ? a.n : '?')} → ${esc(b2 ? b2.n : '?')}` : w ? esc(w.n) : '<span class="pz-halvany">—</span>'}</span>
                 <span class="r o${t.t === 'bev' ? ' pz-up' : atu ? ' pz-atu-o' : ''}">${jelO}${pzFt(t.o)} Ft</span>
             </div>`;
@@ -5069,7 +5070,7 @@ async function renderPzNaplo(){
         const test = hoLista.map((m, mi) => { const ml = lista.filter(t => String(t.d).startsWith(m));
             const ures = !pzKerEv && !mi && !ml.length ? `<div class="pz-fk-ures"><b>${['Januárban','Februárban','Márciusban','Áprilisban','Májusban','Júniusban','Júliusban','Augusztusban','Szeptemberben','Októberben','Novemberben','Decemberben'][+m.slice(5, 7) - 1]} még nincs tétel.</b>${plusz.some(x => lista.some(t => String(t.d).startsWith(x))) ? ' Lent a korábbi hónapok tételei.' : ''}</div>` : '';
             return `<div data-pzhojel="${m}"></div>` + ures + ((pzKerEv || mi) && ml.length ? `<div class="pz-ho-valt"><b>${esc(pzHoNevKis(m))}</b><span>${ml.length} tétel · ${elojel(egyenleg(ml))}</span></div>` : '') + sorok(ml); }).join('');
-        return `<div class="pz-fk${pzJelol ? ' jel' : ''}"><div class="pz-fk-fej">${pzJelol ? '<span></span>' : ''}<span>Megnevezés</span><span>Kategória</span><span>Tárca</span><span class="r">Összeg</span></div>${test}</div>${tovHtml}`;
+        return `<div class="pz-fk${pzJelol ? ' jel' : ''}"><div class="pz-fk-fej">${pzJelol ? '<span></span>' : ''}<span>Megnevezés</span><span>Tárca</span><span class="r">Összeg</span></div>${test}</div>${tovHtml}`;
     };
     const feed = (pzSz.rend === 'nagy' || pzSz.rend === 'kicsi')
         ? `<div class="pz-nap-sorok">${lista.map(t => pzNaploSorHtml(t, pzNTarca, pzNapCim(t.d))).join('')}</div>`
