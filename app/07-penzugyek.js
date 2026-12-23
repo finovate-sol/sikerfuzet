@@ -4894,6 +4894,14 @@ function pzStTranzFejHtml(katDb){
             const v = nap[d] || 0, r = v / max, ds = `${ho}-${String(d).padStart(2, '0')}`;
             return `<button type="button" data-pzstnap="${ds}" class="${pzStNap === ds ? 'on' : ''}${ds === ma ? ' ma' : ''}" style="${v ? `background:color-mix(in srgb, var(--oc-ac2) ${Math.round(15 + r * 70)}%, var(--oc-bg));${r > .6 ? 'color:#fff;' : ''}` : ''}" aria-label="${d}. – ${pzFt(v)} Ft kiadás"><b>${d}</b>${v ? `<em>${v >= 1000 ? Math.round(v / 1000) + 'e' : v}</em>` : ''}</button>`;
         }).join('');
+        // Gépen: a hónap egyetlen sorban, naponként egy kiadás-oszloppal. Telefonon: a megszokott rács, alacsony sorokkal.
+        if(window.innerWidth > 760){
+            const HN = ['H','K','Sz','Cs','P','Sz','V'];
+            const napok = Array.from({ length: hossz }, (_, i) => { const d = i + 1, v = nap[d] || 0, w = (elso + i) % 7, ds = `${ho}-${String(d).padStart(2, '0')}`;
+                return `<button type="button" data-pzstnap="${ds}" class="${pzStNap === ds ? 'on ' : ''}${ds === ma ? 'ma ' : ''}${w > 4 ? 'hv ' : ''}${w === 0 && d > 1 ? 'het' : ''}" aria-pressed="${pzStNap === ds}" title="${PZ_HO_ROV[+ho.slice(5, 7) - 1]} ${d}. · ${pzFt(v)} Ft kiadás" aria-label="${d}. – ${pzFt(v)} Ft kiadás"><small>${HN[w]}</small><b>${d}</b><i>${v ? `<u style="height:${Math.max(3, Math.round(Math.sqrt(v / max) * 26))}px"></u>` : ''}</i></button>`; }).join('');
+            naptar = `<div class="pu-szalag"><div class="napok" style="grid-template-columns:repeat(${hossz}, minmax(0, 1fr))">${napok}</div>
+                ${pzStNap ? `<div class="info"><span><b>${PZ_HO_ROV[+ho.slice(5, 7) - 1]} ${+pzStNap.slice(8)}.</b> · ${pzFt(nap[+pzStNap.slice(8)] || 0)} Ft kiadás</span><button type="button" class="pu-l" data-pzstnap="${pzStNap}">Egész hónap</button></div>` : ''}</div>`;
+        } else
         naptar = `<div class="st-naptar"><div class="fej">${['H','K','Sze','Cs','P','Szo','V'].map(n => `<span>${n}</span>`).join('')}</div><div class="racs">${cellak}</div>
             <div class="info">${pzStNap ? `${+pzStNap.slice(8)}. · ${pzFt(nap[+pzStNap.slice(8)] || 0)} Ft kiadás · a lista erre a napra szűrve <button type="button" data-pzstnap="${pzStNap}">✕</button>` : 'Koppints egy napra, a lista arra szűrődik'}</div></div>`;
     }
