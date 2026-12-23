@@ -523,8 +523,8 @@ function stFej(emb){
     const ido = `<div class="sf-seg">${[['het', 'Hét'], ['ho', 'Hónap'], ['teljes', 'Teljes']].map(([k, n]) => `<button type="button" data-stido="${k}" class="${stIdo === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
     const nez = false && `<div class="sf-seg">${[['cs', 'Csapat'], ['mt', 'Munkatárs']].map(([k, n]) => `<button type="button" data-stnezet="${k}" class="${stNezet === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
     const valaszt = false ? `<select class="st2-valaszt" data-stember aria-label="Munkatárs">${emb.map(e => `<option value="${esc(e.uid)}"${e.uid === stEmber ? ' selected' : ''}>${esc(e.name)}</option>`).join('')}</select>` : '';
-    return sfLapFej('Statisztika', 'A teljes folyamat mérőszámai – a jó tartományhoz és a csapatátlaghoz képest',
-        `<div class="st2-szuro">${per}${ido}</div>`) + stKorValaszto(emb) + stKorFej(emb) + stLapFulek();
+    return sfLapFej('Statisztika', stKorAl(emb),
+        `<div class="st2-szuro">${per}${ido}</div>`) + `<div class="st3-lapsor">${stLapFulek()}${stKorValaszto(emb)}</div>`;
 }
 // külön ág a tölcsér alatt: megtörtént szerviz → szervizből lett kötés
 function stSzervizAg(sz, k){
@@ -803,14 +803,15 @@ const stLapFulek = () => `<div class="st3-fulek st3-lapok" role="tablist">${ST_L
 function stKorValaszto(emb){
     if(emb.length < 2) return '';
     const en = emb.find(e => e.sajat), mas = emb.filter(e => !e.sajat), mt = stKor !== 'cs' && !(en && stKor === en.uid);
-    return `<div class="st3-kor" role="group" aria-label="Kit nézel?"><button type="button" data-stkor="cs" class="${stKor === 'cs' ? 'on' : ''}">👥 Csapat</button>`
+    return `<div class="sf-seg st3-kor" role="group" aria-label="Kit nézel?"><button type="button" data-stkor="cs" class="${stKor === 'cs' ? 'on' : ''}">Csapat</button>`
         + (en ? `<button type="button" data-stkor="${esc(en.uid)}" class="${stKor === en.uid ? 'on' : ''}">Én</button>` : '')
-        + `<select data-stember class="${mt ? 'on' : ''}" aria-label="Munkatárs"><option value="">Munkatárs…</option>${mas.map(e => `<option value="${esc(e.uid)}"${e.uid === stKor ? ' selected' : ''}>${esc(e.name)}</option>`).join('')}</select></div>`;
+        + `<label class="st3-kor-sel${mt ? ' on' : ''}"><select data-stember aria-label="Munkatárs"><option value="">Munkatárs</option>${mas.map(e => `<option value="${esc(e.uid)}"${e.uid === stKor ? ' selected' : ''}>${esc(e.name)}</option>`).join('')}</select></label></div>`;
 }
-function stKorFej(emb){
-    if(stKor === 'cs') return `<div class="st3-korfej st3-kcs"><span class="ik">👥</span><div><b>Csapat</b><small>${emb.length} fő számai összesítve · kattints egy névre az egyéni nézethez</small></div></div>`;
+// a cím alatti sor: kinek a számait látod
+function stKorAl(emb){
+    if(stKor === 'cs') return `<span class="st3-kontx"><i class="cs">👥</i><b>Csapat</b> · ${emb.length} fő összesítve</span>`;
     const e = emb.find(x => x.uid === stKor) || {};
-    return `<div class="st3-korfej"><span class="st3-av">${esc(initialsTt(e.name))}</span><div><b>${esc(stTiszta(e.name))}${e.sajat ? ' <em>· saját</em>' : ''}</b><small>${e.sajat ? 'A saját statisztikád' : 'Egyéni statisztika'} · a csapatátlaghoz képest</small></div>${emb.length > 1 ? '<button type="button" data-stkor="cs" class="st3-gomb">← Vissza a csapathoz</button>' : ''}</div>`;
+    return `<span class="st3-kontx"><i>${esc(initialsTt(e.name))}</i><b>${esc(stTiszta(e.name))}</b> · ${e.sajat ? 'saját statisztika' : 'egyéni statisztika'}${emb.length > 1 ? ', a csapatátlaghoz képest' : ''}</span>`;
 }
 const stCimsor = (cim, al) => `<div class="st3-q"><h3>${cim}</h3>${al ? `<small>${al}</small>` : ''}</div>`;
 const stTiszta = n => String(n || '').replace(/ \(te\)$/, '');
