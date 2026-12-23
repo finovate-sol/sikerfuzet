@@ -205,10 +205,13 @@ const ST_KEPZES = [['O', 'Oktatás', '#039be5', 'oktatáson'], ['T', 'Tréning',
     ['P', 'Telefonparty', '#16a34a', 'telefonpartyn'], ['N', 'MT nyerő nap', '#f97316', 'MT nyerő napon']];
 const stKepzesNev = t => (ST_KEPZES.find(x => x[0] === t) || [, ''])[1];
 // kapcsoló: Oktatás és tréning | Telefonparty és MT nyerő nap (eszközönként megjegyezve, a dobozkapcsolók mintájára)
-const stKepzPn = () => (stDobozNezet.kepzcsop || 'ot') === 'pn';
+// stKepzFix: ha be van állítva ('ot' / 'pn'), a doboz kapcsoló nélkül, fixen azt a csoportot mutatja (két külön doboz)
+let stKepzFix = '';
+const stKepzPn = () => stKepzFix ? stKepzFix === 'pn' : (stDobozNezet.kepzcsop || 'ot') === 'pn';
+const stKepzKetto = fn => ['ot', 'pn'].map(k => { stKepzFix = k; try { return fn(); } finally { stKepzFix = ''; } });
 const stKepzAkt = () => ST_KEPZES.filter(x => (stKepzPn() ? 'PN' : 'OT').includes(x[0]));
 const stKepzCim = () => stKepzPn() ? 'Telefonparty és MT nyerő nap' : 'Oktatás és tréning';
-const stKepzTog = () => `<span class="mt2-tog st-kepz-tog" role="tablist" aria-label="Részvétel"><button type="button" data-sttog="kepzcsop" data-v="ot" class="${stKepzPn() ? '' : 'on'}">Oktatás és tréning</button><button type="button" data-sttog="kepzcsop" data-v="pn" class="${stKepzPn() ? 'on' : ''}">Telefonparty és MT nyerő</button></span>`;
+const stKepzTog = () => stKepzFix ? '' : `<span class="mt2-tog st-kepz-tog" role="tablist" aria-label="Részvétel"><button type="button" data-sttog="kepzcsop" data-v="ot" class="${stKepzPn() ? '' : 'on'}">Oktatás és tréning</button><button type="button" data-sttog="kepzcsop" data-v="pn" class="${stKepzPn() ? 'on' : ''}">Telefonparty és MT nyerő</button></span>`;
 function stKepzesTip(x){
     const tip = String(x.tip || ''), cim = String(x.cim || '');
     // ha az eseménynek van típusa, az dönt (utólag más típusra állított esemény a címe miatt se számítson); cím csak típus nélkül
@@ -1032,9 +1035,12 @@ async function renderStatMutatok(host){
         } else {
             html += stCimsor('Aktivitás a Sikerfüzetben', '10 perces, 2 órás, oldalon töltött idő és telefonparty – percben · kattints egy kártyára a részletekhez')
                 + `<div class="st2-mk-r">${emb.map((x, i) => stMkKartya(x, adat[i], akt[i], cols)).join('')}</div>`
-                + stCimsor('Időfelhasználás', 'OVB, főállás, sport, egyéb és a szabad idő a naptár alapján – heti átlag') + stIdoCsapat(emb, emb.map((x, i) => stIdoOssz(pill[i], s, e)))
-                + stCimsor('OVB-idő tevékenységenként', 'ügyfélmunka, csapatépítés, képzés – heti átlag') + stOvbCsapat(emb, emb.map((x, i) => stIdoOssz(pill[i], s, e)))
-                + stCimsor('Részvétel', 'oktatás, tréning, telefonparty, MT nyerő nap – a naptár alapján (✅ megtörtént)') + stKepzesCsapat(emb, emb.map((x, i) => stKepzesOssz(pill[i], s, e)))
+                + stCimsor('Időfelhasználás', 'OVB, főállás, sport, egyéb és a szabad idő a naptár alapján – heti átlag') + `<div class="card st3-blk st3-tbl">${stIdoCsapat(emb, emb.map((x, i) => stIdoOssz(pill[i], s, e)))}</div>`
+                + stCimsor('OVB-idő tevékenységenként', 'ügyfélmunka, csapatépítés, képzés – heti átlag') + `<div class="card st3-blk st3-tbl">${stOvbCsapat(emb, emb.map((x, i) => stIdoOssz(pill[i], s, e)))}</div>`;
+            const kl = emb.map((x, i) => stKepzesOssz(pill[i], s, e));
+            const [kOT, kPN] = stKepzKetto(() => stKepzesCsapat(emb, kl));
+            html += `<div class="st3-ket2"><div>${stCimsor('Oktatás és tréning', 'részvétel a naptár alapján (✅ megtörtént)')}<div class="card st3-blk st3-tbl">${kOT}</div></div>`
+                + `<div>${stCimsor('Telefonparty és MT nyerő nap', 'részvétel a naptár alapján (✅ megtörtént)')}<div class="card st3-blk st3-tbl">${kPN}</div></div></div>`
                 + stCimsor('Havi alakulás', 'a saját Havi terved „Van” számai, utolsó 12 hónap') + (typeof ctrlAlakKartya === 'function' ? ctrlAlakKartya() : '');
         }
         const nincs = emb.filter((x, i) => adat[i] && !adat[i].vanPill).map(x => x.name.replace(/ \(te\)$/, ''));
@@ -1076,7 +1082,8 @@ async function renderStatMutatok(host){
         } else if(stLap === 'foly'){
             html += `<div class="mt2-racs">${[dobozok[0], dobozok[5], dobozok[6], dobozok[7], dobozok[8], dobozok[9], dobozok[10], dobozok[11], dobozok[12], dobozok[13], dobozok[14]].filter(Boolean).map(d => `<div class="mt2-cella">${d}</div>`).join('')}</div>`;
         } else {
-            html += stMkKartya(e0, x, akt[i], cols, true) + `<div class="mt2-racs">${[dobozok[1], dobozok[2], dobozok[3], dobozok[4]].filter(Boolean).map(d => `<div class="mt2-cella">${d}</div>`).join('')}</div>`;
+            const ko = stKepzesOssz(pill[i], s, e);
+            html += stMkKartya(e0, x, akt[i], cols, true) + `<div class="mt2-racs">${[dobozok[1], dobozok[2], ...stKepzKetto(() => stMtKepzes(ko)), dobozok[4]].filter(Boolean).map(d => `<div class="mt2-cella">${d}</div>`).join('')}</div>`;
         }
     }
     host.innerHTML = `<div class="st2">${html}</div>`;
