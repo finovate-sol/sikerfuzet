@@ -523,7 +523,8 @@ function stFej(emb){
     const ido = `<div class="sf-seg">${[['het', 'Hét'], ['ho', 'Hónap'], ['teljes', 'Teljes']].map(([k, n]) => `<button type="button" data-stido="${k}" class="${stIdo === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
     const nez = false && `<div class="sf-seg">${[['cs', 'Csapat'], ['mt', 'Munkatárs']].map(([k, n]) => `<button type="button" data-stnezet="${k}" class="${stNezet === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
     const valaszt = false ? `<select class="st2-valaszt" data-stember aria-label="Munkatárs">${emb.map(e => `<option value="${esc(e.uid)}"${e.uid === stEmber ? ' selected' : ''}>${esc(e.name)}</option>`).join('')}</select>` : '';
-    return sfLapFej('Statisztika', stKorAl(emb),
+    const kc = stKorCim(emb);
+    return sfLapFej(kc.cim, kc.al,
         `<div class="st2-szuro">${per}${ido}</div>`) + `<div class="st3-lapsor">${stLapFulek()}${stKorValaszto(emb)}</div>`;
 }
 // külön ág a tölcsér alatt: megtörtént szerviz → szervizből lett kötés
@@ -807,11 +808,12 @@ function stKorValaszto(emb){
         + (en ? `<button type="button" data-stkor="${esc(en.uid)}" class="${stKor === en.uid ? 'on' : ''}">Én</button>` : '')
         + `<label class="st3-kor-sel${mt ? ' on' : ''}"><select data-stember aria-label="Munkatárs"><option value="">Munkatárs</option>${mas.map(e => `<option value="${esc(e.uid)}"${e.uid === stKor ? ' selected' : ''}>${esc(e.name)}</option>`).join('')}</select></label></div>`;
 }
-// a cím alatti sor: kinek a számait látod
-function stKorAl(emb){
-    if(stKor === 'cs') return `<span class="st3-kontx"><i class="cs">👥</i><b>Csapat</b> · ${emb.length} fő összesítve</span>`;
+// a lap címe maga mondja meg, kinek a számait látod
+function stKorCim(emb){
+    if(stKor === 'cs') return { cim: `<span class="st3-cim"><i class="cs">👥</i><span>Csapat statisztika</span></span>`, al: `${emb.length} fő számai összesítve` };
     const e = emb.find(x => x.uid === stKor) || {};
-    return `<span class="st3-kontx"><i>${esc(initialsTt(e.name))}</i><b>${esc(stTiszta(e.name))}</b> · ${e.sajat ? 'saját statisztika' : 'egyéni statisztika'}${emb.length > 1 ? ', a csapatátlaghoz képest' : ''}</span>`;
+    return { cim: `<span class="st3-cim"><i>${esc(initialsTt(e.name))}</i><span>${esc(stTiszta(e.name))} <em>statisztikája</em></span></span>`,
+        al: `${e.sajat ? 'Saját statisztika' : 'Egyéni statisztika'}${emb.length > 1 ? ' · a csapatátlaghoz képest' : ''}` };
 }
 const stCimsor = (cim, al) => `<div class="st3-q"><h3>${cim}</h3>${al ? `<small>${al}</small>` : ''}</div>`;
 const stTiszta = n => String(n || '').replace(/ \(te\)$/, '');
