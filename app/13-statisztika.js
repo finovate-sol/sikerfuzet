@@ -315,7 +315,7 @@ const ST_M = [
     { k: 'ajanlasi', cs: 'Elemzés', n: 'Ajánlási oldal ideje', r: 'Ajánlási o.', me: 'perc', ir: 'sav', lo: 10, hi: 20, ido: 1,
         info: 'Az „Álmai munkája · Ajánlás” oldalon, az értékelésen és az ajánláskérőn töltött aktív idő egy találkozón.',
         jav: 'az ajánláskérés gyakorlása – több idő az értékelésre és a nevekre' },
-    { k: 'koltseg', cs: 'Elemzés', n: 'Költségvetés kitöltött sorok', r: 'Költségv.', me: '%', ir: 'sav', hi: 100, lo: 80,
+    { k: 'koltseg', tobbJobb: 1, cs: 'Elemzés', n: 'Költségvetés kitöltött sorok', r: 'Költségv.', me: '%', ir: 'sav', hi: 100, lo: 80,
         info: `A Költségvetés ${EF_KIADASOK.length} kiadás-sorából hány van kitöltve – azoknál az elemzéseknél, ahol a költségvetéshez eljutottak.`,
         jav: 'a Költségvetés oldal végigvétele – minden kiadás-sor kérdezése' },
     { k: 'szabad', cs: 'Elemzés', n: 'Átlagos szabad jövedelem', r: 'Szabad jöv.', me: 'eFt/hó', ir: 'sav',
@@ -324,7 +324,7 @@ const ST_M = [
     { k: 'termek', cs: 'Elemzés', n: 'Meglévő termékek / ügyfél', r: 'Termékek', me: 'db', ir: 'sav', hi: 5, lo: 2, tized: 1,
         info: 'A „Banki, biztosítói kapcsolatok” oldalon kipipált meglévő termékek (biztosítás, megtakarítás, befektetés, számla, hitel) ügyfelenként.',
         jav: 'a meglévő szerződések részletes felmérése (kapcsolatok oldal)' },
-    { k: 'ajanlas', cs: 'Elemzés', n: 'Ajánlás / elemzés', r: 'Ajánlás / E', me: 'fő', ir: 'sav', hi: 8, lo: 3, tized: 1,
+    { k: 'ajanlas', tobbJobb: 1, cs: 'Elemzés', n: 'Ajánlás / elemzés', r: 'Ajánlás / E', me: 'fő', ir: 'sav', hi: 8, lo: 3, tized: 1,
         info: 'A befejezett elemzésekből kapott ajánlott nevek száma (az ügyfélnél a „Tőle kapott ajánlások”), elemzésenként.',
         jav: 'az ajánláskérés gyakorlása (értékelés → kvóta → nevek)' },
     { k: 'lebesz', cs: 'Tanácsadás', n: 'Elemzés → TA (lebeszélt)', r: 'Lebesz. nap', me: 'nap', ir: 'sav', lo: 3, hi: 7, tized: 1,
@@ -333,19 +333,19 @@ const ST_M = [
     { k: 'megval', cs: 'Tanácsadás', n: 'Elemzés → TA (megvalósult)', r: 'Megval. nap', me: 'nap', ir: 'sav', lo: 3, hi: 10, tized: 1,
         info: 'Hány nappal az elemzés után valósult meg a tanácsadás (a naptárban ✅-tel jelölt TA az ügyfél nevével).',
         jav: 'a tanácsadás ne csússzon: visszaigazolás és gyors új időpont' },
-    { k: 'egyseg', cs: 'Tanácsadás', n: 'Egység / kötés', r: 'Egység', me: 'EH', ir: 'sav', hi: 60, lo: 25,
+    { k: 'egyseg', tobbJobb: 1, cs: 'Tanácsadás', n: 'Egység / kötés', r: 'Egység', me: 'EH', ir: 'sav', hi: 60, lo: 25,
         info: 'A „Lezárt – Ügyfél” lezárásoknál rögzített egység, kötésenként (csak ahol volt egység).',
         jav: 'a predesztinált és a kötött egység összevetése a tanácsadáson' },
     { k: 'elteres', cs: 'Tanácsadás', n: 'Terv–tény eltérés (egység)', r: 'Terv–tény', me: '%', ir: 'sav', lo: -10, hi: 100, tized: 1,
         info: 'Lezárásonként a tervezett egység (tervezett hónap + EH, a lezáráskor mentve) és a ténylegesen kötött egység eltérése a tervhez képest, átlagolva. A szervizből újrakötés külön sor a saját tervével; a terv nélküli és a régi lezárások nem számítanak bele.',
         jav: 'a tervezett egység pontosítása az elemzésen és a tervezetben' },
-    { k: 'kitolt', cs: '10 perces', n: 'Ügyféladatok kitöltöttsége', r: 'Kitöltöttség', me: '%', ir: 'sav', hi: 100, lo: 75,
+    { k: 'kitolt', tobbJobb: 1, cs: '10 perces', n: 'Ügyféladatok kitöltöttsége', r: 'Kitöltöttség', me: '%', ir: 'sav', hi: 100, lo: 75,
         info: 'A felhívott ügyfelek személyes adatainak kitöltöttsége (életkor, település, miért gondolt rá, lakáshelyzet, családi állapot, kapcsolat, honnan ismeri, foglalkozás, vagyoni helyzet, gyerekek, legkisebb gyerek, megjegyzés).',
         jav: 'közös 10 perces átnézés – hívás előtt a személyes adatok pótlása' },
-    { k: 'eleres', cs: '10 perces', n: 'Elérés (kontakt / hívott)', r: 'Elérés', me: '%', ir: 'sav', hi: 100, lo: 45,
+    { k: 'eleres', tobbJobb: 1, cs: '10 perces', n: 'Elérés (kontakt / hívott)', r: 'Elérés', me: '%', ir: 'sav', hi: 100, lo: 45,
         info: 'A telefonparty-listán szereplők közül hányat ért el (✓ vagy ✕ eredmény).',
         jav: 'hívás-időpontok és a lista előkészítésének átnézése' },
-    { k: 'idopontar', cs: '10 perces', n: 'Időpont / hívott', r: 'Időpont-ar.', me: '%', ir: 'sav', hi: 60, lo: 25,
+    { k: 'idopontar', tobbJobb: 1, cs: '10 perces', n: 'Időpont / hívott', r: 'Időpont-ar.', me: '%', ir: 'sav', hi: 60, lo: 25,
         info: 'A telefonparty-listán szereplők közül hánnyal beszélt le időpontot (✓).',
         jav: 'telefonos forgatókönyv gyakorlása (kiértékelő telefon)' },
 ];
@@ -495,7 +495,7 @@ function stSzamol(uid, s, e, ugyf, pill){
 }
 // a jó tartomány: a mentett beállítás, különben a javasolt alap
 const stSavOf = mt => { const x = (stSav && stSav[mt.k]) || {}; const v = (k, d) => (x[k] === '' || x[k] == null) ? (x.mentve ? null : d) : +x[k];
-    return { lo: v('lo', mt.lo), hi: v('hi', mt.hi), ir: 'sav' }; };
+    return { lo: v('lo', mt.lo), hi: v('hi', mt.hi), ir: (x.tobb != null && x.tobb !== '' ? +x.tobb : mt.tobbJobb) ? 'tobb' : 'sav' }; };
 // eltérés: 0 = jó tartományban; egyébként a sávtól való relatív távolság
 function stElteres(mt, v){
     if(v == null) return null;
@@ -509,7 +509,7 @@ const stOsztaly = (mt, v) => { const d = stElteres(mt, v); return d == null ? ''
 const stIrany = (mt, v) => { const s = stSavOf(mt); if(v == null) return ''; if(s.lo != null && s.ir !== 'kev' && v < s.lo) return mt.ido ? 'rövid' : mt.k === 'lebesz' || mt.k === 'megval' ? 'gyors' : 'kevés';
     if(s.hi != null && s.ir !== 'tobb' && v > s.hi) return mt.ido ? 'hosszú' : mt.k === 'lebesz' || mt.k === 'megval' ? 'hosszú' : 'sok'; return stElteres(mt, v) === 0 ? 'jó' : ''; };
 const stSzam = (mt, v) => v == null ? '–' : (mt.tized || (mt.me === 'nap' && v < 10)) ? (Math.round(v * 10) / 10).toLocaleString('hu-HU') : Math.round(v).toLocaleString('hu-HU');
-const stSavSzoveg = mt => { const s = stSavOf(mt); return s.lo != null && s.hi != null ? `${s.lo}–${s.hi}` : s.lo != null ? `≥ ${s.lo}` : s.hi != null ? `≤ ${s.hi}` : ''; };
+const stSavSzoveg = mt => { const s = stSavOf(mt); if(s.ir === 'tobb' && s.lo != null) return `≥ ${s.lo}`; return s.lo != null && s.hi != null ? `${s.lo}–${s.hi}` : s.lo != null ? `≥ ${s.lo}` : s.hi != null ? `≤ ${s.hi}` : ''; };
 const stPerc = ms => { const p = Math.round(ms / 60000); return p >= 60 ? `${Math.floor(p / 60)} ó ${p % 60} p` : `${p} p`; };
 const stOra = t => new Date(t).toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' });
 
@@ -681,6 +681,14 @@ let stDobozNezet = store.load('sf_st_doboz', {});
 const stCs = (k, alap) => (stDobozNezet[k] || alap || 'tb') === 'cs';
 const stTog = (k, alap) => { const cs = stCs(k, alap);
     return `<span class="mt2-tog" role="tablist" aria-label="Nézet"><button type="button" data-sttog="${k}" data-v="tb" class="${cs ? '' : 'on'}" title="Táblázat">▦ Tábla</button><button type="button" data-sttog="${k}" data-v="cs" class="${cs ? 'on' : ''}" title="Csúszkák">▬ Csúszka</button></span>`; };
+// fő kapcsoló: az összes doboz egyszerre Tábla vagy Csúszka
+const ST_DOBOZ_K = [['tolcser'], ['g10'], ['gido'], ['gelemz'], ['egyeb'], ['tal'], ['oldal', 'cs'], ['tiz', 'cs']];
+function stFoKapcs(){
+    const cs = ST_DOBOZ_K.filter(([k, a]) => stCs(k, a)).length, mind = cs === ST_DOBOZ_K.length, egyik = cs === 0;
+    return `<div class="st3-fokap"><span>Minden doboz:</span><div class="sf-seg" role="group" aria-label="Minden doboz nézete"><button type="button" data-stmind="tb" class="${egyik ? 'on' : ''}">▦ Tábla</button><button type="button" data-stmind="cs" class="${mind ? 'on' : ''}">▬ Csúszka</button></div></div>`;
+}
+document.addEventListener('click', e => { const b = e.target.closest('.stat-gyoker [data-stmind]'); if(!b) return;
+    ST_DOBOZ_K.forEach(([k]) => { stDobozNezet[k] = b.dataset.stmind; }); store.save('sf_st_doboz', stDobozNezet); statUjra(); });
 document.addEventListener('click', e => { const b = e.target.closest('.stat-gyoker [data-sttog]'); if(!b) return;
     stDobozNezet[b.dataset.sttog] = b.dataset.v; store.save('sf_st_doboz', stDobozNezet); statUjra(); });
 // egy csúszka („A” terv): fölötte a név és nagy számmal az érték, alatta vastag sáv –
@@ -692,18 +700,20 @@ function stCsSor({ nev, cim, v, cs, max, lo, hi, c, vF, csF, savF, csCim = 'csap
     if(!c && v != null && van) c = (lo == null || v >= lo) && (hi == null || v <= hi) ? 'ok' : '';
     const sav = savF != null ? savF : van ? `${stCsSzam(lo)}–${stCsSzam(hi)}` : '';
     const al = sav || (cs != null && csF != null && csF !== '') || (csF && cs == null);
-    return `<div class="mt2-a-s"><div class="fe"><span${cim ? ` title="${esc(cim)}"` : ''}>${esc(nev)}</span><b class="${v == null ? 'n' : c || ''}">${v == null ? '–' : vF}</b></div>
-        <div class="mt2-a-sv">${van ? `<s style="left:${p(lo ?? 0)}%;width:${p(hi ?? max) - p(lo ?? 0)}%"></s>` : ''}${v != null ? `<i class="${c || ''}" style="width:${p(v)}%"></i>` : ''}${cs != null ? `<u style="left:${p(cs)}%"></u>` : ''}</div>
+    // szóval is: jó / kicsit kevés / kevés / kicsit sok / sok
+    const szo = v == null || !c || c === 'pz' ? '' : c === 'ok' ? (hi != null && v > hi ? 'jó · a cél fölött' : 'jó') : `${c === 'fi' ? 'kicsit ' : ''}${lo != null && v < lo ? 'kevés' : 'sok'}`;
+    return `<div class="mt2-a-s"><div class="fe"><span${cim ? ` title="${esc(cim)}"` : ''}>${esc(nev)}</span><b class="${v == null ? 'n' : c || ''}">${szo ? `<em class="mt2-szo ${c}">${szo}</em>` : ''}${v == null ? '–' : vF}</b></div>
+        <div class="mt2-a-sv">${van ? `<s style="left:${p(lo ?? 0)}%;width:${p(hi ?? max) - p(lo ?? 0)}%"></s>` : ''}${cs != null ? `<u style="left:${p(cs)}%" title="csapat"></u>` : ''}${v != null ? `<i class="${c || ''}" style="left:${p(v)}%"></i>` : ''}</div>
         ${al ? `<div class="al"><span>${sav ? 'jó: ' + sav : ''}</span><span>${csF != null && csF !== '' ? `${csCim}: ${csF}` : ''}</span></div>` : ''}</div>`;
 }
 const stCsTabla = sorok => `<div class="mt2-a">${sorok}</div>`;
-const stCsJelm = szoveg => `<div class="mt2-jav mt2-jelm"><span><s></s>jó tartomány</span><span><u></u>csapat</span>${szoveg ? `<span>${szoveg}</span>` : ''}</div>`;
+const stCsJelm = (szoveg, csap) => `<div class="mt2-jav mt2-jelm"><span><s></s>jó tartomány</span><span><i></i>${csap ? 'csapatátlag' : stNezet === 'mt' && (ctrlEmberek(true).find(e => e.uid === stEmber) || {}).sajat ? 'te' : 'a munkatárs'}</span>${csap ? '' : '<span><u></u>csapatátlag</span>'}<span><em class="ok">●</em>jó <em class="fi">●</em>kicsit kilóg <em class="ro">●</em>kilóg</span>${szoveg ? `<span>${szoveg}</span>` : ''}</div>`;
 // egy mutató csúszkája (a jó tartománnyal)
-function stMtCsuszka(mt, v, cs){
+function stMtCsuszka(mt, v, cs, kilogSz){
     const sv = stSavOf(mt);
     const vals = [v, cs, sv.lo, sv.hi].filter(x => x != null && isFinite(x));
     let max = Math.max(1, ...vals) * 1.2; if(mt.me === '%' && Math.max(0, ...vals) <= 100) max = 100;
-    return stCsSor({ nev: mt.n, cim: mt.info, v, cs, max, lo: sv.lo, hi: sv.hi, c: stOsztaly(mt, v), vF: stMtF(mt, v), csF: stMtF(mt, cs), savF: stSavSzoveg(mt) });
+    return stCsSor({ nev: mt.n, cim: mt.info, v, cs, max, lo: sv.lo, hi: sv.ir === 'tobb' ? null : sv.hi, c: stOsztaly(mt, v), vF: stMtF(mt, v), csF: kilogSz != null ? kilogSz : stMtF(mt, cs), csCim: kilogSz != null ? 'kilóg' : 'csapat', savF: stSavSzoveg(mt) });
 }
 function stMtTolcser(f, fc){
     const l = [['Hívott', 'hivott'], ['Kontakt', 'kontakt'], ['Időpont', 'idopont'], ['Elemzés', 'elemzes'], ['Tanácsadás', 'ta'], ['Kötés', 'kotes']];
@@ -728,7 +738,9 @@ function stMtTolcser(f, fc){
         <tr><th>Átjutás</th><td class="n">–</td>${(() => { const p = szp(f); return p == null ? '<td class="n">–</td>' : `<td><span class="b ${cl(p)}">${Math.round(p)}%</span></td>`; })()}</tr>
         <tr><th>Csapat</th><td class="csp">–</td><td class="csp">${szp(fc) == null ? '–' : Math.round(szp(fc)) + '%'}</td></tr></tbody></table></div></div>`;
 }
-function stMtCsoport(kulcs, ikon, szin, cim, al, kulcsok, x, xs, atl, cols){
+function stMtCsoport(kulcs, ikon, szin, cim, al, kulcsok, x, xs, atl, cols, csap){
+    // csapat nézetben (csap = { emb, adat }): az utolsó oszlop azt mutatja, ki lóg ki a jó tartományból
+    const kilog = mt => csap ? csap.emb.filter((e, i) => csap.adat[i] && stElteres(mt, csap.adat[i].m[mt.k]) > 0).map(e => stTiszta(e.name)) : [];
     const l = ST_M.filter(mt => kulcsok.includes(mt.k));
     const mert = l.filter(mt => stElteres(mt, x.m[mt.k]) != null), jo = mert.filter(mt => stElteres(mt, x.m[mt.k]) === 0).length;
     const cella = (mt, v, f) => { const c = stOsztaly(mt, v); return v == null ? '<td class="n">–</td>' : `<td${f ? ' class="f"' : ''}>${c ? `<span class="b ${c}">${stMtF(mt, v)}</span>` : stMtF(mt, v)}</td>`; };
@@ -736,10 +748,10 @@ function stMtCsoport(kulcs, ikon, szin, cim, al, kulcsok, x, xs, atl, cols){
     const rossz = l.map(mt => ({ mt, d: stElteres(mt, x.m[mt.k]) })).filter(y => y.d > 0).sort((a, b) => b.d - a.d)[0];
     const jav = `<div class="mt2-jav">${rossz ? `<b>Javaslat:</b> ${esc(rossz.mt.jav)} (${esc(rossz.mt.n)}: ${stMtF(rossz.mt, x.m[rossz.mt.k])}).` : mert.length ? '<b>Rendben:</b> minden mért mutató a jó tartományban.' : 'Ebben az időszakban még nincs mért adat.'}</div>`;
     const fej = stMkFej(ikon, szin, cim, al, stPont(jo, mert.length) + stTog(kulcs));
-    if(stCs(kulcs)) return `<div class="st2-mk egy mt2-blokk">${fej}${stCsTabla(l.map(mt => stMtCsuszka(mt, x.m[mt.k], atl[mt.k])).join(''))}${stCsJelm()}${jav}</div>`;
+    if(stCs(kulcs)) return `<div class="st2-mk egy mt2-blokk">${fej}${stCsTabla(l.map(mt => csap ? stMtCsuszka(mt, x.m[mt.k], null, kilog(mt).join(', ') || (stSavSzoveg(mt) ? 'senki' : '')) : stMtCsuszka(mt, x.m[mt.k], atl[mt.k])).join(''))}${stCsJelm(null, !!csap)}${jav}</div>`;
     return `<div class="st2-mk egy mt2-blokk">${fej}
-        <div class="st2-mk-tk"><table><thead><tr><th class="mt2-nv"></th>${cols.map(c => `<th>${esc(c.c)}${c.al ? `<small>${esc(c.al)}</small>` : ''}</th>`).join('')}<th class="mt2-o">${osszN}</th><th class="mt2-j">Jó</th><th class="mt2-j">Csapat</th></tr></thead>
-        <tbody>${l.map(mt => `<tr><th class="nv" title="${esc(mt.info)}">${esc(mt.n)}</th>${xs.map(y => cella(mt, y ? y.m[mt.k] : null)).join('')}${cella(mt, x.m[mt.k], true)}<td class="jo">${esc(stSavSzoveg(mt) || '–')}</td><td class="csp">${stMtF(mt, atl[mt.k])}</td></tr>`).join('')}</tbody></table></div>${jav}</div>`;
+        <div class="st2-mk-tk"><table><thead><tr><th class="mt2-nv"></th>${cols.map(c => `<th>${esc(c.c)}${c.al ? `<small>${esc(c.al)}</small>` : ''}</th>`).join('')}<th class="mt2-o">${osszN}</th><th class="mt2-j">Jó</th><th class="mt2-j">${csap ? 'Kilóg' : 'Csapat'}</th></tr></thead>
+        <tbody>${l.map(mt => `<tr><th class="nv" title="${esc(mt.info)}">${esc(mt.n)}</th>${xs.map(y => cella(mt, y ? y.m[mt.k] : null)).join('')}${cella(mt, x.m[mt.k], true)}<td class="jo">${esc(stSavSzoveg(mt) || '–')}</td><td class="csp"${csap ? ` title="${esc(kilog(mt).join(', ') || 'senki')}"` : ''}>${csap ? (kilog(mt).length ? `<b class="st3-kilog">${kilog(mt).length} fő</b>` : '–') : stMtF(mt, atl[mt.k])}</td></tr>`).join('')}</tbody></table></div>${jav}</div>`;
 }
 function stMtEgyeb(x, pz){
     const cel = x.celDb ? EF_CELOK.map(([k, n]) => ({ n, p: (x.celek[k] || 0) / x.celDb * 100 })).filter(c => c.p > 0).sort((a, b) => b.p - a.p) : [];
@@ -1026,7 +1038,16 @@ async function renderStatMutatok(host){
                 + stKiFigyel(emb, adat, T, TE);
         } else if(stLap === 'foly'){
             const fT = Object.assign({}, f, { eh: adat.filter(Boolean).reduce((t, x) => t + (x.funnel.eh || 0), 0), szeh: adat.filter(Boolean).reduce((t, x) => t + (x.funnel.szeh || 0), 0) });
+            const xsC = cols.map(c => { const l = emb.map((y, k) => { try { return stSzamol(y.uid, c.tol, c.ig, ugyf, pill[k]); } catch(_){ return null; } }).filter(Boolean);
+                const m = {}; ST_M.forEach(mt => { m[mt.k] = stAtl(l.map(z => z.m[mt.k])); }); return l.length ? { m } : null; });
+            const xC = { m: atl }, csap = { emb, adat };
             html += stCimsor('A folyamat lépései', 'hívástól a kötésig, és a szervizből lett kötések') + stFolyBlokk(fT)
+                + stCimsor('Mutatók szakaszonként', 'a csapat átlaga hetekre bontva · az utolsó oszlop: hány munkatárs lóg ki a jó tartományból (vidd fölé az egeret a nevekért)')
+                + stFoKapcs()
+                + `<div class="mt2-racs">${[
+                    stMtCsoport('g10', '☎', '#0369a1', '10 perces', 'hívások és ügyféladatok', ['eleres', 'idopontar', 'kitolt'], xC, xsC, atl, cols, csap),
+                    stMtCsoport('gido', '✓', '#0f766e', 'Időpontok és tanácsadás', 'lemondás, TA időzítés, kötések', ['lemondas', 'lebesz', 'megval', 'egyseg', 'elteres'], xC, xsC, atl, cols, csap),
+                    stMtCsoport('gelemz', '▦', '#7c3aed', 'Elemzés', 'találkozó, füzet, költségvetés, termékek, ajánlás', ['talalkozo', 'fuzet', 'ajanlasi', 'koltseg', 'termek', 'ajanlas', 'szabad'], xC, xsC, atl, cols, csap)].map(d => `<div class="mt2-cella">${d}</div>`).join('')}</div>`
                 + stCimsor('Mind a 14 mutató munkatársanként', 'a jó tartomány szerint színezve · vidd az egeret egy oszlop fölé a teljes névért · kattints egy névre a részletekhez')
                 + stMatrix(emb, adat, atl)
                 + stCimsor('Elemzések és keresztértékesítés', 'ki hány elemzést kezdett és fejezett be · hiányzó témakörök ügyfelenként') + '<div class="st2-elemz"></div>'
@@ -1080,7 +1101,7 @@ async function renderStatMutatok(host){
                 + stCimsor(`${e0.sajat ? 'Mire figyelj' : 'Mire figyeljen'}?`, 'a folyamat szakaszai és a legnagyobb eltérések a jó tartománytól')
                 + `<div class="card st3-blk"><div class="st3-szak st3-szak-n">${stSzakAll(x, t).map(z => `<span class="${z.c || 'nincs'}">${z.n}</span>`).join('')}</div>${stMtFejl(x, atl)}</div>`;
         } else if(stLap === 'foly'){
-            html += `<div class="mt2-racs">${[dobozok[0], dobozok[5], dobozok[6], dobozok[7], dobozok[8], dobozok[9], dobozok[10], dobozok[11], dobozok[12], dobozok[13], dobozok[14]].filter(Boolean).map(d => `<div class="mt2-cella">${d}</div>`).join('')}</div>`;
+            html += stFoKapcs() + `<div class="mt2-racs">${[dobozok[0], dobozok[5], dobozok[6], dobozok[7], dobozok[8], dobozok[9], dobozok[10], dobozok[11], dobozok[12], dobozok[13], dobozok[14]].filter(Boolean).map(d => `<div class="mt2-cella">${d}</div>`).join('')}</div>`;
         } else {
             const ko = stKepzesOssz(pill[i], s, e);
             html += stMkKartya(e0, x, akt[i], cols, true) + `<div class="mt2-racs">${[dobozok[1], dobozok[2], ...stKepzKetto(() => stMtKepzes(ko)), dobozok[4]].filter(Boolean).map(d => `<div class="mt2-cella">${d}</div>`).join('')}</div>`;
@@ -1100,17 +1121,17 @@ window.sfStatTartomany = async host => {
     const ir = !window.sfIsConfigured || window.sfIsAdmin || window.sfIsLeader || window.sfIsTeamAdmin;
     let csop = '';
     host.innerHTML = `<section class="card bl-k st2 st2-tartk"><h3>Statisztikai tartomány</h3><p class="bl-megj">Mutatónként megadod a jó tartományt (tól–ig) – ehhez színez a Statisztika: zöld a tartományban, borostyán 20%-on belül, azon túl piros. Üresen hagyva nincs színezés. A csapat minden vezetője ugyanezt látja.</p>
-        <div class="st2-bt-k"><table class="st2-bt"><thead><tr><th>Mutató</th><th>Egység</th><th>Tól</th><th>Ig</th></tr></thead><tbody>${ST_M.map(mt => { const sv = stSavOf(mt);
-            const fej = mt.cs !== csop ? `<tr class="cs"><td colspan="4">${esc(mt.cs)}</td></tr>` : ''; csop = mt.cs;
+        <div class="st2-bt-k"><table class="st2-bt"><thead><tr><th>Mutató</th><th>Egység</th><th>Tól</th><th>Ig</th><th title="Ha be van pipálva, a tartomány fölötti érték is jónak (zöldnek) számít">Fölötte is jó</th></tr></thead><tbody>${ST_M.map(mt => { const sv = stSavOf(mt);
+            const fej = mt.cs !== csop ? `<tr class="cs"><td colspan="5">${esc(mt.cs)}</td></tr>` : ''; csop = mt.cs;
             return fej + `<tr data-stsavk="${mt.k}"><td title="${esc(mt.info)}">${esc(mt.n)}<small>${esc(mt.info)}</small></td><td>${esc(mt.me)}</td>
-                <td><input data-f="lo" inputmode="decimal" value="${sv.lo ?? ''}" placeholder="–"${ir ? '' : ' disabled'}></td><td><input data-f="hi" inputmode="decimal" value="${sv.hi ?? ''}" placeholder="–"${ir ? '' : ' disabled'}></td></tr>`; }).join('')}</tbody></table></div>
+                <td><input data-f="lo" inputmode="decimal" value="${sv.lo ?? ''}" placeholder="–"${ir ? '' : ' disabled'}></td><td><input data-f="hi" inputmode="decimal" value="${sv.hi ?? ''}" placeholder="–"${ir ? '' : ' disabled'}></td><td class="tobb"><input type="checkbox" data-f="tobb"${sv.ir === 'tobb' ? ' checked' : ''}${ir ? '' : ' disabled'} aria-label="A tartomány fölött is jó"></td></tr>`; }).join('')}</tbody></table></div>
         ${ir ? '<div class="lab"><span class="st2-uzi" role="status"></span><button type="button" class="btn primary" data-stsavment>Mentés</button></div>' : '<p class="bl-megj">Csak a vezetők módosíthatják.</p>'}</section>`;
 };
 document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('.st2-tartk [data-stsavment]'); if(!b) return;
     const root = b.closest('.st2-tartk'), uj = {};
     root.querySelectorAll('[data-stsavk]').forEach(tr => { const g = f => tr.querySelector(`[data-f="${f}"]`).value.trim().replace(',', '.');
-        uj[tr.dataset.stsavk] = { lo: g('lo') === '' || isNaN(+g('lo')) ? '' : +g('lo'), hi: g('hi') === '' || isNaN(+g('hi')) ? '' : +g('hi'), mentve: 1 }; });
+        uj[tr.dataset.stsavk] = { lo: g('lo') === '' || isNaN(+g('lo')) ? '' : +g('lo'), hi: g('hi') === '' || isNaN(+g('hi')) ? '' : +g('hi'), tobb: tr.querySelector('[data-f="tobb"]').checked ? 1 : 0, mentve: 1 }; });
     stSav = uj; store.save('sf_stat_sav', uj);
     const uzi = root.querySelector('.st2-uzi'); if(uzi) uzi.textContent = 'Mentés…';
     Promise.resolve(typeof window.sfSaveKovQuarter === 'function' ? window.sfSaveKovQuarter('stat_sav', { m: uj }) : null)
