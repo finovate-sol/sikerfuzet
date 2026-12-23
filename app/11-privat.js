@@ -4780,7 +4780,7 @@ function stFejAdat(lap){
                 if(PZ_VAGYON_OLDAL.includes(pzNyilv)) return P('', '');
                 return P('', (PZ_NYILV.find(x => x[0] === pzNyilv) || [, 'Nyilvántartás'])[1]); }
             if(pzView === 'beall') return P('Pénzügyek', 'Beállítások');
-            if(pzView === 'terv') return P('Éves terv', 'Tervező');
+            if(pzView === 'terv') return P('', '');
         }
         if(lap === 'teendok') return { modul: 'Feladatok', kicker: typeof tdFejSzov === 'function' ? tdFejSzov() : '', fo: '' };
         if(lap === 'edzes' && typeof ezTab !== 'undefined' && ezAdat && ezAdat.torzs){

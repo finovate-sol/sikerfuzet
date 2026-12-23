@@ -145,7 +145,64 @@ function renderPenzugyek(){
     renderPzKpis(rows);
     renderPzChart(rows);
     renderPzFive();
+    renderPuTerv(rows, curIdx);
 }
+
+// ---- Tervező (Stoa): egy fő szám sávval, az év havi oszlopai, mellette a kiválasztott hónap szerkeszthető terve és ténye, tömör év-táblázat ----
+let puTervHo = null, puTervG = 'havi';
+function renderPuTerv(rows, curIdx){
+    const host = document.getElementById('puTerv'); if(!host) return;
+    if(puTervHo == null) puTervHo = curIdx >= 0 ? curIdx : 0;
+    const felT = pzSum(rows, 'felT') || 0, fel = pzSum(rows, 'fel') || 0, megm = pzSum(rows, 'megmaradt'), bev = pzSum(rows, 'bev'), kolt = pzSum(rows, 'kolt');
+    const bevT = pzSum(rows, 'bevT'), koltT = pzSum(rows, 'koltT');
+    // A megmaradtból az a rész, ami még nincs félretéve; ezzel együtt látszik, hol tart az évi cél.
+    const szabad = Math.max(0, (megm || 0) - fel), eddig = fel + szabad, hatra = Math.max(0, felT - eddig);
+    const kd = (c, l, v) => `<div><i class="${c}"></i><span><em>${l}</em><b>${v}</b></span></div>`;
+    const van = megm != null || fel > 0, minusz = !fel && (megm || 0) < 0;
+    const hos = `<section class="pu-hos oszlop"><div class="fs"><div><span class="c">${pzYear}-${[1, 2, 4, 5, 7, 9].includes(pzYear % 10) ? 'ben' : 'ban'} ${minusz ? 'hiányzik' : fel ? 'megmaradt és félretett' : 'megmaradt'}</span><b class="sz">${van ? puFt(minusz ? Math.abs(megm) : eddig) : '—'}</b></div>
+            <div class="j">${felT ? `<span class="a">${Math.round(eddig / felT * 100)}%-a az évi célnak</span><span class="h">${puFt(felT)} félretételt terveztél</span>` : '<span class="h">Írd be a havi félretételi tervet, és itt látod, hol tartasz.</span>'}</div></div>
+        ${felT ? `<div class="pu-harmas" role="img" aria-label="Félretéve ${puFt(fel)}, megmaradt, de nincs félretéve ${puFt(szabad)}, a célig hiányzik ${puFt(hatra)}">${fel ? `<i class="el" style="flex-grow:${fel}"></i>` : ''}${szabad ? `<i class="fo" style="flex-grow:${szabad}"></i>` : ''}${hatra ? `<i class="sz" style="flex-grow:${hatra}"></i>` : ''}</div>` : ''}
+        <div class="pu-harmas-j">${kd('el', 'Félretéve', puFt(fel))}${kd('fo', 'Megmaradt, nincs félretéve', puFt(szabad))}${felT ? kd('sz', 'A célig hiányzik', puFt(hatra)) : ''}</div></section>`;
+    // Az év oszlopai: a teljes oszlop a bevétel, benne a kiadás; a vonalka a tervezett bevétel.
+    const max = Math.max(1, ...rows.map(x => Math.max(x.bev || 0, x.kolt || 0, x.bevT || 0))), H = innerWidth <= 760 ? 150 : 205, px = v => Math.round(Math.max(0, v) / max * H);
+    const mil = v => { const a = Math.abs(v), e = v < 0 ? '−' : '+'; return a >= 1e6 ? e + (a / 1e6).toFixed(1).replace('.', ',') + ' M' : e + Math.round(a / 1000) + ' e'; };
+    const oszlop = `<div class="pu-osz pu-ev">${rows.map(x => { const b = x.bev || 0, k = x.kolt || 0, m = b - k, tele = x.bev != null || x.kolt != null;
+        return `<button type="button" data-putervho="${x.i}" class="${x.i === puTervHo ? 'on' : ''}" aria-pressed="${x.i === puTervHo}" aria-label="${PZ_MONTHS[x.i]}: bevétel ${puFt(b)}, kiadás ${puFt(k)}${x.bevT != null ? `, tervezett bevétel ${puFt(x.bevT)}` : ''}">
+            <em class="${tele && m < 0 ? 'pu-rossz' : ''}">${tele ? mil(m) : '–'}</em><span class="o" style="height:${H}px">${x.bevT ? `<u style="bottom:${px(x.bevT)}px"></u>` : ''}${m > 0 ? `<i class="ma" style="height:${px(m)}px"></i>` : ''}<i class="ki" style="height:${px(k)}px"></i></span><span class="h">${PZ_MONTHS[x.i].slice(0, 3)}</span></button>`; }).join('')}</div>`;
+    const seg = [['havi', 'Havonta'], ['vagyon', 'Vagyon']].map(([k, n]) => `<button type="button" data-putervg="${k}" class="${puTervG === k ? 'on' : ''}" aria-pressed="${puTervG === k}">${n}</button>`).join('');
+    const abra = `<section class="pu-k pu-terv-abra"><div class="pu-fej"><h3>${puTervG === 'havi' ? 'Bevétel és kiadás' : 'Felépített vagyon'}</h3>
+            ${puTervG === 'havi' ? '<span class="pu-jelm"><span><i class="ki"></i>Kiadás</span><span><i class="ma"></i>Megmaradt</span><span><i class="tv"></i>Bevételi terv</span></span>' : ''}<div class="pu-seg" role="group" aria-label="Grafikon">${seg}</div></div>
+        ${puTervG === 'havi' ? oszlop : `${fel ? '' : '<p class="pu-ures">Még nincs beírva félretett összeg, ezért a tény vonala az évnyitó vagyonon áll.</p>'}<div class="pu-vgorbe">${(document.getElementById('pzChartWrap') || {}).innerHTML || ''}</div>`}</section>`;
+    // A kiválasztott hónap: ugyanazok a mezők, mint a részletes táblázatban (data-pz / data-pzm), ezért ugyanúgy mentenek.
+    const x = rows[puTervHo], naplos = f => x.naplo && ['bevFo', 'bevOvb', 'bevExtra', 'kolt'].includes(f);
+    const mezo = (f, n) => `<input type="text" inputmode="numeric" data-pz="${f}" data-pzm="${x.i}" aria-label="${PZ_MONTHS[x.i]}, ${n}"${naplos(f) ? ' readonly title="A Tranzakciókból számolva – ott módosítsd a tételeket"' : f === 'koltT' && x.koltTKeret ? ' class="keretbol" title="A havi keretek összege. Írj be számot, ha ebben a hónapban mást tervezel."' : ''} value="${x[f] != null ? esc(pzFt(x[f])) : ''}" placeholder="—">`;
+    const ms = (n, a, b) => `<div class="s"><span>${n}</span>${a ? mezo(a, n + ' tény') : '<span></span>'}${b ? mezo(b, n + ' terv') : '<span></span>'}</div>`;
+    const honap = `<section class="pu-k pu-terv-ho"><div class="pu-fej"><h3>${PZ_MONTHS[x.i]}</h3><span class="nyil"><button type="button" data-putervho="${x.i - 1}" ${x.i ? '' : 'disabled'} aria-label="Előző hónap">‹</button><button type="button" data-putervho="${x.i + 1}" ${x.i < 11 ? '' : 'disabled'} aria-label="Következő hónap">›</button></span></div>
+        <div class="m"><span>${(x.megmaradt || 0) < 0 ? 'Hiány' : 'Megmaradt'}</span><b class="${(x.megmaradt || 0) < 0 ? 'pu-rossz' : ''}">${x.megmaradt == null ? '—' : puFt(Math.abs(x.megmaradt))}</b></div>
+        <div class="s fejl"><span></span><span>Tény</span><span>Terv</span></div>
+        ${ms('Főállás', 'bevFo', 'bevFoT')}${ms('OVB', 'bevOvb', 'bevOvbT')}${ms('Extra', 'bevExtra', '')}
+        <div class="s ossz"><span>Bevétel</span><b>${pzFt(x.bev)}</b><b class="t">${pzFt(x.bevT)}</b></div>
+        ${ms('Költség', 'kolt', 'koltT')}${ms('Félretett', 'fel', 'felT')}
+        ${x.tulkoltes ? '<p class="pu-figy">Többet tettél félre, mint amennyi megmaradt. Ellenőrizd a számokat.</p>' : ''}${x.naplo ? '<p class="pu-ures">A bevétel és a költség ténye a Tranzakciókból jön.</p>' : ''}</section>`;
+    const c2 = (a, b) => `<td><b>${pzFt(a)}</b><small>${b == null ? '' : '<i>terv </i>' + pzFt(b)}</small></td>`;
+    const sor = (n, y, o = '') => `<tr ${o}><th scope="row">${n}</th>${c2(y.bev, y.bevT)}${c2(y.kolt, y.koltT)}<td><b class="${(y.megmaradt || 0) < 0 ? 'pu-rossz' : ''}">${y.megmaradt != null && y.megmaradt < 0 ? '−' + pzFt(-y.megmaradt) : pzFt(y.megmaradt)}</b></td>${c2(y.fel, y.felT).replace('<td>', '<td class="v">')}<td class="v"><b>${pzFt(y.vagyon)}</b></td></tr>`;
+    const tabla = `<section class="pu-k"><div class="pu-fej"><h3>Havi bontás</h3></div><div class="pu-tw"><table class="pu-tab"><thead><tr><th scope="col">Hónap</th><th scope="col">Bevétel</th><th scope="col">Költség</th><th scope="col">Megmaradt</th><th scope="col" class="v">Félretett</th><th scope="col" class="v">Vagyon</th></tr></thead>
+        <tbody>${rows.map(y => sor(`<button type="button" data-putervho="${y.i}">${PZ_MONTHS[y.i]}</button>`, y, `data-putervho="${y.i}" class="${y.i === puTervHo ? 'on' : ''}"`)).join('')}</tbody>
+        <tfoot>${sor('Összesen', { bev, bevT, kolt, koltT, megmaradt: megm, fel: pzSum(rows, 'fel'), felT: pzSum(rows, 'felT'), vagyon: rows[11].vagyon })}</tfoot></table></div></section>`;
+    const most = new Date().getFullYear(), evek = [-1, 0, 1, 2, 3].map(d => most + d);
+    const ot = `<section class="pu-k"><div class="pu-fej"><h3>Öt év <span>a havi sorokból</span></h3></div><div class="pu-tw"><table class="pu-tab"><thead><tr><th scope="col">Év</th><th scope="col" class="v">Tervezett bevétel</th><th scope="col">Félretenni</th><th scope="col">Félretéve</th><th scope="col">Év végi vagyon</th></tr></thead><tbody>${evek.map(y => { const q = pzRows(y), a = pzSum(q, 'bevT'), b = pzSum(q, 'felT'), c = pzSum(q, 'fel'), ures = a == null && b == null && c == null;
+        return `<tr class="${y === pzYear ? 'on' : ''}"><th scope="row">${y}</th><td class="v"><b>${pzFt(a)}</b></td><td><b>${pzFt(b)}</b></td><td><b>${pzFt(c)}</b></td><td><b>${ures ? '—' : pzFt(q[11].vagyon)}</b></td></tr>`; }).join('')}</tbody></table></div></section>`;
+    const fa = host.contains(document.activeElement) ? document.activeElement : null, fk = fa && fa.dataset.pz ? [fa.dataset.pz, fa.dataset.pzm, fa.value] : null;
+    host.innerHTML = `<div class="pu">${hos}<div class="pu-ket pu-terv-ket">${abra}${honap}</div>${tabla}${ot}</div>`;
+    const ujF = fk && host.querySelector(`.pu-terv-ho [data-pz="${fk[0]}"][data-pzm="${fk[1]}"]`);
+    if(ujF){ ujF.value = fk[2]; ujF.focus({ preventScroll:true }); }
+}
+document.addEventListener('click', e => {
+    const h = e.target.closest('#puTerv [data-putervho]'), g = e.target.closest('#puTerv [data-putervg]');
+    if(!h && !g) return;
+    if(h){ const i = +h.dataset.putervho; if(i < 0 || i > 11) return; puTervHo = i; } else puTervG = g.dataset.putervg;
+    renderPenzugyek();
+});
 
 function renderPzKpis(rows){
     const host = document.getElementById('pzKpis'); if(!host) return;
@@ -177,7 +234,7 @@ function renderPzKpis(rows){
 // dataviz validátor ellenőrizte (ΔE 30+ minden színtévesztés-típusnál).
 function renderPzChart(rows){
     const host = document.getElementById('pzChartWrap'); if(!host) return;
-    const W = 1180, H = 280, ml = 74, mr = 78, mt = 14, mb = 28;
+    const mob = innerWidth <= 760, W = mob ? 360 : 620, H = 280, ml = 40, mr = 50, mt = 14, mb = 28;
     const iw = W - ml - mr, ih = H - mt - mb;
     // ELŐREJELZÉS: az eddig KITÖLTÖTT hónapok átlagos félretételével
     // továbbvezetve, hol ér véget az év. Ez a mostani két vonalból nem derül
@@ -202,7 +259,7 @@ function renderPzChart(rows){
         g += `<line x1="${ml}" y1="${y(v)}" x2="${ml+iw}" y2="${y(v)}" stroke="#eef2f7" stroke-width="1"/>`;
         g += `<text x="${ml-10}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="#6b7a90">${Math.round(v/1000000)}M</text>`;
     }
-    rows.forEach((r,i)=>{ g += `<text x="${x(i)}" y="${H-8}" text-anchor="middle" font-size="11" fill="#6b7a90">${PZ_MONTHS[i].slice(0,3)}</text>`; });
+    rows.forEach((r,i)=>{ g += `<text x="${x(i)}" y="${H-8}" text-anchor="middle" font-size="11" fill="#56627f">${mob && i % 2 ? '' : PZ_MONTHS[i].slice(0,3)}</text>`; });
     g += `<path d="${path('vagyonT')}" fill="none" stroke="#d97706" stroke-width="2" stroke-dasharray="6 5" stroke-linecap="round"/>`;
     if(elorejelzes){
         // A tény vonalának halványabb, pontozott folytatása – ránézésre is
@@ -224,7 +281,7 @@ function renderPzChart(rows){
             <span class="pz-lg"><i style="border-top-color:#1f5fd0;"></i>Tény</span>
             ${elorejelzes ? `<span class="pz-lg" title="A kitöltött hónapok átlagos félretételével továbbvezetve"><i style="border-top-color:#1f5fd0;border-top-style:dotted;opacity:.6;"></i>Előrejelzés</span>` : ''}
         </div>
-        <svg viewBox="0 0 ${W} ${H}" width="100%" height="280" role="img" aria-label="Vagyon alakulása ${pzYear}-ben, terv és tény">${g}</svg>`;
+        <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Vagyon alakulása ${pzYear}-ben, terv és tény">${g}</svg>`;
 }
 
 function renderPzFive(){
@@ -5720,7 +5777,9 @@ window.sfShowPenzugyek = function(){
     });
     // A tábla teljes újrarajzolása csak a mező elhagyásakor, hogy gépelés közben
     // ne ugráljon a kurzor, de a formázott érték és a számolt oszlopok frissüljenek.
-    page.addEventListener('change', e => { if(e.target.dataset.pz !== undefined || e.target.id === 'pzKezdo') renderPenzugyek(); });
+    // A Tervező hónap-kártyájánál kis késéssel: így a Tab a következő mezőre lép, és a gombra kattintás sem vész el.
+    page.addEventListener('change', e => { if(e.target.closest('#puTerv')){ setTimeout(renderPenzugyek, 200); return; }
+        if(e.target.dataset.pz !== undefined || e.target.id === 'pzKezdo') renderPenzugyek(); });
     page.addEventListener('keydown', e => {
         if(e.key === 'Enter' && (e.target.id === 'pzGyO' || e.target.id === 'pzGyM')){ e.preventDefault(); pzGyMent(); }
         if(e.key === 'Escape' && e.target.id === 'pzKer' && pzKer){ pzKer = ''; pzKerFrissit(); }
