@@ -1261,10 +1261,24 @@ if(store.load('sf_side_collapsed', false)){
         g.classList.add('ng'); g.setAttribute('role', 'button'); g.tabIndex = 0;
         g.innerHTML = `<svg class="ng-ik" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IK[k] || ''}</svg><span class="nav-label">${cim}</span><i class="ng-pont"></i><span class="ng-n"></span>${CH}`;
     });
-    let nyit = store.load('sf_navnyit', null);
+    // csoportkártyák: minden csoport (fejléc + pontjai) egy dobozba kerül; a csoport nélküli fő pontok (Áttekintés, Feladatok…) is egy dobozba
+    const kcs = {};
+    const dobozOf = (k, ter) => { if(!kcs[k]){ const d = document.createElement('div'); d.className = 'nav-kcs'; d.dataset.kcs = k; if(ter) d.dataset.ter = ter; kcs[k] = d; } return kcs[k]; };
+    [...nav.children].forEach(el => {
+        let k = null, ter = el.dataset ? el.dataset.ter : '';
+        if(el.matches('.nav-grp[data-navcsop]')) k = el.dataset.navcsop;
+        else if(el.matches('a[data-page]')) k = el.dataset.page === 'jegyzetek' ? 'eszk' : (el.dataset.navcs || 'fo-' + ter);
+        if(!k) return;
+        const d = dobozOf(k, ter === 'mind' ? '' : ter);
+        if(!d.parentNode) nav.insertBefore(d, el);
+        d.appendChild(el);
+    });
+    // a csukott/nyitott állapot: alapból minden csoport nyitva, csak az Eszközök és a Vezetői csukva
+    let nyit = store.load('sf_navnyit2', null);
+    if(!nyit){ nyit = {}; grps.forEach(g => { nyit[g.dataset.navcsop] = !['eszk', 'vez'].includes(g.dataset.navcsop); }); store.save('sf_navnyit2', nyit); }
     const csopOf = a => a.dataset.navcs || (a.dataset.page === 'jegyzetek' ? (document.body.classList.contains('sf-privat') ? 'gond' : 'eszk') : '');
     // Lapos menü: minden pont mindig látszik, a csoportnév csak kis felirat (nincs lenyitás).
-    const LAPOS = true;
+    const LAPOS = false;
     if(LAPOS){ nav.classList.add('lapos'); grps.forEach(g => { g.removeAttribute('role'); g.removeAttribute('tabindex'); }); }
     let fut = false;
     const frissit = () => {
@@ -1272,12 +1286,14 @@ if(store.load('sf_side_collapsed', false)){
         const links = [...nav.querySelectorAll('a[data-page]')];
         const akt = links.find(a => a.classList.contains('active'));
         const aktCs = akt ? csopOf(akt) : '';
-        if(!nyit){ nyit = {}; if(aktCs) nyit[aktCs] = true; store.save('sf_navnyit', nyit); }
+        // a Jegyzetek az aktuális rész csoportjának dobozába kerül (céges: Eszközök, magán: Gondolatok)
+        const jg = links.find(a => a.dataset.page === 'jegyzetek'), jd = jg && kcs[csopOf(jg)];
+        if(jd && jg.parentNode !== jd){ const fej = jd.querySelector('.nav-grp'); if(fej) fej.after(jg); else jd.prepend(jg); }
         grps.forEach(g => {
             const k = g.dataset.navcsop;
             const tagok = links.filter(a => csopOf(a) === k);
             const priv = document.body.classList.contains('sf-privat');
-            const lathato = tagok.filter(a => !a.hidden && a.dataset.ter !== (priv ? 'ovb' : 'priv'));
+            const lathato = tagok.filter(a => !a.hidden && !a.classList.contains('nav-belso') && a.dataset.ter !== (priv ? 'ovb' : 'priv'));
             const ny = LAPOS || !!nyit[k];
             tagok.forEach(a => { if(!a.classList.contains('ng-al')) a.classList.add('ng-al'); if(a.classList.contains('ng-zart') === ny) a.classList.toggle('ng-zart', !ny); });
             // csak a valódi változást írjuk vissza: a menüt figyelő MutationObserver különben minden képkockában újra lefuttatná
@@ -1295,7 +1311,7 @@ if(store.load('sf_side_collapsed', false)){
     const kesobb = () => { if(!fut){ fut = true; requestAnimationFrame(frissit); } };
     const valt = g => {
         const k = g.dataset.navcsop; nyit = nyit || {};
-        nyit[k] = !nyit[k]; store.save('sf_navnyit', nyit); frissit();
+        nyit[k] = !nyit[k]; store.save('sf_navnyit2', nyit); frissit();
     };
     nav.addEventListener('click', e => { const g = e.target.closest('.nav-grp.ng'); if(g && !LAPOS) valt(g); });
     nav.addEventListener('keydown', e => { const g = e.target.closest('.nav-grp.ng'); if(g && !LAPOS && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); valt(g); } });
@@ -1303,7 +1319,7 @@ if(store.load('sf_side_collapsed', false)){
     let elozoAkt = null;
     new MutationObserver(() => {
         const akt = nav.querySelector('a[data-page].active');
-        if(akt && akt !== elozoAkt){ elozoAkt = akt; const k = csopOf(akt); if(k && nyit && !nyit[k]){ nyit[k] = true; store.save('sf_navnyit', nyit); } }
+        if(akt && akt !== elozoAkt){ elozoAkt = akt; const k = csopOf(akt); if(k && nyit && !nyit[k]){ nyit[k] = true; store.save('sf_navnyit2', nyit); } }
         kesobb();
     }).observe(nav, { subtree:true, attributes:true, attributeFilter:['class','hidden'], childList:true });
     new MutationObserver(kesobb).observe(document.body, { attributes:true, attributeFilter:['class'] });

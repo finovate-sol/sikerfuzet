@@ -205,6 +205,8 @@ try {
     // Egyetlen anyag van (a stílusválasztó megszűnt); a régi beállítás nem számít.
     localStorage.setItem('sf_stilus', 'termeszet');
     try { if(localStorage.getItem('sf_lebego') === '1') document.documentElement.classList.add('sf-lebego'); } catch(e){}
+    // oldalsáv kinézete (Beállítások → Megjelenés): alapból csoportkártyák, választható a letisztult
+    try { if(localStorage.getItem('sf_oldalsav') === 'tiszta') document.documentElement.classList.add('sf-sb-tiszta'); } catch(e){}
     document.documentElement.classList.add('sf-st-termeszet');
 } catch(e){}
 </script>
@@ -309,7 +311,7 @@ html:not(.sf-sotet) body, html:not(.sf-sotet) body .main { background:#eef1f5 !i
     <!-- ===== SIDEBAR ===== -->
     <aside class="sidebar" id="sidebar">
         <div class="brand"><span class="brand-text"><span class="sf-ovb-csak">Sikerfüzet</span><span class="sf-priv-csak">Sikerfüzet</span><small class="sf-ovb-csak">A sikerhez vezető út</small><small class="sf-priv-csak">Magán rész</small></span>
-            <span class="brand-gombok"><button type="button" class="sidebar-collapse-btn sb-ker sf-ovb-csak" id="navFontos" title="Fontos infók" aria-label="Fontos infók"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><i class="nf-pont"></i></button><button type="button" class="sidebar-collapse-btn sb-ker" id="navKereso" title="Keresés (Ctrl+K)" aria-label="Keresés"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+            <span class="brand-gombok"><button type="button" class="sidebar-collapse-btn sb-ker sf-ovb-csak" id="navFontos" title="Fontos infók" aria-label="Fontos infók"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><i class="nf-pont"></i></button><button type="button" class="sidebar-collapse-btn sb-ker" id="navKereso" title="Keresés (Ctrl+K)" aria-label="Keresés"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
             <button class="sidebar-collapse-btn" id="sidebarCollapseBtn" title="Menü össze-/kinyitása"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg></button></span>
         </div>
         <label class="sb-kmezo" title="Keresés (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="navKeresoMezo" placeholder="Keresés…" autocomplete="off" aria-label="Keresés"><kbd>Ctrl K</kbd></label>
@@ -317,7 +319,7 @@ html:not(.sf-sotet) body, html:not(.sf-sotet) body .main { background:#eef1f5 !i
         <nav class="nav">
             <a href="#" class="active" data-ter="ovb" data-page="home" title="Sikerfüzet">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>
-                <span class="nav-label">Sikerfüzet</span>
+                <span class="nav-label">Áttekintés</span>
             </a>
             <a href="#" data-ter="ovb" data-page="feladatok" title="Feladatok">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1.5 1.5L7.5 4.5"/><path d="m3 12 1.5 1.5L7.5 10.5"/><path d="m3 18 1.5 1.5L7.5 16.5"/></svg>
@@ -343,11 +345,11 @@ html:not(.sf-sotet) body, html:not(.sf-sotet) body .main { background:#eef1f5 !i
             <div class="nav-grp" data-ter="ovb" data-navcsop="ugyf">Ügyfelek</div>
             <a href="#" data-ter="ovb" data-page="ugyfelek" data-navcs="ugyf" title="10 perces füzet">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-                <span class="nav-label">10 perces füzet</span>
+                <span class="nav-label">10 perces</span>
             </a>
             <a href="#" data-ter="ovb" data-page="ketoras" data-navcs="ugyf" title="2 órás füzet">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                <span class="nav-label">2 órás füzet</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12M6 21h12M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9"/></svg>
+                <span class="nav-label">2 órás</span>
             </a>
             <div class="nav-grp" data-ter="ovb" data-navcsop="csap">Csapat</div>
             <a href="#" data-ter="ovb" data-page="csapatterv" data-navcs="csap" title="Csapatterv">
@@ -355,8 +357,8 @@ html:not(.sf-sotet) body, html:not(.sf-sotet) body .main { background:#eef1f5 !i
                 <span class="nav-label">Csapatterv</span>
             </a>
             <a href="#" data-ter="ovb" data-page="kovetkezo" data-navcs="csap" title="Negyedéves / Incentive">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
-                <span class="nav-label">Negyedéves / Incentive</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3"/></svg>
+                <span class="nav-label">Negyedéves</span>
             </a>
             <a href="#" data-ter="ovb" data-page="iroda" data-navcs="csap" title="Iroda beosztás">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16"/><path d="M9 7h1.5M13.5 7H15M9 11h1.5M13.5 11H15M10 21v-4h4v4"/></svg>
@@ -379,9 +381,9 @@ html:not(.sf-sotet) body, html:not(.sf-sotet) body .main { background:#eef1f5 !i
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="13" rx="2"/><path d="M12 16v4M8 21h8"/><path d="m10 7 4 2.5-4 2.5z"/></svg>
                 <span class="nav-label">Prezentációk</span>
             </a>
-            <a href="#" data-ter="ovb" data-page="tervezet" data-navcs="eszk" title="Tervezet-készítő V3">
+            <a href="#" data-ter="ovb" data-page="tervezet" data-navcs="eszk" title="Tervezet-készítő">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h8.5l4 4V20a.5.5 0 0 1-.5.5H6a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5z"/><path d="m9 15.5 2-2.5 2 1.5 2.5-3.5"/></svg>
-                <span class="nav-label">Tervezet-készítő V3</span>
+                <span class="nav-label">Tervezet-készítő</span>
             </a>
             <div class="nav-grp" data-ter="ovb" data-navcsop="vez">Vezetői</div>
             <a href="#" data-ter="ovb" data-vizsgak data-navcs="vez" title="Vizsgák" id="navVizsgak" hidden>
@@ -1128,6 +1130,7 @@ window.sfH2C = function(){
 <link rel="stylesheet" href="app/stilus-3-10-dobozok.css?v=__SF_BUILD__">
 <link rel="stylesheet" href="app/stilus-3-12-adatlap.css?v=__SF_BUILD__">
 <link rel="stylesheet" href="app/stilus-3-13-iroda.css?v=__SF_BUILD__">
+<link rel="stylesheet" href="app/stilus-3-14-oldalsav.css?v=__SF_BUILD__">
 <script src="app/app-2.js?v=__SF_BUILD__"></script>
 <script src="app/app-2-portal.js?v=__SF_BUILD__"></script>
 <script src="app/app-2-kgfb.js?v=__SF_BUILD__"></script>
