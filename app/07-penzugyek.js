@@ -441,7 +441,7 @@ const pzTranzHiba = new Set();            // hónapok, amelyeket nem sikerült a
 // Az Áttekintés a nyitólap. A Hónap (havi keretek) azt mondja meg, mit tehetsz
 // még ebben a hónapban; a Tranzakciók (belül: napló) a tárcák és a tételek. Mindkettő tetején gyors rögzítés.
 const PZ_TABS = [
-    ['attek','Áttekintés'], ['honap','Hónap'], ['naplo','Tranzakciók'], ['nyilv','Nyilvántartások'], ['terv','Tervező'],
+    ['attek','Áttekintés'], ['honap','Havi keretek'], ['naplo','Tranzakciók'], ['nyilv','Nyilvántartások'], ['terv','Tervező'],
 ];
 const PZ_NYILV = [ ['tarca','Pénztárcák'], ['elofiz','Előfizetések'], ['vagyon','Vagyon'], ['hitel','Hitelek'], ['kint','Kintlévőségek'], ['cel','Megtakarítási célok'], ['kivan','Kívánságlista'] ];
 // Amelyik nyilvántartásban van adat, az saját fület kap – ne bújjon el a
@@ -3621,7 +3621,7 @@ function renderPzFej(){
         // Stoa: a terv fülsora – a célok és a kívánságok az Áttekintésről nyílnak.
         const fo = [['vagyon', 'Vagyon'], ['elofiz', 'Előfizetések']];
         fulek.length = 0;
-        fulek.push(['attek', 'Áttekintés', pzView === 'attek' || (pzView === 'nyilv' && PU_CEL_OLDAL.includes(pzNyilv))], ['naplo', 'Tranzakciók', pzView === 'naplo'],
+        fulek.push(['attek', 'Áttekintés', pzView === 'attek' || (pzView === 'nyilv' && PU_CEL_OLDAL.includes(pzNyilv))], ['naplo', 'Tranzakciók', pzView === 'naplo'], ['honap', 'Havi keretek', pzView === 'honap'],
             ...fo.map(([k, c]) => [k, c, nyOn(k) || (k === 'vagyon' && pzView === 'nyilv' && PZ_VAGYON_OLDAL.includes(pzNyilv))]),
             ['beall', 'Beállítások', pzView === 'beall']);
     }
@@ -3710,7 +3710,7 @@ function pzSbRajz(){
     const elofDb = pzTorzsData ? (pzTorzsGet().elofiz || []).length : 0;
     const ossz = tarcak.reduce((x, w) => x + (w.o || 0), 0);
     const pont = (k, c, db) => `<button type="button" class="pz-sb-p${on(k) ? ' on' : ''}" data-pzsb="${k}">${pzSbIk(k)}<span>${c}</span>${db ? `<em>${db}</em>` : ''}</button>`;
-    m.innerHTML = `<nav class="pz-sb-l"><span class="pu-csop">Ez a hónap</span>${pont('attek', 'Áttekintés')}${pont('naplo', 'Tranzakciók')}
+    m.innerHTML = `<nav class="pz-sb-l"><span class="pu-csop">Ez a hónap</span>${pont('attek', 'Áttekintés')}${pont('naplo', 'Tranzakciók')}${pont('honap', 'Havi keretek')}
             <span class="pu-csop">Vagyon és tervek</span>${pont('vagyon', 'Vagyon')}${pont('cel', 'Megtakarítási célok')}${pont('elofiz', 'Előfizetések', elofDb)}${pont('terv', 'Tervező')}</nav>
         ${tarcak.length ? `<div class="pz-sb-v"><div class="pu-sbo"><span>Tárcákban összesen</span><b>${pzFt(ossz)} Ft</b></div>
             ${tarcak.map(w => `<button type="button" class="pz-sb-t${pzView === 'naplo' && pzNTarca === w.id ? ' on' : ''}" data-pzsbtarca="${esc(w.id)}" title="${esc(w.n || '')} – tranzakciói">
@@ -4014,7 +4014,6 @@ function pzSyncTervezo(ho){
 // Újrarajzolja azt a nézetet, amelyik éppen látszik.
 function pzFrissit(){
     if(typeof prvLap === 'function' && prvLap('privma')) renderPrivMa();
-    if(pzView === 'honap' && puStoa()) pzView = 'attek';       // a Hónap oldal az Áttekintés része lett
     renderPzFej();
     if(pzView === 'attek') return renderPzAttek();
     if(pzView === 'honap') return renderPzHonap();
@@ -5684,7 +5683,7 @@ const pzNyilvSegHtml = () => {
 
 function renderPzView(){
     const panel = { honap:'pzHonap', naplo:'pzNaplo', attek:'pzAttek', terv:'pzTerv', nyilv:'pzTorzs', beall:'pzBeall' };
-    if(!panel[pzView] || (pzView === 'honap' && puStoa())) pzView = 'attek';
+    if(!panel[pzView]) pzView = 'attek';
     const aktiv = panel[pzView];
     if(pzView !== 'naplo'){ const w = document.querySelector('#page-penzugyek .page-wrap'); if(w) w.style.paddingBottom = ''; }
     for(const id of Object.values(panel)){
