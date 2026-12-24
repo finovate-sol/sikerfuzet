@@ -247,3 +247,47 @@ html[data-ter-irany="vissza"] { --sf-vt-ki:sfVtKiJobb; --sf-vt-be:sfVtBeBal; }
     #szReszlet .sz-p-attek .sz-javas button { font-size:12px; padding-top:5px; padding-bottom:5px; }
     #szReszlet .sz-p-attek .sz-hoterkep + .pv-megj { display:none; }
 }
+
+/* ===== Edzés („Ma” fül) és Egészség gépen: állandó jobb oldali panel, mint a Szokásoknál =====
+   telefonon a burkolók display:contents – minden a régi sorrendben marad. */
+.st-ez-b, .st-ez-p, .st-ez-p-b { display:contents; }
+.st-ez-p-f, .st-ez-p-c { display:none; }
+@media (min-width:1061px){
+    html body.sf-privat #page-edzes.pv-fejes > .page-wrap:has(.st-ez),
+    html body.sf-privat #page-egeszseg.pv-fejes > .page-wrap { display:flex; flex-direction:column; height:calc(100vh - var(--sz-le, 12px)); box-sizing:border-box; padding-bottom:0 !important; overflow:hidden; }
+    html.sf-lebego body.sf-privat :is(#page-edzes, #page-egeszseg).pv-fejes > .page-wrap { --sz-le:20px; }
+    html body.sf-privat #page-edzes.pv-fejes > .page-wrap:has(.st-ez) > .pv-fej,
+    html body.sf-privat #page-egeszseg.pv-fejes > .page-wrap > .pv-fej { flex:none; position:relative; top:auto; }
+    html body.sf-privat #page-edzes.pv-fejes > .page-wrap:has(.st-ez) > #edzBody { flex:1 1 0; min-height:0; display:flex; flex-direction:column; }
+    #edzBody > .st-ez { flex:1 1 0; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) var(--sf-reszlet, 400px); gap:14px; padding-bottom:10px; }
+    #edzBody .st-ez-b { display:flex; flex-direction:column; gap:14px; min-height:0; overflow-y:auto; overscroll-behavior:contain; border-radius:18px; padding:0 6px 14px; margin:0 -6px; }
+    #edzBody .st-ez-b > * { flex:none; }
+    /* a jobb panel (Edzés és Egészség közös kinézet) */
+    #edzBody .st-ez-p, #egBody .eg-also-j { display:flex; flex-direction:column; min-height:0; overflow:hidden; background:#fff; border-radius:18px; box-shadow:0 2px 10px rgba(15,23,42,.06); }
+    #edzBody .st-ez-p-f { display:flex; flex-direction:column; gap:2px; padding:16px 18px 6px; flex:none; }
+    #edzBody .st-ez-p-f b { font-size:15px; color:#0f172a; } #edzBody .st-ez-p-f span { font-size:12px; color:#8a94a8; }
+    #edzBody .st-ez-p-b { display:flex; flex-direction:column; gap:12px; flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:6px 18px 18px; }
+    #edzBody .st-ez-p-c { display:block; margin:6px 0 -4px; font-size:13px; font-weight:700; color:#5b6680; }
+    html body.sf-privat #edzBody .st-ez-p :is(.st-pz-kartya, .st-ez-kov) { box-shadow:none !important; background:#f5f7fb !important; border-radius:16px !important; }
+    #edzBody .st-ez-p-b > * { flex:none; }
+    #edzBody .st-ez-p .st-ez-kapcs { margin-top:auto; padding:10px 2px 0; border-top:1px solid #edf0f5; }
+    /* Egészség: balra a három doboz és a 30 napos grafikon, jobbra a Testsúly */
+    html body.sf-privat #page-egeszseg.pv-fejes > .page-wrap > #egBody { flex:1 1 0; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) var(--sf-reszlet, 400px);
+        grid-template-rows:auto minmax(0,1fr); gap:14px; padding-bottom:10px; }
+    #egBody > .sf-hos { display:none; }
+    #egBody > .eg-dobozok { grid-column:1; grid-row:1; margin:0; }
+    #egBody > .eg-also { display:contents; }
+    #egBody .eg-also-b { grid-column:1; grid-row:2; min-height:0; overflow-y:auto; display:flex; flex-direction:column; border-radius:24px; }
+    #egBody .eg-also-b > .pv-kartya { flex:1; margin:0; }
+    #egBody .eg-also-j { grid-column:2; grid-row:1 / span 2; overflow-y:auto; overscroll-behavior:contain; padding:6px 18px 18px; }
+    #egBody .eg-also-j > .eg-al-cim { margin:12px 0 10px; font-size:15px; letter-spacing:0; text-transform:none; color:#0f172a; display:flex; align-items:center; gap:8px; }
+    html body.sf-privat #page-egeszseg #egBody .eg-also-j .card.card { box-shadow:none !important; background:#f5f7fb !important; border-radius:16px !important; margin:0 0 12px; }
+    #egBody .eg-also-j .ez-mmezok { grid-template-columns:repeat(2, minmax(0,1fr)); }
+    /* a három doboz a keskenyebb oszlopban is elfér */
+    #egBody .eg-dobozok { gap:12px; }
+}
+/* keskenyebb gépen a három doboz teljes szélességben fölül, alattuk balra a grafikon, jobbra a Testsúly */
+@media (min-width:1061px) and (max-width:1300px){
+    #egBody > .eg-dobozok { grid-column:1 / -1; }
+    #egBody .eg-also-j { grid-row:2; }
+}
