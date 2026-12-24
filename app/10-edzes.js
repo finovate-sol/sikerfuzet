@@ -210,7 +210,7 @@ function ezKeszenletHtml(){
     const elozo = [2, 3, 4, 5].map(i => ezHetTerheles(ezPlusz(h, -7 * i)).perc), atl = elozo.reduce((a, b) => a + b, 0) / 4;
     if(atl >= 30){
         const ar = mult / atl, lev = ar > 1.5 ? 30 : ar > 1.3 ? 20 : 0; pont -= lev;
-        tenyezok.push({ n: 'Terhelés', v: `${ar >= 1 ? '+' : ''}${Math.round((ar - 1) * 100)}% a 4 heti átlaghoz`, a: lev >= 30 ? 'rossz' : lev ? 'kozep' : 'jo' });
+        tenyezok.push({ n: 'Terhelés', v: ar >= 3 ? `${ar >= 10 ? 'sokszorosa' : Math.round(ar * 10) / 10 + '×'} a 4 heti átlagnak` : `${ar >= 1 ? '+' : ''}${Math.round((ar - 1) * 100)}% a 4 heti átlaghoz`, a: lev >= 30 ? 'rossz' : lev ? 'kozep' : 'jo' });
     } else if(mult) tenyezok.push({ n: 'Terhelés', v: `${ezIdoSzo(Math.round(mult))} a múlt héten`, a: 'jo' });
     // egymás utáni edzésnapok (tegnaptól visszafelé)
     let sor = 0; for(let i = 1; i <= 14; i++){ const a = ezNapAll(ezPlusz(ma, -i)); if(a === 'ok' || a === 'extra' || a === 'resz') sor++; else break; }
