@@ -77,9 +77,19 @@ function ezStMaHtml(){
     const regiKapcs = ezStKapcs ? (() => { const m = ezMaHtmlRegi().match(/<section class="card eza-kapcs">[\s\S]*?<\/details>\s*<\/section>/); return m ? m[0].replace('<details class="eza-kapcs-r"', '<details class="eza-kapcs-r" open') : ''; })() : '';
     // gépen két oszlop: balra a hét és a kiválasztott nap, jobbra (állandó panel) a következő edzés, a heti haladás és a kapcsolatok;
     // telefonon a két burkoló display:contents, így a sorrend ugyanaz, mint eddig
-    return `<div class="st-ez"><div class="st-ez-b">${hetsav}${kartya}${tovabb}${regiKapcs}</div>
-        <aside class="st-ez-p" aria-label="A hét áttekintése"><div class="st-ez-p-f"><b>Áttekintés</b><span>${esc(ezHetCim(ezHet))}</span></div>
-        <div class="st-ez-p-b">${kovHtml ? `<h4 class="st-ez-p-c">Következő edzés</h4>${kovHtml}` : ''}${halad}${kapcs}</div></aside></div>`;
+    // gépen bal oldalon a hét napjai listában (csak ott látszik); kattintásra a nap a jobb panelbe kerül
+    const hetLista = `<section class="st-ez-hl" aria-label="A hét edzései">${het.map((d, i) => {
+        const l2 = ezIdoRend(ezNapLista(d)), ed2 = l2.filter(e => e.sport !== 'pih');
+        const sorok = ed2.length ? ed2.map(e => { const a = ezAll(e, d), m = [e.ido, ezCel(e) !== '—' ? ezCel(e) : ''].filter(Boolean).join(' · ');
+                return `<span class="e">${ezStIk(e.sport, 'kicsi')}<span class="n"><b>${esc(e.n)}</b>${m ? `<em>${esc(m)}</em>` : ''}</span>${EZ_ST_ALL[a] ? `<i class="all a-${a}">${EZ_ST_ALL[a]}</i>` : ''}</span>`; }).join('')
+            : `<span class="e ures">${l2.length ? 'Pihenőnap' : 'Nincs edzés'}</span>`;
+        return `<button type="button" class="st-ez-hs${d === sel ? ' on' : ''}${d === ma ? ' ma' : ''}" data-ezstnap="${d}" aria-pressed="${d === sel}">
+            <span class="d"><em>${EZ_NAP[i]}</em><b>${+d.slice(8)}</b></span><span class="t">${sorok}</span></button>`; }).join('')}</section>`;
+    // gépen két oszlop: balra a hét, jobbra (állandó panel) a kiválasztott nap, a következő edzés, a heti haladás és a kapcsolatok;
+    // telefonon a burkolók display:contents, így a sorrend ugyanaz, mint eddig
+    return `<div class="st-ez"><div class="st-ez-b">${hetsav}${hetLista}${regiKapcs}</div>
+        <aside class="st-ez-p" aria-label="A kiválasztott nap"><div class="st-ez-p-f">${fo && ed.length === 1 ? `<span>${esc(kicker)}</span><b>${esc(fo.n)}</b><span>${esc([fo.ido, ezCel(fo) !== '—' ? ezCel(fo) : ''].filter(Boolean).join(' · '))}</span>` : `<span>${esc(ezHetCim(ezHet))}</span><b>${esc(kicker)}</b>`}</div>
+        <div class="st-ez-p-b">${kartya}${tovabb}${kovHtml ? `<h4 class="st-ez-p-c">Következő edzés</h4>${kovHtml}` : ''}${halad}${kapcs}</div></aside></div>`;
 }
 // Áthelyezés: dátumválasztó, és az edzés átkerül a választott napra
 function ezStAthelyez(d, id){
