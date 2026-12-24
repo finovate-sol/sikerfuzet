@@ -4678,7 +4678,7 @@ async function szUjInditas(){
 // minden oldalon belüli fő váltó (SZEM és Sikerfüzet: Tudásbázis, Sablonok, Havi terv, Bedolgozás, IDD…) telefonon az alsó sávra kerül
 const SZ_FUL_SEL = '#pzFej .pz-pill, .oi-fulek, .pz-seg2.ez-tabok, .pz-seg2.nl-tabok, #celokBody .cl-tabs, .tt-fo, .sb-ful, #haviNezetSeg, #pgBody > .pg-tabs, .sb-seg:has([data-iddmod])';
 const SZ_FUL_ROVID = { 'Bejegyzések': 'Lista', 'Statisztika': 'Stat', 'Tevékenységek': 'Tevék.', 'Tranzakciók': 'Tranz.', 'Nyilvántartások': 'Nyilv.',
-    'Pénztárcák': 'Tárcák', 'Előfizetések': 'Előfiz.', 'Áttekintés': 'Összkép', 'Hawkins-skála': 'Hawkins', 'Havi vállalás': 'Vállalás', 'Szabályaim': 'Szabályok',
+    'Pénztárcák': 'Tárcák', 'Előfizetések': 'Előfiz.', 'Hawkins-skála': 'Hawkins', 'Havi vállalás': 'Vállalás', 'Szabályaim': 'Szabályok',
     'Tudásbázis': 'Tudás', 'Bedolgozás': 'Bedolg.', 'Elemzések': 'Elemzés', 'Skoolposzt és komment': 'Skool', 'E-mail': 'E-mail', 'Telefonhívás-segédletek': 'Telefon',
     'Havi terv': 'Hónap', 'Aktuális hét': 'Hét', 'Akciótervek': 'Akciók' };
 const SZ_FUL_IK = [[/nettó|vagyon/i, '<path d="M22 7 13.5 15.5 8.5 10.5 2 17M16 7h6v6"/>'], [/további/i, '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>'], [/lista|bejegyz/i, '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>'], [/stat|elemz/i, '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'],
@@ -4776,7 +4776,7 @@ function stFejAdat(lap){
             if(pzView === 'naplo'){ const l = (pzStSzurDb() || pzKer || pzKerHat !== 'ho') ? pzStSzurLista({ kt: pzKerTip, kat: pzSz.kat, al: pzSz.al, p: pzNTarca }) : lista;
                 return { pz: true, modul: 'Pénzügyek', egysor: [ft(-pzOsszKi(l)), `${l.length} tétel`, '+' + pzFt(pzOsszBe(l))], savCim: `Tranzakciók · ${hoN.toLowerCase()}` }; }
             if(pzView === 'nyilv'){
-                if(pzNyilv === 'elofiz'){ const l = pzTorzsGet().elofiz || [], h = l.reduce((a, x) => a + pzElofizHaviResz(x), 0); return P(`Havonta · ${l.length} előfizetés`, ft(h), `évente kb. ${pzFt(Math.round(h * 12))} Ft`); }
+                if(pzNyilv === 'elofiz'){ const tl = (pzTorzsGet().hitel || []).filter(x => x.torleszto), l = [...(pzTorzsGet().elofiz || []), ...tl], h = l.reduce((a, x) => a + (tl.includes(x) ? x.torleszto : pzElofizHaviResz(x)), 0); return P(`Havonta · ${l.length} tétel`, ft(h), `évente kb. ${pzFt(Math.round(h * 12))} Ft`); }
                 if(PZ_VAGYON_OLDAL.includes(pzNyilv)) return P('', '');
                 return P('', (PZ_NYILV.find(x => x[0] === pzNyilv) || [, 'Nyilvántartás'])[1]); }
             if(pzView === 'beall') return P('Pénzügyek', 'Beállítások');
@@ -5828,7 +5828,7 @@ document.addEventListener('click', e => {
     if(mm){
         const c = mm.dataset.mamenj;
         if(c === 'meres') prvMenj('egeszseg');
-        else if(c === 'penzugyek') prvMenj('penzugyek', () => { pzView = 'honap'; pzFrissit(); });
+        else if(c === 'penzugyek') prvMenj('penzugyek', () => { pzView = 'attek'; pzFrissit(); });
         else prvMenj(c);
         return;
     }
