@@ -2243,6 +2243,7 @@ function renderPzKivan(){
     ${kesz.length ? `<section class="card pz-sec"><h4 class="pz-sec-title">Megvett · ${kesz.length}</h4>${kesz.map(x => `<button type="button" class="pz-tm-sor pz-kv-kesz" data-klszerk="${l.indexOf(x)}">${pzIk('ajandek', 'zold')}
         <span class="n"><b>${esc(x.n)}</b><span>${x.vett ? esc(pzDatumSzoRov(x.vett)) : ''}</span></span><span class="o">${pzFt(x.ar || 0)} Ft</span></button>`).join('')}</section>` : ''}`;
     pzMobHokGorget(host.querySelector('.pz-nyilvseg'));
+    puCelFej(host);
 }
 const pzDatumSzoRov = s => `${s.slice(0, 4)}. ${PZ_HO_ROV[+s.slice(5, 7) - 1]} ${+s.slice(8, 10)}.`;
 function pzKivanModal(idx){
@@ -2631,6 +2632,15 @@ function pzTarcaModal(idx){
 // ---- Stoa: Vagyon = tárcák + vagyonelemek + kintlévőségek + tartozások egy oldalon ----
 const PZ_VAGYON_OLDAL = ['vagyon', 'hitel', 'tarca', 'kint'];       // ezek a nyilvántartások mind itt látszanak
 const puStoa = () => !!(window.stoaAktiv && window.stoaAktiv());
+// A célok és a hozzájuk kötött kívánságok nem külön menüpontok: az Áttekintés célok kártyájáról nyílnak.
+const PU_CEL_OLDAL = ['cel', 'kivan'];
+function puCelFej(host){
+    if(!puStoa() || !PU_CEL_OLDAL.includes(pzNyilv)) return;
+    const n = pzKivan().length, d = document.createElement('div'); d.className = 'pu pu-vissza';
+    d.innerHTML = `<button type="button" class="pu-l" data-pzview="${pzNyilv === 'cel' ? 'attek' : 'cel'}">‹ ${pzNyilv === 'cel' ? 'Áttekintés' : 'Megtakarítási célok'}</button>`
+        + (pzNyilv === 'cel' && n ? `<button type="button" class="pu-l" data-pzview="kivan">Kívánságlista · ${n}</button>` : '');
+    host.prepend(d);
+}
 const puFt = n => (n < 0 ? '−' : '') + pzFt(Math.abs(Math.round(n))) + ' Ft';
 const puIk = (ik, o = '') => `<i class="pu-ik ${o}">${pzSvg(ik)}</i>`;
 const puNyil = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
@@ -2750,6 +2760,7 @@ function renderPzTorzs(){
     : `<section class="card pz-sec"><div class="pz-ures">Még nincs ${esc(d.egy)}. Kezdd a <b>+ Új ${esc(d.egy)}</b> gombbal.</div></section>`}`;
     pzMobHokGorget(host.querySelector('.pz-nyilvseg'));
     if(pzNyilv === 'elofiz' && puStoa()) puElofizKartyak(host, lista);
+    puCelFej(host);
     if(pzNyilv === 'elofiz' && lista.length && window.stoaAktiv && window.stoaAktiv()){
         // megoszlás-csík: a legnagyobb havi tételek színes szakaszokként
         const SZ = ['var(--oc-tx)', 'var(--oc-ac7)', 'var(--oc-ac2-8)', 'var(--oc-ac2)', 'var(--oc-ac4)', 'var(--oc-n3)'];
@@ -3081,7 +3092,8 @@ let pzAEdit = false;
 function pzAElrendezes(){
     const t = pzTorzsGet(), m0 = puStoa() ? t.attek2 || {} : t.attek || {};      // attek2: az összevont Áttekintés saját elrendezése
     // Stoa: ha még nincs mentett elrendezés, a terv sorrendje (a tárcák a hős kártyán vannak).
-    const m = (!m0.rend && window.stoaAktiv && window.stoaAktiv()) ? { rend: PZ_A_STOA[0], rejt: PZ_A_STOA[1], meret: PZ_A_STOA[2] } : m0;
+    const m = (!m0.rend && window.stoaAktiv && window.stoaAktiv()) ? (t.cel.length ? { rend: PZ_A_STOA[0], rejt: PZ_A_STOA[1], meret: PZ_A_STOA[2] }
+        : { rend: ['kpi','kat','fiz','vagyon','cel','aram','utolso','tarca'], rejt: PZ_A_STOA[1], meret: { ...PZ_A_STOA[2], vagyon:1 } }) : m0;     // cél nélkül a nettó vagyon áll a helyén
     const rend = (m.rend || []).filter(k => PZ_A_WIDGET.some(w => w[0] === k));
     for(const [k] of PZ_A_WIDGET) if(!rend.includes(k)) rend.push(k);
     const rejt = new Set(m.rejt || []), meret = m.meret || {}, szel = m.szel || {};
@@ -3422,7 +3434,8 @@ async function renderPzAttek(csak){
         W.cel = `<section class="pu-k"><div class="pu-fej"><h3>Megtakarítási célok</h3><button type="button" class="pu-l" data-pzview="cel">Összes</button></div>
             ${torzs.cel.length ? `<div class="pu-celok">${torzs.cel.slice(0, 4).map(c => { const p = c.cel ? Math.min(100, Math.round((c.jelen || 0) / c.cel * 100)) : 0;
                 return `<div><span class="f"><b>${esc(c.n || '—')}</b><b>${p}%</b></span><span class="cs"><i style="width:${p}%"></i></span><em>${pzFt(c.jelen || 0)} / ${puFt(c.cel || 0)}</em></div>`; }).join('')}</div>`
-            : '<p class="pu-ures">Még nincs célod. Vegyél fel egyet, például vésztartalékot.</p>'}</section>`;
+            : ''}</section>`;
+        if(!torzs.cel.length) W.cel = '<div class="pu pu-ujcel"><button type="button" class="pu-l" data-pzview="cel">+ Megtakarítási cél</button></div>';
         W.vagyon = `<button type="button" class="pu-k pu-netto" data-pzview="vagyon"><span><em>Nettó vagyon</em><b>${puFt(pzNetto())}</b></span><span class="r">${puFt(pzEszkoz())} eszköz − ${puFt(pzTartozas())} tartozás</span>${puNyil}</button>`;
     }
     // Telefonos hős (RevC): középen nagyban a számlák (tárcák) összesített egyenlege –
@@ -3442,7 +3455,7 @@ async function renderPzAttek(csak){
     const html = `${hos}
     ${pzAEdit ? `<div class="pz-a-edit-info">Húzd a kártyákat a fogantyúnál (⠿) a helyükre, vagy használd a nyilakat. A „Látszik” gombbal elrejted / megjeleníted, a ⅓ · ⅔ · ▬ gombokkal a szélességét állítod (a sor harmada, kétharmada vagy egésze).</div>` : ''}
 
-    <div class="pz-a-racs${pzAEdit ? ' szerk' : ''}${stoa && !pzAEdit && !torzs.attek2 ? ' alap' : ''}">${pzAElrendezes().map(([k, rejtett, meret], i, arr) => {
+    <div class="pz-a-racs${pzAEdit ? ' szerk' : ''}${stoa && !pzAEdit && !torzs.attek2 ? ` alap${torzs.cel.length ? '' : ' nincscel'}` : ''}">${pzAElrendezes().map(([k, rejtett, meret], i, arr) => {
         if(rejtett && !pzAEdit) return '';
         if(!W[k]) return '';
         const [, cim] = PZ_A_WIDGET.find(x => x[0] === k);
@@ -3603,13 +3616,11 @@ function renderPzFej(){
         ...(tobbi.length ? [[tobbi.some(([k]) => k === pzNyilv) ? pzNyilv : tobbi[0][0], hasz.length ? 'Továbbiak' : 'Nyilvántartások', pzView === 'nyilv' && !hasz.includes(pzNyilv)]] : []),
         ['beall', 'Beállítások', pzView === 'beall']];
     if(window.stoaAktiv && window.stoaAktiv()){
-        // Stoa: a terv fülsora – a Vagyon „Nettó vagyon” néven; a többi nyilvántartás a Továbbiak alatt.
+        // Stoa: a terv fülsora – a célok és a kívánságok az Áttekintésről nyílnak.
         const fo = [['vagyon', 'Vagyon'], ['elofiz', 'Előfizetések']];
-        const tov = PZ_NYILV.filter(([k]) => k !== 'elofiz' && !PZ_VAGYON_OLDAL.includes(k));
         fulek.length = 0;
-        fulek.push(['attek', 'Áttekintés', pzView === 'attek'], ['naplo', 'Tranzakciók', pzView === 'naplo'],
+        fulek.push(['attek', 'Áttekintés', pzView === 'attek' || (pzView === 'nyilv' && PU_CEL_OLDAL.includes(pzNyilv))], ['naplo', 'Tranzakciók', pzView === 'naplo'],
             ...fo.map(([k, c]) => [k, c, nyOn(k) || (k === 'vagyon' && pzView === 'nyilv' && PZ_VAGYON_OLDAL.includes(pzNyilv))]),
-            [tov.some(([k]) => k === pzNyilv) ? pzNyilv : tov[0][0], 'Továbbiak', pzView === 'nyilv' && tov.some(([k]) => k === pzNyilv)],
             ['beall', 'Beállítások', pzView === 'beall']);
     }
     // telefonon a "Több" lapon is a használtak állnak elöl
@@ -3691,13 +3702,13 @@ function pzSbRajz(){
     // az almenü a főmenü MELLETT, az oldalon belül egy bal oldali panelben (mint a Feladatok / Jegyzetek nézetei)
     const wrap = pg.querySelector('.page-wrap') || pg;
     if(!m || m.parentElement !== wrap){ if(m) m.remove(); m = document.createElement('aside'); m.id = 'pzSbMenu'; m.className = 'pz-sb pz-sb-lap'; wrap.prepend(m); }
-    const on = k => pzView === k || (pzView === 'nyilv' && (pzNyilv === k || (k === 'vagyon' && PZ_VAGYON_OLDAL.includes(pzNyilv))));
+    const on = k => pzView === k || (pzView === 'nyilv' && (pzNyilv === k || (k === 'attek' && PU_CEL_OLDAL.includes(pzNyilv)) || (k === 'vagyon' && PZ_VAGYON_OLDAL.includes(pzNyilv))));
     const tarcak = pzTorzsData ? (pzTorzsGet().penztarca || []) : [];
     const elofDb = pzTorzsData ? (pzTorzsGet().elofiz || []).length : 0;
     const ossz = tarcak.reduce((x, w) => x + (w.o || 0), 0);
     const pont = (k, c, db) => `<button type="button" class="pz-sb-p${on(k) ? ' on' : ''}" data-pzsb="${k}">${pzSbIk(k)}<span>${c}</span>${db ? `<em>${db}</em>` : ''}</button>`;
     m.innerHTML = `<nav class="pz-sb-l"><span class="pu-csop">Ez a hónap</span>${pont('attek', 'Áttekintés')}${pont('naplo', 'Tranzakciók')}
-            <span class="pu-csop">Vagyon és tervek</span>${pont('vagyon', 'Vagyon')}${pont('elofiz', 'Előfizetések', elofDb)}${pont('cel', 'Megtakarítási célok')}${pont('kivan', 'Kívánságlista')}${pont('terv', 'Tervező')}</nav>
+            <span class="pu-csop">Vagyon és tervek</span>${pont('vagyon', 'Vagyon')}${pont('elofiz', 'Előfizetések', elofDb)}${pont('terv', 'Tervező')}</nav>
         ${tarcak.length ? `<div class="pz-sb-v"><div class="pu-sbo"><span>Tárcákban összesen</span><b>${pzFt(ossz)} Ft</b></div>
             ${tarcak.map(w => `<button type="button" class="pz-sb-t${pzView === 'naplo' && pzNTarca === w.id ? ' on' : ''}" data-pzsbtarca="${esc(w.id)}" title="${esc(w.n || '')} – tranzakciói">
                 ${pzTarcaLogo(w, 'pz-sb-tl') || `<i class="pz-sb-ti">${esc(String(w.n || '?').slice(0, 1).toUpperCase())}</i>`}<span>${esc(w.n || '—')}</span><b${(w.o || 0) < 0 ? ' class="neg"' : ''}>${pzFt(w.o || 0)} Ft</b></button>`).join('')}
@@ -5662,7 +5673,7 @@ async function pzKeretModal(regi){
 // "Továbbiak" alatt a még üresek közül lehet választani.
 const pzNyilvSegHtml = () => {
     const hasz = pzHasznaltNyilv();
-    if(hasz.includes(pzNyilv)) return '';
+    if(hasz.includes(pzNyilv) || puStoa()) return '';
     const l = hasz.length ? PZ_NYILV.filter(([k]) => !hasz.includes(k)) : PZ_NYILV;
     return `<div class="pz-seg2 pz-nyilvseg" role="tablist">${l.map(([k,c]) =>
         `<button type="button" data-pznyilv="${k}"${k===pzNyilv?' class="on"':''}>${c}</button>`).join('')}</div>`;
