@@ -74,7 +74,51 @@ function ezStMaHtml(){
     const atBal = `<div class="st-ez-at">${R.kpi}${R.naptar}<div class="st-ez-at-also">${R.tobbi}</div></div>`;
     return `<div class="st-ez"><div class="st-ez-b">${hetsav}${atBal}${regiKapcs}</div>
         <aside class="st-ez-p" aria-label="A kiválasztott nap"><div class="st-ez-p-f">${fo && ed.length === 1 ? `<span>${esc(kicker)}</span><b>${esc(fo.n)}</b><span>${esc([fo.ido, ezCel(fo) !== '—' ? ezCel(fo) : ''].filter(Boolean).join(' · '))}</span>` : `<span>${esc(ezHetCim(ezHet))}</span><b>${esc(kicker)}</b>`}</div>
-        <div class="st-ez-p-b">${kartya}${tovabb}${kovHtml ? `<h4 class="st-ez-p-c">Következő edzés</h4>${kovHtml}` : ''}<div class="st-ez-sab">${R.sab}</div>${halad}${kapcs}</div></aside></div>`;
+        <div class="st-ez-p-b">${kartya}${tovabb}${sel === ma ? ezKeszenletHtml() : ''}${ezVersenyVisszaHtml()}${kovHtml ? `<h4 class="st-ez-p-c">Következő edzés</h4>${kovHtml}` : ''}<div class="st-ez-sab">${R.sab}</div>${halad}${kapcs}</div></aside></div>`;
+}
+// ---- Készenlét: mennyire vagy kész ma edzeni ----
+// Alvás (az Egészség / Napló adataiból), a múlt heti terhelés a megelőző 4 hét átlagához képest,
+// és hány napja edzel pihenő nélkül. Egyszerű pontszám (0–100) és javaslat – tájékoztató jellegű.
+function ezKeszenletHtml(){
+    const ma = ezMa(), h = ezHetfo(ma);
+    const tenyezok = []; let pont = 100;
+    // alvás
+    const alv = typeof nlNapAlv === 'function' ? nlNapAlv(ma) : 0, alvM = typeof nlNapAlvM === 'function' ? nlNapAlvM(ma) : null;
+    if(alv){
+        const o = alv / 60, lev = o < 6 ? 25 : o < 7 ? 10 : 0; pont -= lev;
+        tenyezok.push({ n: 'Alvás', v: `${Math.floor(alv / 60)} ó ${String(alv % 60).padStart(2, '0')} p${alvM != null ? ` · ${alvM}%` : ''}`, a: lev >= 25 ? 'rossz' : lev ? 'kozep' : 'jo' });
+        if(alvM != null && alvM < 40){ pont -= 15; }
+    } else tenyezok.push({ n: 'Alvás', v: 'nincs rögzítve', a: 'nincs' });
+    // terhelés: a múlt hét a megelőző 4 hét átlagához képest
+    const mult = ezHetTerheles(ezPlusz(h, -7)).perc;
+    const elozo = [2, 3, 4, 5].map(i => ezHetTerheles(ezPlusz(h, -7 * i)).perc), atl = elozo.reduce((a, b) => a + b, 0) / 4;
+    if(atl >= 30){
+        const ar = mult / atl, lev = ar > 1.5 ? 30 : ar > 1.3 ? 20 : 0; pont -= lev;
+        tenyezok.push({ n: 'Terhelés', v: `${ar >= 1 ? '+' : ''}${Math.round((ar - 1) * 100)}% a 4 heti átlaghoz`, a: lev >= 30 ? 'rossz' : lev ? 'kozep' : 'jo' });
+    } else if(mult) tenyezok.push({ n: 'Terhelés', v: `${ezIdoSzo(Math.round(mult))} a múlt héten`, a: 'jo' });
+    // egymás utáni edzésnapok (tegnaptól visszafelé)
+    let sor = 0; for(let i = 1; i <= 14; i++){ const a = ezNapAll(ezPlusz(ma, -i)); if(a === 'ok' || a === 'extra' || a === 'resz') sor++; else break; }
+    { const lev = sor >= 6 ? 25 : sor >= 4 ? 15 : 0; pont -= lev;
+      tenyezok.push({ n: 'Pihenő óta', v: sor ? `${sor} edzésnap egymás után` : 'tegnap pihentél', a: lev >= 25 ? 'rossz' : lev ? 'kozep' : 'jo' }); }
+    pont = Math.max(0, Math.min(100, pont));
+    const [cim, tipp, szin] = pont >= 75 ? ['Jó formában', 'Mehet a tervezett vagy akár egy keményebb edzés.', '#0ea47a']
+        : pont >= 50 ? ['Közepes', 'Mérsékelt intenzitás ajánlott – figyelj a testedre.', '#d97706'] : ['Fáradt', 'Könnyű mozgás vagy pihenőnap ajánlott.', '#dc2626'];
+    const K = 2 * Math.PI * 22;
+    return `<section class="st-pz-kartya pad ez-kesz"><div class="st-pz-fej"><h4>Készenlét</h4><span class="ez-kesz-m">ma</span></div>
+        <div class="ez-kesz-f"><span class="ez-kesz-gy" style="--c:${szin}"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="22" class="h"/><circle cx="26" cy="26" r="22" class="f" stroke-dasharray="${(pont / 100 * K).toFixed(1)} ${K.toFixed(1)}" transform="rotate(-90 26 26)"/></svg><b>${pont}</b></span>
+            <span class="ez-kesz-t"><b style="color:${szin}">${cim}</b><em>${tipp}</em></span></div>
+        <div class="ez-kesz-l">${tenyezok.map(t => `<div class="a-${t.a}"><i></i><span>${t.n}</span><b>${esc(t.v)}</b></div>`).join('')}</div>
+        ${alv ? '' : '<p class="ez-kesz-megj">Az alvást az Egészség oldalon rögzítheted – így pontosabb a kép.</p>'}</section>`;
+}
+// ---- Visszaszámlálás a következő versenyig ----
+function ezVersenyVisszaHtml(){
+    const ma = ezMa(), v = ezVersenyek().find(x => x.d >= ma); if(!v) return '';
+    const nap = Math.round((ezD(v.d) - ezD(ma)) / 864e5), dd = ezD(v.d);
+    // edzések a versenyig (betervezett / teljesített a mai naptól)
+    let terv = 0; for(let i = 0; i < Math.min(nap, 60); i++) terv += ezNapLista(ezPlusz(ma, i)).filter(e => e.sport !== 'pih').length;
+    return `<button type="button" class="st-pz-kartya pad ez-vv" data-eztab="verseny"><span class="ez-vv-sz"><b>${nap}</b><em>${nap === 0 ? 'ma!' : 'nap'}</em></span>
+        <span class="ez-vv-t"><span class="k">Következő verseny${nap >= 14 ? ` · ${Math.floor(nap / 7)} hét` : ''}</span><b>${esc(v.n)}</b>
+            <em>${EZ_NAP[ezNapIdx(v.d)]}, ${EZ_HO_R[dd.getMonth()]} ${dd.getDate()}.${terv ? ` · ${terv} betervezett edzés addig` : ' · még nincs betervezett edzés'}</em></span>${ezVersIk ? ezVersIk('mini') : ''}</button>`;
 }
 // Heti haladás (csíkok) és a kapcsolatok sora – a Ma fülön és a többi fül jobb oldali paneljében is
 function ezStHaladHtml(het, st){
