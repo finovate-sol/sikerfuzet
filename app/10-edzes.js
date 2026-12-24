@@ -3077,58 +3077,143 @@ function ezStNaploHtml(){
 }
 
 // ===================== HALADÁS =====================
+let ezHlMetr = store.load('sf_ez_hlmetr', 'perc');     // perc | km | db
+const EZ_HL_M = { perc: ['Idő', v => ezIdoR(v)], km: ['Táv', v => ezKm(Math.round(v)) + ' km'], db: ['Edzés', v => Math.round(v) + ' edzés'] };
+// napi összesítők egy időszakra (egyszer számolva)
+function ezNapOssz(tol, ig){ const m = {}; for(let s = tol; s <= ig; s = ezPlusz(s, 1)){ const o = ezOsszeg(ezNapTeljesitett(s)); if(o.db) m[s] = o; } return m; }
+const ezEvesCel = () => (ezAdat.torzs && ezAdat.torzs.evesCel) || null;
+function ezEvesCelModal(){
+    const c = ezEvesCel() || {};
+    const ov = ezModal(`Éves cél · ${ezMa().slice(0, 4)}`, `<p class="ez-megj" style="margin-top:0">Mennyit szeretnél edzeni idén? Elég az egyiket megadni.</p>
+        <div class="ez-hc-mezok">${ezMezo('Edzésidő (óra / év)', 'ezEcOra', c.ora || '', ' type="number" min="0" step="10" inputmode="numeric"')}${ezMezo('Táv (km / év)', 'ezEcKm', c.km || '', ' type="number" min="0" step="50" inputmode="numeric"')}${ezMezo('Edzések száma (db / év)', 'ezEcDb', c.db || '', ' type="number" min="0" step="10" inputmode="numeric"')}</div>`,
+        `${c.ora || c.km || c.db ? '<button type="button" class="btn" id="ezEcTorol">Cél törlése</button>' : ''}<span class="ez-hely"></span><button type="button" class="btn primary ez-gb-kek" id="ezEcMent">Mentés</button>`);
+    const ment = cel => { ezAdat.torzs.evesCel = cel; ezMent('torzs'); ov.remove(); renderEdz(); };
+    const sz = id => Math.max(0, Math.round(+ov.querySelector(id).value || 0));
+    ov.querySelector('#ezEcMent').onclick = () => ment({ ora: sz('#ezEcOra'), km: sz('#ezEcKm'), db: sz('#ezEcDb') });
+    const t = ov.querySelector('#ezEcTorol'); if(t) t.onclick = () => ment(null);
+    setTimeout(() => ov.querySelector('#ezEcOra')?.focus(), 30);
+}
+function ezEvesCelHtml(iden, y){
+    const c = ezEvesCel(), ma = ezMa();
+    const evNap = (ezD(ma) - ezD(`${y}-01-01`)) / 864e5 + 1, hossz = (ezD(`${y + 1}-01-01`) - ezD(`${y}-01-01`)) / 864e5, hatraHet = Math.max(1, (hossz - evNap) / 7);
+    if(!c || !(c.ora || c.km || c.db)) return `<section class="st-pz-kartya pad ez-ec"><div class="st-pz-fej"><h4>Éves cél</h4></div>
+        <p class="ez-hc-ures">Tűzz ki éves célt órában, km-ben vagy edzésszámban – megmutatjuk, hol tartasz, és mennyi kell hetente a teljesítéshez.</p><button type="button" class="st-ez-auto" data-ezecel>Éves cél beállítása</button></section>`;
+    const sor = (n, ert, cel, fmt, egys) => { const p = Math.min(100, Math.round(ert / cel * 100)), varhato = ert / evNap * hossz, elvart = cel * evNap / hossz, kell = Math.max(0, (cel - ert) / hatraHet);
+        const jel = ert >= cel ? ['ok', '✓ Teljesítve'] : ert >= elvart ? ['ok', 'Terv szerint halad'] : ert >= elvart * 0.85 ? ['kozep', 'Kicsit le vagy maradva'] : ['le', 'Lemaradásban'];
+        return `<div class="ez-ec-s"><div class="ez-hc-t"><span>${n}</span><b>${fmt(ert)} <em>/ ${fmt(cel)} ${egys}</em></b></div>
+            <i class="ez-hc-sav ez-ec-sav"><b style="width:${p}%"></b><u style="left:${Math.min(100, elvart / cel * 100).toFixed(1)}%" title="Ennyinél kellene most tartanod"></u></i>
+            <div class="ez-ec-m"><span class="j-${jel[0]}">${jel[1]}</span><span>Év végére várhatóan <b>${fmt(varhato)} ${egys}</b>${ert < cel ? ` · ${fmt(kell)} ${egys}/hét kell` : ''}</span></div></div>`; };
+    return `<section class="st-pz-kartya pad ez-ec"><div class="st-pz-fej"><h4>Éves cél</h4><button type="button" class="lnk" data-ezecel>Módosítás</button></div>
+        ${c.ora ? sor('Edzésidő', iden.perc / 60, c.ora, v => (Math.round(v * 10) / 10).toString().replace('.', ','), 'óra') : ''}
+        ${c.km ? sor('Táv', iden.km, c.km, v => ezKm(Math.round(v)), 'km') : ''}
+        ${c.db ? sor('Edzések', iden.db, c.db, v => String(Math.round(v)), 'db') : ''}</section>`;
+}
+// göngyölt (kumulált) grafikon: idén vs tavaly, a választott mutatóval
+function ezKumHtml(m1, m0, y){
+    const ma = ezMa(), M = ezHlMetr, W = 640, H = 200, P = { l: 8, r: 8, t: 14, b: 22 };
+    const sor = (m, ev, ig) => { const l = []; let c = 0; for(let s = `${ev}-01-01`, i = 0; s <= ig; s = ezPlusz(s, 1), i++){ const o = m[s]; if(o) c += o[M]; l.push([i, c]); } return l; };
+    const a = sor(m1, y, ma), b = sor(m0, y - 1, `${y - 1}-12-31`);
+    const max = Math.max(1, ...a.map(x => x[1]), ...b.map(x => x[1])), X = i => P.l + i / 365 * (W - P.l - P.r), Y = v => H - P.b - v / max * (H - P.t - P.b);
+    const ut = l => l.map(([i, v], k) => `${k ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join('');
+    const most = a[a.length - 1] || [0, 0], tavalyMost = (b[most[0]] || b[b.length - 1] || [0, 0])[1], f = EZ_HL_M[M][1];
+    const ho = Array.from({ length: 12 }, (_, i) => { const d = ezD(`${y}-${String(i + 1).padStart(2, '0')}-01`), n = (d - ezD(`${y}-01-01`)) / 864e5; return `<text x="${X(n) + 2}" y="${H - 6}" class="x">${EZ_HO_R[i].slice(0, 3).replace('.', '')}</text><line x1="${X(n)}" x2="${X(n)}" y1="${P.t}" y2="${H - P.b}" class="r"/>`; }).join('');
+    const v = ezSzazVal(most[1], tavalyMost);
+    return `<section class="st-pz-kartya pad ez-kum"><div class="st-pz-fej"><h4>${y} a tavalyihoz képest</h4><span class="ez-kesz-m">göngyölt · ${EZ_HL_M[M][0].toLowerCase()}</span></div>
+        <div class="ez-kum-f"><span><i class="a"></i>${y}: <b>${f(most[1])}</b></span><span><i class="b"></i>${y - 1} ugyanekkor: <b>${f(tavalyMost)}</b></span>${ezValtSzo(v)}</div>
+        <svg viewBox="0 0 ${W} ${H}" class="ez-kum-svg" role="img" aria-label="Göngyölt ${EZ_HL_M[M][0]}: idén ${f(most[1])}, tavaly ugyanekkor ${f(tavalyMost)}">${ho}
+            <path d="${ut(b)}" class="b"/><path d="${ut(a)}${a.length ? `L${X(most[0]).toFixed(1)},${Y(0)}L${X(0)},${Y(0)}Z` : ''}" class="af"/><path d="${ut(a)}" class="a"/>
+            ${a.length ? `<circle cx="${X(most[0]).toFixed(1)}" cy="${Y(most[1]).toFixed(1)}" r="4.5" class="p"/>` : ''}</svg></section>`;
+}
+// aktivitás-térkép: az elmúlt 52 hét napjai, színezve az edzésidő szerint
+function ezHoterHtml(m){
+    const ma = ezMa(), kezd = ezPlusz(ezHetfo(ma), -7 * 52), C = 12, G = 3;
+    let cel = '', aktiv = 0, napok = 0;
+    for(let w = 0; w <= 52; w++) for(let d = 0; d < 7; d++){
+        const s = ezPlusz(kezd, w * 7 + d); if(s > ma) continue; napok++;
+        const o = m[s], p = o ? o.perc : 0; if(o) aktiv++;
+        const lv = !o ? 0 : p < 30 ? 1 : p < 60 ? 2 : p < 90 ? 3 : 4;
+        cel += `<rect x="${24 + w * (C + G)}" y="${16 + d * (C + G)}" width="${C}" height="${C}" rx="3" class="l${lv}"><title>${ezRovidD(s)}: ${o ? `${o.db} edzés · ${ezIdoR(p)}` : 'nincs edzés'}</title></rect>`;
+    }
+    const ho = []; for(let w = 0; w <= 52; w++){ const s = ezPlusz(kezd, w * 7); if(+s.slice(8) <= 7) ho.push(`<text x="${24 + w * (C + G)}" y="10" class="x">${EZ_HO_R[+s.slice(5, 7) - 1].slice(0, 3).replace('.', '')}</text>`); }
+    const W = 24 + 53 * (C + G), H = 16 + 7 * (C + G);
+    return `<section class="st-pz-kartya pad ez-hoter"><div class="st-pz-fej"><h4>Aktivitás</h4><span class="ez-kesz-m">52 hét · ${aktiv} aktív nap (${Math.round(aktiv / Math.max(1, napok) * 100)}%)</span></div>
+        <div class="ez-hoter-w"><svg viewBox="0 0 ${W} ${H}" class="ez-hoter-svg" role="img" aria-label="Aktivitás az elmúlt 52 hétben: ${aktiv} aktív nap">${ho.join('')}
+            ${['H', 'Sze', 'P'].map((n, i) => `<text x="0" y="${16 + (i * 2) * (C + G) + 10}" class="x">${n}</text>`).join('')}${cel}</svg></div>
+        <div class="ez-hoter-j">kevesebb<i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i>több <em>(30 / 60 / 90 perc felett)</em></div></section>`;
+}
+// futótempó havonta (Strava-futások és kézi futások, ahol idő és táv is van)
+function ezTempoHtml(l365){
+    const ho = {}; l365.forEach(x => { if(x.sport !== 'fut' || !(x.km > 0.5) || !(x.perc > 0)) return; const k = x.s.slice(0, 7), q = ho[k] = ho[k] || { perc: 0, km: 0, db: 0 }; q.perc += x.perc; q.km += x.km; q.db++; });
+    const l = Object.keys(ho).sort().slice(-12).map(k => ({ k, ...ho[k], t: ho[k].perc * 60 / ho[k].km }));
+    if(l.length < 2) return `<section class="st-pz-kartya pad ez-tempo"><div class="st-pz-fej"><h4>Futótempó</h4></div><p class="ez-hc-ures">Legalább két hónapnyi futás kell (idővel és távval) ahhoz, hogy a tempód alakulását megmutassuk.</p></section>`;
+    const max = Math.max(...l.map(x => x.t)), min = Math.min(...l.map(x => x.t)), span = Math.max(30, max - min);
+    const elso = l[0].t, utolso = l[l.length - 1].t, kul = Math.round(elso - utolso);
+    const mp = t => `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, '0')}`;
+    return `<section class="st-pz-kartya pad ez-tempo"><div class="st-pz-fej"><h4>Futótempó</h4><span class="ez-kesz-m">átlag, perc/km</span></div>
+        <div class="ez-tempo-f"><b>${mp(utolso)}</b><span>${kul > 0 ? `<em class="st-valt fel">▲ ${kul} mp/km gyorsabb</em>` : kul < 0 ? `<em class="st-valt le">▼ ${-kul} mp/km lassabb</em>` : 'változatlan'} ${EZ_HO_R[+l[0].k.slice(5) - 1].replace('.', '')} óta</span></div>
+        <div class="ez-tempo-g">${l.map((x, i) => `<div class="o${i === l.length - 1 ? ' most' : ''}" title="${x.k.slice(0, 4)}. ${EZ_HO[+x.k.slice(5) - 1]}: ${mp(x.t)} /km · ${x.db} futás · ${ezKm(Math.round(x.km))} km"><span class="v">${mp(x.t)}</span><i style="height:${Math.round(25 + (max - x.t) / span * 75)}%"></i><em>${EZ_HO_R[+x.k.slice(5) - 1].slice(0, 3).replace('.', '')}</em></div>`).join('')}</div>
+        <p class="ez-megj">Magasabb oszlop = gyorsabb tempó.</p></section>`;
+}
 function ezStHaladasHtml(){
     const seg = ezAlSeg([['halad', 'Áttekintés'], ['csucs', 'Csúcsok'], ['verseny', 'Versenyek']]);
     if(ezTab === 'csucs') return `<div class="st-ez-hl2">${seg}${ezCsucsHtml()}</div>`;
     if(ezTab === 'verseny') return `<div class="st-ez-hl2">${seg}${ezVersenyHtml()}</div>`;
-    const ma = ezMa(), y = +ma.slice(0, 4), mmdd = ma.slice(5);
-    const iden = ezEvOssz(y, mmdd), tavaly = ezEvOssz(y - 1, mmdd);
+    const ma = ezMa(), y = +ma.slice(0, 4), mmdd = ma.slice(5), M = ezHlMetr, f = EZ_HL_M[M][1];
+    const m1 = ezNapOssz(`${y}-01-01`, ma), m0 = ezNapOssz(`${y - 1}-01-01`, `${y - 1}-12-31`);
+    const all = { ...m0, ...m1 };
+    const szum = (m, tol, ig) => Object.entries(m).reduce((o, [s, x]) => s >= tol && s <= ig ? (o.db += x.db, o.perc += x.perc, o.km += x.km, o) : o, { db: 0, perc: 0, km: 0 });
+    const iden = szum(m1, `${y}-01-01`, ma), tavaly = szum(m0, `${y - 1}-01-01`, `${y - 1}-${mmdd}`);
+    const metr = `<div class="st-nl-ido ez-hl-metr">${Object.entries(EZ_HL_M).map(([k, [n]]) => `<button type="button" data-ezhlmetr="${k}" class="${M === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
     const ev = `<section class="st-pz-kartya pad ez-ev"><div class="st-pz-fej"><h4>${y} eddig</h4><span class="ez-kesz-m">a tavalyi azonos időszakhoz</span></div>
         <div class="ez-ev-r">${[['Edzés', String(iden.db), ezSzazVal(iden.db, tavaly.db), `${tavaly.db} tavaly`], ['Edzésidő', ezIdoR(iden.perc), ezSzazVal(iden.perc, tavaly.perc), ezIdoR(tavaly.perc) + ' tavaly'],
             ['Táv', ezKm(Math.round(iden.km)) + ' km', ezSzazVal(iden.km, tavaly.km), ezKm(Math.round(tavaly.km)) + ' km tavaly']].map(([n, v, vv, t]) =>
             `<div><em>${n}</em><b>${esc(v)}</b><span>${ezValtSzo(vv)}<i>${esc(t)}</i></span></div>`).join('')}</div></section>`;
-    // havi edzésidő az elmúlt 12 hónapban
-    const hok = Array.from({ length: 12 }, (_, i) => { const d = new Date(y, +mmdd.slice(0, 2) - 1 - (11 - i), 1); const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-        const veg = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); const o = ezOsszeg(ezIdoszakTelj(`${k}-01`, `${k}-${String(veg).padStart(2, '0')}` > ma ? ma : `${k}-${String(veg).padStart(2, '0')}`)); return { k, m: d.getMonth(), ...o }; });
-    const hmax = Math.max(1, ...hok.map(x => x.perc));
-    const havi = `<section class="st-pz-kartya pad ez-havi"><div class="st-pz-fej"><h4>Edzésidő havonta</h4><span class="ez-kesz-m">12 hónap</span></div>
-        <div class="ez-havi-g">${hok.map((x, i) => `<div class="o${i === 11 ? ' most' : ''}" title="${x.k.slice(0, 4)}. ${EZ_HO[x.m]}: ${ezIdoR(x.perc)} · ${x.db} edzés"><span class="v">${x.perc && (i === 11 || x.perc === hmax) ? ezIdoSzo(Math.round(x.perc)) : ''}</span><i style="height:${Math.max(x.perc ? 3 : 0, Math.round(x.perc / hmax * 100))}%"></i><em>${EZ_HO_R[x.m].slice(0, 3).replace('.', '')}</em></div>`).join('')}</div></section>`;
-    // intenzitás az elmúlt 4 hétben (Strava pulzuszónák)
+    // havonta, 12 hónap, a választott mutatóval
+    const hok = Array.from({ length: 12 }, (_, i) => { const d = new Date(y, +mmdd.slice(0, 2) - 1 - (11 - i), 1), k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        return { k, m: d.getMonth(), ...szum(all, `${k}-01`, `${k}-31`) }; });
+    const hmax = Math.max(1, ...hok.map(x => x[M])), hatl = hok.slice(0, 11).reduce((a, x) => a + x[M], 0) / 11;
+    const havi = `<section class="st-pz-kartya pad ez-havi"><div class="st-pz-fej"><h4>Havonta</h4><span class="ez-kesz-m">${EZ_HL_M[M][0].toLowerCase()} · átlag ${f(hatl)}</span></div>
+        <div class="ez-havi-g">${hok.map((x, i) => `<div class="o${i === 11 ? ' most' : ''}" title="${x.k.slice(0, 4)}. ${EZ_HO[x.m]}: ${ezIdoR(x.perc)} · ${ezKm(Math.round(x.km))} km · ${x.db} edzés"><span class="v">${x[M] && (i === 11 || (x[M] === hmax && i < 10)) ? f(x[M]) : ''}</span><i style="height:${Math.max(x[M] ? 3 : 0, Math.round(x[M] / hmax * 100))}%"></i><em>${EZ_HO_R[x.m].slice(0, 3).replace('.', '')}</em></div>`).join('')}</div></section>`;
+    // intenzitás az elmúlt 4 hétben
     const zon = [0, 0, 0, 0, 0]; ezIdoszakTelj(ezPlusz(ma, -27), ma).forEach(x => x.akt.forEach(a => Array.isArray(a.zon) && a.zon.forEach((v, i) => { if(i < 5) zon[i] += v || 0; })));
-    const zo = zon.reduce((a, b) => a + b, 0);
-    const kon = zon[0] + zon[1], koz = zon[2], kem = zon[3] + zon[4];
-    const pc = v => zo ? Math.round(v / zo * 100) : 0;
+    const zo = zon.reduce((a, b) => a + b, 0), kon = zon[0] + zon[1], koz = zon[2], kem = zon[3] + zon[4], pc = v => zo ? Math.round(v / zo * 100) : 0;
     const intenz = `<section class="st-pz-kartya pad ez-int"><div class="st-pz-fej"><h4>Intenzitás</h4><span class="ez-kesz-m">utolsó 4 hét · pulzus alapján</span></div>
         ${zo ? `<div class="ez-int-sav"><i class="k" style="flex:${kon || 0.0001}"></i><i class="m" style="flex:${koz || 0.0001}"></i><i class="n" style="flex:${kem || 0.0001}"></i></div>
         <div class="ez-int-j"><span><i class="k"></i>Könnyű (Z1–2) <b>${pc(kon)}%</b></span><span><i class="m"></i>Közepes (Z3) <b>${pc(koz)}%</b></span><span><i class="n"></i>Kemény (Z4–5) <b>${pc(kem)}%</b></span></div>
         <p class="ez-int-t">${pc(kon) >= 75 ? '✓ Jó arány: az edzésidő nagy része könnyű, ez építi az alapállóképességet.' : pc(koz) > 35 ? 'Sok a közepes intenzitás. Az állóképességi sportolók többsége a 80/20 elvet követi: az idő ~80%-a könnyű, ~20%-a kemény.' : 'Kevés a könnyű edzés. A 80/20 elv szerint az edzésidő ~80%-a legyen könnyű (beszélgetős tempó).'}</p>`
         : `<p class="ez-hc-ures">${ezStravaKapcs() ? 'Az elmúlt 4 hétben nincs pulzusadatos Strava-edzés.' : 'Kösd össze a Stravát – a pulzuszónákból megmutatjuk, mennyi volt a könnyű, közepes és kemény edzés.'}</p>`}</section>`;
     // sportágak 90 napra
-    const l90 = ezIdoszakTelj(ezPlusz(ma, -89), ma), sp = {};
+    const l365 = ezIdoszakTelj(ezPlusz(ma, -364), ma), l90 = l365.filter(x => x.s >= ezPlusz(ma, -89)), sp = {};
     l90.forEach(x => { const q = sp[x.sport] = sp[x.sport] || { db: 0, perc: 0, km: 0 }; q.db++; q.perc += x.perc; q.km += x.km; });
     const spL = Object.entries(sp).sort((a, b) => b[1].perc - a[1].perc), spO = spL.reduce((a, [, x]) => a + (x.perc || 0), 0) || 1;
     const spk = `<section class="st-pz-kartya pad ez-spm"><div class="st-pz-fej"><h4>Sportágak</h4><span class="ez-kesz-m">utolsó 90 nap</span></div>
         ${spL.length ? `<div class="ez-int-sav">${spL.map(([k, x]) => `<i style="flex:${x.perc || 0.0001};background:${ezStSzin(k)}"></i>`).join('')}</div>
         <div class="st-nl-spl">${spL.map(([k, x]) => `<div><div class="t">${ezStIk(k, 'kicsi')}<span>${esc(ezSp(k)[0])}</span><em>${Math.round((x.perc || 0) / spO * 100)}% · ${x.db}× · ${ezIdoR(x.perc)}${x.km ? ' · ' + ezKm(Math.round(x.km)) + ' km' : ''}</em></div></div>`).join('')}</div>` : '<p class="ez-hc-ures">Az elmúlt 90 napban nincs elvégzett edzés.</p>'}</section>`;
-    // panel: rekordok és mérföldkövek
-    let legjobbHet = null, h0 = ezHetfo(ma);
-    for(let i = 0; i < 52; i++){ const h = ezPlusz(h0, -7 * i), t = ezHetTerheles(h); if(!legjobbHet || t.perc > legjobbHet.perc) legjobbHet = { h, ...t }; }
-    let sorHet = 0; for(let i = 1; i <= 104; i++){ const t = ezHetTerheles(ezPlusz(h0, -7 * i)); if(t.perc > 0) sorHet++; else break; }
-    if(ezHetTerheles(h0).perc > 0) sorHet++;
-    const hossz = l90.reduce((m, x) => x.km > (m ? m.km : 0) ? x : m, null);
-    const rek = [['Legaktívabb hét (1 év)', legjobbHet && legjobbHet.perc ? `${ezIdoR(legjobbHet.perc)}` : '—', legjobbHet && legjobbHet.perc ? ezHetCim(legjobbHet.h) : ''],
-        ['Aktív hetek sorozata', `${sorHet} hét`, 'egymás után, legalább 1 edzéssel'],
-        ['Leghosszabb táv (90 nap)', hossz ? ezKm(Math.round(hossz.km * 10) / 10) + ' km' : '—', hossz ? `${hossz.n} · ${ezRovidD(hossz.s)}` : '']];
-    const panel = `${ezVersenyVisszaHtml()}<h4 class="st-ez-p-c">Rekordok</h4><div class="ez-rek">${rek.map(([n, v, a]) => `<div><em>${esc(n)}</em><b>${esc(v)}</b>${a ? `<span>${esc(a)}</span>` : ''}</div>`).join('')}</div>
+    // rekordok (1 év)
+    const h0 = ezHetfo(ma); let legjobbHet = null, legtobbHet = null;
+    for(let i = 0; i < 52; i++){ const h = ezPlusz(h0, -7 * i), t = szum(all, h, ezPlusz(h, 6)); if(!legjobbHet || t.perc > legjobbHet.perc) legjobbHet = { h, ...t }; if(!legtobbHet || t.db > legtobbHet.db) legtobbHet = { h, ...t }; }
+    const legjobbHo = hok.reduce((m, x) => !m || x.perc > m.perc ? x : m, null);
+    let sorHet = ezHetTerheles(h0).perc > 0 ? 1 : 0; for(let i = 1; i <= 104; i++){ if(szum(all, ezPlusz(h0, -7 * i), ezPlusz(h0, -7 * i + 6)).db) sorHet++; else break; }
+    let napSor = 0, napMax = 0; for(let s = ezPlusz(ma, -364); s <= ma; s = ezPlusz(s, 1)){ if(all[s]) { napSor++; napMax = Math.max(napMax, napSor); } else napSor = 0; }
+    const hossz = l365.reduce((m, x) => x.km > (m ? m.km : 0) ? x : m, null), leghosszabbIdo = l365.reduce((m, x) => x.perc > (m ? m.perc : 0) ? x : m, null);
+    const rek = [['Legaktívabb hét', legjobbHet && legjobbHet.perc ? ezIdoR(legjobbHet.perc) : '—', legjobbHet && legjobbHet.perc ? ezHetCim(legjobbHet.h) : ''],
+        ['Legaktívabb hónap', legjobbHo && legjobbHo.perc ? ezIdoR(legjobbHo.perc) : '—', legjobbHo && legjobbHo.perc ? `${legjobbHo.k.slice(0, 4)}. ${EZ_HO[legjobbHo.m]} · ${legjobbHo.db} edzés` : ''],
+        ['Legtöbb edzés egy héten', legtobbHet && legtobbHet.db ? `${legtobbHet.db} edzés` : '—', legtobbHet && legtobbHet.db ? ezHetCim(legtobbHet.h) : ''],
+        ['Leghosszabb edzés', leghosszabbIdo ? ezIdoR(leghosszabbIdo.perc) : '—', leghosszabbIdo ? `${leghosszabbIdo.n} · ${ezRovidD(leghosszabbIdo.s)}` : ''],
+        ['Leghosszabb táv', hossz ? ezKm(Math.round(hossz.km * 10) / 10) + ' km' : '—', hossz ? `${hossz.n} · ${ezRovidD(hossz.s)}` : ''],
+        ['Sorozatok', `${sorHet} hét`, `aktív hetek most egymás után · leghosszabb napi sorozat: ${napMax} nap`]];
+    const panel = `<div class="ez-ec-gep">${ezEvesCelHtml(iden, y)}</div>${ezVersenyVisszaHtml()}<h4 class="st-ez-p-c">Rekordok · utolsó 1 év</h4><div class="ez-rek">${rek.map(([n, v, a]) => `<div><em>${esc(n)}</em><b>${esc(v)}</b>${a ? `<span>${esc(a)}</span>` : ''}</div>`).join('')}</div>
         <button type="button" class="st-ez-auto" data-eztab="csucs">Legjobb időim (Csúcsok) ›</button>`;
-    const bal = `${seg}${ev}<div class="ez-hl-2">${havi}${intenz}</div>${ezTerhelesHtml()}${spk}`;
-    return ezKetHasab(bal, 'Rekordok és célok', `${y}`, panel, 'st-ez-halad');
+    const bal = `<div class="ez-tv-fs">${seg}${metr}</div>${ev}<div class="ez-ec-mob">${ezEvesCelHtml(iden, y)}</div>${ezKumHtml(m1, m0, y)}<div class="ez-hl-2">${havi}${intenz}</div>${ezHoterHtml(all)}${ezTerhelesHtml()}<div class="ez-hl-2">${spk}${ezTempoHtml(l365)}</div>`;
+    return ezKetHasab(bal, 'Célok és rekordok', `${y}`, panel, 'st-ez-halad');
 }
 
 // ---- események ----
 document.addEventListener('click', e => {
     if(!e.target.closest('#page-edzes, .modal-overlay')) return;
     if(e.target.closest('[data-ezhcel]')){ ezHetiCelModal(); return; }
+    if(e.target.closest('[data-ezecel]')){ ezEvesCelModal(); return; }
+    const hm = e.target.closest('[data-ezhlmetr]'); if(hm){ ezHlMetr = hm.dataset.ezhlmetr; store.save('sf_ez_hlmetr', ezHlMetr); renderEdz(); return; }
     const ni = e.target.closest('[data-eznlido]'); if(ni){ ezNlIdo = ni.dataset.eznlido; ezNlKiv = null; renderEdz(); return; }
     const ns = e.target.closest('[data-eznlsp]'); if(ns){ ezNlSp = ns.dataset.eznlsp; ezNlKiv = null; renderEdz(); return; }
     if(e.target.closest('[data-eznlkivx]')){ ezNlKiv = null; renderEdz(); return; }
