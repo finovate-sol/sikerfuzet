@@ -149,7 +149,7 @@ function renderPenzugyek(){
 }
 
 // ---- Tervező (Stoa): egy fő szám sávval, az év havi oszlopai, mellette a kiválasztott hónap szerkeszthető terve és ténye, tömör év-táblázat ----
-let puTervHo = null, puTervG = 'havi';
+let puTervHo = null, puTervG = 'havi', puTervNez = store.load('sf_pu_tervnez', 'ho');
 function renderPuTerv(rows, curIdx){
     const host = document.getElementById('puTerv'); if(!host) return;
     if(puTervHo == null) puTervHo = curIdx >= 0 ? curIdx : 0;
@@ -193,11 +193,30 @@ function renderPuTerv(rows, curIdx){
     const ot = `<section class="pu-k pu-terv-ot"><div class="pu-fej"><h3>Öt év <span>a havi sorokból</span></h3></div><div class="pu-tw"><table class="pu-tab"><thead><tr><th scope="col">Év</th><th scope="col" class="v">Tervezett bevétel</th><th scope="col">Félretenni</th><th scope="col">Félretéve</th><th scope="col">Év végi vagyon</th></tr></thead><tbody>${evek.map(y => { const q = pzRows(y), a = pzSum(q, 'bevT'), b = pzSum(q, 'felT'), c = pzSum(q, 'fel'), ures = a == null && b == null && c == null;
         return `<tr class="${y === pzYear ? 'on' : ''}"><th scope="row">${y}</th><td class="v"><b>${pzFt(a)}</b></td><td><b>${pzFt(b)}</b></td><td><b>${pzFt(c)}</b></td><td><b>${ures ? '—' : pzFt(q[11].vagyon)}</b></td></tr>`; }).join('')}</tbody></table></div></section>`;
     const fa = host.contains(document.activeElement) ? document.activeElement : null, fk = fa && fa.dataset.pz ? [fa.dataset.pz, fa.dataset.pzm, fa.value] : null;
+    // Két nézet: „Hónap és statisztika” (a kiválasztott hónap, grafikon, havi bontás) és „Tervezés” (az év terve, a részletes táblázat szerkesztése).
+    const tv = document.getElementById('pzTerv'), nzs = document.getElementById('puTervNez');
+    document.body.classList.toggle('pu-tn-ho', puTervNez !== 'terv');
+    if(tv){ tv.classList.toggle('pu-n-ho', puTervNez !== 'terv'); tv.classList.toggle('pu-n-terv', puTervNez === 'terv'); const rd = tv.querySelector('.pu-reszl'); if(rd) rd.open = puTervNez === 'terv'; }
+    if(nzs) nzs.innerHTML = [['ho', 'Hónap és statisztika'], ['terv', 'Tervezés']].map(([k, n]) => `<button type="button" data-putervnez="${k}" class="${(puTervNez === 'terv') === (k === 'terv') ? 'on' : ''}" aria-pressed="${(puTervNez === 'terv') === (k === 'terv')}">${n}</button>`).join('');
+    if(puTervNez === 'terv'){
+        const vegT = rows[11].vagyonT != null ? rows[11].vagyonT : null;
+        const kt = (c, v, s2) => `<div class="pu-tk"><span>${c}</span><b>${v}</b>${s2 ? `<em>${s2}</em>` : ''}</div>`;
+        host.innerHTML = `<div class="pu pu-tervez"><section class="pu-k pu-tk-sor">
+            ${kt(`${pzYear} tervezett bevétel`, puFt(bevT || 0), bev != null ? `eddig ${puFt(bev)} tény` : '')}
+            ${kt('Tervezett költség', puFt(koltT || 0), kolt != null ? `eddig ${puFt(kolt)} tény` : '')}
+            ${kt('Félretenni tervezett', puFt(felT), fel ? `eddig ${puFt(fel)} félretéve` : '')}
+            ${kt('Tervezett megmaradó', puFt((bevT || 0) - (koltT || 0)), (bevT || 0) - (koltT || 0) < felT ? '<i class="pu-rossz">kevesebb, mint a félretételi terv</i>' : 'ebből fedezhető a félretétel')}
+            ${vegT != null ? kt('Év végi vagyon (terv)', puFt(vegT), '') : ''}
+            <p class="pu-tk-t">Az alábbi táblázatban minden hónap terve és ténye szerkeszthető. A költség-terv üresen a havi keretek összege; a bevétel és a költség ténye a Tranzakciókból jön.</p></section>${ot}</div>`;
+        return;
+    }
     host.innerHTML = `<div class="pu">${hos}<div class="pu-ket pu-terv-ket">${abra}${honap}</div>${tabla}${ot}</div>`;
     const ujF = fk && host.querySelector(`.pu-terv-ho [data-pz="${fk[0]}"][data-pzm="${fk[1]}"]`);
     if(ujF){ ujF.value = fk[2]; ujF.focus({ preventScroll:true }); }
 }
 document.addEventListener('click', e => {
+    const nz = e.target.closest && e.target.closest('[data-putervnez]');
+    if(nz){ puTervNez = nz.dataset.putervnez; store.save('sf_pu_tervnez', puTervNez); if(typeof renderPenzugyek === 'function') renderPenzugyek(); return; }
     const h = e.target.closest('#puTerv [data-putervho]'), g = e.target.closest('#puTerv [data-putervg]');
     if(!h && !g) return;
     if(h){ const i = +h.dataset.putervho; if(i < 0 || i > 11) return; puTervHo = i; } else puTervG = g.dataset.putervg;
@@ -3750,7 +3769,7 @@ function pzFvValasz(){                 // a jelenlegi aloldal vezérlői: [elem,
     const q = s => [...pan.querySelectorAll(s)];
     if(pzView === 'naplo') return [...q('.pz-ker-fo .pz-ker-mezo'), ...q('.pz-kereso .st-hovalto'), ...q('.pz-kereso .st-nezet'), ...q('#pzSzGomb'), ...q('#pzJelolBtn')].map(e => [e, 'mozgat']);
     if(pzView === 'attek' || pzView === 'honap') return q('.st-hovalto').slice(0, 1).map(e => [e, 'mozgat']);
-    if(pzView === 'terv') return [...q('#pzYearSeg'), ...q('#pzKezdoWrap')].map(e => [e, 'mozgat']);
+    if(pzView === 'terv') return [...q('#puTervNez'), ...q('#pzYearSeg'), ...q('#pzKezdoWrap')].map(e => [e, 'mozgat']);
     if(pzView === 'nyilv') return [...q('.pz-kbar-jobb > button'), ...q('.st-nyfej .g > button')].map(e => [e, 'helyettes']);
     return [];
 }
