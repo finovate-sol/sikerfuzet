@@ -1210,7 +1210,7 @@ function nlKartya(b, B, sz, napElso){
     const dt = ezD(b.d), tev = (b.tev || []).map(id => nlTevOf(B, id)).filter(Boolean);
     const cel = napElso && sz ? szAktiv(sz).filter(h => szKesz(sz, h, b.d)) : [];
     const ora = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
-    return `<div class="card nl-k"><button type="button" class="nl-k-fo" data-nlszerk="${esc(b.id)}">${b.h ? nlArc(b.h) : '<span class="nl-arc ures"></span>'}
+    return `<div class="card nl-k${b.id === nlKiv ? ' nl-kiv' : ''}"><button type="button" class="nl-k-fo" data-nlszerk="${esc(b.id)}">${b.h ? nlArc(b.h) : '<span class="nl-arc ures"></span>'}
         <span class="t"><em>${PZ_HO_ROV[dt.getMonth()]} ${dt.getDate()}., ${PRV_NAP[dt.getDay()]}</em>
             <span class="nl-k-h">${b.h ? `<b style="color:${NL_SZ[b.h]}">${esc(NL_HANG_SZO[b.h])}</b>` : '<b>bejegyzés</b>'}${b.ido ? `<small>${esc(b.ido)}</small>` : ''}</span>
             ${tev.length ? `<span class="nl-k-tev">${tev.map(t => `<span>${nlTevIk(t)}${esc(t.n)}</span>`).join('<b>•</b>')}</span>` : ''}
@@ -1241,14 +1241,80 @@ async function renderNaplo(){
     if(nlNezet === 'stat') tart = fej + nlStatHtml(B, sz);
     else if(nlNezet === 'naptar') tart = fej + nlNaptarHtml(B);
     else if(nlNezet === 'tev') tart = nlTevHtml(B);
-    else tart = fej + nlBejHtml(B, sz);
+    // Bejegyzések: gépen jobbra állandó panel – a kiválasztott bejegyzés részletei, vagy a hónap összesítője
+    else tart = fej + `<div class="nl-ket"><div class="nl-ket-b">${nlBejHtml(B, sz)}</div>${nlPanelHtml(B, sz)}</div>`;
+    const gorg = host.querySelector('.nl-ket-b'), gorgT = gorg ? gorg.scrollTop : 0, pGorg = host.querySelector('.nl-p-b'), pGorgT = pGorg ? pGorg.scrollTop : 0;
     host.innerHTML = tabok + tart + sfAlsoHtml({ id: 'nlTobb', cim: 'Napló nézetei', tobbOn: nlNezet === 'tev',
         bal: [['data-nlnez="bej"', 'Bejegyzések', 'jegyzet', nlNezet === 'bej'], ['data-nlnez="stat"', 'Statisztika', 'attek', nlNezet === 'stat']],
         jobb: ['data-nlnez="naptar"', 'Naptár', 'naptar', nlNezet === 'naptar'], plusz: { attr: 'data-nluj', cim: 'Új bejegyzés' },
         tobb: [['Továbbiak', [['data-nlnez="tev"', 'Tevékenységek', 'cimke', 'és hangulatok', nlNezet === 'tev'], ['data-nlimport', 'Daylio-import', 'import', 'mentés vagy CSV'], ['data-nlexport', 'Export', 'jegyzet', 'CSV-be']]]] });
     nlKepTolt(host);
+    const g2 = host.querySelector('.nl-ket-b'); if(g2 && gorgT) g2.scrollTop = gorgT;
+    const p2 = host.querySelector('.nl-p-b'); if(p2 && pGorgT && nlKivElozo === nlKiv) p2.scrollTop = pGorgT;
+    nlKivElozo = nlKiv;
     const ki = host.querySelector('[data-nlker]'); if(ki && nlKerNyit && document.activeElement !== ki && !nlKer) ki.focus();
 }
+// ---- gépen: jobb oldali panel a Bejegyzések mellett ----
+let nlKiv = null, nlKivElozo = null;
+const nlPanelAktiv = () => { const p = document.querySelector('#enaploBody .nl-ket-p'); return !!(p && p.getClientRects().length); };
+function nlBejId(id){
+    for(const k in PRV) if(/^nl\d{4}$/.test(k)){ const b = (PRV[k].bej || []).find(x => x.id === id); if(b) return b; }
+    return null;
+}
+function nlPanelHtml(B, sz){
+    const b = nlKiv ? nlBejId(nlKiv) : null; if(nlKiv && !b) nlKiv = null;
+    const ora = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+    if(!b){
+        // a hónap összesítője
+        const l = nlEvBej(nlHo.slice(0, 4)).filter(x => x.d.startsWith(nlHo));
+        const napok = new Set(l.map(x => x.d)), hl = l.filter(x => x.h), atl = hl.length ? hl.reduce((a, x) => a + x.h, 0) / hl.length : 0;
+        const hDb = [0, 0, 0, 0, 0, 0]; hl.forEach(x => hDb[x.h]++);
+        const maxH = Math.max(1, ...hDb);
+        const tevDb = new Map(); l.forEach(x => (x.tev || []).forEach(id => tevDb.set(id, (tevDb.get(id) || 0) + 1)));
+        const top = [...tevDb.entries()].sort((a, b2) => b2[1] - a[1]).slice(0, 6).map(([id, n]) => [nlTevOf(B, id), n]).filter(x => x[0]);
+        const cs = (n, v) => `<div class="nl-p-cs"><b>${v}</b><span>${n}</span></div>`;
+        return `<aside class="nl-ket-p" aria-label="A hónap összesítője"><div class="nl-p-f"><span class="nl-p-k">${nlHo.slice(0, 4)}. ${PRV_HO[+nlHo.slice(5, 7) - 1]}</span><b>Áttekintés</b>
+                <span class="nl-p-tipp">Kattints egy bejegyzésre a részleteihez</span></div>
+            <div class="nl-p-b">
+                <div class="nl-p-csempek">${cs('Bejegyzés', l.length)}${cs('Kitöltött nap', napok.size)}</div>
+                ${hl.length ? `<div class="nl-p-atl">${nlArc(Math.round(atl))}<span><b>${esc(NL_HANG_SZO[Math.round(atl)])}</b><em>átlagos hangulat · ${atl.toFixed(1).replace('.', ',')}</em></span></div>
+                <h4 class="nl-p-c">Hangulatok</h4>
+                <div class="nl-p-hl">${[5, 4, 3, 2, 1].map(h => `<div>${nlArc(h, 'kicsi')}<span class="sav"><i style="width:${Math.round(hDb[h] / maxH * 100)}%;background:${NL_SZ[h]}"></i></span><em>${hDb[h]}</em></div>`).join('')}</div>` : ''}
+                ${top.length ? `<h4 class="nl-p-c">Leggyakoribb tevékenységek</h4><div class="nl-p-tev">${top.map(([t, n]) => `<span>${nlTevIk(t)}${esc(t.n)}<em>${n}</em></span>`).join('')}</div>` : ''}
+                ${l.length ? '' : '<p class="nl-p-ures">Ebben a hónapban még nincs bejegyzés.</p>'}
+                <button type="button" class="btn primary nl-p-uj" data-nluj>+ Új bejegyzés</button>
+            </div></aside>`;
+    }
+    const dt = ezD(b.d), tev = (b.tev || []).map(id => nlTevOf(B, id)).filter(Boolean);
+    const cel = sz ? szAktiv(sz).filter(h => szKesz(sz, h, b.d)) : [];
+    const blokk = (cim, html) => `<section class="nl-p-blokk"><h4 class="nl-p-c">${cim}</h4>${html}</section>`;
+    return `<aside class="nl-ket-p" aria-label="A bejegyzés részletei"><div class="nl-p-f nl-p-fk">${b.h ? nlArc(b.h) : '<span class="nl-arc ures"></span>'}
+            <span class="nl-p-cim"><span class="nl-p-k">${dt.getFullYear()}. ${PZ_HO_ROV[dt.getMonth()]} ${dt.getDate()}., ${PRV_NAP[dt.getDay()]}${b.ido ? ' · ' + esc(b.ido) : ''}</span>
+                <b${b.h ? ` style="color:${NL_SZ[b.h]}"` : ''}>${b.h ? esc(NL_HANG_SZO[b.h]) : 'Bejegyzés'}</b></span>
+            <button type="button" class="nl-p-x" data-nlkivx aria-label="Bezárás">×</button></div>
+        <div class="nl-p-b">
+            ${b.cim ? `<h3 class="nl-p-h">${esc(b.cim)}</h3>` : ''}
+            ${b.megj ? `<p class="nl-p-megj">${esc(b.megj)}</p>` : ''}
+            ${b.jo ? blokk('Jól ment', `<p class="nl-p-megj">${esc(b.jo)}</p>`) : ''}
+            ${b.akadt ? blokk('Elakadt', `<p class="nl-p-megj">${esc(b.akadt)}</p>`) : ''}
+            ${tev.length ? blokk('Tevékenységek', `<div class="nl-p-tev">${tev.map(t => `<span>${nlTevIk(t)}${esc(t.n)}</span>`).join('')}</div>`) : ''}
+            ${(b.kep || []).length ? blokk('Képek', `<div class="nl-k-kepek nl-p-kepek">${b.kep.map(k => `<span class="nl-kep"><img data-nlkep="${esc(k)}" alt=""></span>`).join('')}</div>`) : ''}
+            ${b.alv || b.lep || b.e ? blokk('Egészség', `<div class="nl-p-csempek">${b.alv ? `<div class="nl-p-cs"><b>${ora(b.alv)}</b><span>alvás</span></div>` : ''}${b.lep ? `<div class="nl-p-cs"><b>${b.lep}</b><span>lépés</span></div>` : ''}${b.e ? `<div class="nl-p-cs"><b>${b.e}<small>/5</small></b><span>energia</span></div>` : ''}</div>`) : ''}
+            ${cel.length ? blokk(`Teljesített szokások · ${cel.length}`, `<div class="nl-p-tev">${cel.map(h => `<span>${esc(h.n)}</span>`).join('')}</div>`) : ''}
+            ${!b.cim && !b.megj && !b.jo && !b.akadt && !tev.length ? '<p class="nl-p-ures">Ehhez a bejegyzéshez nincs szöveg.</p>' : ''}
+        </div>
+        <div class="nl-p-l"><button type="button" class="btn" data-nlszerk="${esc(b.id)}">Szerkesztés</button><span class="nl-p-tipp2">↑↓ lépkedés</span></div></aside>`;
+}
+// ↑↓: lépkedés a bejegyzések között, ha a panel látszik
+document.addEventListener('keydown', e => {
+    if((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || !nlKiv || e.altKey || e.metaKey || e.ctrlKey) return;
+    const pg = document.getElementById('page-enaplo'); if(!pg || pg.hidden || !nlPanelAktiv()) return;
+    if(e.target.closest && e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+    if([...document.querySelectorAll('.modal-overlay')].some(o => o.getClientRects().length)) return;
+    const ids = [...document.querySelectorAll('#enaploBody .nl-ket-b .nl-k-fo[data-nlszerk]')].map(x => x.dataset.nlszerk);
+    const i = ids.indexOf(nlKiv), j = i + (e.key === 'ArrowDown' ? 1 : -1); if(i < 0 || j < 0 || j >= ids.length) return;
+    e.preventDefault(); nlKiv = ids[j]; renderNaplo().then(() => document.querySelector('#enaploBody .nl-kiv')?.scrollIntoView({ block: 'nearest' }));
+});
 function nlBejHtml(B, sz){
     const ma = ezMa();
     let lista;
@@ -1767,7 +1833,11 @@ window.sfShowNaplo = function(){ nlHo = ezMa().slice(0, 7); nlKer = ''; nlKerNyi
 document.addEventListener('click', async e => {
     const lap = e.target.closest('#page-enaplo, #page-privma'); if(!lap) return;
     const ki = e.target.closest('.nl-k-kepek img'); if(ki){ nlKepNez(ki.dataset.nlkep); return; }
-    const sz1 = e.target.closest('[data-nlszerk]'); if(sz1){ nlSzerk(sz1.dataset.nlszerk); return; }
+    if(e.target.closest('[data-nlkivx]')){ nlKiv = null; renderNaplo(); return; }
+    const sz1 = e.target.closest('[data-nlszerk]');
+    // gépen a listában kattintva a bejegyzés a jobb panelbe kerül (a panel Szerkesztés gombja nyitja a szerkesztőt)
+    if(sz1 && sz1.closest('#enaploBody .nl-ket-b') && nlPanelAktiv()){ nlKiv = sz1.dataset.nlszerk; renderNaplo(); return; }
+    if(sz1){ nlSzerk(sz1.dataset.nlszerk); return; }
     if(e.target.closest('[data-nluj]')){ nlSzerk(null, { d: nlHo && nlHo !== ezMa().slice(0, 7) && lap.id === 'page-enaplo' ? nlHo + '-01' : ezMa() }); return; }
     const gy = e.target.closest('[data-nlgyors]'); if(gy){ nlSzerk(null, { d: ezMa(), h: +gy.dataset.nlgyors }); return; }
     const fk = e.target.closest('[data-nlfok]');
