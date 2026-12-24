@@ -5250,7 +5250,7 @@ async function renderEdz(){
     const ezOssz = !!(window.stoaAktiv && window.stoaAktiv());
     if(ezOssz && ezTab === 'attek') ezTab = 'terv';
     if(ezTab === 'ma') await ezEvekBetolt(ezHet, ezPlusz(ezHet, 6), ma, ezPlusz(ma, 14), ...(ezOssz ? [ezPlusz(ma, -42)] : []));
-    else if(ezTab === 'attek' || ezTab === 'terv' || (ezOssz && ezTab === 'sablon')) await ezEvekBetolt(ezHo + '-01', ma, ezPlusz(ezHetfo(ma), -7 * 26));
+    else if(ezTab === 'attek' || ezTab === 'terv' || (ezOssz && ezTab === 'sablon')) await ezEvekBetolt(ezHo + '-01', ma, ezPlusz(ezHetfo(ma), -7 * 26), ...(typeof ezTvHet !== 'undefined' && ezTvHet ? [ezTvHet, ezPlusz(ezTvHet, 6)] : []));
     else if(ezTab === 'csucs' || ezTab === 'naplo' || ezTab === 'halad' || (ezOssz && ezTab === 'verseny')){
         // Mindenkori csúcsokhoz minden év kell, az első Strava-edzéstől (vagy a lehúzott időszak elejétől).
         const sv = ezAdat.strava || {}, tol = sv.elso || sv.tortenet || ezPlusz(ma, -366), evek = [];
