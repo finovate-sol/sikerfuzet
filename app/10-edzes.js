@@ -2943,16 +2943,6 @@ function ezLegutobbiHtml(n){
         ${l.length ? l.map(ezNlSorHtml).join('') : '<p class="ez-hc-ures">Az elmúlt 30 napban még nincs elvégzett edzés.</p>'}</section>`;
 }
 function ezNlKulcs(x){ return x.e ? `${x.s}|e|${x.e.id}` : `${x.s}|a|${x.er.id}`; }
-function ezNlSorHtml(x){
-    const d = ezD(x.s), a = x.akt[0], megj = [x.perc ? ezIdoR(x.perc) : '', x.km ? ezKm(Math.round(x.km * 10) / 10) + ' km' : '', a && a.pulz ? `♥ ${a.pulz}` : ''].filter(Boolean).join(' · ');
-    const attr = x.e ? `data-ezszerk data-ezd="${x.s}" data-ezid="${esc(x.e.id)}"` : `data-ezakt="${x.s}|${esc(x.er.id)}"`;
-    const k = ezNlKulcs(x);
-    return `<button type="button" class="ez-nls${ezNlKiv === k ? ' on' : ''}" data-eznl="${esc(k)}" data-eznln="${esc(String(x.n).toLowerCase())}" ${attr}>
-        <span class="d"><b>${d.getDate()}</b><em>${EZ_HO_R[d.getMonth()]}</em></span>${ezStIk(x.sport, 'kicsi')}
-        <span class="t"><b>${esc(x.n)}</b><em>${esc(EZ_NAP[ezNapIdx(x.s)])}${megj ? ' · ' + esc(megj) : ''}</em></span>
-        <span class="c ${x.e ? 'a-' + x.er.a : 'a-extra'}">${x.e ? (x.er.a === 'resz' ? 'Részben' : x.akt.length ? 'Strava ✓' : 'Kész') : 'Terven felüli'}</span></button>`;
-}
-
 // ===================== TERV =====================
 // Havi vagy heti nézet; egy napra kattintva a nap a jobb panelben nyílik (a Terv fülön maradunk).
 let ezTvNezet = store.load('sf_ez_tvnezet', 'ho'), ezTvHet = null, ezTvNap = null;
@@ -3032,6 +3022,27 @@ async function ezTvNapValaszt(d){
 }
 
 // ===================== NAPLÓ =====================
+let ezNlRend = store.load('sf_ez_nlrend', 'uj'), ezNlSorrend = [], ezNlLista = [];
+const ezNlTempo = x => { if(!(x.km > 0.3) || !(x.perc > 0)) return '';
+    if(x.sport === 'fut' || (x.akt[0] && EZ_TEMPO_TIP.includes(x.akt[0].tip))){ const t = x.perc * 60 / x.km; return `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, '0')} /km`; }
+    return `${(x.km / (x.perc / 60)).toFixed(1).replace('.', ',')} km/h`; };
+function ezNlSorHtml(x){
+    const d = ezD(x.s), a = x.akt[0], tp = ezNlTempo(x);
+    const megj = [x.perc ? ezIdoR(x.perc) : '', x.km ? ezKm(Math.round(x.km * 10) / 10) + ' km' : '', tp, a && a.pulz ? `♥ ${a.pulz}` : ''].filter(Boolean).join(' · ');
+    const attr = x.e ? `data-ezszerk data-ezd="${x.s}" data-ezid="${esc(x.e.id)}"` : `data-ezakt="${x.s}|${esc(x.er.id)}"`;
+    const k = ezNlKulcs(x);
+    return `<button type="button" class="ez-nls${ezNlKiv === k ? ' on' : ''}" data-eznl="${esc(k)}" data-eznln="${esc((x.n + ' ' + ezSp(x.sport)[0]).toLowerCase())}" ${attr}>
+        <span class="d"><b>${d.getDate()}</b><em>${EZ_HO_R[d.getMonth()]}</em></span>${ezStIk(x.sport, 'kicsi')}
+        <span class="t"><b>${esc(x.n)}${x.rek ? `<i class="ez-nl-rek" title="${esc(x.rek)}">${x.rek === 'Leghosszabb táv' ? 'Leghosszabb táv' : 'Leghosszabb'}</i>` : ''}</b><em>${esc(EZ_NAP[ezNapIdx(x.s)])}${megj ? ' · ' + esc(megj) : ''}</em></span>
+        <span class="c ${x.e ? 'a-' + x.er.a : 'a-extra'}">${x.e ? (x.er.a === 'resz' ? 'Részben' : x.akt.length ? 'Strava ✓' : 'Kész') : 'Terven felüli'}</span></button>`;
+}
+function ezNlCsv(){
+    const sor = x => [x.s, x.n, ezSp(x.sport)[0], Math.round(x.perc || 0), (Math.round((x.km || 0) * 100) / 100).toString().replace('.', ','), ezNlTempo(x), x.akt[0] && x.akt[0].pulz || '', x.akt.length ? 'Strava' : 'kézi', x.e ? (EZ_ST_ALL[x.er.a] || '') : 'Terven felüli']
+        .map(v => `"${String(v).replace(/"/g, '""')}"`).join(';');
+    const csv = '\ufeff' + ['Dátum;Edzés;Sportág;Idő (perc);Táv (km);Tempó;Átlagpulzus;Forrás;Állapot', ...ezNlLista.map(sor)].join('\r\n');
+    const u = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), a = document.createElement('a');
+    a.href = u; a.download = `edzesnaplo-${ezMa()}.csv`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 1000);
+}
 function ezStNaploHtml(){
     const ma = ezMa(), napok = { '30': 30, '90': 90, '365': 365 }[ezNlIdo];
     const sv = ezAdat.strava || {}, elso = sv.elso || sv.tortenet || ezPlusz(ma, -730);
@@ -3039,42 +3050,90 @@ function ezStNaploHtml(){
     const mind = ezIdoszakTelj(tol, ma);
     const sportok = [...new Set(mind.map(x => x.sport))];
     if(ezNlSp && !sportok.includes(ezNlSp)) ezNlSp = '';
-    const l = mind.filter(x => !ezNlSp || x.sport === ezNlSp), o = ezOsszeg(l);
+    let l = mind.filter(x => !ezNlSp || x.sport === ezNlSp);
+    // kiemelkedő edzések: sportáganként a leghosszabb idő és a leghosszabb táv az időszakban
+    const rekT = {}, rekI = {};
+    l.forEach(x => { if(x.km > (rekT[x.sport] ? rekT[x.sport].km : 0)) rekT[x.sport] = x; if(x.perc > (rekI[x.sport] ? rekI[x.sport].perc : 0)) rekI[x.sport] = x; });
+    l.forEach(x => { x.rek = l.length >= 5 ? (rekT[x.sport] === x && x.km ? 'Leghosszabb táv' : rekI[x.sport] === x ? 'Leghosszabb edzés' : '') : ''; });
+    if(ezNlRend === 'ido') l = l.slice().sort((a, b) => b.perc - a.perc);
+    if(ezNlRend === 'tav') l = l.slice().sort((a, b) => b.km - a.km || b.perc - a.perc);
+    ezNlLista = l; ezNlSorrend = l.map(ezNlKulcs);
+    const o = ezOsszeg(l);
     const ido = `<div class="st-nl-ido">${[['30', '30 nap'], ['90', '90 nap'], ['365', '1 év'], ['mind', 'Mind']].map(([k, n]) => `<button type="button" data-eznlido="${k}" class="${ezNlIdo === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
     const chip = (k, n, db) => `<button type="button" class="${ezNlSp === k ? 'on' : ''}" data-eznlsp="${k}"><i style="--sc:${k ? ezStSzin(k) : 'currentColor'}"></i>${esc(n)} <span>${db}</span></button>`;
-    const szuro = `<div class="st-nl-sz"><label class="st-nl-ker"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" data-eznlker placeholder="Keresés az edzések között" autocomplete="off"></label>${ido}</div>
-        <div class="st-sab-chip st-nl-chip">${chip('', 'Mind', mind.length)}${sportok.map(k => chip(k, ezSp(k)[0], mind.filter(x => x.sport === k).length)).join('')}</div>`;
-    // hónapok szerint csoportosítva
-    const csop = []; for(const x of l){ const k = x.s.slice(0, 7); if(!csop.length || csop[csop.length - 1][0] !== k) csop.push([k, []]); csop[csop.length - 1][1].push(x); }
-    const lista = csop.length ? csop.map(([k, xs]) => { const s = ezOsszeg(xs);
-        return `<section class="st-nl-ho"><div class="st-nl-hof"><b>${k.slice(0, 4)}. ${EZ_HO[+k.slice(5) - 1]}</b><span>${s.db} edzés · ${ezIdoR(s.perc)}${s.km ? ' · ' + ezKm(Math.round(s.km)) + ' km' : ''}</span></div>
-            <div class="st-nl-l">${xs.map(ezNlSorHtml).join('')}</div></section>`; }).join('')
-        : `<div class="st-nl-ures">${window.stoaIllu ? window.stoaIllu('calendar', { size: 84, seed: 3, tone: 'a2' }) : ''}<b>Még nincs elvégzett edzés ebben az időszakban</b><span>Ha egy edzést késznek jelölsz, vagy a Strava szinkronizál, itt jelenik meg.</span></div>`;
+    const rend = `<label class="st-nl-rend"><span>Rendezés</span><select data-eznlrend>${[['uj', 'Legújabb elöl'], ['ido', 'Leghosszabb idő'], ['tav', 'Leghosszabb táv']].map(([k, n]) => `<option value="${k}"${ezNlRend === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
+    const szuro = `<div class="st-nl-sz"><label class="st-nl-ker"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" data-eznlker placeholder="Keresés név vagy sportág szerint" autocomplete="off"></label>${ido}</div>
+        <div class="st-nl-sz2"><div class="st-sab-chip st-nl-chip">${chip('', 'Mind', mind.length)}${sportok.map(k => chip(k, ezSp(k)[0], mind.filter(x => x.sport === k).length)).join('')}</div>
+            ${rend}<button type="button" class="st-nl-csv" data-eznlcsv${l.length ? '' : ' disabled'} title="A szűrt lista letöltése táblázatként">⤓ CSV</button></div>`;
+    let lista;
+    if(!l.length) lista = `<div class="st-nl-ures">${window.stoaIllu ? window.stoaIllu('calendar', { size: 84, seed: 3, tone: 'a2' }) : ''}<b>Még nincs elvégzett edzés ebben az időszakban</b><span>Ha egy edzést késznek jelölsz, vagy a Strava szinkronizál, itt jelenik meg.</span></div>`;
+    else if(ezNlRend !== 'uj') lista = `<section class="st-nl-ho"><div class="st-nl-hof"><b>${ezNlRend === 'ido' ? 'Időtartam szerint' : 'Táv szerint'}</b><span>${l.length} edzés</span></div><div class="st-nl-l">${l.map(ezNlSorHtml).join('')}</div></section>`;
+    else {
+        // hónapok, azon belül hetek szerint
+        const csop = []; for(const x of l){ const k = x.s.slice(0, 7); if(!csop.length || csop[csop.length - 1][0] !== k) csop.push([k, []]); csop[csop.length - 1][1].push(x); }
+        lista = csop.map(([k, xs]) => { const s = ezOsszeg(xs);
+            const hetek = []; for(const x of xs){ const h = ezHetfo(x.s); if(!hetek.length || hetek[hetek.length - 1][0] !== h) hetek.push([h, []]); hetek[hetek.length - 1][1].push(x); }
+            return `<section class="st-nl-ho"><div class="st-nl-hof"><b>${k.slice(0, 4)}. ${EZ_HO[+k.slice(5) - 1]}</b><span>${s.db} edzés · ${ezIdoR(s.perc)}${s.km ? ' · ' + ezKm(Math.round(s.km)) + ' km' : ''}</span></div>
+                ${hetek.map(([h, hx]) => { const hs = ezOsszeg(hx); return `<div class="st-nl-het"><div class="st-nl-hetf"><span>${esc(ezHetCim(h))}</span><em>${hs.db} edzés · ${ezIdoR(hs.perc)}${hs.km ? ' · ' + ezKm(Math.round(hs.km * 10) / 10) + ' km' : ''}</em></div>
+                    <div class="st-nl-l">${hx.map(ezNlSorHtml).join('')}</div></div>`; }).join('')}</section>`; }).join('');
+    }
     const bal = `${szuro}${lista}<p class="st-sab-ures st-nl-nincs" hidden>Nincs találat.</p>`;
     // panel: kiválasztott edzés részletei, vagy az időszak összesítője
-    const kiv = ezNlKiv && l.find(x => ezNlKulcs(x) === ezNlKiv);
+    const ki = ezNlKiv ? ezNlSorrend.indexOf(ezNlKiv) : -1, kiv = ki >= 0 ? l[ki] : null;
     let panel, pc, pa;
     if(kiv){
-        const a = kiv.akt[0], d = ezD(kiv.s);
-        pc = kiv.n; pa = `${EZ_NAP[ezNapIdx(kiv.s)]}, ${EZ_HO_R[d.getMonth()]} ${d.getDate()}.`;
-        const stat = [['Időtartam', kiv.perc ? ezIdoR(kiv.perc) : '—'], ['Táv', kiv.km ? ezKm(Math.round(kiv.km * 100) / 100) + ' km' : '—'], ['Sportág', ezSp(kiv.sport)[0]], ['Forrás', kiv.akt.length ? 'Strava' : 'Kézi jelölés']];
-        panel = `<div class="st-nl-ny"><div class="st-nl-ny-f">${ezStIk(kiv.sport)}<span class="all ${kiv.e ? 'a-' + kiv.er.a : 'a-extra'}">${kiv.e ? (EZ_ST_ALL[kiv.er.a] || '') : 'Terven felüli'}</span><button type="button" class="st-nl-x" data-eznlkivx aria-label="Bezárás">×</button></div>
+        const a = kiv.akt[0], d = ezD(kiv.s), tp = ezNlTempo(kiv);
+        pc = kiv.n; pa = `${EZ_NAP[ezNapIdx(kiv.s)]}, ${d.getFullYear()}. ${EZ_HO_R[d.getMonth()]} ${d.getDate()}.`;
+        const stat = [['Időtartam', kiv.perc ? ezIdoR(kiv.perc) : '—'], ['Táv', kiv.km ? ezKm(Math.round(kiv.km * 100) / 100) + ' km' : '—'], [kiv.sport === 'fut' ? 'Tempó' : 'Sebesség', tp || '—'], ['Forrás', kiv.akt.length ? 'Strava' : 'Kézi jelölés']];
+        // hasonló edzések: azonos nevű, ennek híján azonos sportágú korábbiak (a teljes betöltött időszakból)
+        const kor = ezIdoszakTelj(ezPlusz(kiv.s, -365), ezPlusz(kiv.s, -1));
+        let has = kor.filter(x => x.n.toLowerCase() === kiv.n.toLowerCase()); const nevSz = has.length >= 2;
+        if(!nevSz) has = kor.filter(x => x.sport === kiv.sport);
+        has = has.slice(0, 5);
+        const hasAtl = has.length ? ezOsszeg(has) : null;
+        const kul = (v, at, fmt, fordit) => { if(!at || !v) return ''; const p = Math.round((v - at) / at * 100); if(Math.abs(p) < 3) return '<span class="st-nl-k">≈ átlag</span>'; const jo = fordit ? p < 0 : p > 0; return `<span class="st-nl-k ${jo ? 'fel' : 'le'}">${p > 0 ? '+' : ''}${p}% ${fmt}</span>`; };
+        const hasHtml = has.length ? `<h4 class="st-ez-p-c">${nevSz ? 'Korábbi alkalmak' : 'Korábbi ' + esc(ezSp(kiv.sport)[0].toLowerCase()) + ' edzések'}</h4>
+            <div class="st-nl-has-o">Az előző ${has.length} átlagához: ${kul(kiv.perc, hasAtl.perc / has.length, 'idő')} ${kiv.km ? kul(kiv.km, hasAtl.km / has.length, 'táv') : ''}</div>
+            <div class="st-nl-has">${has.map(x => `<button type="button" data-eznlugr="${esc(ezNlKulcs(x))}"><span>${ezRovidD(x.s)}</span><b>${esc(x.n)}</b><em>${[x.perc ? ezIdoR(x.perc) : '', x.km ? ezKm(Math.round(x.km * 10) / 10) + ' km' : '', ezNlTempo(x)].filter(Boolean).join(' · ')}</em></button>`).join('')}</div>` : '';
+        panel = `<div class="st-nl-ny"><div class="st-nl-ny-f">${ezStIk(kiv.sport)}<span class="all ${kiv.e ? 'a-' + kiv.er.a : 'a-extra'}">${kiv.e ? (EZ_ST_ALL[kiv.er.a] || '') : 'Terven felüli'}</span>${kiv.rek ? `<span class="ez-nl-rek">${esc(kiv.rek)}</span>` : ''}
+                <span class="st-nl-lep"><button type="button" data-eznllep="-1"${ki <= 0 ? ' disabled' : ''} aria-label="Előző (újabb) edzés" title="Előző (↑)">↑</button><button type="button" data-eznllep="1"${ki >= l.length - 1 ? ' disabled' : ''} aria-label="Következő (régebbi) edzés" title="Következő (↓)">↓</button></span>
+                <button type="button" class="st-nl-x" data-eznlkivx aria-label="Bezárás">×</button></div>
             <div class="st-nl-stat">${stat.map(([n, v]) => `<div><em>${n}</em><b>${esc(v)}</b></div>`).join('')}</div>
             ${a ? ezMetrHtml(a) + ezZonaHtml(a) : ''}
             ${kiv.e && kiv.e.leiras ? `<p class="st-nl-leir">${esc(kiv.e.leiras)}</p>` : ''}
             ${kiv.e && kiv.er.megj ? `<p class="st-nl-leir"><b>Megjegyzés:</b> ${esc(kiv.er.megj)}</p>` : ''}
-            <div class="st-nl-gb">${kiv.e ? `<button type="button" class="p" data-ezszerk data-ezd="${kiv.s}" data-ezid="${esc(kiv.e.id)}">Megnyitás</button>` : ''}${kiv.akt.map(x => `<button type="button" data-ezakt="${kiv.s}|${esc(x.id)}">${kiv.e ? 'Strava-részletek' : 'Megnyitás'}</button>`).join('')}</div></div>`;
+            <div class="st-nl-gb">${kiv.e ? `<button type="button" class="p" data-ezszerk data-ezd="${kiv.s}" data-ezid="${esc(kiv.e.id)}">Megnyitás</button>` : ''}${kiv.akt.map(x => `<button type="button"${kiv.e ? '' : ' class="p"'} data-ezakt="${kiv.s}|${esc(x.id)}">${kiv.e ? 'Strava-részletek' : 'Megnyitás'}</button>`).join('')}</div>
+            ${hasHtml}</div>`;
     } else {
         pc = 'Összesítő'; pa = napok ? `Utolsó ${napok === 365 ? '1 év' : napok + ' nap'}` : 'Minden edzés';
         const sp = {}; l.forEach(x => { const q = sp[x.sport] = sp[x.sport] || { db: 0, perc: 0, km: 0 }; q.db++; q.perc += x.perc; q.km += x.km; });
         const spL = Object.entries(sp).sort((a, b) => b[1].perc - a[1].perc || b[1].db - a[1].db), max = Math.max(1, ...spL.map(([, x]) => x.perc || x.db));
         const hetek = Math.max(1, ((ezD(ma) - ezD(tol)) / 864e5 + 1) / 7);
+        const napHet = [0, 0, 0, 0, 0, 0, 0]; l.forEach(x => napHet[ezNapIdx(x.s)]++); const nmax = Math.max(1, ...napHet);
+        const kedv = l.length ? EZ_NAP[napHet.indexOf(Math.max(...napHet))] : '';
         panel = `<div class="st-nl-stat">${[['Edzés', String(o.db)], ['Edzésidő', ezIdoR(o.perc)], ['Táv', ezKm(Math.round(o.km)) + ' km'], ['Heti átlag', `${(o.db / hetek).toFixed(1).replace('.', ',')} edzés`]].map(([n, v]) => `<div><em>${n}</em><b>${esc(v)}</b></div>`).join('')}</div>
             ${spL.length ? `<h4 class="st-ez-p-c">Sportágak</h4><div class="st-nl-spl">${spL.map(([k, x]) => `<div><div class="t">${ezStIk(k, 'kicsi')}<span>${esc(ezSp(k)[0])}</span><em>${x.db}× · ${ezIdoR(x.perc)}${x.km ? ' · ' + ezKm(Math.round(x.km)) + ' km' : ''}</em></div><i><b style="width:${Math.round((x.perc || x.db) / max * 100)}%;background:${ezStSzin(k)}"></b></i></div>`).join('')}</div>` : ''}
+            ${l.length ? `<h4 class="st-ez-p-c">Melyik napokon edzel?</h4><div class="st-nl-napok">${napHet.map((n, i) => `<div title="${EZ_NAP[i]}: ${n} edzés"><i style="height:${Math.round(n / nmax * 100)}%"></i><span>${EZ_NAP_R[i]}</span></div>`).join('')}</div><p class="st-nl-tipp" style="text-align:left;margin:0">Leggyakrabban: <b>${esc(kedv.toLowerCase())}</b></p>` : ''}
             <p class="st-nl-tipp">Kattints egy edzésre a részletekért.</p>`;
     }
     return ezKetHasab(bal, pc, pa, panel, 'st-ez-naplo');
 }
+document.addEventListener('click', async e => {
+    if(!e.target.closest('#page-edzes')) return;
+    if(e.target.closest('[data-eznlcsv]')){ ezNlCsv(); return; }
+    const lp = e.target.closest('[data-eznllep]'); if(lp){ ezNlLep(+lp.dataset.eznllep); return; }
+    const ug = e.target.closest('[data-eznlugr]'); if(ug){ const k = ug.dataset.eznlugr; if(!ezNlSorrend.includes(k)){ ezNlIdo = 'mind'; ezNlSp = ''; } ezNlKiv = k; await renderEdz(); document.querySelector('.st-ez-naplo .ez-nls.on')?.scrollIntoView({ block: 'nearest' }); return; }
+});
+document.addEventListener('change', e => { if(e.target.matches('[data-eznlrend]')){ ezNlRend = e.target.value; store.save('sf_ez_nlrend', ezNlRend); renderEdz(); } });
+async function ezNlLep(d){
+    const i = ezNlSorrend.indexOf(ezNlKiv), j = Math.max(0, Math.min(ezNlSorrend.length - 1, (i < 0 ? -1 : i) + d)); if(j === i || !ezNlSorrend.length) return;
+    ezNlKiv = ezNlSorrend[j]; await renderEdz(); document.querySelector('.st-ez-naplo .ez-nls.on')?.scrollIntoView({ block: 'nearest' });
+}
+document.addEventListener('keydown', e => {
+    if(ezTab !== 'naplo' || !ezNlKiv || !['ArrowUp', 'ArrowDown'].includes(e.key) || e.target.closest('input, textarea, select') || [...document.querySelectorAll('.modal-overlay, .ez-fiok-h')].some(x => x.getClientRects().length)) return;
+    if(!document.querySelector('#page-edzes .st-ez-naplo') || !matchMedia('(min-width:1061px)').matches) return;
+    e.preventDefault(); ezNlLep(e.key === 'ArrowUp' ? -1 : 1);
+});
 
 // ===================== HALADÁS =====================
 let ezHlMetr = store.load('sf_ez_hlmetr', 'perc');     // perc | km | db
