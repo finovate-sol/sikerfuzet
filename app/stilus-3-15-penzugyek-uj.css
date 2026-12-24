@@ -153,3 +153,48 @@ html body.sf-privat .sz-ful-sor.hib:has(button[title="Tranzakciók"]) button:not
 .pu.pu-vissza { display:flex; flex-direction:row; justify-content:space-between; gap:12px; margin:0 0 12px; padding:0 4px; } .pu.pu-ujcel { display:block; padding:2px 22px; }
 #pzAttek .pz-a-racs:not(.szerk) .pz-a-w.m1 > button.pu-netto { display:grid; grid-template-columns:minmax(0, 1fr) auto; flex:none; } #pzAttek .pz-a-w.m1 > button.pu-netto .r { grid-row:2; } #pzAttek .pz-a-w.m1 > button.pu-netto svg { grid-column:2; grid-row:1; }
 @media (min-width:1001px){ #pzAttek .pz-a-racs.alap.nincscel { grid-template-rows:auto auto 1fr; } #pzAttek .pz-a-racs.alap.nincscel > [data-pzw="kat"] { grid-row:1 / span 3; } }
+
+/* ===== Képernyőhöz igazítva (gépen): az Áttekintés és a Tervező kifér a képernyőre, nem az oldal görgetődik,
+   hanem csak a hosszú listák a saját kártyájukon belül. A diagramok magassága a képernyő magasságát követi. ===== */
+@media (min-width:1001px) and (min-height:560px){
+    /* Áttekintés */
+    #pzAttek:has(> .pz-a-racs.alap) { display:flex; flex-direction:column; gap:12px; --pu-ah:clamp(56px, calc(30vh - 150px), 160px); }
+    #pzAttek:has(> .pz-a-racs.alap) > .pu-hos { padding:16px 24px; gap:10px 28px; }
+    #pzAttek > .pu-hos .t { display:grid; grid-template-columns:auto minmax(0, 1fr) auto; column-gap:30px; row-gap:2px; align-items:end; }
+    #pzAttek > .pu-hos .t > * { grid-column:2; margin:0; }
+    #pzAttek > .pu-hos .t > .c { grid-column:1; grid-row:1; }
+    #pzAttek > .pu-hos .t > .sz { grid-column:1; grid-row:2 / span 2; font-size:clamp(30px, 4.6vh, 46px); }
+    #pzAttek > .pu-hos .t > .a { grid-row:2; align-self:end; }
+    #pzAttek > .pu-hos .t > .h { grid-row:3; align-self:start; max-width:none; }
+    #pzAttek > .pu-hos .t > .pu-hos-g { grid-column:3; grid-row:1 / span 3; align-self:center; }
+    #pzAttek > .pz-a-racs.alap { flex:1 1 0; min-height:0; grid-template-rows:auto auto minmax(0, 1fr) auto; gap:12px; }
+    #pzAttek > .pz-a-racs.alap > .pz-a-w { min-height:0; }
+    #pzAttek > .pz-a-racs.alap > [data-pzw="kat"] { grid-row:1 / span 3; }
+    #pzAttek > .pz-a-racs.alap > [data-pzw="kat"] > .pu-k { min-height:0; overflow:hidden; padding-bottom:10px; }
+    #pzAttek > .pz-a-racs.alap > [data-pzw="kat"] .pu-keretek > div { flex:1; min-height:0; overflow:auto; margin-right:-12px; padding-right:12px; }
+    #pzAttek > .pz-a-racs.alap > [data-pzw="kat"] .pu-keretek > div > .pu-fej:first-child { position:sticky; top:0; z-index:2; background:#fff; padding-bottom:6px; }
+    #pzAttek > .pz-a-racs.alap .pu-k { padding:16px 20px; gap:10px; }
+    #pzAttek > .pz-a-racs.alap > [data-pzw="aram"] .pu-stat { gap:10px; }
+
+    /* Tervező: bal oldalt a diagram és alatta a havi bontás, jobb oldalt a hónap és alatta az öt év */
+    #pzTerv:has(> #puTerv > .pu) { display:flex; flex-direction:column; gap:12px; }
+    #pzTerv > #puTerv:has(> .pu) { flex:1 1 0; min-height:0; }
+    #puTerv > .pu { height:100%; display:grid; grid-template-columns:minmax(0, 1.9fr) minmax(300px, 1fr); grid-template-rows:auto auto auto minmax(0, 1fr); gap:12px;
+        --pu-oh:clamp(60px, calc(32vh - 160px), 205px); }
+    #puTerv > .pu > .pu-hos { grid-column:1 / -1; flex-direction:row; flex-wrap:wrap; align-items:flex-end; padding:16px 24px; gap:8px 36px; }
+    #puTerv > .pu > .pu-hos .fs { flex:1 1 auto; } #puTerv > .pu > .pu-hos .sz { font-size:clamp(30px, 4.6vh, 46px); }
+    #puTerv > .pu > .pu-terv-ket { display:contents; }
+    #puTerv .pu-terv-abra { grid-column:1; grid-row:2; gap:10px; }
+    #puTerv .pu-terv-ho { grid-column:2; grid-row:2 / span 2; gap:5px; }
+    #puTerv .pu-terv-havi { grid-column:1; grid-row:3 / span 2; }
+    #puTerv .pu-terv-ot { grid-column:2; grid-row:4; }
+    #puTerv :is(.pu-terv-havi, .pu-terv-ot) { min-height:0; display:flex; flex-direction:column; padding-bottom:10px; }
+    #puTerv :is(.pu-terv-havi, .pu-terv-ot) .pu-tw { flex:1; min-height:0; overflow:auto; margin-top:4px; }
+    #puTerv :is(.pu-terv-havi, .pu-terv-ot) thead th { position:sticky; top:0; z-index:1; background:#fff; }
+    #puTerv .pu-terv-ot .pu-tab :is(th, td) { padding:8px 6px; font-size:12.5px; }
+    #puTerv .pu-k { padding:16px 20px; }
+    #puTerv .pu-terv-ot .pu-tab th { white-space:normal; line-height:1.2; vertical-align:bottom; }
+    #pzAttek > .pz-a-racs.alap .pu-ker { padding:9px 0; gap:12px; }
+    #pzAttek > .pz-a-racs.alap .pu-ker .pu-ik { width:34px; height:34px; }
+    #pzAttek > .pz-a-racs.alap .pu-ker .t { gap:5px; }
+}
