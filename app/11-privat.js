@@ -4877,7 +4877,10 @@ function stFejAdat(lap){
                     return { modul: nev, kicker: nap, fo: `${l.length} edzés`, all: [`${kesz} / ${l.length} kész`, kesz >= l.length ? 'ok' : 'terv'] }; }
                 const kick = [nap, e && e.ido, e && ezCel(e) !== '—' ? ezCel(e) : ''].filter(Boolean).join(' · '), aa = e ? ezAll(e, d) : '';
                 return { modul: nev, kicker: kick, fo: e ? e.n : ezNapLista(d).length ? 'Pihenőnap' : 'Nincs edzés', all: e ? [EZ_ST_ALL[aa] || '', aa] : null }; }
-            if(ezTab === 'attek'){ const [y, mo] = ezHo.split('-').map(Number), h = new Date(y, mo, 0).getDate();
+            if(ezTab === 'naplo') return { modul: nev, kicker: 'Elvégzett edzések', fo: 'Napló' };
+            if(ezTab === 'halad'){ const o = typeof ezEvOssz === 'function' ? ezEvOssz(+ma.slice(0, 4), ma.slice(5)) : null;
+                return { modul: nev, kicker: o ? `Idén · ${o.db} edzés · ${ezIdo(o.perc)}` : 'Idén', fo: 'Haladás' }; }
+            if(ezTab === 'attek' || ezTab === 'terv'){ const [y, mo] = ezHo.split('-').map(Number), h = new Date(y, mo, 0).getDate();
                 const st = ezStat(Array.from({ length: h }, (_, i) => `${ezHo}-${String(i + 1).padStart(2, '0')}`).filter(x => x <= ma));
                 return { modul: nev, kicker: `${HO[mo - 1]} · ${st.ok} / ${st.n} esedékes kész`, fo: st.n ? Math.round(st.ok / st.n * 100) + '%' : '—' }; }
             if(ezTab === 'csucs') return { modul: nev, kicker: 'A Strava legjobb idői szerint', fo: 'Csúcsok' };

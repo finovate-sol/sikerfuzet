@@ -5248,10 +5248,10 @@ async function renderEdz(){
     await Promise.all([ezBetolt('torzs'), ezBetolt('strava')]);
     // Stoa-nézetben a Ma és az Áttekintés egy fül: a Ma a havi naptárat és az összesítőket is mutatja
     const ezOssz = !!(window.stoaAktiv && window.stoaAktiv());
-    if(ezOssz && ezTab === 'attek') ezTab = 'ma';
-    if(ezTab === 'ma') await ezEvekBetolt(ezHet, ezPlusz(ezHet, 6), ma, ezPlusz(ma, 14), ...(ezOssz ? [ezHo + '-01', ezPlusz(ezHetfo(ma), -7 * 26)] : []));
-    else if(ezTab === 'attek') await ezEvekBetolt(ezHo + '-01', ma, ezPlusz(ezHetfo(ma), -7 * 26));
-    else if(ezTab === 'csucs'){
+    if(ezOssz && ezTab === 'attek') ezTab = 'terv';
+    if(ezTab === 'ma') await ezEvekBetolt(ezHet, ezPlusz(ezHet, 6), ma, ezPlusz(ma, 14), ...(ezOssz ? [ezPlusz(ma, -42)] : []));
+    else if(ezTab === 'attek' || ezTab === 'terv' || (ezOssz && ezTab === 'sablon')) await ezEvekBetolt(ezHo + '-01', ma, ezPlusz(ezHetfo(ma), -7 * 26));
+    else if(ezTab === 'csucs' || ezTab === 'naplo' || ezTab === 'halad' || (ezOssz && ezTab === 'verseny')){
         // Mindenkori csúcsokhoz minden év kell, az első Strava-edzéstől (vagy a lehúzott időszak elejétől).
         const sv = ezAdat.strava || {}, tol = sv.elso || sv.tortenet || ezPlusz(ma, -366), evek = [];
         for(let y = Math.max(2000, +tol.slice(0, 4)); y <= +ma.slice(0, 4); y++) evek.push(y + '-06-01');
@@ -5264,20 +5264,22 @@ async function renderEdz(){
         + (ezUz ? `<div class="ez-uzenet${ezUz.hiba ? ' hiba' : ''}"><span>${esc(ezUz.t)}</span><button type="button" data-ezuzx aria-label="Üzenet bezárása">×</button></div>` : '')
         + ([...ezHiba].some(k => !ezCsakSzerver(k)) ? `<div class="ez-figy">Az edzésnaplót most nem sikerült a szerverről betölteni. Amit módosítasz, csak ezen az eszközön mentődik – frissítsd később az oldalt.</div>` : '')
         // a Ma fülnek saját két oszlopa van (.st-ez); a többi fül gépen jobb oldali panelt kap (lásd ezFulPanelHtml, 10-edzes.js)
-        + (ezTab !== 'ma' && typeof ezFulPanelHtml === 'function' ? `<div class="ez-ket"><div class="ez-ket-b">${tartalom}</div>${ezFulPanelHtml()}</div>` : tartalom)
-        + sfAlsoHtml({ id: 'ezTobb', cim: 'Edzés fülei', tobbOn: ['verseny', 'sablon'].includes(ezTab),
-            bal: ezOssz ? [['data-eztab="ma"', 'Ma', 'ma', ezTab === 'ma'], ['data-eztab="sablon"', 'Sablonok', 'sablon', ezTab === 'sablon']]
+        + (ezOssz && typeof ezStFulHtml === 'function' ? ezStFulHtml() : ezTab !== 'ma' && typeof ezFulPanelHtml === 'function' ? `<div class="ez-ket"><div class="ez-ket-b">${tartalom}</div>${ezFulPanelHtml()}</div>` : tartalom)
+        + sfAlsoHtml({ id: 'ezTobb', cim: 'Edzés fülei', tobbOn: !ezOssz && ['verseny', 'sablon'].includes(ezTab),
+            bal: ezOssz ? [['data-eztab="ma"', 'Ma', 'ma', ezTab === 'ma'], ['data-eztab="terv"', 'Terv', 'naptar', ['terv', 'attek', 'sablon'].includes(ezTab)], ['data-eztab="naplo"', 'Napló', 'tabla', ezTab === 'naplo']]
                 : [['data-eztab="ma"', 'Ma', 'ma', ezTab === 'ma'], ['data-eztab="attek"', 'Áttekintés', 'naptar', ezTab === 'attek']],
-            jobb: ['data-eztab="csucs"', 'Csúcsok', 'csucs', ezTab === 'csucs'], plusz: { attr: `data-ezuj="${ma}"`, cim: 'Új edzés mára' },
+            jobb: ezOssz ? ['data-eztab="halad"', 'Haladás', 'csucs', ['halad', 'csucs', 'verseny'].includes(ezTab)] : ['data-eztab="csucs"', 'Csúcsok', 'csucs', ezTab === 'csucs'], plusz: { attr: `data-ezuj="${ma}"`, cim: 'Új edzés mára' },
             // mind a négy egy sorban (egy csoport, külön alcím nélkül)
             tobb: [['Továbbiak', [['data-ezauto', 'Automatikus terv', 'naptar', 'időjárás, naptár'], ['data-ezhet', 'Heti terv', 'tabla', 'kézi'],
-                   ['data-eztab="verseny"', 'Versenyek', 'verseny', '', ezTab === 'verseny'], ['data-eztab="sablon"', 'Sablonok', 'sablon', 'gyakorlatok', ezTab === 'sablon']]]] });
+                   ['data-eztab="verseny"', 'Versenyek', 'verseny', '', ezTab === 'verseny'], ['data-eztab="sablon"', 'Sablonok', 'sablon', 'gyakorlatok', ezTab === 'sablon'],
+                   ...(ezOssz ? [['data-eztab="csucs"', 'Csúcsok', 'csucs', 'legjobb idők', ezTab === 'csucs'], ['data-ezhcel', 'Heti cél', 'mero', 'perc vagy km']] : [])]]] });
     // A Csúcsok fül első megnyitásakor a hiányzó legjobb időket magától letölti.
     if(ezTab === 'csucs' && !ezRszAutoVolt && ezStravaKapcs()){ ezRszAutoVolt = true; ezRszFolyamat(5); }
 }
 function ezFejHtml(){
-    const tabok = [['ma','Ma'],['attek','Áttekintés'],['csucs','Csúcsok'],['verseny','Versenyek'],['sablon','Sablonok']].filter(([k]) => k !== 'attek' || !(window.stoaAktiv && window.stoaAktiv())).map(([k, n]) =>
-        `<button type="button" data-eztab="${k}"${ezTab === k ? ' class="on"' : ''}>${n}</button>`).join('');
+    const stoa = !!(window.stoaAktiv && window.stoaAktiv());
+    const tabok = (stoa ? [['ma','Ma'],['terv','Terv'],['naplo','Napló'],['halad','Haladás']] : [['ma','Ma'],['attek','Áttekintés'],['csucs','Csúcsok'],['verseny','Versenyek'],['sablon','Sablonok']]).map(([k, n]) =>
+        `<button type="button" data-eztab="${k}"${(stoa && typeof ezFulCsop === 'function' ? ezFulCsop() === k : ezTab === k) ? ' class="on"' : ''}>${n}</button>`).join('');
     let lep = '';
     if(ezTab === 'ma' && !(window.stoaAktiv && window.stoaAktiv())) lep = `<button type="button" class="ez-lep" data-ezlep="-1" aria-label="Előző hét">‹</button><b>${ezHetCim(ezHet)}</b>
         <button type="button" class="ez-lep" data-ezlep="1" aria-label="Következő hét">›</button>
