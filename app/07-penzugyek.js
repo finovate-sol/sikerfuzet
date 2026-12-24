@@ -3436,6 +3436,7 @@ async function renderPzAttek(csak){
                 return `<div><span class="f"><b>${esc(c.n || '—')}</b><b>${p}%</b></span><span class="cs"><i style="width:${p}%"></i></span><em>${pzFt(c.jelen || 0)} / ${puFt(c.cel || 0)}</em></div>`; }).join('')}</div>`
             : ''}</section>`;
         if(!torzs.cel.length) W.cel = '<div class="pu pu-ujcel"><button type="button" class="pu-l" data-pzview="cel">+ Megtakarítási cél</button></div>';
+        if(stoa && !pzAEdit) delete W.cel;     // gépen a célok a bal oldali menüben vannak („Megtakarítási célok”), az Áttekintésen nem kellenek
         W.vagyon = `<button type="button" class="pu-k pu-netto" data-pzview="vagyon"><span><em>Nettó vagyon</em><b>${puFt(pzNetto())}</b></span><span class="r">${puFt(pzEszkoz())} eszköz − ${puFt(pzTartozas())} tartozás</span>${puNyil}</button>`;
     }
     // Telefonos hős (RevC): középen nagyban a számlák (tárcák) összesített egyenlege –
@@ -3702,13 +3703,13 @@ function pzSbRajz(){
     // az almenü a főmenü MELLETT, az oldalon belül egy bal oldali panelben (mint a Feladatok / Jegyzetek nézetei)
     const wrap = pg.querySelector('.page-wrap') || pg;
     if(!m || m.parentElement !== wrap){ if(m) m.remove(); m = document.createElement('aside'); m.id = 'pzSbMenu'; m.className = 'pz-sb pz-sb-lap'; wrap.prepend(m); }
-    const on = k => pzView === k || (pzView === 'nyilv' && (pzNyilv === k || (k === 'attek' && PU_CEL_OLDAL.includes(pzNyilv)) || (k === 'vagyon' && PZ_VAGYON_OLDAL.includes(pzNyilv))));
+    const on = k => pzView === k || (pzView === 'nyilv' && (pzNyilv === k || (k === 'cel' && PU_CEL_OLDAL.includes(pzNyilv)) || (k === 'vagyon' && PZ_VAGYON_OLDAL.includes(pzNyilv))));
     const tarcak = pzTorzsData ? (pzTorzsGet().penztarca || []) : [];
     const elofDb = pzTorzsData ? (pzTorzsGet().elofiz || []).length : 0;
     const ossz = tarcak.reduce((x, w) => x + (w.o || 0), 0);
     const pont = (k, c, db) => `<button type="button" class="pz-sb-p${on(k) ? ' on' : ''}" data-pzsb="${k}">${pzSbIk(k)}<span>${c}</span>${db ? `<em>${db}</em>` : ''}</button>`;
     m.innerHTML = `<nav class="pz-sb-l"><span class="pu-csop">Ez a hónap</span>${pont('attek', 'Áttekintés')}${pont('naplo', 'Tranzakciók')}
-            <span class="pu-csop">Vagyon és tervek</span>${pont('vagyon', 'Vagyon')}${pont('elofiz', 'Előfizetések', elofDb)}${pont('terv', 'Tervező')}</nav>
+            <span class="pu-csop">Vagyon és tervek</span>${pont('vagyon', 'Vagyon')}${pont('cel', 'Megtakarítási célok')}${pont('elofiz', 'Előfizetések', elofDb)}${pont('terv', 'Tervező')}</nav>
         ${tarcak.length ? `<div class="pz-sb-v"><div class="pu-sbo"><span>Tárcákban összesen</span><b>${pzFt(ossz)} Ft</b></div>
             ${tarcak.map(w => `<button type="button" class="pz-sb-t${pzView === 'naplo' && pzNTarca === w.id ? ' on' : ''}" data-pzsbtarca="${esc(w.id)}" title="${esc(w.n || '')} – tranzakciói">
                 ${pzTarcaLogo(w, 'pz-sb-tl') || `<i class="pz-sb-ti">${esc(String(w.n || '?').slice(0, 1).toUpperCase())}</i>`}<span>${esc(w.n || '—')}</span><b${(w.o || 0) < 0 ? ' class="neg"' : ''}>${pzFt(w.o || 0)} Ft</b></button>`).join('')}
@@ -5158,7 +5159,7 @@ async function renderPzNaplo(){
             return `<div class="pz-sorgomb pz-fk-sor${pzReszletId === t.id ? ' sel' : ''}${pzJelol && pzJelolt.has(t.id) ? ' jelolt' : ''}${t.kh ? ' pz-kh' : ''}" data-pztid="${esc(t.id)}" tabindex="0">
                 ${pzJelol ? `<span class="j"><span class="pz-jelolo" aria-hidden="true">${pzJelolt.has(t.id) ? '✓' : ''}</span></span>` : ''}
                 <span class="nev"><span class="pz-fk-n">${pzTetelIkHtml(t, ik, 'pz-ikon') || pzIk(ik.i, ik.c)}<span class="pz-fk-nt"><span class="t">${esc(pzNevTiszta(t.m) || t.a || t.k || (atu ? 'Átutalás' : '—'))}</span><small class="pu-al2">${al2(t, atu, ik)}</small></span>${pzIsmetlodo(t) ? ism : ''}${t.kh ? `<i class="pz-ism pz-kh-ik" title="Kihagyva a kimutatásokból">${pzKhIk}</i>` : ''}</span></span>
-                <span class="w" title="${esc(atu ? `${a ? a.n : '?'} → ${b2 ? b2.n : '?'}` : w ? w.n : '')}">${atu ? `${esc(a ? a.n : '?')} → ${esc(b2 ? b2.n : '?')}` : w ? esc(w.n) : '<span class="pz-halvany">—</span>'}</span>
+                <span class="w" title="${esc(atu ? `${a ? a.n : '?'} → ${b2 ? b2.n : '?'}` : w ? w.n : '')}">${atu ? `<span class="pz-w2"><span>${esc(a ? a.n : '?')} →</span><span>${esc(b2 ? b2.n : '?')}</span></span>` : w ? esc(w.n) : '<span class="pz-halvany">—</span>'}</span>
                 <span class="r o${t.t === 'bev' ? ' pz-up' : atu ? ' pz-atu-o' : ''}">${jelO}${pzFt(t.o)} Ft</span>
             </div>`;
         };
