@@ -3160,13 +3160,14 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-pzst
 function stPanel(cim, html, opt = {}){
     document.getElementById('stPanel')?.remove();
     const p = document.createElement('div'); p.id = 'stPanel'; p.className = 'st-panel'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true');
-    p.innerHTML = `<div class="st-panel-b"><div class="st-panel-fej"><button type="button" class="vissza" data-stpanelzar aria-label="Vissza"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><h2>${cim}</h2></div><div class="st-panel-t">${html}</div></div>`;
+    p.innerHTML = `<div class="st-panel-b"><div class="st-panel-fej"><h2>${cim}</h2><button type="button" class="vissza" data-stpanelzar aria-label="Bezárás"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="st-panel-t">${html}</div></div>`;
     document.body.appendChild(p); requestAnimationFrame(() => p.classList.add('be'));
     p._frissit = opt.frissit || null;
     return p;
 }
 function stPanelZar(){ const p = document.getElementById('stPanel'); if(!p) return; p.classList.remove('be'); setTimeout(() => p.remove(), 200); }
-document.addEventListener('click', e => { if(e.target.closest('[data-stpanelzar]')) stPanelZar(); });
+// modálként jelenik meg: a sötét háttérre kattintva is bezárul
+document.addEventListener('click', e => { if(e.target.closest('[data-stpanelzar]') || (e.target.id === 'stPanel' && e.target.classList.contains('st-panel'))) stPanelZar(); });
 document.addEventListener('keydown', e => { if(e.key === 'Escape' && document.getElementById('stPanel') && !document.querySelector('.modal-overlay')) stPanelZar(); });
 // Kategória-részletező: 6 havi oszlopdiagram, top szolgáltatók, tételek
 async function pzStKatReszl(kat){
