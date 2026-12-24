@@ -5260,7 +5260,8 @@ async function renderEdz(){
     body.innerHTML = ezFejHtml()
         + (ezUz ? `<div class="ez-uzenet${ezUz.hiba ? ' hiba' : ''}"><span>${esc(ezUz.t)}</span><button type="button" data-ezuzx aria-label="Üzenet bezárása">×</button></div>` : '')
         + ([...ezHiba].some(k => !ezCsakSzerver(k)) ? `<div class="ez-figy">Az edzésnaplót most nem sikerült a szerverről betölteni. Amit módosítasz, csak ezen az eszközön mentődik – frissítsd később az oldalt.</div>` : '')
-        + tartalom
+        // a Ma fülnek saját két oszlopa van (.st-ez); a többi fül gépen jobb oldali panelt kap (lásd ezFulPanelHtml, 10-edzes.js)
+        + (ezTab !== 'ma' && typeof ezFulPanelHtml === 'function' ? `<div class="ez-ket"><div class="ez-ket-b">${tartalom}</div>${ezFulPanelHtml()}</div>` : tartalom)
         + sfAlsoHtml({ id: 'ezTobb', cim: 'Edzés fülei', tobbOn: ['verseny', 'sablon'].includes(ezTab),
             bal: [['data-eztab="ma"', 'Ma', 'ma', ezTab === 'ma'], ['data-eztab="attek"', 'Áttekintés', 'naptar', ezTab === 'attek']],
             jobb: ['data-eztab="csucs"', 'Csúcsok', 'csucs', ezTab === 'csucs'], plusz: { attr: `data-ezuj="${ma}"`, cim: 'Új edzés mára' },
