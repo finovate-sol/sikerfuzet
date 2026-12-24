@@ -75,7 +75,7 @@ function ezStMaHtml(){
     const fej = `<div class="st-ez-fo-f"><span class="k">${esc(kicker)}</span><b>${fo && ed.length === 1 ? esc(fo.n) : ed.length > 1 ? ed.length + ' edzés' : l.length ? 'Pihenőnap' : 'Nincs edzés'}</b>
         ${meta ? `<div class="st-ez-fo-m">${meta}</div>` : ''}<p class="st-ez-fo-u">${ezMaUzenet(sel, ed)}</p>
         ${fo ? `<i class="st-ez-fo-ik" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${ezSp(fosp)[2]}"/></svg></i>` : `<span class="st-ez-fo-ill">${window.stoaIllu ? window.stoaIllu(l.length ? 'moon' : 'calendar', { size: 96, seed: 4, tone: 'a2' }) : ''}</span>`}</div>`;
-    return `<div class="st-ez st-ez-ma"><div class="st-ez-b">${hetsav}<section class="st-ez-fo" style="--sz:${ezStSzin(fosp)}">${fej}<div class="st-ez-fo-b">${ezMaIdojHtml(sel, ed)}${fo ? kartya : ''}${tovabb}</div></section>
+    return `<div class="st-ez st-ez-ma"><div class="st-ez-b"><section class="st-ez-fo" style="--sz:${ezStSzin(fosp)}">${fej}<div class="st-ez-fo-b">${ezMaIdojHtml(sel, ed)}${fo ? kartya : ''}${tovabb}</div></section>
             <div class="st-ez-ma-3">${ezMaHetKartyaHtml(het, st)}${ezMaCsempekHtml()}</div>
             <div class="st-ez-ma-2">${ezHetiCelHtml()}${ezLegutobbiHtml(4)}</div>${regiKapcs}</div>
         <aside class="st-ez-p" aria-label="Állapot"><div class="st-ez-p-f"><span>${esc(ezHetCim(ezHet))}</span><b>Állapot és teendők</b></div>
@@ -109,10 +109,13 @@ function ezMaHetKartyaHtml(het, st){
     const max = Math.max(30, ...napok.map(x => Math.max(x.t.perc, x.tp)));
     const osz = napok.map((x, i) => `<button type="button" class="o${x.d === ma ? ' ma' : ''}${x.d === ezStSel ? ' on' : ''}" data-ezstnap="${x.d}" title="${EZ_NAP[i]}: ${x.t.perc ? ezIdoR(x.t.perc) + ' edzés' : 'nincs elvégzett edzés'}${x.tp ? ' · terv: ' + ezIdoR(x.tp) : ''}">
         <span class="h">${x.tp ? `<i class="t" style="height:${Math.round(x.tp / max * 100)}%"></i>` : ''}${x.t.perc ? `<i class="k" style="height:${Math.round(x.t.perc / max * 100)}%;background:${ezStSzin(x.sp)}"></i>` : ''}</span><em>${EZ_NAP_R[i]}</em></button>`).join('');
-    return `<section class="st-pz-kartya pad ez-mh"><div class="st-pz-fej"><h4>A hét</h4><span class="ez-mh-l"><button type="button" class="lnk" data-ezhet>Heti terv</button><button type="button" class="lnk" data-ezauto>Automatikus terv</button></span></div>
+    const ezaHet = ezHet === ezHetfo(ma);
+    return `<section class="st-pz-kartya pad ez-mh"><div class="st-pz-fej"><h4>${ezaHet ? 'Ez a hét' : 'A hét'} <span class="ez-mh-d">${esc(ezHetCim(ezHet))}</span></h4>
+        <span class="ez-mh-lep"><button type="button" data-ezlep="-1" aria-label="Előző hét">‹</button>${ezaHet ? '' : '<button type="button" class="m" data-ezlep="0">Ma</button>'}<button type="button" data-ezlep="1" aria-label="Következő hét">›</button></span></div>
         <div class="ez-mh-b"><svg viewBox="0 0 120 120" class="ez-mh-gy" role="img" aria-label="${gy.map(([n, v, c, f]) => `${n}: ${f(v)} / ${f(c)}`).join(', ')}">${gyuruk}</svg>
             <div class="ez-mh-j">${gy.map(([n, v, c, f, sz]) => `<div><i style="background:${sz}"></i><span>${n}</span><b>${f(v)}</b><em>/ ${c ? f(c) : '—'}${n !== 'Edzések' && (n === 'Idő' ? cel.perc : cel.km) ? ' cél' : ''}</em></div>`).join('')}</div></div>
-        <div class="ez-mh-o">${osz}</div></section>`;
+        <div class="ez-mh-o">${osz}</div>
+        <div class="ez-mh-l"><button type="button" data-ezhet>Heti terv</button><button type="button" data-ezauto>Automatikus terv a jövő hétre</button></div></section>`;
 }
 // ---- Ma: mutató-csempék (sorozat, idén eddig, ez a hónap) ----
 function ezMaCsempekHtml(){
