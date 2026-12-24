@@ -67,19 +67,14 @@ function ezStMaHtml(){
     const regiKapcs = ezStKapcs ? (() => { const m = ezMaHtmlRegi().match(/<section class="card eza-kapcs">[\s\S]*?<\/details>\s*<\/section>/); return m ? m[0].replace('<details class="eza-kapcs-r"', '<details class="eza-kapcs-r" open') : ''; })() : '';
     // gépen két oszlop: balra a hét és a kiválasztott nap, jobbra (állandó panel) a következő edzés, a heti haladás és a kapcsolatok;
     // telefonon a két burkoló display:contents, így a sorrend ugyanaz, mint eddig
-    // gépen bal oldalon a hét napjai listában (csak ott látszik); kattintásra a nap a jobb panelbe kerül
-    const hetLista = `<section class="st-ez-hl" aria-label="A hét edzései">${het.map((d, i) => {
-        const l2 = ezIdoRend(ezNapLista(d)), ed2 = l2.filter(e => e.sport !== 'pih');
-        const sorok = ed2.length ? ed2.map(e => { const a = ezAll(e, d), m = [e.ido, ezCel(e) !== '—' ? ezCel(e) : ''].filter(Boolean).join(' · ');
-                return `<span class="e">${ezStIk(e.sport, 'kicsi')}<span class="n"><b>${esc(e.n)}</b>${m ? `<em>${esc(m)}</em>` : ''}</span>${EZ_ST_ALL[a] ? `<i class="all a-${a}">${EZ_ST_ALL[a]}</i>` : ''}</span>`; }).join('')
-            : `<span class="e ures">${l2.length ? 'Pihenőnap' : 'Nincs edzés'}</span>`;
-        return `<button type="button" class="st-ez-hs${d === sel ? ' on' : ''}${d === ma ? ' ma' : ''}" data-ezstnap="${d}" aria-pressed="${d === sel}">
-            <span class="d"><em>${EZ_NAP[i]}</em><b>${+d.slice(8)}</b></span><span class="t">${sorok}</span></button>`; }).join('')}</section>`;
     // gépen két oszlop: balra a hét, jobbra (állandó panel) a kiválasztott nap, a következő edzés, a heti haladás és a kapcsolatok;
     // telefonon a burkolók display:contents, így a sorrend ugyanaz, mint eddig
-    return `<div class="st-ez"><div class="st-ez-b">${hetsav}${hetLista}${regiKapcs}</div>
+    // a havi áttekintés (összesítők, naptár, sportágak, legutóbbi edzések) – gépen balra, telefonon a nap alatt
+    ezAttekHtml(); const R = ezAtResz || { kpi: '', naptar: '', sab: '', tobbi: '' };
+    const atBal = `<div class="st-ez-at">${R.kpi}${R.naptar}<div class="st-ez-at-also">${R.tobbi}</div></div>`;
+    return `<div class="st-ez"><div class="st-ez-b">${hetsav}${atBal}${regiKapcs}</div>
         <aside class="st-ez-p" aria-label="A kiválasztott nap"><div class="st-ez-p-f">${fo && ed.length === 1 ? `<span>${esc(kicker)}</span><b>${esc(fo.n)}</b><span>${esc([fo.ido, ezCel(fo) !== '—' ? ezCel(fo) : ''].filter(Boolean).join(' · '))}</span>` : `<span>${esc(ezHetCim(ezHet))}</span><b>${esc(kicker)}</b>`}</div>
-        <div class="st-ez-p-b">${kartya}${tovabb}${kovHtml ? `<h4 class="st-ez-p-c">Következő edzés</h4>${kovHtml}` : ''}${halad}${kapcs}</div></aside></div>`;
+        <div class="st-ez-p-b">${kartya}${tovabb}${kovHtml ? `<h4 class="st-ez-p-c">Következő edzés</h4>${kovHtml}` : ''}<div class="st-ez-sab">${R.sab}</div>${halad}${kapcs}</div></aside></div>`;
 }
 // Heti haladás (csíkok) és a kapcsolatok sora – a Ma fülön és a többi fül jobb oldali paneljében is
 function ezStHaladHtml(het, st){
@@ -99,7 +94,7 @@ function ezStKapcsHtml(){
 }
 // A Ma fülön kívüli fülek jobb oldali panelje (gépen): az Áttekintésnél a saját jobb oszlopa,
 // a többinél a mai/következő edzés, a heti haladás és a kapcsolatok.
-let ezAtJobb = '';
+let ezAtJobb = '', ezAtResz = null;
 function ezFulPanelHtml(){
     const ma = ezMa(), het = ezHet7(ezHetfo(ma)), st = ezStat(het);
     if(ezTab === 'attek') return `<aside class="st-ez-p ez-ket-p" aria-label="Sablonok és összesítők"><div class="st-ez-p-f"><span>${esc(EZ_HO[+ezHo.slice(5, 7) - 1])}</span><b>Sablonok és összesítő</b></div><div class="st-ez-p-b">${ezAtJobb}</div></aside>`;
@@ -429,7 +424,7 @@ function ezAttekHtml(){
             const tobb = edz.length + ex.length - 2;
             const bel = edz.length ? edz.slice(0, 2).map(chip).join('') + (tobb > 0 ? `<span class="ez-nap-t">+${tobb}</span>` : '')
                 : `<span>${vl.length && !cimke ? esc(vl[0].n) : cimke}</span>`;
-            return `<div class="ez-nap ez-n-${all}${s === ma ? ' ma' : ''}" role="button" tabindex="0" data-ezugrik="${s}" data-ezdrop="${s}" title="${ezRovidD(s)}${cimke ? ' · ' + cimke : ''}${esc(vcim)}"><b>${+s.slice(8)}${vl.length ? ezVersIk('mini') : ''}</b><span class="ez-nap-l">${bel}</span></div>`;
+            return `<div class="ez-nap ez-n-${all}${s === ma ? ' ma' : ''}${s === ezStSel ? ' sel' : ''}" role="button" tabindex="0" data-ezugrik="${s}" data-ezdrop="${s}" title="${ezRovidD(s)}${cimke ? ' · ' + cimke : ''}${esc(vcim)}"><b>${+s.slice(8)}${vl.length ? ezVersIk('mini') : ''}</b><span class="ez-nap-l">${bel}</span></div>`;
         }).join('')
         + Array.from({ length: (7 - (elso + hossz) % 7) % 7 }, () => '<span class="ez-nap-x"></span>').join('');
     // --- sportágak a hónapban ---
@@ -455,13 +450,13 @@ function ezAttekHtml(){
     legutobb.length = Math.min(legutobb.length, 6);
     const atH = `${kpi}${ezTerhelesHtml()}<div class="ez-at-lay">
         <section class="card ez-naptar">
-            <div class="ez-nt-fej"><b>${y}. ${EZ_HO[m - 1]}</b>
+            <div class="ez-nt-fej"><b>${y}. ${EZ_HO[m - 1]}</b><span class="ez-nt-lep"><button type="button" data-ezholep="-1" aria-label="Előző hónap">‹</button><button type="button" data-ezholep="1" aria-label="Következő hónap">›</button></span>
                 <span class="ez-jelm negyzet"><span><i class="ez-p-ok"></i>teljesítve</span><span><i class="ez-p-resz"></i>részben</span><span><i class="ez-p-ki"></i>kihagyva</span><span><i class="ez-p-extra"></i>terven felüli</span><span><i class="ez-p-pih"></i>pihenő</span><span><i class="ez-p-terv"></i>tervezett</span></span></div>
             <div class="ez-nt-napok">${EZ_NAP_R.map(x => `<span>${x}</span>`).join('')}</div>
             <div class="ez-nt-racs">${cellak}</div>
-            <p class="ez-megj">Húzd át az edzést másik napra, vagy húzz be egy sablont a jobb oldalról – a Google Naptár is frissül. Egy napra kattintva a Ma fülön annak a hetét látod.</p>
+            <p class="ez-megj">Húzd át az edzést másik napra, vagy húzz be egy sablont a jobb oldalról – a Google Naptár is frissül. Egy napra kattintva a nap edzései ${window.stoaAktiv && window.stoaAktiv() ? 'a jobb oldalon (telefonon fent) jelennek meg' : 'a Ma fülön látszanak'}.</p>
         </section>
-        <div class="ez-jobb">${ezSabHuzHtml()}
+        <div class="ez-jobb">${ezSabHuzHtml()}<!--ez-at-sp-->
             <section class="card ez-kartya">
                 <div class="ez-k-fej"><b>Sportágak · ${EZ_HO[m - 1]}</b></div>
                 ${spL.length ? spL.map(([k, x]) => `<div class="ez-sp">
@@ -480,6 +475,10 @@ function ezAttekHtml(){
         </div>
     </div>`;
     // a jobb oszlop (sablonok, sportágak, legutóbbi edzések) a renderEdz jobb oldali paneljébe kerül
+    // a Ma fül (összevont nézet) darabonként használja: összesítők, naptár, húzható sablonok, sportágak + legutóbbi edzések
+    { const n0 = atH.indexOf('<section class="card ez-naptar">'), j0 = atH.indexOf('<div class="ez-jobb">'), sp0 = atH.indexOf('<!--ez-at-sp-->');
+      ezAtResz = { kpi: atH.slice(0, atH.indexOf('<div class="ez-at-lay">')), naptar: atH.slice(n0, j0).replace(/\s*$/, ''), sab: atH.slice(j0 + 21, sp0),
+          tobbi: atH.slice(sp0 + 15, atH.lastIndexOf('</div>', atH.lastIndexOf('</div>') - 1)) }; }
     const atI = atH.indexOf('<div class="ez-jobb">');
     ezAtJobb = atH.slice(atI, atH.lastIndexOf('</div>'));
     return atH.slice(0, atI) + '</div>';
@@ -2505,7 +2504,7 @@ document.addEventListener('visibilitychange', () => {
         ezHuz = null; huzCelTisztit(); page.classList.remove('ez-huzas');
         page.querySelectorAll('.huz-forras').forEach(x => x.classList.remove('huz-forras'));
     });
-    page.addEventListener('click', e => {
+    page.addEventListener('click', async e => {
         if(e.target.closest('.ez-jel, .ez-kiirt-l')) return;
         const kf = e.target.closest('[data-ezkiirt]'); if(kf){ ezKiirtFelvesz(+kf.dataset.ezkiirt); return; }
         const ks = e.target.closest('[data-ezkiirtsp]'); if(ks){ ezKiirtSport = ks.dataset.ezkiirtsp; store.save('sf_ez_kiirt_sp', ezKiirtSport); renderEdz(); return; }
@@ -2582,7 +2581,8 @@ document.addEventListener('visibilitychange', () => {
         if(e.target.closest('[data-ezhet]')){ ezHetModal(); return; }
         if(e.target.closest('[data-ezauto]')){ ezAutoModal(); return; }
         const ug = e.target.closest('[data-ezugrik]');
-        if(ug){ ezHet = ezHetfo(ug.dataset.ezugrik); ezTab = 'ma'; renderEdz(); return; }
+        if(ug){ ezHet = ezHetfo(ug.dataset.ezugrik); ezStSel = ug.dataset.ezugrik; ezTab = 'ma'; await renderEdz(); if(!matchMedia('(min-width:1061px)').matches) window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+        const hl2 = e.target.closest('[data-ezholep]'); if(hl2){ ezHo = pzHoLep(ezHo, +hl2.dataset.ezholep); renderEdz(); return; }
         const akt = e.target.closest('[data-ezakt]');
         if(akt){ const [d, i] = akt.dataset.ezakt.split('|'); ezAktModal(d, i); return; }
         if(e.target.closest('[data-ezsvcsat]')){ ezStravaIndit(); return; }
