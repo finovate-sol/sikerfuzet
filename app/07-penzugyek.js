@@ -6886,3 +6886,31 @@ function pzOpenTranzImport(){
         }
     });
 }
+
+// ===== Képernyőhöz igazítás (gépen) =====
+// Ha egy Pénzügyek-oldal tartalma magasabb a képernyőnél, arányosan kicsinyítjük (CSS zoom), hogy görgetés nélkül kiférjen.
+// 80% alá nem megyünk: ennél hosszabb tartalomnál inkább görgetődik. Nyitott Részletes táblázatnál és az Áttekintés
+// szerkesztésekor nem kicsinyítünk.
+const PZ_KIFER = ['pzAttek', 'pzTerv', 'pzTorzs', 'pzHonap'];
+let pzKiferT = 0;
+function pzKifer(){
+    clearTimeout(pzKiferT);
+    pzKiferT = setTimeout(() => {
+        let jo = false; try { jo = matchMedia('(min-width:1001px) and (min-height:560px)').matches; } catch(_){}
+        for(const id of PZ_KIFER){
+            const e = document.getElementById(id); if(!e) continue;
+            if(!jo || e.hidden || !e.offsetParent || e.querySelector('.pu-reszl[open], .pz-a-racs.szerk')){ if(e.style.zoom) e.style.zoom = ''; continue; }
+            e.style.zoom = ''; let z = 1;
+            for(let i = 0; i < 6; i++){
+                const ch = e.clientHeight, sh = e.scrollHeight; if(!ch || sh <= ch + 2) break;
+                z = Math.max(.8, Math.floor(z * ch / sh * 1000) / 1000); e.style.zoom = String(z); if(z <= .8) break;
+            }
+        }
+    }, 60);
+}
+(() => {
+    const lap = document.getElementById('page-penzugyek'); if(!lap || typeof MutationObserver === 'undefined') return;
+    new MutationObserver(pzKifer).observe(lap, { childList:true, subtree:true, attributes:true, attributeFilter:['hidden', 'open'] });
+    addEventListener('resize', pzKifer);
+    document.addEventListener('toggle', e => { if(e.target.closest && e.target.closest('#page-penzugyek')) pzKifer(); }, true);
+})();

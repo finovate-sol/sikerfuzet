@@ -157,24 +157,47 @@ html body.sf-privat .sz-ful-sor.hib:has(button[title="Tranzakciók"]) button:not
 /* ===== Képernyőhöz igazítva (gépen): az Áttekintés és a Tervező kifér a képernyőre, nem az oldal görgetődik,
    hanem csak a hosszú listák a saját kártyájukon belül. A diagramok magassága a képernyő magasságát követi. ===== */
 @media (min-width:1001px) and (min-height:560px){
-    /* Áttekintés */
-    #pzAttek:has(> .pz-a-racs.alap) { display:flex; flex-direction:column; gap:12px; --pu-ah:clamp(56px, calc(30vh - 150px), 160px); }
-    #pzAttek:has(> .pz-a-racs.alap) > .pu-hos { padding:16px 24px; gap:10px 28px; }
-    #pzAttek > .pu-hos .t { display:grid; grid-template-columns:auto minmax(0, 1fr) auto; column-gap:30px; row-gap:2px; align-items:end; }
-    #pzAttek > .pu-hos .t > * { grid-column:2; margin:0; }
-    #pzAttek > .pu-hos .t > .c { grid-column:1; grid-row:1; }
-    #pzAttek > .pu-hos .t > .sz { grid-column:1; grid-row:2 / span 2; font-size:clamp(30px, 4.6vh, 46px); }
-    #pzAttek > .pu-hos .t > .a { grid-row:2; align-self:end; }
-    #pzAttek > .pu-hos .t > .h { grid-row:3; align-self:start; max-width:none; }
-    #pzAttek > .pu-hos .t > .pu-hos-g { grid-column:3; grid-row:1 / span 3; align-self:center; }
-    #pzAttek > .pz-a-racs.alap { flex:1 1 0; min-height:0; grid-template-rows:auto auto minmax(0, 1fr) auto; gap:12px; }
-    #pzAttek > .pz-a-racs.alap > .pz-a-w { min-height:0; }
-    #pzAttek > .pz-a-racs.alap > [data-pzw="kat"] { grid-row:1 / span 3; }
-    #pzAttek > .pz-a-racs.alap > [data-pzw="kat"] > .pu-k { min-height:0; overflow:hidden; padding-bottom:10px; }
-    #pzAttek > .pz-a-racs.alap > [data-pzw="kat"] .pu-keretek > div { flex:1; min-height:0; overflow:auto; margin-right:-12px; padding-right:12px; }
-    #pzAttek > .pz-a-racs.alap > [data-pzw="kat"] .pu-keretek > div > .pu-fej:first-child { position:sticky; top:0; z-index:2; background:#fff; padding-bottom:6px; }
-    #pzAttek > .pz-a-racs.alap .pu-k { padding:16px 20px; gap:10px; }
-    #pzAttek > .pz-a-racs.alap > [data-pzw="aram"] .pu-stat { gap:10px; }
+    /* Áttekintés: tömörebb kék fejléc és sorok; a többit a pzKifer() arányos kicsinyítése oldja meg */
+    #pzAttek { --pu-ah:clamp(56px, calc(14vh - 40px), 150px); }
+    #pzAttek .pz-a-racs.alap { grid-template-columns:repeat(3, minmax(0, 1fr)); }
+    #pzAttek .pz-a-racs.alap > .pz-a-w.m2 { grid-column:span 2; } #pzAttek .pz-a-racs.alap > .pz-a-w.m1 { grid-column:span 1; }
+    #pzAttek > .pu-hos { padding:16px 24px; gap:10px 28px; }
+    #pzAttek > .pu-hos:not(:has(> .g)) .t { display:grid; grid-template-columns:auto minmax(0, 1fr) auto; column-gap:30px; row-gap:2px; align-items:end; }
+    #pzAttek > .pu-hos:not(:has(> .g)) .t > * { grid-column:2; margin:0; }
+    #pzAttek > .pu-hos:not(:has(> .g)) .t > .c { grid-column:1; grid-row:1; }
+    #pzAttek > .pu-hos:not(:has(> .g)) .t > .sz { grid-column:1; grid-row:2 / span 2; }
+    #pzAttek > .pu-hos:not(:has(> .g)) .t > .a { grid-row:2; align-self:end; }
+    #pzAttek > .pu-hos:not(:has(> .g)) .t > .h { grid-row:3; align-self:start; max-width:none; }
+    #pzAttek > .pu-hos:not(:has(> .g)) .t > .pu-hos-g { grid-column:3; grid-row:1 / span 3; align-self:center; }
+    #pzAttek > .pu-hos > .g .pu-gorbe { max-height:min(180px, 17vh); }
+    #pzAttek .pz-a-racs .pu-k { padding:16px 20px; gap:10px; }
+    #pzAttek .pz-a-racs .pu-ker { padding:9px 0; gap:12px; }
+    #pzAttek .pz-a-racs .pu-ker .pu-ik { width:34px; height:34px; }
+    #pzAttek .pz-a-racs .pu-ker .t { gap:5px; }
+    /* a keretek kártyája nem növeli a sort: annyi helyet kap, amennyit a mellette lévő oszlop, a lista azon belül görgetődik */
+    #pzAttek:has(> .pz-a-racs.alap) { display:flex; flex-direction:column; }
+    #pzAttek:has(> .pz-a-racs.alap) > * { flex:none; }
+    #pzAttek > .pz-a-racs.alap { flex:1 1 0; min-height:420px; grid-template-rows:minmax(190px, 1fr) auto auto auto; align-items:stretch; }
+    #pzAttek > .pz-a-racs.alap > :is([data-pzw="kat"], [data-pzw="fiz"]) { min-height:0; }
+    #pzAttek > .pz-a-racs.alap > [data-pzw="kat"] { grid-column:1 / span 2; grid-row:1 / span 3; }
+    #pzAttek > .pz-a-racs.alap > [data-pzw="fiz"] { grid-column:3; grid-row:1; }
+    #pzAttek > .pz-a-racs.alap > [data-pzw="vagyon"] { grid-column:3; grid-row:2; }
+    #pzAttek > .pz-a-racs.alap > [data-pzw="cel"] { grid-column:3; grid-row:3; }
+    #pzAttek > .pz-a-racs.alap > [data-pzw="aram"] { grid-column:1 / -1; grid-row:4; }
+    #pzAttek > .pz-a-racs.alap > [data-pzw="fiz"] > .pu-k { flex:1; min-height:0; overflow:auto; }
+    #pzAttek .pz-a-racs.alap > [data-pzw="kat"] > .pu-k { height:100%; min-height:0; overflow:hidden; padding-bottom:10px; }
+    #pzAttek .pz-a-racs .pu-keretek > div { flex:1; min-height:0; overflow:auto; margin-right:-12px; padding-right:12px; }
+    #pzAttek .pz-a-racs .pu-keretek > div > .pu-fej:first-child { position:sticky; top:0; z-index:2; background:#fff; padding-bottom:6px; }
+    /* Bevétel és kiadás: tömörebb számsor */
+    #pzAttek [data-pzw="aram"] .pu-stat b { font-size:18px; } #pzAttek [data-pzw="aram"] .pu-stat span { font-size:11.5px; }
+    #pzAttek [data-pzw="aram"] .pu-fej { margin-bottom:-4px; }
+    #pzAttek .pz-a-racs .pu-mibol { max-height:calc(var(--pu-ah, 160px) + 60px); overflow:auto; }
+    #pzAttek > .pu-hos:has(> .g) .t { flex:1 1 340px; } #pzAttek > .pu-hos > .g { flex:1 1 380px; }
+
+    /* Vagyon: a három lista (vagyonelemek, kintlévőségek, tartozások) kitölti a maradék helyet, és a kártyán belül görgetődik */
+    #pzTorzs > .pu:has(> .pu-merleg):has(> .pu-harom) { min-height:100%; height:100%; box-sizing:border-box; }
+    #pzTorzs > .pu:has(> .pu-merleg) > .pu-harom { flex:1 1 0; min-height:190px; }
+    #pzTorzs > .pu:has(> .pu-merleg) > .pu-harom > .pu-k { min-height:0; overflow:auto; }
 
     /* Tervező: bal oldalt a diagram és alatta a havi bontás, jobb oldalt a hónap és alatta az öt év */
     #pzTerv:has(> #puTerv > .pu) { display:flex; flex-direction:column; gap:12px; }
@@ -193,8 +216,9 @@ html body.sf-privat .sz-ful-sor.hib:has(button[title="Tranzakciók"]) button:not
     #puTerv :is(.pu-terv-havi, .pu-terv-ot) thead th { position:sticky; top:0; z-index:1; background:#fff; }
     #puTerv .pu-terv-ot .pu-tab :is(th, td) { padding:8px 6px; font-size:12.5px; }
     #puTerv .pu-k { padding:16px 20px; }
+    /* ha a Részletes táblázat nyitva van, az oldal újra görgethető, a felső rész a természetes magasságán marad */
+    #pzTerv:has(> .pu-reszl[open]) > #puTerv { flex:none; }
+    #pzTerv:has(> .pu-reszl[open]) #puTerv > .pu { height:auto; grid-template-rows:auto auto auto auto; }
+    #pzTerv:has(> .pu-reszl[open]) #puTerv :is(.pu-terv-havi, .pu-terv-ot) .pu-tw { max-height:420px; }
     #puTerv .pu-terv-ot .pu-tab th { white-space:normal; line-height:1.2; vertical-align:bottom; }
-    #pzAttek > .pz-a-racs.alap .pu-ker { padding:9px 0; gap:12px; }
-    #pzAttek > .pz-a-racs.alap .pu-ker .pu-ik { width:34px; height:34px; }
-    #pzAttek > .pz-a-racs.alap .pu-ker .t { gap:5px; }
 }
