@@ -210,6 +210,7 @@ function szHetCimke(d, h, s){
 }
 // A szokáslista kategória-szűrője ('' = mind).
 let szTerSzuro = store.load('sf_sz_ter', '');
+let szJavHtml = '', szPanelExtra = '';
 async function renderSzokasok(){
     const host = document.getElementById('szokasokBody'); if(!host) return;
     if(ezMasNezet()){ host.innerHTML = `<div class="card pv-ures">A szokások privátak – ránézés módban nem látszanak.</div>`; return; }
@@ -268,7 +269,7 @@ async function renderSzokasok(){
         })()
             : `<section class="card pv-kartya pv-ures-k"><h4 class="pv-cim">Kezdd egy egyszerűvel</h4><p>Egy-két kis szokás többet ér, mint tíz, amit egy hét után elhagysz. Koppints egy javaslatra, vagy vegyél fel sajátot.</p></section>`}
         <div class="sz-also">${szMkHtml}${szNaptarHtml}
-        ${(() => {
+        ${szJavHtml = (() => {
             // Az ajánlások mindig látszanak – csak azok, amelyek még nincsenek felvéve (név szerint, ékezet nélkül).
             const van = new Set((d.lista || []).map(h => nlNorm(h.n)));
             const jav = SZ_JAVASLAT.map((x, i) => [x, i]).filter(([[n]]) => !van.has(nlNorm(n)));
@@ -287,8 +288,22 @@ async function renderSzokasok(){
                 })()}</div></section>`;
         })()}
         </div>`;
+    // gépen a havi naptár, a mérföldkövek és az ajánlások a jobb oldali Részletek-sávba kerülnek (ha nincs kiválasztott szokás)
+    szPanelExtra = szNaptarHtml + szMkHtml + szJavHtml;
     szPanelRajz(d);
+    szKifer();
 }
+// Gépen a szokáslista és a jobb sáv addig kicsinyedik (legfeljebb 80%-ig), amíg görgetés nélkül kifér.
+function szKifer(){
+    for(const el of document.querySelectorAll('#szokasokBody .sz-ter-racs, #szReszlet .sz-p-attek')){
+        el.style.zoom = '';
+        if(!szPanelAktiv() || !el.clientHeight) continue;
+        let z = 1;
+        for(let i = 0; i < 6 && el.scrollHeight > el.clientHeight + 2 && z > .8; i++){ z = Math.max(.8, z * el.clientHeight / el.scrollHeight); el.style.zoom = z; }
+    }
+}
+let szKiferT = 0;
+window.addEventListener('resize', () => { clearTimeout(szKiferT); szKiferT = setTimeout(() => { const pg = document.getElementById('page-szokasok'); if(pg && !pg.hidden) szKifer(); }, 120); });
 async function szModal(id, javaslat){
     const d = await prvBetolt('szokasok');
     const h = id ? d.lista.find(x => x.id === id) : null;
@@ -1849,12 +1864,12 @@ function szPanelRajz(d){
         const ar = lista.map(x => szArany(d, x)).filter(x => x != null), atl = ar.length ? Math.round(ar.reduce((a, b) => a + b, 0) / ar.length) : null;
         const mk = lista.reduce((a, x) => a + szMkMeg(d, x).length, 0);
         const sor = (n, v) => `<div class="sz-p-sor"><span>${n}</span><b>${v}</b></div>`;
-        p.innerHTML = `<div class="sz-p-f"><b>Részletek</b></div><div class="sz-p-b sz-p-ures">
-            <span class="sz-p-uik">${szIkSvg('pipa')}</span><b>Nincs kiválasztott szokás</b>
-            <p>Kattints egy szokásra – itt látod a naptárát, a sorozatát, és itt pipálhatod a korábbi napokat is.</p>
-            <div class="sz-p-stat">${sor('Ma kész', `${all.kesz} / ${all.es}`)}${sor('Leghosszabb sorozat', legj ? legj + ' nap' : '—')}${sor('Átlagos teljesülés (30 nap)', atl == null ? '—' : atl + '%')}${sor('Megszerzett mérföldkövek', mk)}</div>
-            <button type="button" class="btn primary sz-p-uj" data-szpuj>+ Új szokás</button></div>`;
-        return;
+        // áttekintő: négy szám csempékben, alatta a havi hőtérkép, a mérföldkövek és az ajánlások
+        const csempe = (n, v, al) => `<div class="sz-p-cs"><b>${v}</b><span>${n}</span>${al ? `<em>${al}</em>` : ''}</div>`;
+        p.innerHTML = `<div class="sz-p-f"><b>Áttekintés</b><span class="sz-p-tipp2">Kattints egy szokásra a részleteihez</span></div><div class="sz-p-b sz-p-ures sz-p-attek">
+            <div class="sz-p-csempek">${csempe('Ma kész', `${all.kesz}<small>/${all.es}</small>`)}${csempe('Leghosszabb sorozat', legj ? legj + '<small> nap</small>' : '—')}${csempe('Teljesülés (30 nap)', atl == null ? '—' : atl + '<small>%</small>')}${csempe('Mérföldkő', mk)}</div>
+            ${szPanelExtra}</div>`;
+        szKifer(); return;
     }
     const t = prvTer(h.ter);
     p.innerHTML = `<div class="sz-p-f"><span class="sz-p-ik" style="color:${t.c};background:${t.b}">${szIkSvg(h.ik)}</span><span class="sz-p-cim"><b>${esc(h.n)}</b><small>${esc(szGyakSzo(h))}</small></span>
@@ -1862,6 +1877,7 @@ function szPanelRajz(d){
         <div class="sz-p-b sz-r">${szReszletBelso(d, h)}</div>
         <div class="sz-p-l"><button type="button" class="btn" data-szrszerk>Szerkesztés</button><span class="sz-p-tipp">↑↓ lépkedés</span></div>`;
     const b = p.querySelector('.sz-p-b'); if(b && fel) b.scrollTop = fel;
+    szKifer();
 }
 async function szPanelKatt(e){
     const c = s => e.target.closest(s); let b;
