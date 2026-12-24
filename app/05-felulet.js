@@ -1173,6 +1173,13 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
     if(store.load('sf_sidebar_collapsed', false)) sb.classList.add('collapsed');
     btn.addEventListener('click', () => {
         const collapsed = sb.classList.toggle('collapsed');
-        store.save('sf_sidebar_collapsed', collapsed);
+        if(!sb.dataset.almenu) store.save('sf_sidebar_collapsed', collapsed);
     });
+    // Almenüs oldalon (pl. Pénzügyek) a főmenü magától keskeny (csak ikonok); az oldalról
+    // kilépve visszaáll a felhasználó saját beállítására. Az almenüs oldalon a gombbal kinyitva
+    // csak arra a látogatásra nyílik ki, a mentett beállítás nem változik.
+    window.sfAlmenuFomenu = aktiv => {
+        if(aktiv && innerWidth > 1000){ if(!sb.dataset.almenu){ sb.dataset.almenu = '1'; sb.classList.add('collapsed'); } }
+        else if(sb.dataset.almenu){ delete sb.dataset.almenu; sb.classList.toggle('collapsed', !!store.load('sf_sidebar_collapsed', false)); }
+    };
 })();

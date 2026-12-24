@@ -3700,6 +3700,7 @@ function pzSbRajz(){
     const kell = !!(window.stoaAktiv && window.stoaAktiv() && pg && !pg.hidden && innerWidth > 760);
     let m = document.getElementById('pzSbMenu');
     document.body.classList.toggle('pz-sb-aktiv', kell);
+    if(window.sfAlmenuFomenu) window.sfAlmenuFomenu(kell);
     if(!kell){ if(m) m.remove(); return; }
     // az almenü a főmenü MELLETT, az oldalon belül egy bal oldali panelben (mint a Feladatok / Jegyzetek nézetei)
     const wrap = pg.querySelector('.page-wrap') || pg;
