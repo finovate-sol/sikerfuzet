@@ -783,7 +783,10 @@
     // ===================== GOOGLE NAPTÁR =====================
     const HU_DAYS = ["H","K","Sze","Cs","P","Szo","V"];
     const HU_MONTHS = ["január","február","március","április","május","június","július","augusztus","szeptember","október","november","december"];
-    const START_H = 6, END_H = 24;                // a rács teljes tartománya
+    // Telefonon tágasabb, görgethető rács: 0–24 óra, rögzített óra-magasság (nem préseljük a képernyőre).
+    const calMob = () => matchMedia("(max-width:1000px)").matches;
+    const CAL_MOB_ROW = 56;
+    let START_H = 6; const END_H = 24;            // a rács teljes tartománya (telefonon 0-tól)
     // Ennyi látszik alapból; a maradék (1 óra felfelé 06:00-ig, 1 óra lefelé
     // 24:00-ig) görgetéssel érhető el. Az óra-magasság ehhez igazodik, hogy a
     // látható 16 óra pont kiférjen a naptárnak jutó helyre.
@@ -1121,6 +1124,7 @@
         return Math.max(pad, window.innerHeight - sav.getBoundingClientRect().top + 10);
     }
     function computeRow(grid){
+        if (calMob()) return CAL_MOB_ROW;
         const wk = grid.querySelector(".wk-grid");
         const top = wk ? wk.getBoundingClientRect().top
                        : grid.getBoundingClientRect().top + 88;
@@ -1162,10 +1166,13 @@
         // Ha a rács teteje azóta elmozdult (megnőtt az egész napos sor, két sorba tört az
         // eszköztár), az óra-magasságot igazítjuk a maradék helyhez – így a 7–23 óra
         // továbbra is kifér görgetés nélkül. Görgetett oldalnál a mért hely félrevezető.
-        const celRow = Math.max(22, fits / (VIEW_END_H - VIEW_START_H));
-        if (!window.scrollY && Math.abs(celRow - ROW) > 0.5) calSkala(wk, celRow / ROW);
-        const ideal = (VIEW_END_H - VIEW_START_H) * ROW;
-        wk.style.height = Math.max(240, Math.min(ideal, fits)) + "px";
+        if (calMob()) wk.style.height = Math.max(240, fits) + "px";
+        else {
+            const celRow = Math.max(22, fits / (VIEW_END_H - VIEW_START_H));
+            if (!window.scrollY && Math.abs(celRow - ROW) > 0.5) calSkala(wk, celRow / ROW);
+            const ideal = (VIEW_END_H - VIEW_START_H) * ROW;
+            wk.style.height = Math.max(240, Math.min(ideal, fits)) + "px";
+        }
         // Ha az "egész nap" sor utólag megnő (később érkező feladatok, betöltődő
         // emoji-képek), a rács alja lecsúszna a képernyőről – a kártya alsó kerete
         // eltűnne. Ezért a sor méretváltozására újra igazítunk.
@@ -1194,6 +1201,8 @@
     }
 
     function renderTimeShell(grid, cols, now, pass){
+        const mobRacs = calMob(), regiStart = START_H;
+        START_H = mobRacs ? 0 : 6;
         ROW = computeRow(grid);
         const n = cols.length;
         // minmax(0,1fr) és nem 1fr: az "1fr" alsó határa min-content, így egyetlen
@@ -1239,8 +1248,10 @@
             `</div>`;
         const wkGridEl = grid.querySelector(".wk-grid");
         if (wkGridEl){
-            wkGridEl.style.height = ((VIEW_END_H - VIEW_START_H) * ROW) + "px";
-            wkGridEl.scrollTop = regiTop != null ? regiTop : Math.max(0, (VIEW_START_H - START_H) * ROW);
+            wkGridEl.style.height = mobRacs ? Math.max(240, window.innerHeight - wkGridEl.getBoundingClientRect().top - calAlsoHely(document.querySelector(".content"))) + "px" : ((VIEW_END_H - VIEW_START_H) * ROW) + "px";
+            // telefonon elsőre a mostani idő előtt egy órával (ha a mai nap látszik), különben 7:00-nál kezd
+            const mobKezd = cols.some(d => sameDay(d, now)) ? Math.max(0, now.getHours() - 1) : VIEW_START_H;
+            wkGridEl.scrollTop = regiTop != null && regiStart === START_H ? regiTop : Math.max(0, ((mobRacs ? mobKezd : VIEW_START_H) - START_H) * ROW - (mobRacs ? 14 : 0));
         }
         lastPlanH = planCardHeight();
         // Egyszeri korrekció, ha a becsült és a tényleges rács-tető eltér.
