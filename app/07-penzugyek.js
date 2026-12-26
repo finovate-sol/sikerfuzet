@@ -4706,42 +4706,6 @@ function pzCimkeValasztoHtml(kijelolt, attr){
 }
 
 // Tömeges címkézés: a kijelölt tételekre rátesz / levesz egy címkét.
-function pzTomegCimke(){
-    const tt = pzJeloltTetelek(); if(!tt.length) return;
-    let cim = '', mod = 'rak';
-    const ov = pzTomegAblak(`Címke – ${tt.length} tétel`, `
-        <p class="pz-sec-note" style="margin:0 0 10px;">Pl. egy nyaralás összes tételét (szállás, repjegy, étterem, taxi) egy címkével összefogod, és a Címkék összesítőben egyben látod, mennyibe került.</p>
-        <div class="pz-seg2" style="margin-bottom:12px;"><button type="button" data-tgmod="rak" class="on">Címke rátétele</button><button type="button" data-tgmod="vesz">Címke levétele</button></div>
-        <div class="pz-chips pz-tg-val" id="pzTTg"></div>`, ov2 => {
-            const inp = ov2.querySelector('[data-pztguj]'); if(inp && inp.value.trim()) cim = pzCimkeNev(inp.value);
-            if(!cim) return 'Válassz vagy írj be egy címkét.';
-            const hok = [];
-            for(const { ho, t } of tt){
-                const l = pzTg(t).filter(n => pzNorm(n) !== pzNorm(cim));
-                if(mod === 'rak') l.push(cim);
-                if(l.length) t.tg = l; else delete t.tg;
-                hok.push(ho);
-            }
-            pzCimkeJegyez(tt.map(x => x.t));
-            pzTomegMent(hok, false);
-        });
-    const rajz = () => {
-        const marad = ov.querySelector('[data-pztguj]')?.value || '';
-        const l = mod === 'vesz' ? [...new Set(tt.flatMap(x => pzTg(x.t)))] : null;
-        ov.querySelector('#pzTTg').innerHTML = mod === 'vesz'
-            ? (l.length ? l.map(n => `<button type="button" class="pz-chip pz-tg-chip${pzNorm(cim) === pzNorm(n) ? ' on' : ''}" data-tgv="${esc(n)}">#${esc(n)}</button>`).join('') : '<span class="pz-halvany">A kijelölt tételeken nincs címke.</span>')
-            : pzCimkeValasztoHtml(cim ? [cim] : [], 'data-tgv');
-        const inp = ov.querySelector('[data-pztguj]'); if(inp){ inp.value = marad; }
-    };
-    rajz();
-    ov.addEventListener('click', e => {
-        const m = e.target.closest('[data-tgmod]');
-        if(m){ mod = m.dataset.tgmod; cim = ''; ov.querySelectorAll('[data-tgmod]').forEach(b => b.classList.toggle('on', b === m)); rajz(); return; }
-        const v = e.target.closest('[data-tgv]'); if(v){ cim = pzNorm(cim) === pzNorm(v.dataset.tgv) ? '' : v.dataset.tgv; rajz(); }
-    });
-    ov.addEventListener('keydown', e => { if(e.key === 'Enter' && e.target.matches('[data-pztguj]')){ e.preventDefault(); ov.querySelector('#pzTMent').click(); } });
-}
-
 // ===== Címkék összesítő: mennyibe került az egész nyaralás? =====
 async function pzCimkeOsszesito(nyitott){
     const ov = document.createElement('div');
@@ -5418,7 +5382,7 @@ async function renderPzNaplo(){
                 </div>
             </section>
         </div>
-        ${pzAszt && pzNezet !== 'tabla' ? pzReszletHtml() : ''}
+        ${pzAszt && pzNezet !== 'tabla' ? (pzJelol ? pzTomegPanelHtml(false) : pzReszletHtml()) : ''}
         <div class="pz-b-jobb"${pzAszt && pzNezet !== 'tabla' ? ' hidden' : ''}>
             <section class="card pz-sec"><h4 class="pz-sec-title">${esc(szuro || hatokor)}${keres ? '<span class="pz-sec-note">a találatokból</span>' : ''}</h4>
                 <div class="pz-ossz">
@@ -5537,8 +5501,8 @@ function pzNaploMagassag(){
 
 /* ---- TÖMEGES SZERKESZTÉS ----
    Kijelölő módban a sorra kattintás kijelöl (nem nyit ablakot). A kijelölt
-   tételeken egyszerre állítható a kategória / alkategória, a tárca, vagy
-   törölhetők. A tételek több hónapból is jöhetnek (év / időszak nézet):
+   tételek az oldalsó csoportos panelben (telefonon alsó lapon) szerkeszthetők
+   egyszerre, vagy törölhetők. A tételek több hónapból is jöhetnek (év / időszak nézet):
    hónaponként mentünk, és a Tervező is hónaponként frissül. */
 function pzTetelKeres(id){
     for(const [ho, l] of Object.entries(pzTranz)){ const t = (l || []).find(x => x.id === id); if(t) return { ho, t }; }
@@ -5550,92 +5514,146 @@ function pzTomegSavHtml(){
     return `<b id="pzJDb">${db} kijelölve</b>
         <button type="button" class="link" id="pzJMind">${mind ? 'Kijelölés törlése' : `Mind kijelölése (${pzLathatoIdk.length})`}</button>
         <span class="jobb">
-            <button type="button" class="btn" id="pzJKat"${db ? '' : ' disabled'}>Kategória</button>
-            <button type="button" class="btn" id="pzJTarca"${db ? '' : ' disabled'}>Tárca</button>
-            <button type="button" class="btn" id="pzJTg"${db ? '' : ' disabled'}>Címke</button>
-            <button type="button" class="btn" id="pzJKh"${db ? '' : ' disabled'} title="Kihagyás a kimutatásokból / visszavétel">Kimutatás</button>
-            <button type="button" class="btn pz-jtorol" id="pzJTorol"${db ? '' : ' disabled'}>Törlés</button>
+            ${pzTpOldalt() ? '' : `<button type="button" class="btn" id="pzJSzerk"${db ? '' : ' disabled'}>Szerkesztés</button>`}
             <button type="button" class="btn primary pz-a-kesz" id="pzJKesz">Kész</button>
         </span>`;
 }
-function pzTomegFrissit(){ const sav = document.getElementById('pzTomeg'); if(sav) sav.innerHTML = pzTomegSavHtml(); }
+function pzTomegFrissit(){ const sav = document.getElementById('pzTomeg'); if(sav) sav.innerHTML = pzTomegSavHtml(); pzTpRajz(); }
+// ---- Csoportos szerkesztő panel: a kijelölt tételek közös szerkesztése az oldalsó panelben
+// (telefonon és táblázat nézetben ugyanez alulról felcsúszó lapon). Csak a módosított mezők íródnak át.
+let pzTp = {}, pzTpVissza = null;
+const pzTpOldalt = () => window.innerWidth > 760 && pzNezet !== 'tabla';
+function pzTpUres(){ pzTp = { tgAdd: [], tgDel: [] }; }
+pzTpUres();
+function pzTomegPanelHtml(lap){
+    const tt = pzJeloltTetelek(), db = tt.length, nem = tt.filter(x => x.t.t !== 'atu');
+    const fej = (cim, al) => `<div class="pz-r-fej"><span class="pz-tp-db">${db}</span><div class="pz-r-cim"><b>${cim}</b><span>${al}</span></div>
+        <button type="button" class="pz-r-x" data-tpzar title="${lap ? 'Bezárás' : 'Kijelölés vége'}" aria-label="Bezárás">×</button></div>`;
+    const vissza = pzTpVissza ? `<div class="pz-tp-vissza">${pzTpVissza.db} tétel módosítva <button type="button" data-tpvissza>Visszavonás</button></div>` : '';
+    if(!db) return `<aside class="card pz-reszlet pz-tp${lap ? ' pz-tp-lap' : ''}" aria-label="Csoportos szerkesztés">${fej('Csoportos szerkesztés', 'Jelölj ki tételeket a listában')}${vissza}
+        <p class="pz-sec-note">Koppints a tételekre a listában: a kijelöltek kategóriáját, tárcáját, címkéit egyszerre állíthatod itt.</p></aside>`;
+    const egyfele = f => { const l = [...new Set(tt.map(x => f(x.t) || ''))]; return l.length === 1 ? { v: l[0], n: 1 } : { v: null, n: l.length }; };
+    const ds = tt.map(x => String(x.t.d)).sort(), dn = d => { const x = new Date(d + 'T12:00:00'); return `${x.getFullYear()}. ${(PZ_MONTHS[x.getMonth()] || '').slice(0, 3).toLowerCase()}. ${x.getDate()}.`; };
+    const nev = egyfele(t => pzNevTiszta(t.m || '')), ossz = tt.reduce((a, x) => a + (x.t.t === 'bev' ? 1 : x.t.t === 'atu' ? 0 : -1) * (x.t.o || 0), 0);
+    const tarcaK = egyfele(t => t.p), tw = pzTorzsGet().penztarca, twNev = id => { const w = tw.find(x => x.id === id); return w ? w.n : 'nincs'; };
+    const tipusok = new Set(nem.map(x => x.t.t === 'bev' ? 'bev' : 'ki')), tipus = tipusok.size === 1 ? [...tipusok][0] : '';
+    const katK = egyfele(t => t.k), alK = egyfele(t => t.a);
+    const opt = (l, v) => l.map(([a, b]) => `<option value="${esc(a)}"${a === v ? ' selected' : ''}>${esc(b)}</option>`).join('');
+    const valt = v => v !== undefined, cls = k => valt(pzTp[k]) ? ' class="pz-tp-v"' : '';
+    const marad = (k, n) => k.v !== null ? `${k.v ? n(k.v) : 'nincs'} – változatlan` : `vegyes (${k.n} féle) – változatlan`;
+    const aktK = valt(pzTp.k) ? pzTp.k : katK.v, alok = tipus && aktK ? (pzAlkat(tipus, aktK) || []) : [];
+    const tgL = [...new Set(tt.flatMap(x => pzTg(x.t)))];
+    const kapcs = (k, ik, cim, f) => { const be = nem.filter(x => f(x.t)).length, eff = valt(pzTp[k]) ? pzTp[k] : be === nem.length && be > 0;
+        const al = valt(pzTp[k]) ? (pzTp[k] ? `→ mind a ${nem.length} tételnél bekapcsolva` : `→ mind a ${nem.length} tételnél kikapcsolva`) : be === 0 ? 'változatlan (egyiknél sincs bekapcsolva)' : be === nem.length ? 'változatlan (mindegyiknél be van kapcsolva)' : `vegyes – ${be} tételnél be van kapcsolva`;
+        return `<label class="pz-r-kap${valt(pzTp[k]) ? ' pz-tp-vk' : ''}">${ik}<span>${cim}<em>${al}</em></span><input type="checkbox" class="pz-kapcsolo" data-tpkap="${k}"${eff ? ' checked' : ''}></label>`; };
+    const vanValt = ['k', 'a', 'p', 'kh', 'elo'].some(k => valt(pzTp[k])) || (pzTp.m || '').trim() || pzTp.tgAdd.length || pzTp.tgDel.length;
+    return `<aside class="card pz-reszlet pz-tp${lap ? ' pz-tp-lap' : ''}" aria-label="Csoportos szerkesztés">
+        ${fej(`${db} tétel szerkesztése`, esc(`${dn(ds[0])}${ds[0] !== ds[db - 1] ? ' – ' + dn(ds[db - 1]) : ''}${nev.v ? ' · mind ' + nev.v : ''}`))}${vissza}
+        <div class="pz-tp-ossz"><div><small>Összesen</small><b>${ossz < 0 ? '−' : ossz > 0 ? '+' : ''}${pzFt(Math.abs(ossz))} Ft</b></div><div><small>Átlag</small><b>${pzFt(Math.round(Math.abs(ossz) / db))} Ft</b></div>
+            <div><small>Tárca</small><b>${esc(tarcaK.v !== null ? twNev(tarcaK.v) : 'vegyes')}</b></div></div>
+        <div class="pz-r-mezok">
+            ${!nem.length ? '' : tipus ? `<label>Kategória</label><select data-tp="k"${cls('k')}><option value="__">${esc(marad(katK, v => v))}</option>${opt(pzLista(tipus).map(k => [k.n, k.n]), pzTp.k)}</select>
+            <label>Alkategória</label><select data-tp="a"${cls('a')}${alok.length ? '' : ' disabled'}><option value="__">${esc(valt(pzTp.k) ? 'ahol nem illik: nincs' : marad(alK, v => v))}</option><option value=""${pzTp.a === '' ? ' selected' : ''}>— nincs —</option>${opt(alok.map(a => [a, a]), pzTp.a)}</select>`
+                : `<label>Kategória</label><div class="pz-r-ert pz-halvany">Kiadás és bevétel vegyesen – szűkíts típusra</div>`}
+            ${nem.length ? `<label>Tárca</label><select data-tp="p"${cls('p')}><option value="__">${esc(marad(tarcaK, twNev))}</option><option value=""${pzTp.p === '' ? ' selected' : ''}>— nincs —</option>${opt(tw.map(w => [w.id, w.n]), pzTp.p)}</select>` : ''}
+            <label>Megnevezés</label><input type="text" data-tp="m" value="${esc(pzTp.m || '')}" maxlength="120" placeholder="${esc(nev.v !== null ? (nev.v || '—') + ' – változatlan' : `vegyes (${nev.n} féle) – változatlan`)}"${(pzTp.m || '').trim() ? ' class="pz-tp-v"' : ''}>
+            <label>Címke</label><div class="pz-tp-tg">${tgL.map(n => `<button type="button" class="pz-tg pz-tp-tgc${pzTp.tgDel.some(x => pzNorm(x) === pzNorm(n)) ? ' del' : ''}" data-tptgdel="${esc(n)}" title="Levétel mindegyikről">${esc(n)} ×</button>`).join('')}
+                ${pzTp.tgAdd.map(n => `<button type="button" class="pz-tg pz-tp-tgc add" data-tptgadd="${esc(n)}" title="Mégse">${esc(n)} ×</button>`).join('')}
+                <input type="text" class="pz-tp-tgi" data-tptgi placeholder="+ címke" maxlength="40" list="pzTpTgL" aria-label="Új címke mindegyikre"><datalist id="pzTpTgL">${pzCimkeLista().map(x => `<option value="${esc(x.n)}">`).join('')}</datalist></div>
+        </div>
+        ${nem.length ? `<div class="pz-r-kapcsok">${kapcs('kh', `<i class="pz-uj-ik szurke">${pzKhIk}</i>`, 'Kihagyás a kimutatásokból', t => t.kh)}
+            ${tipus === 'ki' ? kapcs('elo', `<i class="pz-uj-ik piros">${pzSvg('ismetles')}</i>`, 'Havonta ismétlődik', t => t.elo || String(t.id || '').startsWith('fix_elofiz_')) : ''}</div>` : ''}
+        <p class="pz-tp-megj">Csak a módosított mezők (kék keret) íródnak át mind a ${db} tételen, a többi tételenként megmarad. Az alkalmazás visszavonható.</p>
+        <div class="pz-tp-gombok"><button type="button" class="pz-chip pz-r-torol" data-tptorol>${db} tétel törlése</button>
+            <button type="button" class="btn primary" data-tpment${vanValt ? '' : ' disabled'}>Alkalmazás ${db} tételre</button></div>
+    </aside>`;
+}
+function pzTpRajz(){
+    document.querySelectorAll('.pz-tp').forEach(el => {
+        const lap = el.classList.contains('pz-tp-lap'), f = document.activeElement, fk = f && el.contains(f) ? (f.dataset.tp || (f.matches('[data-tptgi]') ? 'tgi' : '')) : '';
+        const tmp = document.createElement('div'); tmp.innerHTML = pzTomegPanelHtml(lap); const uj = tmp.firstElementChild;
+        uj.scrollTop = el.scrollTop; el.replaceWith(uj); uj.scrollTop = el.scrollTop;
+        if(fk){ const i = uj.querySelector(fk === 'tgi' ? '[data-tptgi]' : `[data-tp="${fk}"]`); if(i){ i.focus(); if(i.setSelectionRange && i.type === 'text') i.setSelectionRange(i.value.length, i.value.length); } }
+    });
+}
+function pzTpLap(){
+    const ov = document.createElement('div'); ov.className = 'modal-overlay pz-tp-ov';
+    ov.innerHTML = `<div class="modal pz-modal pz-tp-modal">${pzTomegPanelHtml(true)}</div>`;
+    document.body.appendChild(ov);
+    ov.addEventListener('click', e => { if(e.target === ov) ov.remove(); });
+}
+function pzTpAlkalmaz(){
+    const tt = pzJeloltTetelek(); if(!tt.length) return;
+    const d = pzTp, valt = v => v !== undefined, hok = [...new Set(tt.map(x => x.ho))];
+    const torzs = pzTorzsGet();
+    pzTpVissza = { db: tt.length, hok: Object.fromEntries(hok.map(h => [h, JSON.parse(JSON.stringify(pzTranz[h] || []))])),
+        tw: JSON.parse(JSON.stringify(torzs.penztarca)), elofiz: JSON.parse(JSON.stringify(torzs.elofiz)) };
+    let torzsValt = false; const m = (d.m || '').trim();
+    for(const { t } of tt){
+        const atu = t.t === 'atu';
+        if(!atu){
+            if(valt(d.k)){ t.k = d.k; if(!valt(d.a) && !(pzAlkat(t.t === 'bev' ? 'bev' : 'ki', d.k) || []).includes(t.a)) t.a = ''; }
+            if(valt(d.a)) t.a = d.a;
+            if(valt(d.p)){ torzsValt = pzTarcaHat(t, -1) || torzsValt; if(d.p) t.p = d.p; else delete t.p; torzsValt = pzTarcaHat(t, 1) || torzsValt; }
+            if(valt(d.kh)){ if(d.kh) t.kh = true; else delete t.kh; }
+            if(valt(d.elo) && t.t === 'ki'){
+                if(d.elo){ const n = pzNevTiszta(t.m || '') || t.a || t.k || 'Előfizetés';
+                    let x = torzs.elofiz.find(e => pzSlug(e.n) === pzSlug(n));
+                    if(!x){ x = { n, o: t.o, nap: +String(t.d).slice(8, 10) || 1, k: t.k }; torzs.elofiz.push(x); torzsValt = true; }
+                    t.elo = pzSlug(x.n); }
+                else { delete t.elo; if(String(t.id).startsWith('fix_elofiz_')) t.id = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+            }
+        }
+        if(m) t.m = m;
+        if(d.tgAdd.length || d.tgDel.length){
+            const ki = new Set([...d.tgDel, ...d.tgAdd].map(pzNorm)), l = pzTg(t).filter(n => !ki.has(pzNorm(n))).concat(d.tgAdd);
+            if(l.length) t.tg = l; else delete t.tg;
+        }
+    }
+    if(d.tgAdd.length) pzCimkeJegyez(tt.map(x => x.t));
+    pzTpUres();
+    pzTomegMent(hok, torzsValt);
+}
+function pzTpVisszavon(){
+    const v = pzTpVissza; if(!v) return;
+    const torzs = pzTorzsGet();
+    for(const [h, l] of Object.entries(v.hok)) pzTranz[h] = l;
+    torzs.penztarca = v.tw; torzs.elofiz = v.elofiz;
+    pzTpVissza = null;
+    pzTomegMent(Object.keys(v.hok), true);
+}
+document.addEventListener('click', e => {
+    const p = e.target.closest('.pz-tp'); if(!p) return;
+    const lap = p.classList.contains('pz-tp-lap');
+    if(e.target.closest('[data-tpzar]')){ if(lap) p.closest('.modal-overlay')?.remove(); else { pzJelol = false; pzJelolt.clear(); pzTpUres(); pzTpVissza = null; renderPzNaplo(); } return; }
+    if(e.target.closest('[data-tpment]')){ pzTpAlkalmaz(); if(lap) setTimeout(pzTpRajz); return; }
+    if(e.target.closest('[data-tpvissza]')){ pzTpVisszavon(); if(lap) setTimeout(pzTpRajz); return; }
+    if(e.target.closest('[data-tptorol]')){ const db = pzJelolt.size; pzTomegTorol(); if(pzJelolt.size !== db){ pzTpVissza = null; if(lap) p.closest('.modal-overlay')?.remove(); } return; }
+    const td = e.target.closest('[data-tptgdel]');
+    if(td){ const n = td.dataset.tptgdel; pzTp.tgDel = pzTp.tgDel.some(x => pzNorm(x) === pzNorm(n)) ? pzTp.tgDel.filter(x => pzNorm(x) !== pzNorm(n)) : [...pzTp.tgDel, n]; pzTpRajz(); return; }
+    const ta = e.target.closest('[data-tptgadd]');
+    if(ta){ pzTp.tgAdd = pzTp.tgAdd.filter(x => x !== ta.dataset.tptgadd); pzTpRajz(); return; }
+});
+document.addEventListener('change', e => {
+    if(!e.target.closest('.pz-tp')) return;
+    const k = e.target.dataset.tp;
+    if(k === 'k' || k === 'a' || k === 'p'){ const v = e.target.value; if(v === '__') delete pzTp[k]; else pzTp[k] = v; if(k === 'k') delete pzTp.a; pzTpRajz(); return; }
+    const kp = e.target.dataset.tpkap; if(kp){ pzTp[kp] = e.target.checked; pzTpRajz(); return; }
+    if(e.target.matches('[data-tptgi]') && e.target.value.trim()){ const n = pzCimkeNev(e.target.value); if(n && !pzTp.tgAdd.some(x => pzNorm(x) === pzNorm(n))) pzTp.tgAdd.push(n); e.target.value = ''; pzTpRajz(); }
+});
+document.addEventListener('input', e => {
+    if(!e.target.closest('.pz-tp') || e.target.dataset.tp !== 'm') return;
+    pzTp.m = e.target.value; e.target.classList.toggle('pz-tp-v', !!pzTp.m.trim());
+    const b = e.target.closest('.pz-tp').querySelector('[data-tpment]');
+    if(b) b.disabled = !(['k', 'a', 'p', 'kh', 'elo'].some(x => pzTp[x] !== undefined) || pzTp.m.trim() || pzTp.tgAdd.length || pzTp.tgDel.length);
+});
+document.addEventListener('keydown', e => {
+    if(e.key === 'Enter' && e.target.matches('.pz-tp [data-tptgi]')){ e.preventDefault(); e.target.blur(); const i = document.querySelector('.pz-tp [data-tptgi]'); if(i) i.focus(); }
+});
 function pzTomegMent(hok, torzsValt){
     [...new Set(hok)].forEach(h => { pzSaveTranz(h); pzSyncTervezo(h); });
     if(torzsValt) pzSaveTorzs();
     renderPzNaplo();
-}
-// Egyszerű választó-ablak (a kategória és a tárca is ezt használja).
-function pzTomegAblak(cim, torzs, mentFn){
-    const ov = document.createElement('div');
-    ov.className = 'modal-overlay';
-    ov.innerHTML = `<div class="modal pz-modal" style="max-width:620px;">
-        <div class="modal-head"><h3>${esc(cim)}</h3><button class="modal-x" data-pzx>&times;</button></div>
-        <div class="modal-body">${torzs}<div class="pz-hiba" id="pzTHiba"></div></div>
-        <div class="modal-foot"><button class="btn" data-pzx>Mégse</button>
-            <button class="btn primary" id="pzTMent" style="background:var(--blue);color:#fff;border-color:var(--blue);">Alkalmazás</button></div>
-    </div>`;
-    document.body.appendChild(ov);
-    const zar = () => ov.remove();
-    ov.addEventListener('click', e => { if(e.target === ov || e.target.closest('[data-pzx]')) zar(); });
-    ov.querySelector('#pzTMent').addEventListener('click', () => { const hiba = mentFn(ov); if(hiba) ov.querySelector('#pzTHiba').textContent = hiba; else zar(); });
-    return ov;
-}
-function pzTomegKat(){
-    const tt = pzJeloltTetelek().filter(x => x.t.t !== 'atu');
-    if(!tt.length){ alert('A kijelöltek között nincs kategorizálható tétel – az átutalásnak nincs kategóriája.'); return; }
-    const tipusok = new Set(tt.map(x => x.t.t === 'bev' ? 'bev' : 'ki'));
-    if(tipusok.size > 1){ alert('Kiadás és bevétel is van a kijelöltek között. A kategória csak azonos típusú tételeknél állítható egyszerre – szűkíts a típusszűrővel (Kiadás / Bevétel).'); return; }
-    const tipus = [...tipusok][0];
-    const kozos = new Set(tt.map(x => x.t.k)).size === 1 ? tt[0].t.k : '';
-    let kat = kozos, al = null;             // al: null = ne változzon, '' = nincs alkategória
-    const ov = pzTomegAblak(`Kategória – ${tt.length} tétel`, `
-        <div class="pz-cimke">Kategória</div><div class="pz-racs" id="pzTKRacs"></div>
-        <div id="pzTKAl"></div>`, () => {
-            if(!kat) return 'Válassz kategóriát.';
-            const hok = [];
-            for(const { ho, t } of tt){ t.k = kat; if(al !== null) t.a = al; else if(!(pzAlkat(tipus, kat) || []).includes(t.a)) t.a = ''; hok.push(ho); }
-            pzTomegMent(hok, false);
-        });
-    const rajz = () => {
-        ov.querySelector('#pzTKRacs').innerHTML = pzLista(tipus).map(k => `<button type="button" class="pz-kart${kat===k.n?' on':''}" data-tkat="${esc(k.n)}">${pzIk(k.i, k.c)}<span>${esc(k.n)}</span></button>`).join('');
-        const alok = kat ? pzAlkat(tipus, kat) : [];
-        ov.querySelector('#pzTKAl').innerHTML = kat ? `<div class="pz-cimke">Alkategória</div><div class="pz-chips">
-            <button type="button" class="pz-chip${al===null?' on':''}" data-tal="__marad">Ne változzon</button>
-            <button type="button" class="pz-chip${al===''?' on':''}" data-tal="">Nincs</button>
-            ${alok.map(a => `<button type="button" class="pz-chip${al===a?' on':''}" data-tal="${esc(a)}">${esc(a)}</button>`).join('')}</div>
-            <p class="pz-sec-note" style="margin:6px 0 0;">„Ne változzon”: a meglévő alkategória marad, ha az új kategóriában is létezik.</p>` : '';
-    };
-    rajz();
-    ov.addEventListener('click', e => {
-        const k = e.target.closest('[data-tkat]'); if(k){ kat = k.dataset.tkat; al = null; rajz(); return; }
-        const a = e.target.closest('[data-tal]'); if(a){ al = a.dataset.tal === '__marad' ? null : a.dataset.tal; rajz(); }
-    });
-}
-function pzTomegTarca(){
-    const tt = pzJeloltTetelek().filter(x => x.t.t !== 'atu');
-    if(!tt.length){ alert('A kijelöltek között csak átutalás van – annak a tárcáit egyenként, az átutalás ablakában állítsd.'); return; }
-    let cel = null;
-    const w = pzTorzsGet().penztarca;
-    const ov = pzTomegAblak(`Tárca – ${tt.length} tétel`, `
-        <p class="pz-sec-note" style="margin:0 0 10px;">A tárcák egyenlege átrendeződik: a régi tárcából kikerül, az újba bekerül a tételek összege.</p>
-        <div class="pz-chips" id="pzTTw"></div>`, () => {
-            if(cel === null) return 'Válassz tárcát.';
-            const hok = [];
-            for(const { ho, t } of tt){ pzTarcaHat(t, -1); if(cel) t.p = cel; else delete t.p; pzTarcaHat(t, 1); hok.push(ho); }
-            pzTomegMent(hok, true);
-        });
-    const rajz = () => { ov.querySelector('#pzTTw').innerHTML = `<button type="button" class="pz-chip${cel===''?' on':''}" data-tw="">Tárca nélkül</button>`
-        + w.map(x => `<button type="button" class="pz-chip${cel===x.id?' on':''}" data-tw="${esc(x.id)}">${pzSvg(x.ikon || pzTarcaTip(x.tipus)[2])} ${esc(x.n)}</button>`).join(''); };
-    rajz();
-    ov.addEventListener('click', e => { const b = e.target.closest('[data-tw]'); if(b){ cel = b.dataset.tw; rajz(); } });
-}
-// Ha mind ki van hagyva, visszaveszi őket; különben mindet kihagyja a kimutatásokból.
-function pzTomegKh(){
-    const tt = pzJeloltTetelek().filter(x => x.t.t !== 'atu'); if(!tt.length) return;
-    const ki = !tt.every(x => x.t.kh);
-    if(!confirm(ki ? `A kijelölt ${tt.length} tételt kihagyod a kimutatásokból? A tárcák egyenlege nem változik.` : `A kijelölt ${tt.length} tétel visszakerül a kimutatásokba?`)) return;
-    for(const { t } of tt){ if(ki) t.kh = true; else delete t.kh; }
-    pzTomegMent(tt.map(x => x.ho), false);
 }
 function pzTomegTorol(){
     const tt = pzJeloltTetelek();
@@ -6084,18 +6102,14 @@ window.sfShowPenzugyek = function(){
         const nz = e.target.closest('[data-pznezet]');
         if(nz){ pzNezet = nz.dataset.pznezet; try { localStorage.setItem('sf_pz_nezet', pzNezet); } catch(_){} renderPzNaplo(); return; }
         if(e.target.closest('#pzJelolBtn')){ pzJelol = !pzJelol; if(!pzJelol) pzJelolt.clear(); renderPzNaplo(); return; }
-        if(e.target.closest('#pzJKesz')){ pzJelol = false; pzJelolt.clear(); renderPzNaplo(); return; }
+        if(e.target.closest('#pzJKesz')){ pzJelol = false; pzJelolt.clear(); pzTpUres(); pzTpVissza = null; renderPzNaplo(); return; }
         if(e.target.closest('#pzJMind')){
             const mind = pzLathatoIdk.every(id => pzJelolt.has(id));
             pzLathatoIdk.forEach(id => mind ? pzJelolt.delete(id) : pzJelolt.add(id));
             document.querySelectorAll('#pzNaplo .pz-sorgomb').forEach(r => { const on = pzJelolt.has(r.dataset.pztid); r.classList.toggle('jelolt', on); const j = r.querySelector('.pz-jelolo'); if(j) j.textContent = on ? '✓' : ''; });
             pzTomegFrissit(); return;
         }
-        if(e.target.closest('#pzJKat')){ pzTomegKat(); return; }
-        if(e.target.closest('#pzJTarca')){ pzTomegTarca(); return; }
-        if(e.target.closest('#pzJTg')){ pzTomegCimke(); return; }
-        if(e.target.closest('#pzJKh')){ pzTomegKh(); return; }
-        if(e.target.closest('#pzJTorol')){ pzTomegTorol(); return; }
+        if(e.target.closest('#pzJSzerk')){ pzTpLap(); return; }
         const jsor = pzJelol && e.target.closest('#pzNaplo .pz-sorgomb');
         if(jsor){
             const id = jsor.dataset.pztid, on = !pzJelolt.has(id);
