@@ -132,7 +132,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-of
 .tl small{font-size:11.5px;color:var(--hal);font-weight:600;margin-top:auto}
 .tl .pl{position:absolute;right:11px;top:10px;font-size:17px;font-weight:800;color:var(--kek)}
 .tl .uj,.st .uj{position:absolute;right:8px;top:8px;font-size:11px;font-weight:800;color:#fff;background:var(--kek);border-radius:99px;padding:2px 8px}
-.tl.kesz{background:#f7f9fc}.tl.kesz b{color:var(--hal)}
+.tl.kesz{background:var(--kek-h);box-shadow:0 0 0 2.5px var(--kek)}
 .tl.vilagit,.st.vilagit{box-shadow:0 0 0 2.5px var(--kek);background:var(--kek-h)}
 .gyk{display:flex;flex-wrap:wrap;gap:6px}
 .gc{height:38px;display:inline-flex;align-items:center;gap:8px;padding:0 14px 0 5px;border-radius:99px;border:0;background:#fff;font:inherit;font-size:13.5px;font-weight:700;color:var(--szov)}
@@ -1046,7 +1046,7 @@ const SZABAD = ['feladat', 'jegyzet', 'naplo', 'esemeny', 'kiszemelt', 'link'];
 function tobb(v, kenyszer){
     if(kenyszer) return null;
     const egesz = felismer(v); if(egesz && SZABAD.includes(egesz.tip)) return null;
-    const d = v.split(/\s*[;\n]\s*|,\s+|\s+(?:és|meg|plusz|valamint)\s+/i).map(x => x.trim()).filter(Boolean);
+    const d = v.split(/\s*[;\n]\s*|,\s+|\s+(?:és|meg|plusz|valamint|aztán|aztan|utána|utana|majd)\s+/i).map(x => x.trim().replace(/^(?:(?:aztán|aztan|utána|utana|majd|először|eloszor|elsőnek|végül|vegul|még|pedig)\s+)+/i, '')).filter(Boolean);
     if(d.length < 2) return null;
     const r = d.map(x => felismer(x));
     if(r.some(x => !x || x.tip === 'kerdes' || SZABAD.includes(x.tip) || (x.tip === 'edzes' && x.mod === 'valid'))) return null;
@@ -1313,9 +1313,22 @@ document.addEventListener('click', e => {
     // a kimondott szöveg darabjai: „spar 2100, egy víz és fekvőtámasz kész” → három tétel; a bizonytalan darab külön kérdés lesz
     const darabol = t => { const egesz = felismer(t); if(egesz && SZABAD.includes(egesz.tip)) return null;
         const d = t.split(/\s*[;\n]\s*|,\s+|\s+(?:és|meg|plusz|valamint)\s+/i).map(x => x.trim()).filter(Boolean); return d.length > 1 ? d : null; };
+    // természetes beszéd: „most két feladatot fogok mondani, az egyik …, a másik meg …” → bevezető le, darabok külön
+    const ELO_RE = /^(?:(?:most|na|szóval|szoval|akkor|oké|oke|jó|jo)[\s,]+)*(?:(?:egy|két|ket|kettő|ketto|három|harom|négy|negy|pár|par|néhány|nehany|\d+)\s+)?(feladat\w*|teendő\w*|teendo\w*|dolg\w*|tétel\w*|tetel\w*)\s+(?:fogok|szeretnék|szeretnek|akarok|kell|kéne|kene)\s+(?:mondani|rögzíteni|rogziteni|felvenni|felírni|felirni|diktálni|diktalni|felvinni)\s*[:,.\-–]?\s*/i;
+    const TOLT = /^(?:(?:az|a|meg|pedig|hogy|is|és|es|szóval|szoval|aztán|aztan|utána|utana|majd|először|eloszor|elsőnek|elsonek|végül|vegul|még|meg)(?=[\s,]|$)[\s,]*|[\s,:.\-–]+)+/i;
+    function beszedBont(t){
+        let kenyszer = ''; const m = t.match(ELO_RE);
+        if(m){ t = t.slice(m[0].length); if(/^(feladat|teend)/i.test(m[1])) kenyszer = 'feladat'; }
+        const d = t.split(/\s*[;\n]\s*|[,.!?]\s+|\s+(?:és|meg|plusz|valamint|aztán|aztan|utána|utana|majd)\s+|(?:^|\s)(?:az|a)\s+(?:egyik|másik|masik|első|elso|második|masodik|harmadik|negyedik|következő|kovetkezo|utolsó|utolso)(?=[\s,]|$)/i)
+            .map(x => String(x || '').replace(TOLT, '').replace(/[\s,]+(?:meg|pedig|is)$/i, '').replace(/[\s,:.\-–]+$/, '').trim()).filter(x => x && !/^(az|a|meg|és|es)$/i.test(x));
+        return { d, kenyszer };
+    }
+    const darabFel = (x, kenyszer) => { if(kenyszer) return felismer(x, kenyszer);
+        const r = felismer(x); if(r && r.tip === 'kerdes' && /^[a-z]{3,}ni\b/.test(norm(x))) return felismer(x, 'feladat'); return r; };   // „megcsinálni …” → feladat
     const elemek = () => { const t = szoveg.trim(); if(!t) return []; const tb = tobb(t); if(tb) return tb;
-        const d = darabol(t); if(d) return d.map(x => ({ sz: x, r: felismer(x) })).filter(x => x.r);
-        const r = felismer(t); return r ? [{ sz: t, r }] : []; };
+        const egesz = felismer(t), { d, kenyszer } = beszedBont(t);
+        if(kenyszer || (d.length > 1 && !(egesz && SZABAD.includes(egesz.tip)))) return d.map(x => ({ sz: x, r: darabFel(x, kenyszer) })).filter(x => x.r);
+        const r = d.length === 1 && d[0] !== t ? darabFel(d[0]) : darabFel(t); return r ? [{ sz: d.length === 1 ? d[0] : t, r }] : []; };
     const egyert = l => l.length && l.every(x => x.r && AUTO.includes(x.r.tip) && !(x.r.tip === 'edzes' && x.r.mod === 'valid'));
     const PIP = '<span class="ok"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>';
     function kiemel(l){
@@ -1335,9 +1348,9 @@ document.addEventListener('click', e => {
         L.classList.toggle('hall', megy); L.classList.toggle('dolgoz', !megy && fuggo > 0);
         $('hAll').textContent = megy ? '● HALLGATLAK' : fuggo ? 'FELDOLGOZÁS…' : szoveg ? 'EZT ÉRTETTEM' : '';
         const e = $('hElo'); e.textContent = szoveg || (megy ? 'Mondd, mit rögzítsek…' : fuggo ? '…' : ''); e.classList.toggle('ures', !szoveg);
-        $('hTet').innerHTML = l.length ? `<p class="lbl" style="margin:0 4px">Ezt veszem fel</p>` + l.map(({ r }) => r.tip === 'kerdes'
-            ? `<div class="fk nem">${ikHtml('kerdes')}<div>Nem vagyok biztos benne, mi ez<small>${esc(r.uzen || 'Rögzítéskor megkérdezem, mivé tegyem.')}</small></div></div>`
-            : `<div class="fk">${ikHtml(r.tip === 'edzes' && r.mod === 'valid' ? 'edzes' : r.tip)}<div>${esc(r.cim)}<small>${esc(r.al || ({ viz: `${Math.min(99, ((MAI || {}).viz || 0) + r.db)} / 8 lesz`, szokas: 'ma kész', suly: 'mai mérés', alvas: 'tegnap éjjel' })[r.tip] || T[r.tip].n)}</small></div>${PIP}</div>`).join('') : '';
+        $('hTet').innerHTML = l.length ? `<p class="lbl" style="margin:0 4px">Ezt veszem fel</p>` + l.map(({ sz, r }) => r.tip === 'kerdes'
+            ? `<div class="fk nem">${ikHtml('kerdes')}<div>„${esc(sz)}”<small>Nem vagyok biztos benne, mi ez – rögzítéskor megkérdezem</small></div></div>`
+            : `<div class="fk">${ikHtml(r.tip === 'edzes' && r.mod === 'valid' ? 'edzes' : r.tip)}<div>${esc(r.cim)}<small>${esc(r.al || ({ viz: `${Math.min(99, ((MAI || {}).viz || 0) + r.db)} / 8 lesz`, szokas: 'ma kész', feladat: 'Google Feladatok', suly: 'mai mérés', alvas: 'tegnap éjjel' })[r.tip] || T[r.tip].n)}</small></div>${PIP}</div>`).join('') : '';
         const rg = $('hRogz'); rg.disabled = !l.length || megy && !szoveg; rg.textContent = l.length > 1 ? `Rögzítés (${l.length})` : 'Rögzítés';
         $('hMegj').innerHTML = autoT ? 'Magától rögzítem 2 mp múlva – vagy koppints a Mégse gombra'
             : megj ? megj : megy ? (szoveg ? 'Ha abbahagyod a beszédet, befejezem' : 'Pl. „spar 2100, egy víz, fekvőtámasz kész”')
@@ -1389,7 +1402,7 @@ document.addEventListener('click', e => {
     function mindRogzit(){
         if(megy) vege(false);
         const l = elemek(); if(!l.length) return;
-        if(l.length > 1){ const ids = l.map(x => rogzit(x.sz, '', false, null, x.r)); const k = l.findIndex(x => x.r.tip === 'kerdes');
+        if(l.length > 1 || l[0].sz !== szoveg.trim()){ const ids = l.map(x => rogzit(x.sz, '', false, null, x.r)); const k = l.findIndex(x => x.r.tip === 'kerdes');
             toastMutat(k >= 0 ? [ids[k]] : ids); }                       // ha valamelyik bizonytalan, arra kérdez rá
         else rogzit(szoveg.trim());
         torol(); zar();
