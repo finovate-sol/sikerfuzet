@@ -2416,24 +2416,66 @@
         let cim;
         if (viewMode === "day") cim = `${ho.slice(0, 3)}. ${sel.getDate()}. – ${HU_NAP_TELJES[sel.getDay()]}`;
         else if (viewMode === "month") cim = fmtMonth(viewAnchor);
-        else cim = fmtRange(h0);
+        else { const h6 = addDays(h0, 6), r = d => HU_MONTHS[d.getMonth()].slice(0, 3) + ".";
+            cim = h0.getMonth() === h6.getMonth() ? `${r(h0)} ${h0.getDate()}–${h6.getDate()}.` : `${r(h0)} ${h0.getDate()}. – ${r(h6)} ${h6.getDate()}.`; }
         fej.querySelector("#calMCim").textContent = cim;
         fej.querySelector("#calMHetSz").textContent = viewMode === "month" ? "" : "H" + isoHet(h0);
-        m1.querySelectorAll("[data-mview]").forEach(b => b.classList.toggle("on", b.dataset.mview === viewMode));
         const ly = document.getElementById("calLayers"), mr = document.getElementById("calMReteg");
         if (ly && mr){ mr.hidden = ly.hidden; mr.querySelector("i").textContent = ly.querySelector(".cal-layers-n")?.textContent || ""; }
+        calMobAllapot();
+    }
+    // A telefonos fejléc és a Naptár-lap kijelölései a webes vezérlők állapotát tükrözik.
+    function calMobAllapot(){
+        const nez = document.querySelector("#calNezetSw [data-calnez].on")?.dataset.calnez || "sajat";
+        const sw = document.getElementById("calNezetSw"), kie = document.getElementById("calMKie");
+        if (kie){ kie.hidden = !sw || sw.hidden; kie.querySelectorAll("[data-mkie]").forEach(b => { b.classList.toggle("on", b.dataset.mkie === nez); b.setAttribute("aria-selected", b.dataset.mkie === nez); }); }
+        const lap = document.getElementById("calMLap"); if (!lap) return;
+        lap.querySelectorAll("[data-mview]").forEach(b => b.classList.toggle("on", b.dataset.mview === viewMode));
+        lap.querySelectorAll("[data-mkie]").forEach(b => b.classList.toggle("on", b.dataset.mkie === nez));
+        const kieSor = lap.querySelector("[data-mlkie]"); if (kieSor) kieSor.hidden = !sw || sw.hidden;
+        const n = document.querySelector("#calLayers .cal-layers-n")?.textContent || ""; const ln = lap.querySelector("[data-mlretegn]"); if (ln) ln.textContent = n ? n + " naptár" : "";
+    }
+    // Naptár-lap (⋯): nézet, kinek a naptára, szűrés, ugrás dátumra, képmentés, Hívólista és teendők
+    function calMobLap(){
+        let lap = document.getElementById("calMLap"); if (lap) return lap;
+        const ik = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+        lap = document.createElement("div"); lap.id = "calMLap"; lap.className = "cal-m-lap"; lap.hidden = true;
+        lap.innerHTML = `<div class="cal-ml-hatter" data-mlzar></div><div class="cal-ml-doboz" role="dialog" aria-modal="true" aria-label="Naptár beállítások"><i class="cal-ml-fogo"></i>
+            <div class="cal-ml-fej"><b>Naptár</b><button type="button" data-mlzar aria-label="Bezárás">${ik('<path d="M6 6l12 12M18 6 6 18"/>')}</button></div>
+            <div class="cal-ml-cim">Nézet</div><div class="cal-ml-seg">${[["day","Nap"],["week","Hét"],["month","Hónap"],["clients","Ügyfelek"]].map(([k, n]) => `<button type="button" data-mview="${k}">${n}</button>`).join("")}</div>
+            <div data-mlkie><div class="cal-ml-cim">Kinek a naptára</div><div class="cal-ml-seg">${[["sajat","Saját"],["csapat","Csapat"],["mind","Mind"]].map(([k, n]) => `<button type="button" data-mkie="${k}">${n}</button>`).join("")}</div>
+                <button type="button" class="cal-ml-sor" data-mlreteg>${ik('<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/>')}<span><b>Naptárak kiválasztása</b><small>munkatársak naptárai, Saját vagy Csapat oldalra sorolás</small></span><em data-mlretegn></em></button></div>
+            <div class="cal-ml-cim">Események</div><div class="cal-ml-seg">${[["mind","Mind"],["ugyfel","Csak ügyfél"],["felv","Csak felvételi"]].map(([k, n]) => `<button type="button" data-calszur="${k}">${n}</button>`).join("")}</div>
+            <div class="cal-ml-cim">Továbbiak</div>
+            <label class="cal-ml-sor">${ik('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>')}<span><b>Ugrás dátumra</b></span><input type="date" data-mlugras aria-label="Ugrás dátumra"></label>
+            <button type="button" class="cal-ml-sor" data-mboldal="sikerfuzet">${ik('<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2Z"/>')}<span><b>Hívólista és teendők</b></span></button>
+            <button type="button" class="cal-ml-sor" data-mlkep>${ik('<rect x="3" y="5" width="18" height="15" rx="2"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 5l1.5-2h5L16 5"/>')}<span><b>Naptár mentése képként</b></span></button>
+        </div>`;
+        document.body.appendChild(lap);
+        const zar = () => { lap.hidden = true; document.body.classList.remove("cal-ml-nyitva"); };
+        lap.addEventListener("click", e => {
+            if (e.target.closest("[data-mlzar]")) return zar();
+            const v = e.target.closest("[data-mview]"); if (v){ document.querySelector(`#calSeg button[data-view="${v.dataset.mview}"]`)?.click(); calMobAllapot(); return; }
+            const k = e.target.closest("[data-mkie]"); if (k){ document.querySelector(`#calNezetSw [data-calnez="${k.dataset.mkie}"]`)?.click(); calMobAllapot(); return; }
+            if (e.target.closest("[data-calszur]")){ setTimeout(calMobAllapot, 0); return; }
+            if (e.target.closest("[data-mlreteg]")){ zar(); document.getElementById("calLayers")?.click(); return; }
+            if (e.target.closest("[data-mlkep]")){ zar(); document.getElementById("calScreenshot")?.click(); return; }
+            if (e.target.closest("[data-mboldal]")) zar();
+        });
+        lap.querySelector("[data-mlugras]").addEventListener("change", e => { const j = document.getElementById("calJumpDate"); if (!j || !e.target.value) return;
+            j.value = e.target.value; j.dispatchEvent(new Event("change")); e.target.value = ""; zar(); });
+        return lap;
     }
     function calMobWire(){
         const fej = document.getElementById("calMFej"); if (!fej || fej.dataset.wired) return; fej.dataset.wired = "1";
         const nezet = v => document.querySelector(`#calSeg button[data-view="${v}"]`)?.click();
-        const menu = document.getElementById("calMMenu");
         document.getElementById("calMHo").addEventListener("click", () => nezet(viewMode === "month" ? "day" : "month"));
-        document.getElementById("calMNezet").addEventListener("click", e => { e.stopPropagation(); menu.hidden = !menu.hidden; });
-        menu.addEventListener("click", e => { if (e.target.closest("[data-mboldal], [data-infonyit]")){ menu.hidden = true; return; }
-            const b = e.target.closest("[data-mview]"); if (!b) return; menu.hidden = true; nezet(b.dataset.mview); });
+        document.getElementById("calMNezet").addEventListener("click", e => { e.stopPropagation(); const lap = calMobLap(); calMobAllapot(); lap.hidden = false; document.body.classList.add("cal-ml-nyitva"); });
+        // Saját / Csapat / Mind a dátumsor jobb oldalán – a webes váltót kapcsolja
+        document.getElementById("calMKie")?.addEventListener("click", e => { const k = e.target.closest("[data-mkie]"); if (!k) return;
+            document.querySelector(`#calNezetSw [data-calnez="${k.dataset.mkie}"]`)?.click(); calMobAllapot(); });
         // telefonon a naptár felső sora (‹ Hónap + kapszula) a ☰ mellé, az app fejlécébe kerül
         const slot = document.getElementById("mbCal"), m1 = fej.querySelector(".cal-m1"); if (slot && m1) slot.appendChild(m1);
-        document.addEventListener("click", e => { if (!menu.hidden && !e.target.closest("#calMMenu")) menu.hidden = true; });
         document.getElementById("calMKeres").addEventListener("click", e => { e.stopPropagation(); document.getElementById("calSearchToggle")?.click(); });
         document.getElementById("calMReteg").addEventListener("click", () => document.getElementById("calLayers")?.click());
         document.getElementById("calMMa").addEventListener("click", () => document.getElementById("calToday")?.click());
@@ -4184,6 +4226,7 @@
         const n = calAtfedok().length;
         btn.querySelector(".cal-layers-n").textContent = n ? "+" + n : "";
         if (!btn.dataset.wired){ btn.dataset.wired = "1"; btn.addEventListener("click", openCalLayers); }
+        calMobAllapot();
     }
     // A Beállítások → Kapcsolatok innen kérdezi a Google Naptár állapotát, és innen köt össze / választ le.
     window.sfNaptarKapcs = {
