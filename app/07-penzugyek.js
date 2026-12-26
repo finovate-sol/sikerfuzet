@@ -1261,6 +1261,20 @@ function pzAtuDuplak(uj){
     }
     return ki;
 }
+// Egy kiadás és a másik tárcán lévő bevétel-párja egyetlen átutalássá vonva. A kettő együttes hatása
+// pontosan az átutalásé, ezért a tárcák egyenlegéhez nem kell nyúlni. Visszaadja az új tételt.
+function pzAtuOsszevon(x, y, hoY){
+    const kiT = x.t === 'ki' ? x : y, beT = x.t === 'ki' ? y : x;
+    const uj = { id: x.id, t: 'atu', d: kiT.d, k: '', a: '', m: kiT.m || beT.m || '', o: kiT.o, p: kiT.p, p2: beT.p };
+    if(kiT.ido) uj.ido = kiT.ido;
+    const tg = [...new Set([...pzTg(x), ...pzTg(y)])]; if(tg.length) uj.tg = tg;
+    const hoX = String(x.d).slice(0, 7), celHo = uj.d.slice(0, 7), erintett = new Set([hoX, hoY || String(y.d).slice(0, 7), celHo]);
+    pzTranz[hoX] = (pzTranz[hoX] || []).filter(z => z.id !== x.id);
+    for(const h of erintett) if(pzTranz[h]) pzTranz[h] = pzTranz[h].filter(z => z.id !== y.id);
+    (pzTranz[celHo] = pzTranz[celHo] || []).push(uj);
+    for(const h of erintett){ pzSaveTranz(h); pzSyncTervezo(h); }
+    return uj;
+}
 const pzTetelSzo = y => `${(pzTarcaOf(y.p) || {}).n || 'Tárca'} · ${y.t === 'bev' ? '+' : '−'}${pzFt(y.o)} Ft · ${PZ_HO_ROV[+y.d.slice(5,7) - 1]} ${+y.d.slice(8,10)}.${y.m || y.k ? ' · ' + (y.m || y.k) : ''}`;
 
 // ===== Számlák, blokkok a tételekhez =====
@@ -1741,15 +1755,7 @@ function pzTetelModal(letezo, elotolt){
             const x = letezo, y = atuPar.y;
             const kiT = x.t === 'ki' ? x : y, beT = x.t === 'ki' ? y : x;
             if(!confirm(`Összevonod a két tételt egyetlen átutalássá?\n\n${pzTetelSzo(kiT)}\n${pzTetelSzo(beT)}\n\nÍgy egyik sem számít kiadásnak vagy bevételnek, a tárcák egyenlege nem változik.`)) return;
-            // A kiadás (−o a honnan-tárcán) + bevétel (+o a hová-tárcán) együtt
-            // pontosan az átutalás hatása, ezért az egyenlegekhez nem kell nyúlni.
-            const uj = { id: x.id, t: 'atu', d: kiT.d, k: '', a: '', m: kiT.m || beT.m || '', o: kiT.o, p: kiT.p, p2: beT.p };
-            const hoX = String(x.d).slice(0, 7), hoY = atuPar.ho, celHo = uj.d.slice(0, 7);
-            const erintett = new Set([hoX, hoY, celHo]);
-            pzTranz[hoX] = (pzTranz[hoX] || []).filter(z => z.id !== x.id);
-            pzTranz[hoY] = (pzTranz[hoY] || []).filter(z => z.id !== y.id);
-            (pzTranz[celHo] = pzTranz[celHo] || []).push(uj);
-            for(const h of erintett){ pzSaveTranz(h); pzSyncTervezo(h); }
+            pzAtuOsszevon(x, y, atuPar.ho);
             zar(); pzFrissit(); return;
         }
     });
@@ -4849,7 +4855,7 @@ function pzKerIlleszk(t, szavak){
 
 let pzTovabb = 0, pzTovabbAlap = '', pzTovabbIO = null, pzTovabbFut = false;
 // ===== Gépen: a kijelölt tétel részletei a jobb oldalon (Postafiók) =====
-let pzReszletId = '', puReszletZart = false;   // zárt: a felhasználó ×-szel bezárta, ne nyissuk ki magától
+let pzReszletId = '', puReszletZart = false, pzRAtu = '';   // pzRAtu: ennél a tételnél nyitva az átutalás-párosító   // zárt: a felhasználó ×-szel bezárta, ne nyissuk ki magától
 function pzReszletTalal(){
     if(!pzReszletId) return null;
     for(const l of Object.values(pzTranz)){ const t = (l || []).find(x => x.id === pzReszletId); if(t) return t; }
@@ -4857,6 +4863,54 @@ function pzReszletTalal(){
 }
 const pzKereskKulcs = x => pzSlug(pzNevTiszta(x.m || '')) || ('k:' + (x.k || '') + '|' + (x.a || ''));
 const pzReszletHonapok = () => { const l = []; for(let i = 5; i >= 0; i--) l.push(pzHoLep(pzMaHo(), -i)); return l; };
+// Átutalássá alakítás az oldalsó panelben: a párja (ellentétes irányú, azonos összegű tétel másik tárcán,
+// ±7 nap) kiválasztható, vagy pár nélkül csak a másik tárca adható meg.
+function pzRAtuJeloltek(t){
+    const ellen = t.t === 'ki' ? 'bev' : 'ki', l = [];
+    for(const [ho, lista] of Object.entries(pzTranz)) for(const y of lista || [])
+        if(y && y.id !== t.id && y.t === ellen && y.o === t.o && y.d && pzNapKul(y.d, t.d) <= 7 && (!y.p || !t.p || y.p !== t.p)) l.push({ y, ho });
+    return l.sort((a, b) => pzNapKul(a.y.d, t.d) - pzNapKul(b.y.d, t.d)).slice(0, 8);
+}
+function pzRAtuHtml(t){
+    const l = pzRAtuJeloltek(t), tw = pzTorzsGet().penztarca.filter(w => w.id !== t.p);
+    const sor = ({ y }) => { const d = new Date(y.d + 'T12:00:00'), w = pzTarcaOf(y.p);
+        return `<button type="button" class="pz-ra-sor" data-pzrapar="${esc(y.id)}">${pzSzolgAv(y.m || w?.n || '?', 'mini')}<span><b>${esc(pzNevTiszta(y.m || '') || y.k || '—')}</b><em>${esc(w ? w.n : 'tárca nélkül')} · ${PZ_HO_ROV[d.getMonth()]} ${d.getDate()}.</em></span><b class="${y.t === 'bev' ? 'pz-up' : ''}">${y.t === 'bev' ? '+' : '−'}${pzFt(y.o)} Ft</b></button>`; };
+    return `<div class="pz-ra">
+        <b class="pz-ra-cim">${t.t === 'ki' ? 'Hová ment a pénz?' : 'Honnan jött a pénz?'}</b>
+        ${l.length ? `<div class="pz-ra-al">A párja – ${t.t === 'ki' ? 'bevétel' : 'kiadás'} ugyanennyivel, a másik tárcán:</div><div class="pz-ra-lista">${l.map(sor).join('')}</div>`
+            : '<div class="pz-ra-al">Nincs ugyanekkora ellentétes tétel ±7 napon belül.</div>'}
+        <div class="pz-ra-al">${l.length ? 'Vagy pár nélkül, csak a tárca:' : 'Válaszd ki a másik tárcát:'}</div>
+        <div class="pz-ra-tw"><select data-pzratw><option value="">${t.t === 'ki' ? 'Cél tárca…' : 'Forrás tárca…'}</option>${tw.map(w => `<option value="${esc(w.id)}">${esc(w.n)}</option>`).join('')}</select>
+            <button type="button" class="pz-chip" data-pzramegse>Mégse</button></div>
+        <p class="pz-ra-megj">Az átutalás nem számít se kiadásnak, se bevételnek; a tárcák egyenlege helyes marad.</p></div>`;
+}
+function pzRAtuNyit(t){
+    pzRAtu = t.id; const ho = String(t.d).slice(0, 7);
+    const hok = [pzHoLep(ho, -1), ho, pzHoLep(ho, 1)].filter(h => !pzTranz[h]);
+    pzReszletFrissit();
+    if(hok.length) Promise.all(hok.map(h => pzLoadTranz(h).catch(() => null))).then(() => { if(pzRAtu === t.id) pzReszletFrissit(); });
+}
+function pzRAtuPar(id){
+    const t = pzReszletTalal(); if(!t) return;
+    const j = pzRAtuJeloltek(t).find(x => x.y.id === id); if(!j) return;
+    if(!t.p || !j.y.p){ alert('Az összevonáshoz mindkét tételnek legyen tárcája.'); return; }
+    const uj = pzAtuOsszevon(t, j.y, j.ho); pzRAtu = ''; pzReszletId = uj.id; renderPzNaplo();
+}
+function pzRAtuTarca(wid){
+    const t = pzReszletTalal(); if(!t || !wid) return;
+    const regi = { ...t }, ho = String(t.d).slice(0, 7);
+    if(t.t === 'ki'){ t.p2 = wid; } else { t.p2 = t.p; t.p = wid; }
+    t.t = 'atu'; t.k = ''; t.a = ''; delete t.elo;
+    let v = pzTarcaHat(regi, -1); v = pzTarcaHat(t, 1) || v; if(v) pzSaveTorzs();
+    pzRAtu = ''; pzSaveTranz(ho); pzSyncTervezo(ho); renderPzNaplo();
+}
+// Csak az oldalsó panelt rajzolja újra (sorra kattintáskor ne az egész lista).
+function pzReszletFrissit(){
+    const el = document.querySelector('#pzNaplo .pz-reszlet:not(.pz-tp)'); if(!el) return false;
+    const tmp = document.createElement('div'); tmp.innerHTML = pzReszletHtml(); const uj = tmp.firstElementChild;
+    const st = el.getAttribute('style'); if(st) uj.setAttribute('style', st);
+    el.replaceWith(uj); return true;
+}
 function pzReszletHtml(){
     const t = pzReszletTalal();
     // Üresen is ott a hely (a lista szélessége ne változzon kijelöléskor, ne ugorjon a sor).
@@ -4880,7 +4934,8 @@ function pzReszletHtml(){
             <div class="pz-r-cim"><b>${esc(nev)}</b><span>${x.getFullYear()}. ${PZ_MONTHS[x.getMonth()].toLowerCase()} ${x.getDate()}. · ${PZ_NAPNEV[x.getDay()]}${t.ido ? ' · ' + esc(t.ido) : ''}</span></div>
             <button type="button" class="pz-r-x" data-pzrzar title="Bezárás (Esc)" aria-label="Bezárás">×</button></div>
         <label class="pz-r-o${t.t === 'bev' ? ' pz-up' : atu ? ' pz-atu-o' : ''}"><span>${atu ? '' : t.t === 'bev' ? '+' : '−'}</span><input type="text" inputmode="numeric" data-pzr="o" value="${esc(pzFt(t.o))}" size="${Math.max(2, pzFt(t.o).length)}" aria-label="Összeg"><span>Ft</span></label>
-        ${atu ? '' : `<div class="pz-r-tip"><button type="button" data-pzrtip="ki"${t.t === 'ki' ? ' class="on"' : ''}>Kiadás</button><button type="button" data-pzrtip="bev"${t.t === 'bev' ? ' class="on"' : ''}>Bevétel</button></div>`}
+        <div class="pz-r-tip"><button type="button" data-pzrtip="ki"${t.t === 'ki' ? ' class="on"' : ''}>Kiadás</button><button type="button" data-pzrtip="bev"${t.t === 'bev' ? ' class="on"' : ''}>Bevétel</button><button type="button" data-pzrtip="atu"${atu || pzRAtu === t.id ? ' class="on"' : ''}>Átutalás</button></div>
+        ${!atu && pzRAtu === t.id ? pzRAtuHtml(t) : ''}
         <div class="pz-r-mezok">
             <label>Megnevezés</label><input type="text" data-pzr="m" value="${esc(pzMegjRovid(t.m))}" maxlength="120" placeholder="Kinél? Megjegyzés">
             ${atu ? '' : `<label>Logó</label><span class="pz-r-mnev">${pzSzolgAv(t.m || nev, 'mini')}${pzSzolgNevOk(t.m || '') && !(pzSzolgOf(t.m) && pzSzolgKep(pzSzolgOf(t.m))) && !pzSzolgSajatKep(t.m) && !pzSzolgAutoWeb(t.m) ? '<button type="button" class="pz-r-logo" data-pzrlogo>+ logó</button>' : '<span class="pz-halvany" style="font-size:12.5px;">a szolgáltató logója</span>'}</span>`}
@@ -4907,7 +4962,14 @@ function pzReszletHtml(){
 function pzReszletNyit(id){
     // A kijelölt sor maradjon a helyén a képernyőn (az újrarajzolás ne görgessen el).
     const sorEl = id && document.querySelector(`#pzNaplo [data-pztid="${CSS.escape(id)}"]`), elotte = sorEl ? sorEl.getBoundingClientRect().top : null;
-    pzReszletId = id || '';
+    pzReszletId = id || ''; if(pzRAtu !== pzReszletId) pzRAtu = '';
+    if(!pzJelol && pzReszletFrissit()){
+        document.querySelectorAll('#pzNaplo .pz-fk-sor.sel').forEach(x => x.classList.remove('sel'));
+        if(sorEl) sorEl.classList.add('sel');
+        if(id){ const hok = pzReszletHonapok().filter(h => !pzTranz[h]);
+            if(hok.length) Promise.all(hok.map(h => pzLoadTranz(h))).then(() => { if(pzReszletId === id && pzView === 'naplo') pzReszletFrissit(); }); }
+        return;
+    }
     const r = renderPzNaplo();
     if(elotte != null) Promise.resolve(r).then(() => { const uj = document.querySelector(`#pzNaplo [data-pztid="${CSS.escape(id)}"]`); if(uj){ const d = uj.getBoundingClientRect().top - elotte; if(Math.abs(d) > 1) window.scrollBy(0, d); } });
     if(id){ const hok = pzReszletHonapok().filter(h => !pzTranz[h]);
@@ -4921,7 +4983,10 @@ function pzReszletMent(mezo, ertek){
     if(mezo === 'k'){ t.k = ertek; t.a = ''; }
     else if(mezo === 'p'){ if(ertek) t.p = ertek; else delete t.p; hatValt(); }
     else if(mezo === 'o'){ const o = pzNum(ertek); if(o == null || o <= 0){ renderPzNaplo(); return; } t.o = o; hatValt(); }
-    else if(mezo === 't'){ if(t.t === ertek || t.t === 'atu') return; t.t = ertek; t.k = ''; t.a = ''; if(ertek !== 'ki') delete t.elo; hatValt(); }
+    else if(mezo === 't'){ if(t.t === ertek) return;
+        // átutalásból vissza: kiadás a forrás tárcáról, illetve bevétel a cél tárcára
+        if(t.t === 'atu'){ if(ertek === 'bev') t.p = t.p2; delete t.p2; if(!t.p) delete t.p; }
+        t.t = ertek; t.k = ''; t.a = ''; if(ertek !== 'ki') delete t.elo; hatValt(); }
     else if(mezo === 'd'){
         if(!/^\d{4}-\d{2}-\d{2}$/.test(ertek)){ renderPzNaplo(); return; }
         const uj = ertek.slice(0, 7); t.d = ertek;
@@ -4978,6 +5043,7 @@ async function pzReszletSzamla(fajlok){
 document.addEventListener('change', e => {
     if(!e.target.closest || !e.target.closest('#pzNaplo .pz-reszlet')) return;
     const el = e.target.closest('[data-pzr]'); if(el){ pzReszletMent(el.dataset.pzr, el.value.trim()); return; }
+    if(e.target.matches('[data-pzratw]')){ const v = e.target.value, w = pzTarcaOf(v); if(v && confirm(`Átutalássá alakítod (${w ? w.n : 'tárca'})?`)) pzRAtuTarca(v); else e.target.value = ''; return; }
     if(e.target.matches('[data-pzrkh]')){ pzReszletMent('kh', e.target.checked); return; }
     if(e.target.matches('[data-pzrtg]')){ const v = e.target.value.trim(); if(v) pzReszletMent('tg+', v); return; }
     if(e.target.matches('[data-pzrelo]')){ pzReszletMent('elo', e.target.checked); return; }
@@ -6122,7 +6188,13 @@ window.sfShowPenzugyek = function(){
         if(e.target.closest('[data-pzrszerk]')){ const t = pzReszletTalal(); if(t){ pzTHo = String(t.d).slice(0, 7); pzTetelModal(t); } return; }
         if(e.target.closest('[data-pzrtorol]')){ pzReszletTorol(); return; }
         const rtg = e.target.closest('[data-pzrtgdel]'); if(rtg){ pzReszletMent('tg-', rtg.dataset.pzrtgdel); return; }
-        const rtip = e.target.closest('[data-pzrtip]'); if(rtip){ pzReszletMent('t', rtip.dataset.pzrtip); return; }
+        const rtip = e.target.closest('[data-pzrtip]');
+        if(rtip){ const t = pzReszletTalal(); if(!t) return;
+            if(rtip.dataset.pzrtip === 'atu'){ if(t.t === 'atu') return; if(pzRAtu === t.id){ pzRAtu = ''; pzReszletFrissit(); } else pzRAtuNyit(t); return; }
+            if(t.t === 'atu' && !confirm('Visszaalakítod sima ' + (rtip.dataset.pzrtip === 'ki' ? 'kiadássá' : 'bevétellé') + '? Utána kiadásnak / bevételnek számít a kimutatásokban.')) return;
+            pzRAtu = ''; pzReszletMent('t', rtip.dataset.pzrtip); return; }
+        const rap = e.target.closest('[data-pzrapar]'); if(rap){ pzRAtuPar(rap.dataset.pzrapar); return; }
+        if(e.target.closest('[data-pzramegse]')){ pzRAtu = ''; pzReszletFrissit(); return; }
         if(e.target.closest('[data-pzrlogo]')){ const t = pzReszletTalal(); if(t) pzSzolgKepValaszt().then(d => { if(!d) return; const x = pzSzolgOf(t.m) || pzSzolgFelvesz(t.m, false); if(x){ x.kep = d; pzSaveTorzs(); renderPzNaplo(); } }); return; }
         const rsn = e.target.closest('[data-pzrsznez]'); if(rsn){ const t = pzReszletTalal(); if(t && t.sz) pzSzamlaNez(t.sz[+rsn.dataset.pzrsznez]); return; }
         const rsd = e.target.closest('[data-pzrszdel]'); if(rsd){ const t = pzReszletTalal(); if(t && t.sz && confirm('Leveszed ezt a csatolt számlát?')){ const x = t.sz.splice(+rsd.dataset.pzrszdel, 1)[0]; if(!t.sz.length) delete t.sz; if(x && window.sfPzSzamla) window.sfPzSzamla.del(x.id); pzSaveTranz(String(t.d).slice(0, 7)); renderPzNaplo(); } return; }
