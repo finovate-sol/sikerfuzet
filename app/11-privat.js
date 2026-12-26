@@ -1470,7 +1470,7 @@ function nlStatHtml(B, sz){
         return `<i class="${ok ? '' : 'nincs'}"${l ? ` style="background:${NL_SZ[Math.round(nlAtlag(l))]}" title="${s}: ${esc(NL_HANG_SZO[Math.round(nlAtlag(l))])}"` : ''}></i>`; }).join('')}</div>`).join('');
     const pixHtml = `<div class="nl-pix-fej"><button type="button" class="nl-lep" data-nlpix="-1">‹</button><b>${ep}</b><button type="button" class="nl-lep" data-nlpix="1"${ep >= +ma.slice(0, 4) ? ' disabled' : ''}>›</button></div><div class="nl-pix">${pix}</div>`;
     // 10. alvás és víz a hónapban
-    const alvL = honap.map(nlNapAlv), vizL = honap.map(nlNapViz), lepL = honap.map(s => Math.max(0, ...nlNapBej(s).map(b => b.lep || 0)));
+    const alvL = honap.map(nlNapAlv), vizL = honap.map(nlNapViz), lepL = honap.map(s => Math.max(nlEg(s).lep || 0, ...nlNapBej(s).map(b => b.lep || 0)));
     const alvV = alvL.filter(Boolean), vizV = vizL.filter(Boolean), lepV = lepL.filter(Boolean);
     const egHtml = !alvV.length && !vizV.length && !lepV.length ? '<p class="pv-megj">A Ma oldal Egészség kártyáján rögzítheted az alvást és a megivott vizet – itt látod majd a havi képet és a hangulattal való kapcsolatát.</p>' : (() => {
         const GW = 340, GH = 120, GB = 6, GA = 18, maxA = Math.max(600, ...alvV), bw = (GW - GB * 2) / hossz;

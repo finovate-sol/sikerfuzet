@@ -26,7 +26,7 @@
 //    firebase functions:secrets:set STRAVA_CLIENT_SECRET
 //    firebase deploy --only functions
 // ============================================================================
-const { onCall, HttpsError } = require('firebase-functions/v2/https');
+const { onCall, onRequest, HttpsError } = require('firebase-functions/v2/https');
 const { defineSecret } = require('firebase-functions/params');
 const { initializeApp } = require('firebase-admin/app');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
@@ -627,4 +627,124 @@ exports.beszedErtelmez = onCall(ERTELMEZ_OPTS, async req => {
         .filter(t => t && ERTELMEZ_TIPUSOK.includes(t.tip) && typeof t.szoveg === 'string' && t.szoveg.trim())
         .slice(0, 12).map(t => ({ tip: t.tip, szoveg: t.szoveg.trim().slice(0, 300), nyers: String(t.nyers || '').trim().slice(0, 300) }));
     return { tetelek };
+});
+
+// ============================================================================
+// QUICK – iPhone Parancsok (Shortcuts) bemenet: Apple Pay / Wallet fizetés és Apple Egészség
+// ----------------------------------------------------------------------------
+// A Parancsok-automatizálás a háttérben POST-ol ide (nem kell megnyitnia az appot).
+// Azonosítás: személyes kulcs, amit a Quick „Kapcsolatok” lapja kér le (gyorsKulcs).
+//  · gyors_kulcs/{sha256(kulcs)} = { uid, email }  – keresés a kulcs alapján
+//  · gyors_kulcs_uid/{uid}       = { k }           – hogy a Quick újra megmutathassa
+// Mindkettő csak az Admin SDK-val érhető el (a firestore.rules catch-all tiltja).
+// Fizetés → privat/{uid}_gyorsvar „var” lista (a Quick jóváhagyásra kínálja fel).
+// Egészség → privat/{uid}_nl{év}.eg[nap] lep / alv és edzes/{uid}_torzs meresek, valamint
+// egy „info” bejegyzés a gyorsvar-ba, hogy a Quick megmutassa, mi jött be.
+// ============================================================================
+const crypto = require('node:crypto');
+const GYORS_OPTS = { region: 'europe-west1', maxInstances: 2, timeoutSeconds: 20 };
+const kulcsHash = k => crypto.createHash('sha256').update(String(k)).digest('hex');
+const bpNap = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Budapest' }).format(new Date());
+const bpIdo = () => new Intl.DateTimeFormat('hu-HU', { timeZone: 'Europe/Budapest', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
+
+exports.gyorsKulcs = onCall({ region: 'europe-west1', maxInstances: 3, timeoutSeconds: 20 }, async req => {
+    const uid = await engedelyezett(req);
+    const ref = db.doc(`gyors_kulcs_uid/${uid}`);
+    const regi = await ref.get();
+    if(regi.exists && regi.data().k && !(req.data && req.data.uj)) return { k: regi.data().k };
+    const k = crypto.randomBytes(24).toString('base64url');
+    const b = db.batch();
+    if(regi.exists && regi.data().k) b.delete(db.doc(`gyors_kulcs/${kulcsHash(regi.data().k)}`));
+    b.set(db.doc(`gyors_kulcs/${kulcsHash(k)}`), { uid, email: String(req.auth.token.email || '').toLowerCase(), letrehozva: FieldValue.serverTimestamp() });
+    b.set(ref, { k, letrehozva: FieldValue.serverTimestamp() });
+    await b.commit();
+    return { k };
+});
+
+// „2 300,00 Ft”, „HUF 2,300.00”, „8 123”, „95,2” → szám
+function gySzam(v){
+    if(typeof v === 'number') return isFinite(v) ? v : NaN;
+    let s = String(v == null ? '' : v).replace(/[\s\u00a0\u202f\u2009]/g, '').replace(/[^\d,.\-]/g, '');
+    if(!s) return NaN;
+    const ut = Math.max(s.lastIndexOf(','), s.lastIndexOf('.'));
+    if(ut >= 0){
+        const tized = s.length - ut - 1;
+        const vegyes = s.includes(',') && s.includes('.');
+        if(vegyes || tized !== 3) s = s.slice(0, ut).replace(/[,.]/g, '') + '.' + s.slice(ut + 1);
+        else s = s.replace(/[,.]/g, '');      // „8.123”, „2,300” – ezres tagolás
+    }
+    return parseFloat(s);
+}
+// alvás percben: „7:24”, „7,4” (óra), „444” (perc), „26640” (másodperc)
+function gyAlvPerc(v){
+    const m = String(v == null ? '' : v).match(/(\d{1,2}):(\d{2})/);
+    if(m) return +m[1] * 60 + +m[2];
+    const ora = String(v || '').match(/(\d+)\s*(?:ó|h)\D*(\d+)?/i);
+    if(ora && typeof v === 'string' && /ó|h/i.test(v)) return +ora[1] * 60 + (+ora[2] || 0);
+    const n = gySzam(v); if(!(n > 0)) return 0;
+    return Math.round(n > 1440 ? n / 60 : n > 24 ? n : n * 60);
+}
+
+exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
+    const valasz = (kod, o) => res.status(kod).json(o);
+    if(req.method !== 'POST' && req.method !== 'GET') return valasz(405, { hiba: 'Csak POST.' });
+    const b = (req.method === 'POST' && req.body && typeof req.body === 'object') ? req.body : (req.query || {});
+    const k = String(req.get('x-gyors-kulcs') || b.k || '').trim();
+    if(!k || k.length > 100) return valasz(401, { hiba: 'Hiányzik a kulcs.' });
+    const ks = await db.doc(`gyors_kulcs/${kulcsHash(k)}`).get();
+    if(!ks.exists) return valasz(401, { hiba: 'Érvénytelen kulcs – kérj újat a Quick Kapcsolatok lapján.' });
+    const { uid, email } = ks.data();
+    if(!email || !(await db.doc(`allowed_users/${email}`).get()).exists) return valasz(403, { hiba: 'Nincs hozzáférésed.' });
+    const nap = bpNap(), ido = bpIdo(), ev = nap.slice(0, 4);
+    const id = 'p' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
+    const varRef = db.doc(`privat/${uid}_gyorsvar`);
+    const tip = String(b.tip || '').toLowerCase();
+
+    if(tip === 'fizetes'){
+        const hely = String(b.hely || b.kereskedo || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+        const nyers = String(b.osszeg == null ? '' : b.osszeg).trim().slice(0, 40);
+        const o = Math.round(Math.abs(gySzam(b.osszeg)));
+        if(!hely && !(o > 0)) return valasz(400, { hiba: 'Hiányzik a hely és az összeg.' });
+        const deviza = /eur|€/i.test(nyers) ? 'EUR' : /usd|\$/i.test(nyers) ? 'USD' : '';
+        await db.runTransaction(async tx => {
+            const s = await tx.get(varRef), d = s.exists ? s.data() : {};
+            let l = Array.isArray(d.var) ? d.var : [];
+            // ugyanaz a fizetés kétszer (újrafutott automatizálás) – egyszer kérjük
+            if(l.some(x => x.d === nap && x.hely === hely && x.o === o && Math.abs(Date.now() - (x.ts || 0)) < 180000)) return;
+            l = [...l, { id, d: nap, ido, ts: Date.now(), hely, o: o > 0 ? o : 0, nyers, deviza, kartya: String(b.kartya || '').slice(0, 40) }].slice(-30);
+            tx.set(varRef, { var: l }, { merge: true });
+        });
+        return valasz(200, { ok: true, uzenet: `Jóváhagyásra vár a Quickben: ${hely} ${o ? o + ' Ft' : ''}`.trim() });
+    }
+
+    if(tip === 'egeszseg'){
+        const lep = Math.round(gySzam(b.lep)), alv = gyAlvPerc(b.alv), kg = Math.round(gySzam(b.kg) * 10) / 10;
+        const jo = { lep: lep > 0 && lep < 200000, alv: alv >= 30 && alv <= 1080, kg: kg >= 25 && kg <= 300 };
+        if(!jo.lep && !jo.alv && !jo.kg) return valasz(400, { hiba: 'Nincs használható adat (lep / alv / kg).' });
+        const tortent = [];
+        await db.runTransaction(async tx => {
+            const nlRef = db.doc(`privat/${uid}_nl${ev}`), tRef = db.doc(`edzes/${uid}_torzs`);
+            const [nl, t, v] = await Promise.all([tx.get(nlRef), tx.get(tRef), tx.get(varRef)]);
+            const nd = nl.exists ? nl.data() : {}, x = { ...((nd.eg || {})[nap] || {}) };
+            let nlIr = false;
+            if(jo.lep && x.lep !== lep){ x.lep = lep; nlIr = true; tortent.push(`${lep.toLocaleString('hu-HU')} lépés`); }
+            // a kézzel rögzített alvást nem írjuk felül, csak a korábbi automatikusat
+            if(jo.alv && (!x.alv || x.alvAuto) && x.alv !== alv){ x.alv = alv; x.alvAuto = true; nlIr = true; tortent.push(`alvás ${Math.floor(alv / 60)} ó ${alv % 60} p`); }
+            if(nlIr){ const u = { eg: { [nap]: x } }; if(!Array.isArray(nd.bej)) u.bej = []; tx.set(nlRef, u, { merge: true }); }
+            if(jo.kg){
+                const l = Array.isArray((t.data() || {}).meresek) ? t.data().meresek : [];
+                const ma = l.find(m => m.d === nap);
+                if(!ma || (ma.auto && ma.kg !== kg)){
+                    tx.set(tRef, { meresek: [...l.filter(m => m.d !== nap), { ...(ma || {}), d: nap, kg, auto: true }].sort((a, c) => a.d.localeCompare(c.d)) }, { merge: true });
+                    tortent.push(`${String(kg).replace('.', ',')} kg`);
+                }
+            }
+            if(tortent.length){
+                const info = Array.isArray((v.data() || {}).info) ? v.data().info : [];
+                tx.set(varRef, { info: [...info, { id, d: nap, ido, sz: 'Apple Egészség · ' + tortent.join(' · ') }].slice(-20) }, { merge: true });
+            }
+        });
+        return valasz(200, { ok: true, uzenet: tortent.length ? 'Rögzítve: ' + tortent.join(', ') : 'Nem volt új adat.' });
+    }
+    return valasz(400, { hiba: 'Ismeretlen tip (fizetes / egeszseg).' });
 });
