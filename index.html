@@ -266,8 +266,13 @@ html:not(.sf-sotet) body, html:not(.sf-sotet) body .main { background:#eef1f5 !i
         var sk = 'lepcso'; try { sk = JSON.parse(localStorage.getItem('sf_app_icon') || 'null') || 'lepcso'; } catch(e){}
         if(!window.SF_ICONS || !window.SF_ICONS[sk]) sk = 'lepcso';
         document.getElementById('sfSplashIk').src = 'icons/' + sk + '/icon-192.png';
-        sp.querySelector('b').innerHTML = 'Sikerfüzet'.split('').map(function(c, i){ return '<span style="animation-delay:' + (.05 + i * .022).toFixed(3) + 's">' + c + '</span>'; }).join('');
-        sp.classList.add('siker');
+        // Kék hős: balra a dátum, a név ponttal, az alcím és a napi gondolat; jobb felül a lépcső, alul felrajzolódó eredményvonal
+        sp.innerHTML = '<div class="kh-lep"><i></i><i></i><i></i></div><div class="kh-bal"><span class="spl-nap" id="sfSplashNap"></span>'
+            + '<b class="kh-nev">' + 'Sikerfüzet'.split('').map(function(c, i){ return '<span style="animation-delay:' + (.06 + i * .022).toFixed(3) + 's">' + c + '</span>'; }).join('') + '<em></em></b>'
+            + '<span class="kh-al">Feladatok, ügyfelek, csapat – egy helyen</span><span class="spl-idez" id="sfSplashIdez"></span></div>'
+            + '<svg class="kh-hegy" viewBox="0 0 1440 380" preserveAspectRatio="none" aria-hidden="true"><path class="f" d="M0 380 L0 300 L180 250 L340 280 L520 190 L700 220 L880 130 L1060 160 L1240 70 L1440 40 L1440 380 Z"/><path d="M0 300 L180 250 L340 280 L520 190 L700 220 L880 130 L1060 160 L1240 70 L1440 40"/></svg>'
+            + '<div class="spl-sav"></div>';
+        sp.classList.add('siker', 'kh');
     } else {
         // Stoa (4a): díszkörök, felugró betűk, leeső korall pont, alcím, töltéscsík
         sp.classList.add('stoa'); sp.setAttribute('role', 'status'); sp.setAttribute('aria-label', 'Stoa betöltése'); sp.removeAttribute('aria-hidden');
