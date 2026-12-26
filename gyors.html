@@ -116,17 +116,16 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-of
 .gomb-k.hall{background:#c4123a;animation:lux 1.2s infinite}
 @keyframes lux{50%{box-shadow:0 0 0 8px rgba(196,18,58,.15)}}
 /* „Ma még hiányzik” + „Gyakori”: egy koppintásos chipek */
-.gyg{flex:none;display:flex;flex-direction:column;gap:8px}
+.nl-k.gyg{flex:none;gap:8px;padding:10px 10px 12px;border-radius:20px 20px 20px 6px;max-width:96%}
 .gyg .cs{align-items:center;flex-wrap:wrap;overflow:visible;margin:0;padding:0}
 .gyg .cim{width:100%}
-.gyg .cim{flex:none;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--hal);margin-right:2px}
-.gyg .ch{height:38px;display:inline-flex;align-items:center;gap:7px;padding:0 13px 0 6px;font-size:13.5px}
+.gyg .cim{flex:none;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--hal);margin:2px 0 0 4px}
+.gyg .ch{height:34px;display:inline-flex;align-items:center;gap:6px;padding:0 12px 0 4px;font-size:13px;background:#f6f8fb;border-color:#eef1f5}
 .gyg .ch.sz{padding-left:13px}
-.gyg .ch .ik{width:26px;height:26px;border-radius:99px;display:grid;place-items:center;flex:none}
+.gyg .ch .ik{width:26px;height:26px;background-clip:padding-box;border-radius:99px;display:grid;place-items:center;flex:none}
 .gyg .ch .ik svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .gyg .ch small{font-size:12px;font-weight:700;color:var(--hal)}
 .gyg .ch:active{transform:scale(.96)}
-.gy.bill-ny .gyg{display:none}
 /* diktálás után automatikus küldés: visszaszámláló gyűrű a küldés gombon */
 .komp-k.kuld.auto{position:relative;background:var(--kek);color:#fff}
 .komp-k.kuld.auto::after{content:'';position:absolute;inset:-4px;border-radius:99px;border:3px solid var(--kek);opacity:.35;animation:autok 1.6s linear forwards}
@@ -202,7 +201,6 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-of
   </div>
   <div id="gyBe" hidden></div>
   <section class="pk" id="pk" aria-label="Mai rögzítések" aria-roledescription="kártyapakli"></section>
-  <section class="gyg" id="gyg" aria-label="Egy koppintásos rögzítés" hidden></section>
   <section class="nl" id="nl" aria-live="polite" aria-label="Rögzítések"></section>
   <form class="komp" id="gyForm" autocomplete="off">
     <label for="gyIn" class="sr">Mit rögzítesz?</label>
@@ -893,7 +891,7 @@ function reszletek(c){
 // ===================== csevegés-napló =====================
 function rajzNaplo(){
     const el = $('nl');
-    if(!naplo.length){ el.innerHTML = `<div class="nl-ures"><b>Írd vagy mondd, mi történt.</b><br>„spar 2100” · „94,2 kg” · „víz” · „futás 30 perc” · „nézd meg az edzést” · „olvasás kész” · „napló: …”</div>`; rajzPakli(); allapot(); return; }
+    if(!naplo.length){ el.innerHTML = `<div class="nl-ures"><b>Írd vagy mondd, mi történt.</b><br>„spar 2100” · „94,2 kg” · „víz” · „futás 30 perc” · „nézd meg az edzést” · „olvasás kész” · „napló: …”</div>`; el.appendChild(gyEl); rajzPakli(); allapot(); return; }
     let ut = '';
     const utolsoVisszavonhato = new Set(naplo.filter(b => b.all === 'ok' && b.vissza).slice(-3).map(b => b.id));
     el.innerHTML = naplo.map(b => {
@@ -907,6 +905,7 @@ function rajzNaplo(){
         }
         return h;
     }).join('');
+    el.appendChild(gyEl);
     el.scrollTop = el.scrollHeight;
     rajzPakli(); allapot();
 }
@@ -950,8 +949,9 @@ function tobb(v, kenyszer){
 }
 // ===================== egy koppintásos chipek =====================
 const kPip = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const gyEl = document.createElement('div'); gyEl.className = 'nl-k gyg'; gyEl.id = 'gyg'; gyEl.hidden = true; gyEl.setAttribute('aria-label', 'Egy koppintásos rögzítés');
 function rajzGyors(){
-    const el = $('gyg'); if(!el) return;
+    const el = gyEl, nl = $('nl'), lent = nl.scrollHeight - nl.scrollTop - nl.clientHeight < 40;
     const M = MAI || {}, hi = [];
     const ch = (attr, tip, szov, kis) => `<button type="button" class="ch${tip ? '' : ' sz'}" ${attr}>${tip ? ikHtml(tip) : ''}<span>${esc(szov)}</span>${kis ? `<small>${esc(kis)}</small>` : ''}</button>`;
     if(MAI){
@@ -968,6 +968,8 @@ function rajzGyors(){
     (tud.gyak || []).forEach(g => { const nev = g.m.replace(/\s*[–-].*$/, '').trim() || g.m; add(g.o ? `${nev} ${ft(g.o)}` : nev, !!g.o, 'koltes'); });
     const h = (hi.length ? `<div class="cs"><span class="cim">Ma még</span>${hi.join('')}</div>` : '') + (gy.length ? `<div class="cs"><span class="cim">Gyakori</span>${gy.join('')}</div>` : '');
     if(el._h !== h){ el.innerHTML = h; el._h = h; } el.hidden = !h;
+    if(!el.parentNode) nl.appendChild(el);
+    if(lent) nl.scrollTop = nl.scrollHeight;
 }
 document.addEventListener('click', e => {
     const sk = e.target.closest('[data-szokk]');
