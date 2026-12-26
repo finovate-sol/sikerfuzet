@@ -684,6 +684,35 @@ function gyAlvPerc(v){
     const n = gySzam(v); if(!(n > 0)) return 0;
     return Math.round(n > 1440 ? n / 60 : n > 24 ? n : n * 60);
 }
+// A Parancsok egy Egészség-változót sokféleképpen küldhet: szám, szöveg, több soros szöveg
+// (minden minta külön sorban), tömb, vagy objektum (érték / kezdet–vég). Ezeket egységesítjük.
+const gyElemek = v => Array.isArray(v) ? v.flatMap(gyElemek)
+    : (typeof v === 'string' && /\n/.test(v)) ? v.split(/\r?\n/).map(x => x.trim()).filter(Boolean) : [v];
+function gyObjErtek(o, kulcsok){ for(const k of Object.keys(o || {})) if(kulcsok.test(k)) return o[k]; return undefined; }
+function gyLep(v){
+    let s = 0, volt = false;
+    for(const x of gyElemek(v)){
+        const e = (x && typeof x === 'object') ? gyObjErtek(x, /^(value|quantity|ertek|érték|count|steps)$/i) : x;
+        const n = gySzam(e); if(n > 0){ s += n; volt = true; }
+    }
+    return volt ? Math.round(s) : NaN;
+}
+function gyAlv(v){
+    const l = gyElemek(v);
+    if(l.length === 1 && !(l[0] && typeof l[0] === 'object')) return gyAlvPerc(l[0]);
+    let mp = 0;      // több minta: másodpercben összegezzük, ha kell, kezdet–vég különbségből
+    for(const x of l){
+        if(x && typeof x === 'object'){
+            const d = gyObjErtek(x, /^(duration|idotartam|időtartam)$/i);
+            if(d != null){ const n = gySzam(d); if(n > 0) mp += n; continue; }
+            const t0 = Date.parse(gyObjErtek(x, /^(start|startdate|kezdet|kezdes)/i)), t1 = Date.parse(gyObjErtek(x, /^(end|enddate|veg|vég)/i));
+            if(t1 > t0) mp += (t1 - t0) / 1000;
+        } else { const n = gySzam(x); if(n > 0) mp += n; }
+    }
+    return mp > 0 ? gyAlvPerc(mp) : 0;
+}
+// a hibaüzenetbe: mit kaptunk ténylegesen (a beállítás javításához)
+const gyMinta = v => { try { const s = typeof v === 'string' ? v : JSON.stringify(v); return s == null ? '(hiányzik)' : (s === '' ? '(üres)' : s.slice(0, 120)); } catch(_){ return typeof v; } };
 
 exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
     const valasz = (kod, o) => res.status(kod).json(o);
@@ -718,9 +747,12 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
     }
 
     if(tip === 'egeszseg'){
-        const lep = Math.round(gySzam(b.lep)), alv = gyAlvPerc(b.alv), kg = Math.round(gySzam(b.kg) * 10) / 10;
+        const lep = gyLep(b.lep), alv = gyAlv(b.alv), kg = Math.round(gyLep(b.kg) * 10) / 10;
         const jo = { lep: lep > 0 && lep < 200000, alv: alv >= 30 && alv <= 1080, kg: kg >= 25 && kg <= 300 };
-        if(!jo.lep && !jo.alv && !jo.kg) return valasz(400, { hiba: 'Nincs használható adat (lep / alv / kg).' });
+        if(!jo.lep && !jo.alv && !jo.kg){
+            console.warn('gyorsBe egeszseg: nincs adat', gyMinta(b.lep), gyMinta(b.alv), gyMinta(b.kg));
+            return valasz(400, { hiba: 'Nincs használható adat.', kapott: { lep: gyMinta(b.lep), alv: gyMinta(b.alv), kg: gyMinta(b.kg) } });
+        }
         const tortent = [];
         await db.runTransaction(async tx => {
             const nlRef = db.doc(`privat/${uid}_nl${ev}`), tRef = db.doc(`edzes/${uid}_torzs`);
