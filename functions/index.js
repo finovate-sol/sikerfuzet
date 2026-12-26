@@ -527,17 +527,18 @@ exports.beszedFelismer = onCall(BESZED_OPTS, async req => {
 
 // ============================================================================
 //  BESZÉD ÉRTELMEZÉSE (Quick) – a kimondott, szabadon fogalmazott szöveget
-//  egy Claude-modell bontja rögzíthető tételekre. A tételek rövid, egyszerű
-//  alakban jönnek vissza (pl. „Spar 2100”, „95,2 kg”), a gyors.html saját
-//  felismerője ezekből készíti el a végleges bejegyzést.
+//  a Google Gemini (ingyenes keret) bontja rögzíthető tételekre. A tételek
+//  rövid, egyszerű alakban jönnek vissza (pl. „Spar 2100”, „95,2 kg”), a
+//  gyors.html saját felismerője ezekből készíti el a végleges bejegyzést.
 //
 //  TELEPÍTÉS (egyszer):
-//    1. API-kulcs: https://platform.claude.com → API keys
-//    2. firebase functions:secrets:set ANTHROPIC_API_KEY
+//    1. API-kulcs (ingyenes): https://aistudio.google.com/apikey → Create API key
+//    2. firebase functions:secrets:set GEMINI_API_KEY
 //    3. firebase deploy --only functions:beszedErtelmez
 // ============================================================================
-const ANTHROPIC_API_KEY = defineSecret('ANTHROPIC_API_KEY');
-const ERTELMEZ_OPTS = { region: 'europe-west1', maxInstances: 5, timeoutSeconds: 30, memory: '256MiB', secrets: [ANTHROPIC_API_KEY] };
+const GEMINI_API_KEY = defineSecret('GEMINI_API_KEY');
+const GEMINI_MODELL = 'gemini-flash-latest';
+const ERTELMEZ_OPTS = { region: 'europe-west1', maxInstances: 5, timeoutSeconds: 30, memory: '256MiB', secrets: [GEMINI_API_KEY] };
 const ERTELMEZ_TIPUSOK = ['koltes', 'bevetel', 'viz', 'suly', 'alvas', 'szokas', 'edzes', 'feladat', 'jegyzet', 'naplo', 'esemeny', 'kiszemelt', 'bizonytalan'];
 const ERTELMEZ_RENDSZER = `Egy magyar nyelvű személyes rögzítő app (Quick) beszédértelmezője vagy. A felhasználó kimondott szövegét (beszédfelismerő kimenete, lehetnek benne hibák, töltelékszavak, bevezető mondatok) bontsd rögzíthető tételekre.
 
@@ -565,7 +566,6 @@ Szabályok:
 - Minden külön dolog külön tétel, a kimondás sorrendjében.
 - A "nyers" mező az eredeti szövegnek az a része, amiből a tétel lett.`;
 
-let anthropicKliens = null;
 exports.beszedErtelmez = onCall(ERTELMEZ_OPTS, async req => {
     await engedelyezett(req);
     const d = req.data || {};
@@ -574,40 +574,48 @@ exports.beszedErtelmez = onCall(ERTELMEZ_OPTS, async req => {
     const lista = (v, n) => (Array.isArray(v) ? v : []).map(x => String(x || '').replace(/\s+/g, ' ').trim().slice(0, 80)).filter(Boolean).slice(0, n);
     const szokasok = lista(d.szokasok, 40), boltok = lista(d.boltok, 20);
     const ma = /^\d{4}-\d{2}-\d{2}$/.test(String(d.ma || '')) ? d.ma : new Date().toISOString().slice(0, 10);
-    if(!anthropicKliens){
-        const { Anthropic } = require('@anthropic-ai/sdk');
-        anthropicKliens = new Anthropic({ apiKey: ANTHROPIC_API_KEY.value() });
-    }
-    let v;
+    let res;
     try {
-        v = await anthropicKliens.messages.create({
-            model: 'claude-haiku-5-5',
-            max_tokens: 1024,
-            system: ERTELMEZ_RENDSZER,
-            tools: [{
-                name: 'tetelek',
-                description: 'A kimondott szövegből felismert, rögzítendő tételek.',
-                input_schema: {
-                    type: 'object',
-                    properties: { tetelek: { type: 'array', items: { type: 'object', properties: {
-                        tip: { type: 'string', enum: ERTELMEZ_TIPUSOK },
-                        szoveg: { type: 'string', description: 'A tétel rövid, egyszerű alakja a típus leírása szerint.' },
-                        nyers: { type: 'string', description: 'Az eredeti szöveg érintett része.' }
-                    }, required: ['tip', 'szoveg'] } } },
-                    required: ['tetelek']
+        res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODELL}:generateContent`, {
+            method: 'POST',
+            headers: { 'x-goog-api-key': GEMINI_API_KEY.value(), 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                systemInstruction: { parts: [{ text: ERTELMEZ_RENDSZER }] },
+                contents: [{ role: 'user', parts: [{ text:
+                    `Mai dátum: ${ma}\nA felhasználó szokásai: ${szokasok.length ? szokasok.join('; ') : '(nincs)'}\nGyakori boltok: ${boltok.length ? boltok.join('; ') : '(nincs)'}\n\nKimondott szöveg:\n"""${szoveg}"""` }] }],
+                generationConfig: {
+                    temperature: 0,
+                    responseMimeType: 'application/json',
+                    responseSchema: {
+                        type: 'OBJECT',
+                        properties: { tetelek: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
+                            tip: { type: 'STRING', enum: ERTELMEZ_TIPUSOK },
+                            szoveg: { type: 'STRING', description: 'A tétel rövid, egyszerű alakja a típus leírása szerint.' },
+                            nyers: { type: 'STRING', description: 'Az eredeti szöveg érintett része.' }
+                        }, required: ['tip', 'szoveg'] } } },
+                        required: ['tetelek']
+                    }
                 }
-            }],
-            tool_choice: { type: 'tool', name: 'tetelek' },
-            messages: [{ role: 'user', content:
-                `Mai dátum: ${ma}\nA felhasználó szokásai: ${szokasok.length ? szokasok.join('; ') : '(nincs)'}\nGyakori boltok: ${boltok.length ? boltok.join('; ') : '(nincs)'}\n\nKimondott szöveg:\n"""${szoveg}"""` }]
+            })
         });
     } catch(e){
-        console.error('Claude hiba', e && e.status, String(e && e.message || '').slice(0, 300));
-        if(e && (e.status === 401 || e.status === 403)) throw new HttpsError('failed-precondition', 'Az MI-értelmezés API-kulcsa hiányzik vagy érvénytelen.');
         throw new HttpsError('unavailable', 'Az MI-értelmezés most nem érhető el.');
     }
-    const blokk = (v.content || []).find(b => b.type === 'tool_use' && b.name === 'tetelek');
-    const tetelek = (blokk && Array.isArray(blokk.input && blokk.input.tetelek) ? blokk.input.tetelek : [])
+    if(!res.ok){
+        const t = await res.text().catch(() => '');
+        console.error('Gemini hiba', res.status, t.slice(0, 500));
+        if(res.status === 400 && /API key/i.test(t) || res.status === 401 || res.status === 403)
+            throw new HttpsError('failed-precondition', 'Az MI-értelmezés API-kulcsa hiányzik vagy érvénytelen.');
+        if(res.status === 429) throw new HttpsError('resource-exhausted', 'Elfogyott a mai ingyenes MI-keret.');
+        throw new HttpsError('unavailable', 'Az MI-értelmezés most nem érhető el.');
+    }
+    let ki = null;
+    try {
+        const j = await res.json();
+        const szov = ((((j.candidates || [])[0] || {}).content || {}).parts || []).map(p => p.text || '').join('');
+        ki = JSON.parse(szov);
+    } catch(e){ console.error('Gemini válasz nem értelmezhető', String(e && e.message || '')); }
+    const tetelek = (ki && Array.isArray(ki.tetelek) ? ki.tetelek : [])
         .filter(t => t && ERTELMEZ_TIPUSOK.includes(t.tip) && typeof t.szoveg === 'string' && t.szoveg.trim())
         .slice(0, 12).map(t => ({ tip: t.tip, szoveg: t.szoveg.trim().slice(0, 300), nyers: String(t.nyers || '').trim().slice(0, 300) }));
     return { tetelek };
