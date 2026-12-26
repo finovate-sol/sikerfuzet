@@ -174,6 +174,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-of
 .fk div{flex:1;min-width:0}.fk small{display:block;font-size:12px;color:var(--hal);font-weight:600}
 .fk .ok{width:26px;height:26px;border-radius:99px;background:#e3f4e8;color:#15803d;display:grid;place-items:center;flex:none}.fk .ok svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
 .fk.nem{background:#fff7e6}
+.sv-sor{display:block;font-size:12px;font-weight:700;color:var(--hal)}.sv-sor::before{content:'S';display:inline-grid;place-items:center;width:15px;height:15px;border-radius:4px;background:#fc4c02;color:#fff;font-size:10px;font-weight:800;margin-right:5px;vertical-align:-2px}
+.sv-sor.sv-ok{color:#15803d}.sv-sor.sv-resz{color:#b45309}
 .fk-ik{position:relative;border:0;background:none;padding:0;flex:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .fk-ik em{position:absolute;right:-4px;bottom:-4px;width:16px;height:16px;border-radius:99px;background:#fff;box-shadow:0 1px 3px rgba(15,23,42,.18);display:grid;place-items:center;color:var(--hal)}
 .fk-ik em svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
@@ -551,7 +553,7 @@ function felismer(raw, kenyszer){
         return ki({ tip: 'edzes', mod: 'valid', mind: /\b(kesz|megvolt|mind)\b/.test(n), cim: 'Mai edzés ellenőrzése' });
     }
     // ---- szokás (a saját szokásaid neve alapján) ----
-    const h = vegso === 'szokas' ? null : szokasKeres(n);
+    const h = szokasKeres(n);
     if(h) return ki({ tip: 'szokas', id: h.id, n: h.n, cim: `Szokás · ${h.n} ✓` });
     if(vegso === 'szokas') return { tip: 'kerdes', uzen: 'Melyik szokás? A „Mai szokások” gombbal is kipipálhatod.' };
     // ---- pénz ----
@@ -1156,6 +1158,50 @@ function szokasLap(){
     if(!MAI) adatFrissit().then(() => { if(!$('lap').hidden && $('lapB').querySelector('[data-lapzar]') && MAI){ l.push(...MAI.szok); $('lapB').innerHTML = `<span class="lap-fog" aria-hidden="true"></span>${rajz()}`; } });
 }
 
+// ===================== Strava: mai aktivitások lehúzása és összevetése =====================
+// A mai napot lehúzzuk (stravaSzinkron), és elmentjük az edzésnaplóba (edzes/{uid}_sv{év}) –
+// a fő app ebből párosítja magától a tervezett edzést a Strava-aktivitással.
+let STRAVA = { all: '', akt: [], ido: 0, uz: '' };   // all: '' | fut | ok | hiba
+const SPORT_SZOK = /sport|fut[aá]s|futni|edz[eé]s|edzeni|bicikl|ker[eé]kp|[uú]sz[aá]s|gym|kondi|j[oó]ga|s[eé]ta|t[uú]ra|mozg[aá]s/i;
+const stravaKell = r => r && (r.tip === 'edzes' || (r.tip === 'szokas' && SPORT_SZOK.test(r.cim || r.n || '')));
+async function stravaMa(eroltet){
+    if(STRAVA.all === 'fut' || (!eroltet && STRAVA.all && Date.now() - STRAVA.ido < 90000)) return;
+    STRAVA = { ...STRAVA, all: 'fut' }; window.dispatchEvent(new Event('sf-strava'));
+    try {
+        await fbBetolt(); if(!belepve) throw Object.assign(new Error('a Strava-ellenőrzéshez lépj be az appba'), { code: 'x' });
+        const fn = await import(FBV + 'firebase-functions.js');
+        const r = (await fn.httpsCallable(fn.getFunctions(F.app, 'europe-west1'), 'stravaSzinkron', { timeout: 30000 })({ tol: MA, ig: MA })).data;
+        const l = ((r && r.napok) || {})[MA] || [];
+        await modosit('edzes', 'sv' + EV, d => { const napok = d.napok || (d.napok = {}); const regi = new Map((napok[MA] || []).map(a => [a.id, a]));
+            napok[MA] = l.map(a => ({ ...(regi.get(a.id) || {}), ...a })); d.frissitve = new Date().toISOString(); return true; });
+        STRAVA = { all: 'ok', akt: l, ido: Date.now(), uz: '' };
+    } catch(e){
+        console.warn('Quick: Strava', e);
+        STRAVA = { all: 'hiba', akt: [], ido: Date.now(), uz: e && e.code === 'x' ? e.message : /^functions\/(failed-precondition|resource-exhausted|unavailable)/.test(String(e && e.code)) ? String(e.message || '').replace(/\.$/, '').replace(/^A /, 'a ') : 'most nem érhető el' };
+    }
+    window.dispatchEvent(new Event('sf-strava'));
+}
+const aktSz = (km, perc) => [km ? String(Math.round(km * 10) / 10).replace('.', ',') + ' km' : '', perc ? perc + ' perc' : ''].filter(Boolean).join(' · ');
+// { sz, jel: 'ok' | 'resz' | 'nincs' | '' } – az r tétel (vagy a mai terv) és a Strava összevetése
+function stravaOsszevet(r){
+    if(STRAVA.all === 'fut') return { sz: 'Strava ellenőrzése…', jel: '' };
+    if(STRAVA.all === 'hiba') return { sz: 'Strava: ' + STRAVA.uz, jel: '' };
+    if(STRAVA.all !== 'ok') return { sz: '', jel: '' };
+    const l = STRAVA.akt;
+    if(!l.length) return { sz: 'Stravában még nincs mai aktivitás', jel: 'nincs' };
+    const km = l.reduce((t, a) => t + (a.km || 0), 0), perc = l.reduce((t, a) => t + (a.perc || 0), 0);
+    let cel = null;
+    if(r && r.tip === 'edzes' && r.mod === 'szabad' && (r.km || r.perc)) cel = { km: r.km || 0, perc: r.perc || 0 };
+    else { const t = ((MAI && MAI.edz) || []).filter(e => e.sport !== 'pih'); if(t.length) cel = { km: t.reduce((x, e) => x + (+e.km || 0), 0), perc: t.reduce((x, e) => x + (+e.perc || 0), 0) }; }
+    const arany = cel && cel.km ? km / cel.km : cel && cel.perc ? perc / cel.perc : null;
+    const jel = arany === null ? 'ok' : arany >= 0.9 ? 'ok' : 'resz';
+    const tervSz = cel && (cel.km || cel.perc) ? ` · terv ${aktSz(cel.km, cel.km ? 0 : cel.perc)}` : '';
+    return { sz: `Strava: ${l.map(a => a.n).join(', ')} · ${aktSz(km, perc)}${tervSz}${jel === 'ok' ? ' ✓' : ` – ${Math.round(arany * 100)}%`}`, jel };
+}
+const stravaSorHtml = r => { const o = stravaOsszevet(r); return o.sz ? `<span class="sv-sor${o.jel ? ' sv-' + o.jel : ''}">${esc(o.sz)}</span>` : ''; };
+let edzLapUjra = null;
+window.addEventListener('sf-strava', () => { if(edzLapUjra && $('lap').classList.contains('ny')) edzLapUjra(); });
+
 function edzesLap(mind){
     const el = ((MAI && MAI.edz) || []).filter(e => e.sport !== 'pih');
     if(!MAI){ lapNyit('<p class="csz">A mai edzés betöltése…</p>'); adatFrissit().then(() => { if(MAI) edzesLap(mind); else lapNyit('<p class="csz">Most nem érem el az edzésnaplót. Ellenőrizd a netet, és próbáld újra.</p><div class="gombok"><button type="button" class="gm" data-lapzar>Bezárás</button></div>'); }); return; }
@@ -1173,6 +1219,7 @@ function edzesLap(mind){
     const ossz = S.reduce((n, s) => n + (s.gy.length || 1), 0);
     const rajz = () => `<div class="lap-fej">${ikHtml('edzes')}<div><h2>${esc(el.map(e => e.n || SPORT_N[e.sport] || 'Edzés').join(' + '))}</h2>
             <span class="mf">Ma${el[0].ido ? ' ' + esc(el[0].ido) : ''} · ${esc(el.map(e => [e.perc ? e.perc + ' perc' : '', e.km ? String(e.km).replace('.', ',') + ' km' : ''].filter(Boolean).join(', ')).filter(Boolean).join(' · ') || 'a terv szerint')}</span></div></div>
+        <p class="csz" style="margin:2px 0 8px">${stravaSorHtml(null) || ''}</p>
         ${S.map((s, i) => `${S.length > 1 || !s.gy.length ? `<p class="ed-cim">${esc(s.e.n || SPORT_N[s.e.sport] || 'Edzés')}${s.e.st ? `<span class="cimke">${{ ok: 'kész', resz: 'részben', ki: 'kihagyva' }[s.e.st] || ''}</span>` : ''}</p>` : ''}
             <div>${s.gy.length ? s.gy.map((g, j) => `<button type="button" class="sor${g.k ? ' on' : ''}" data-gy="${i}.${j}" aria-pressed="${g.k}"><span class="pip">${g.k ? '✓' : ''}</span><div><b>${esc(g.n)}</b><span class="m">${esc(g.terv)}</span></div></button>`).join('')
                 : `<button type="button" class="sor${s.k ? ' on' : ''}" data-ed="${i}" aria-pressed="${s.k}"><span class="pip">${s.k ? '✓' : ''}</span><div><b>Megvolt</b><span class="m">${esc(edzTerv(s.e))}</span></div></button>`}</div>`).join('')}
@@ -1180,6 +1227,7 @@ function edzesLap(mind){
         <div class="gombok"><button type="button" class="gm" data-kihagy>Kihagytam</button></div>`;
     lapNyit(rajz());
     const ujra = () => { $('lapB').innerHTML = `<span class="lap-fog" aria-hidden="true"></span>${rajz()}`; };
+    edzLapUjra = ujra; stravaMa();
     const ment = (fix) => {
         const jel = {}; S.forEach(s => { const n = s.gy.length ? s.gy.filter(g => g.k).length : s.k ? 1 : 0, o = s.gy.length || 1;
             jel[s.e.id] = fix || (n >= o ? 'ok' : n > 0 ? 'resz' : 'ki'); });
@@ -1391,6 +1439,7 @@ document.addEventListener('click', e => {
     }
     function rajz(){
         const l = elemek();
+        if(!megy && !miFut && l.some(x => stravaKell(x.r))) stravaMa();      // edzés / sport: a mai Strava-adat lehúzása
         L.classList.toggle('hall', megy); L.classList.toggle('dolgoz', !megy && (fuggo > 0 || miFut));
         $('hAll').textContent = megy ? '● HALLGATLAK' : fuggo ? 'FELDOLGOZÁS…' : miFut ? 'ÉRTELMEZÉS…' : szoveg ? 'EZT ÉRTETTEM' : '';
         const e = $('hElo'); e.textContent = szoveg || (megy ? 'Mondd, mit rögzítsek…' : fuggo ? '…' : ''); e.classList.toggle('ures', !szoveg);
@@ -1399,7 +1448,7 @@ document.addEventListener('click', e => {
         const valaszto = (i, akt) => i !== valNyit ? '' : `<div class="fk-val">${VAL.map(t => `<button type="button" data-htip="${t}" data-hi="${i}" class="${t === akt ? 'akt' : ''}">${ikHtml(t)}${esc(T[t].n)}</button>`).join('')}</div>`;
         $('hTet').innerHTML = l.length ? `<p class="lbl" style="margin:0 4px">Ezt veszem fel${l.some(x => x.mi) ? ' <span class="mi-cimke">MI</span>' : ''}<span class="fk-tipp">· koppints az ikonra a típushoz</span></p>` + l.map(({ sz, r }, i) => r.tip === 'kerdes'
             ? `<div class="fk nem">${ikGomb(i, 'kerdes')}<div>„${esc(sz)}”<small>${esc(felul[sz] && r.uzen ? r.uzen : 'Nem vagyok biztos benne, mi ez – koppints az ikonra')}</small></div></div>${valaszto(i, felul[sz])}`
-            : `<div class="fk">${ikGomb(i, r.tip === 'edzes' && r.mod === 'valid' ? 'edzes' : r.tip)}<div>${esc(r.cim)}<small>${esc(r.al || ({ viz: `${Math.min(99, ((MAI || {}).viz || 0) + r.db)} / 8 lesz`, szokas: 'ma kész', feladat: 'Google Feladatok', suly: 'mai mérés', alvas: 'tegnap éjjel' })[r.tip] || T[r.tip].n)}</small></div>${PIP}</div>${valaszto(i, r.tip)}`).join('') : '';
+            : `<div class="fk">${ikGomb(i, r.tip === 'edzes' && r.mod === 'valid' ? 'edzes' : r.tip)}<div>${esc(r.cim)}<small>${stravaKell(r) && STRAVA.all ? stravaSorHtml(r) : esc(r.al || ({ viz: `${Math.min(99, ((MAI || {}).viz || 0) + r.db)} / 8 lesz`, szokas: 'ma kész', feladat: 'Google Feladatok', suly: 'mai mérés', alvas: 'tegnap éjjel' })[r.tip] || T[r.tip].n)}</small></div>${PIP}</div>${valaszto(i, r.tip)}`).join('') : '';
         const rg = $('hRogz'); rg.disabled = !l.length || (megy && !szoveg) || miFut; rg.textContent = l.length > 1 ? `Rögzítés (${l.length})` : 'Rögzítés';
         $('hMegj').innerHTML = autoT ? 'Magától rögzítem 2 mp múlva – vagy koppints a Mégse gombra'
             : megj ? megj : megy ? (szoveg ? 'Ha abbahagyod a beszédet, befejezem' : 'Pl. „spar 2100, egy víz, fekvőtámasz kész”')
@@ -1513,9 +1562,11 @@ document.addEventListener('click', e => {
         if(e.target.closest('[data-hjavit]')){ const t = szoveg; if(megy) vege(false); torol(); zar(); irNyit(); inp.value = t; tippFrissit(); return; }
         if(e.target.closest('.elo, #hTet')){ clearTimeout(autoT); autoT = 0; rajz(); }     // ránéztél: nem rögzít magától
     });
+    window.addEventListener('sf-strava', () => { if(nyitva) rajz(); });
     window.gyDiktal = indul;
     // fejlesztői próba (csak ha a helyi jelző be van kapcsolva): szöveg a lapra mikrofon nélkül
     try { if(localStorage.getItem('sf_gyors_teszt')) window.gyHangTeszt = (t, hall) => { torol(); szoveg = t; megy = !!hall; nyit(); gombAll(); }; } catch(_){}
+    try { if(localStorage.getItem('sf_gyors_teszt')) window.gyStravaTeszt = o => { STRAVA = { all: 'ok', akt: [], uz: '', ...o, ido: Date.now() }; window.dispatchEvent(new Event('sf-strava')); }; } catch(_){}
     // ha az app háttérbe kerül, a felvétel leáll
     document.addEventListener('visibilitychange', () => {
         if(document.hidden){ if(megy) vege(false); if(nyitva && !szoveg) zar(); }
