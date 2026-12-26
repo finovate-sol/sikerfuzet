@@ -1798,11 +1798,7 @@ function pzTetelModal(letezo, elotolt){
         // Előfizetés-jelölés: az azonos nevű meglévőhöz kötjük, különben létrehozzuk.
         const elo = tipus === 'ki' && ov.querySelector('#pzfElo').checked;
         if(elo){
-            const nev = uj.m || uj.a || uj.k;
-            const lista = pzTorzsGet().elofiz;
-            let x = lista.find(e => pzSlug(e.n) === pzSlug(nev));
-            if(!x){ x = { n:nev, o, nap: +String(uj.d).slice(8,10) || 1, k:uj.k }; lista.push(x); pzSaveTorzs(); }
-            uj.elo = pzSlug(x.n);
+            if(!(uj.elo && pzTorzsGet().elofiz.some(e => pzSlug(e.n) === uj.elo)) && pzEloKot(uj)) pzSaveTorzs();
         } else if(String(uj.id).startsWith('fix_elofiz_')){
             // A pipálással létrejött tételről levették a jelölést: új azonosító, különben továbbra is "rögzítettnek" látszana.
             uj.id = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
@@ -2802,6 +2798,7 @@ function renderPzTorzs(){
     : `<section class="card pz-sec"><div class="pz-ures">Még nincs ${esc(d.egy)}. Kezdd a <b>+ Új ${esc(d.egy)}</b> gombbal.</div></section>`}`;
     pzMobHokGorget(host.querySelector('.pz-nyilvseg'));
     if(pzNyilv === 'elofiz' && puStoa()) puElofizKartyak(host, lista);
+    if(pzNyilv === 'elofiz') pzEloJavitEgyszer();
     puCelFej(host);
     if(pzNyilv === 'elofiz' && lista.length && window.stoaAktiv && window.stoaAktiv()){
         // megoszlás-csík: a legnagyobb havi tételek színes szakaszokként
@@ -4670,6 +4667,46 @@ function pzMegjRovid(m){
     s = s.replace(/\s+([,;:])/g, '$1').replace(/^[\s,;:\-–]+|[\s,;:\-–\/]+$/g, '').replace(/\s{2,}/g, ' ');
     return s.length >= 2 ? s : eredeti;
 }
+// Ismétlődőnek jelölt tétel előfizetéshez kötése. Ugyanannál a szolgáltatónál több külön előfizetés is
+// lehet (pl. több biztosítás): a meglévőhöz csak hasonló összeg (±15%) mellett kötjük, és ha abban a
+// hónapban még nincs hozzá kötött másik tétel; különben új előfizetés jön létre (a név kiegészítve).
+// Visszaadja, változott-e az előfizetés-lista.
+function pzEloKot(t){
+    const lista = pzTorzsGet().elofiz, ho = String(t.d || '').slice(0, 7);
+    const alap = String(pzNevTiszta(t.m || '') || t.a || t.k || 'Előfizetés').slice(0, 60), sl = v => pzSlug(v).replace(/^-+|-+$/g, ''), as = sl(alap);
+    const foglalt = x => (pzTranz[ho] || []).some(y => y.id !== t.id && y.elo && y.elo === pzSlug(x.n));
+    const x0 = lista.find(x => { const n = sl(x.n); return (n === as || n.startsWith(as + '-')) && Math.abs((x.o || 0) - (t.o || 0)) <= (t.o || 0) * 0.15 && !foglalt(x); });
+    if(x0){ t.elo = pzSlug(x0.n); return false; }
+    const van = n => lista.some(y => pzSlug(y.n) === pzSlug(n));
+    let n = alap;
+    if(van(n)){ n = t.a && !van(alap + ' – ' + t.a) ? alap + ' – ' + t.a : alap + ' – ' + pzFt(t.o) + ' Ft'; for(let i = 2; van(n); i++) n = `${alap} – ${pzFt(t.o)} Ft (${i})`; }
+    lista.push({ n, o: t.o, nap: +String(t.d).slice(8, 10) || 1, k: t.k });
+    t.elo = pzSlug(n); return true;
+}
+// Régi hiba javítása: egy hónapban több tétel ugyanahhoz az előfizetéshez kötve (eltérő összeggel) –
+// a legközelebbi összegű marad, a többi saját előfizetést kap.
+let pzEloJavitva = false;
+async function pzEloJavitEgyszer(){
+    if(pzEloJavitva) return; pzEloJavitva = true;
+    const ma = pzMaHo(), hok = [0, 1, 2, 3, 4, 5].map(i => pzHoLep(ma, -i));
+    try { await pzLoadTorzs(); await Promise.all(hok.map(h => pzLoadTranz(h))); } catch(e){ pzEloJavitva = false; return; }
+    if(pzEloSzetvalaszt()){ if(pzView === 'nyilv' && pzNyilv === 'elofiz') renderPzTorzs(); else if(pzView === 'naplo') renderPzNaplo(); }
+}
+function pzEloSzetvalaszt(){
+    const lista = pzTorzsGet().elofiz; let torzsValt = false; const hok = new Set();
+    for(const [ho, l] of Object.entries(pzTranz)){
+        const csop = {};
+        for(const t of l || []) if(t.elo && pzKi(t) && !String(t.id).startsWith('fix_')) (csop[t.elo] = csop[t.elo] || []).push(t);
+        for(const [slug, ts] of Object.entries(csop)){ if(ts.length < 2) continue;
+            const x = lista.find(y => pzSlug(y.n) === slug), o = x ? x.o || 0 : ts[0].o;
+            ts.sort((a, b) => Math.abs((a.o || 0) - o) - Math.abs((b.o || 0) - o));
+            for(const t of ts.slice(1)){ delete t.elo; torzsValt = pzEloKot(t) || torzsValt; hok.add(ho); }
+        }
+    }
+    if(torzsValt) pzSaveTorzs();
+    for(const h of hok) pzSaveTranz(h);
+    return hok.size > 0;
+}
 const pzNevTiszta = m => { const l = []; for(const r of pzMegjRovid(m).split(/\s*,\s*/)) if(r && !l.some(x => x.toLowerCase() === r.toLowerCase())) l.push(r); return l.join(', '); };
 
 /* ---- CÍMKÉK ----
@@ -5005,10 +5042,7 @@ function pzReszletMent(mezo, ertek){
         if(mezo === 'tg+') pzCimkeJegyez([t]);
     }
     else if(mezo === 'elo'){
-        if(ertek){ const nev = t.m || t.a || t.k, lista = pzTorzsGet().elofiz;
-            let x = lista.find(e => pzSlug(e.n) === pzSlug(nev));
-            if(!x){ x = { n:nev, o:t.o, nap: +String(t.d).slice(8,10) || 1, k:t.k }; lista.push(x); pzSaveTorzs(); }
-            t.elo = pzSlug(x.n); }
+        if(ertek){ if(pzEloKot(t)) pzSaveTorzs(); }
         else { delete t.elo; if(String(t.id).startsWith('fix_elofiz_')){ t.id = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2,6); pzReszletId = t.id; } }
     }
     else { t[mezo] = ertek; if(mezo === 'm' && t.t !== 'atu' && ertek) pzSzolgFelvesz(ertek); }
@@ -5155,6 +5189,7 @@ async function renderPzNaplo(){
               while(h <= pzKerIg.slice(0, 7) && l.length < 36){ l.push(h); h = pzHoLep(h, 1); } return l; })()
         : [pzTHo];
     if(hok.length > 1) await Promise.all(hok.map(h => pzLoadTranz(h)));
+    pzEloJavitEgyszer();
     // Folytatólagos görgetés: havi nézetben (legújabb elöl) a lista alján az előző
     // hónap(ok) tételei is betöltődnek, így a hónap elejéről tovább lehet görgetni.
     if(pzTovabbAlap !== pzTHo){ pzTovabbAlap = pzTHo; pzTovabb = 0; }
@@ -5663,10 +5698,7 @@ function pzTpAlkalmaz(){
             if(valt(d.p)){ torzsValt = pzTarcaHat(t, -1) || torzsValt; if(d.p) t.p = d.p; else delete t.p; torzsValt = pzTarcaHat(t, 1) || torzsValt; }
             if(valt(d.kh)){ if(d.kh) t.kh = true; else delete t.kh; }
             if(valt(d.elo) && t.t === 'ki'){
-                if(d.elo){ const n = pzNevTiszta(t.m || '') || t.a || t.k || 'Előfizetés';
-                    let x = torzs.elofiz.find(e => pzSlug(e.n) === pzSlug(n));
-                    if(!x){ x = { n, o: t.o, nap: +String(t.d).slice(8, 10) || 1, k: t.k }; torzs.elofiz.push(x); torzsValt = true; }
-                    t.elo = pzSlug(x.n); }
+                if(d.elo){ if(!t.elo) torzsValt = pzEloKot(t) || torzsValt; }
                 else { delete t.elo; if(String(t.id).startsWith('fix_elofiz_')) t.id = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
             }
         }
