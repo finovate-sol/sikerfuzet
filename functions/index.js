@@ -537,7 +537,7 @@ exports.beszedFelismer = onCall(BESZED_OPTS, async req => {
 //    3. firebase deploy --only functions:beszedErtelmez
 // ============================================================================
 const GEMINI_API_KEY = defineSecret('GEMINI_API_KEY');
-const GEMINI_MODELL = 'gemini-flash-latest';
+const GEMINI_MODELLEK = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
 const ERTELMEZ_OPTS = { region: 'europe-west1', maxInstances: 5, timeoutSeconds: 30, memory: '256MiB', secrets: [GEMINI_API_KEY] };
 const ERTELMEZ_TIPUSOK = ['koltes', 'bevetel', 'viz', 'suly', 'alvas', 'szokas', 'edzes', 'feladat', 'jegyzet', 'naplo', 'esemeny', 'kiszemelt', 'bizonytalan'];
 const ERTELMEZ_RENDSZER = `Egy magyar nyelvű személyes rögzítő app (Quick) beszédértelmezője vagy. A felhasználó kimondott szövegét (beszédfelismerő kimenete, lehetnek benne hibák, töltelékszavak, bevezető mondatok) bontsd rögzíthető tételekre.
@@ -574,12 +574,7 @@ exports.beszedErtelmez = onCall(ERTELMEZ_OPTS, async req => {
     const lista = (v, n) => (Array.isArray(v) ? v : []).map(x => String(x || '').replace(/\s+/g, ' ').trim().slice(0, 80)).filter(Boolean).slice(0, n);
     const szokasok = lista(d.szokasok, 40), boltok = lista(d.boltok, 20);
     const ma = /^\d{4}-\d{2}-\d{2}$/.test(String(d.ma || '')) ? d.ma : new Date().toISOString().slice(0, 10);
-    let res;
-    try {
-        res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODELL}:generateContent`, {
-            method: 'POST',
-            headers: { 'x-goog-api-key': GEMINI_API_KEY.value(), 'Content-Type': 'application/json' },
-            body: JSON.stringify({
+    const kerTorzs = JSON.stringify({
                 systemInstruction: { parts: [{ text: ERTELMEZ_RENDSZER }] },
                 contents: [{ role: 'user', parts: [{ text:
                     `Mai dátum: ${ma}\nA felhasználó szokásai: ${szokasok.length ? szokasok.join('; ') : '(nincs)'}\nGyakori boltok: ${boltok.length ? boltok.join('; ') : '(nincs)'}\n\nKimondott szöveg:\n"""${szoveg}"""` }] }],
@@ -596,18 +591,26 @@ exports.beszedErtelmez = onCall(ERTELMEZ_OPTS, async req => {
                         required: ['tetelek']
                     }
                 }
-            })
-        });
-    } catch(e){
-        throw new HttpsError('unavailable', 'Az MI-értelmezés most nem érhető el.');
-    }
-    if(!res.ok){
+            });
+    // ha egy modell nem érhető el (nincs ilyen név, túlterhelt), a következővel próbálkozunk
+    let res = null, hiba = '';
+    for(const modell of GEMINI_MODELLEK){
+        try {
+            res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modell}:generateContent`, {
+                method: 'POST', headers: { 'x-goog-api-key': GEMINI_API_KEY.value(), 'Content-Type': 'application/json' }, body: kerTorzs });
+        } catch(e){ hiba = 'hálózat: ' + String(e && e.message || '').slice(0, 80); res = null; continue; }
+        if(res.ok) break;
         const t = await res.text().catch(() => '');
-        console.error('Gemini hiba', res.status, t.slice(0, 500));
-        if(res.status === 400 && /API key/i.test(t) || res.status === 401 || res.status === 403)
+        console.error('Gemini hiba', modell, res.status, t.slice(0, 500));
+        if(res.status === 400 && /API key/i.test(t) || res.status === 401 || res.status === 403 && !/model/i.test(t))
             throw new HttpsError('failed-precondition', 'Az MI-értelmezés API-kulcsa hiányzik vagy érvénytelen.');
-        if(res.status === 429) throw new HttpsError('resource-exhausted', 'Elfogyott a mai ingyenes MI-keret.');
-        throw new HttpsError('unavailable', 'Az MI-értelmezés most nem érhető el.');
+        let uz = ''; try { uz = JSON.parse(t).error.message; } catch(_){ uz = t; }
+        hiba = `${modell}: ${res.status} ${String(uz || '').slice(0, 120)}`;
+        res = null;
+    }
+    if(!res){
+        if(/ 429 /.test(hiba)) throw new HttpsError('resource-exhausted', 'Elfogyott a mai ingyenes MI-keret.');
+        throw new HttpsError('unavailable', 'Gemini: ' + hiba);
     }
     let ki = null;
     try {

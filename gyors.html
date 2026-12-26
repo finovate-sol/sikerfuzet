@@ -1338,7 +1338,7 @@ document.addEventListener('click', e => {
         // „első feladat …, 2. feladat …” → sorszámos jelölők mentén vágunk, és mind feladat
         const SORSZ = /(?:^|\s|,)(?:az?\s+)?(?:első|elso|második|masodik|harmadik|negyedik|ötödik|otodik|utolsó|utolso|\d{1,2}\.?)\s*(feladat\w*|teendő\w*|teendo\w*|dolog\w*|tétel\w*|tetel\w*)\s*[:,.\-–]?/gi;
         if(SORSZ.test(t)){ if(/feladat|teend/i.test(t.match(SORSZ).join(' '))) kenyszer = 'feladat'; t = t.replace(SORSZ, '\n'); }
-        const d0 = t.split(/\s*[;\n]\s*|[,.!?]\s+|\s+(?:és|meg|plusz|valamint|aztán|aztan|utána|utana|majd)\s+|(?:^|\s)(?:az|a)\s+(?:egyik|másik|masik|első|elso|második|masodik|harmadik|negyedik|következő|kovetkezo|utolsó|utolso)(?=[\s,]|$)/i)
+        const d0 = t.split(/\s*[;\n]\s*|[,.!?]\s+|\s+(?:és|meg|plusz|valamint|illetve|továbbá|tovabba|aztán|aztan|utána|utana|majd)\s+|(?:^|\s)(?:az|a)\s+(?:egyik|másik|masik|első|elso|második|masodik|harmadik|negyedik|következő|kovetkezo|utolsó|utolso)(?=[\s,]|$)/i)
             .map(x => String(x || '').replace(TOLT, '').replace(/[\s,]+(?:meg|pedig|is)$/i, '').replace(/[\s,:.\-–]+$/, '').trim()).filter(x => x && !/^(az|a|meg|és|es|feladat\w*)$/i.test(x));
         // a beszédfelismerő néha névelő után tesz vesszőt („megcsinálni a, lasagnét”) – összeragasztjuk
         const d = []; d0.forEach(x => { const e = d[d.length - 1]; if(e !== undefined && /(?:^|\s)(?:a|az|egy)$/i.test(e)) d[d.length - 1] = e + ' ' + x; else d.push(x); });
@@ -1350,7 +1350,7 @@ document.addEventListener('click', e => {
     const elemek = () => { const l = alapElemek(); return l.map(x => felul[x.sz] ? { sz: x.sz, r: felismer(x.sz, felul[x.sz]) || x.r, kezi: 1 } : x); };
     const alapElemek = () => { const t = szoveg.trim(); if(!t) return []; if(mi && miSz === t) return mi; const tb = tobb(t); if(tb) return tb;
         const egesz = felismer(t), { d, kenyszer } = beszedBont(t);
-        if(kenyszer || (d.length > 1 && !(egesz && SZABAD.includes(egesz.tip)))) return d.map(x => ({ sz: x, r: darabFel(x, kenyszer) })).filter(x => x.r);
+        if(kenyszer || (d.length > 1 && (!(egesz && SZABAD.includes(egesz.tip)) || /\s(illetve|valamint|továbbá|tovabba)\s/i.test(t)))) return d.map(x => ({ sz: x, r: darabFel(x, kenyszer) })).filter(x => x.r);
         const r = d.length === 1 && d[0] !== t ? darabFel(d[0]) : darabFel(t); return r ? [{ sz: d.length === 1 ? d[0] : t, r }] : []; };
     // MI-értelmezés (szerver: beszedErtelmez) – ha nem érhető el, marad a szabályos bontás
     async function ertelmez(){
@@ -1371,7 +1371,7 @@ document.addEventListener('click', e => {
         } catch(e){ console.warn('Quick: MI-értelmezés', e); if(miSz === t) mi = null;
             const k = String(e && e.code || ''), uz = String(e && e.message || '');
             miHiba = /not-found/.test(k) ? 'az MI-függvény nincs kitelepítve' : /failed-precondition/.test(k) ? 'hibás vagy hiányzó Gemini-kulcs'
-                : /resource-exhausted/.test(k) ? 'elfogyott a mai ingyenes keret' : /deadline/.test(k) ? 'túl lassan válaszolt' : (k ? k.replace(/^functions\//, '') + ': ' : '') + uz.slice(0, 80); }
+                : /resource-exhausted/.test(k) ? 'elfogyott a mai ingyenes keret' : /deadline/.test(k) ? 'túl lassan válaszolt' : uz.slice(0, 200); }
         finally { if(miSz === t){ miFut = false; rajz(); vegeEll(); } }
     }
     const VAL = ['feladat', 'koltes', 'bevetel', 'jegyzet', 'naplo', 'viz', 'suly', 'alvas', 'szokas', 'edzes', 'esemeny', 'kiszemelt'];
