@@ -5036,7 +5036,7 @@ function stFejFrissit(){
     set(fej, '.mn', a.modul || '');
     // aktív fül chipként (összecsukott állapotban)
     const fulok = szFulok(), akt = fulok.find(x => x.on), af = fej.querySelector('.aful');
-    const afh = akt && fulok.length > 1 ? `${esc(akt.teljes)}${LE}` : '';
+    const afh = akt && fulok.length > 1 ? `<span>${esc(akt.teljes)}</span>${LE}` : '';
     if(af._h !== afh){ af.innerHTML = afh; af._h = afh; } af.dataset.van = afh ? '1' : '';
     // hónap (Pénzügyek) / hét (Edzés · Ma) választó
     { const hp = fej.querySelector('.hop'); let hl = '', at = '';
@@ -5181,6 +5181,13 @@ function szFulSorRajz(){
         return;
     }
     sor.classList.remove('hib');
+    // telefonon az aloldal-választó a fejlécben, a cím mellett lenyílóként (a fülsor rejtve, lásd stilus-1-01)
+    { const mb = document.querySelector('.main > .mobile-bar'), cim = document.getElementById('mbTitle');
+      let g = document.getElementById('mbAful');
+      if(!g && mb && cim){ g = document.createElement('button'); g.type = 'button'; g.id = 'mbAful'; g.className = 'mb-aful'; g.setAttribute('data-staful', ''); g.setAttribute('aria-haspopup', 'menu'); cim.after(g); }
+      if(g){ const akt = f.find(x => x.on), h = !rejt && akt ? `<span>${esc(akt.teljes)}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>` : '';
+          if(g._h !== h){ g.innerHTML = h; g._h = h; } if(g.hidden !== !h) g.hidden = !h;
+          if(document.body.classList.contains('sf-mb-aful') !== !!h) document.body.classList.toggle('sf-mb-aful', !!h); } }
     const html = f.map((x, i) => `<button type="button" role="tab" class="${x.on ? 'on' : ''}${szFulVanIk(x.n) ? '' : ' szoveg'}" data-szful="${i}" aria-selected="${x.on}" title="${esc(x.teljes)}">${szFulIk(x.n)}<span>${esc(x.n)}</span></button>`).join('');
     if(sor._html !== html){ sor.innerHTML = html; sor._html = html; szFulSorIllesz(sor); }
 }
