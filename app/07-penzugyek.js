@@ -396,34 +396,34 @@ const pzIkonRacsHtml = (aktiv, c) => `<div class="pz-ikonracs">${Object.entries(
 
 // Az Utazás alkategóriái – a meglévő katalógusokba is bekerülnek (lásd pzKatUtazasPotol).
 const PZ_UTAZAS_AL = ['Szállás','Repülőjegy','Helyi közlekedés','Autóbérlés','Étkezés','Programok','Utasbiztosítás','Vásárlás','Nyaralás','Egyéb'];
+// Általános alap-katalógus: ezt kapja, akinek még nincs saját kategória-listája. Szándékosan
+// nincs benne személyes tétel (cégnév, autótípus, konkrét szolgáltató) – mindenki a sajátjával bővíti.
+// A már elmentett katalógusokat ez nem érinti (azok a szerveren / a böngészőben élnek).
 const PZ_KAT_ALAP = {
     kiadas: [
-        { n:'Ajándék',                    i:'ajandek', c:'lila',   al:['Egyéb','Évforduló','Karácsony','Születésnap'] },
-        { n:'Autó',                       i:'auto', c:'palaszurke', al:['Adó','Alfa Romeo Giulia','Autópálya matrica','Autóvásárlás','Biztosítás','Egyéb parkolás','Hitel','Karbantartás','Mosás','Parkolás OTP','Parkolás Otthon','Parkolás OVB','Parkolási bírság','Tankolás'] },
-        { n:'Biztosítás',                 i:'pajzs', c:'piros',  al:['Apa','Személyvédelem'] },
-        { n:'Egészség',                   i:'egeszseg', c:'rozsa',  al:['Gyógyszer','Nőgyógyász','Vitamin'] },
-        { n:'Egyéb',                      i:'doboz', c:'szurke', al:[] },
-        { n:'Események',                  i:'jegy', c:'kek',    al:['Születésnapok'] },
-        { n:'Étel',                       i:'etel', c:'zold',   al:['Ebéd','Egyéb','Élelmiszer','Étterem','Nassolnivaló','Reggeli','Rendelés','Vacsora'] },
-        { n:'Finovate Solutions Kft.',    i:'aktataska', c:'sotet',  al:['Adó','Áfa','Alkalmazott fizetés','Készpénzfelvétel','Készpénzfelvételi költség','Könyvelő','Számlavezetési költség','Ügyvéd'] },
-        { n:'Hitel',                      i:'bank', c:'piros',  al:['Autó hitel','Diák hitel'] },
-        { n:'Közlekedés',                 i:'kozlekedes', c:'sarga',  al:['Busz / BKV','Car sharing','Sofőr szolgálat','Taxi'] },
-        { n:'Megtakarítás',               i:'erme', c:'zold',   al:['Megtakarítás','Nyugdíj megtakarítás'] },
-        { n:'Oktatás',                    i:'oktatas', c:'borostyan', al:['Egyéb','Egyetem egyéb','Egyetem korrepetálás','Egyetemi tandíj'] },
-        { n:'Otthon',                     i:'otthon', c:'rozsa',  al:['Albérlet','Állatorvos','Kölcsön','Tartozás'] },
-        { n:'OVB Vermögensberatung Kft.', i:'iroda', c:'sotet',  al:['Csapat','Egyéb','Irodabérlet','Laki előadó','Negyedéves szeminárium','Success szeminárium'] },
-        { n:'Sport',                      i:'sulyzo', c:'kek',    al:['Foci','Futás','Ironman','Kerékpározás','Kondi','Snowboard','Úszás','Verseny'] },
-        { n:'Személyes',                  i:'ember', c:'turkiz', al:['Fodrász','Integrált tanácsadás','Masszázs','Személyiségfejlesztés','Szolárium'] },
-        { n:'Szolgáltatások',             i:'villam', c:'piros',  al:['Egyéb','iCloud','Revolut','Spotify','Telekom'] },
-        { n:'Szórakozás',                 i:'pohar', c:'kek',    al:['Alkohol','Baráti összejövetel','Egyéb','Kocsma','Koncert / fesztivál','Mozi','Party','Rendezvény'] },
-        { n:'Utazás',                     i:'repulo', c:'borostyan', al:PZ_UTAZAS_AL.slice() },
-        { n:'Vásárlás',                   i:'taska', c:'lila',   al:['App','Bútor / barkácsolás','Cipő','Egyéb','Kiegészítő','Ruha','Vegyes'] },
+        { n:'Ajándék',        i:'ajandek', c:'lila',       al:['Évforduló','Karácsony','Születésnap','Egyéb'] },
+        { n:'Autó',           i:'auto', c:'palaszurke',    al:['Tankolás','Parkolás','Autópálya matrica','Biztosítás','Szerviz / karbantartás','Mosás','Adó','Parkolási bírság','Autóvásárlás'] },
+        { n:'Biztosítás',     i:'pajzs', c:'piros',        al:['Életbiztosítás','Lakásbiztosítás','Egészségbiztosítás','Egyéb'] },
+        { n:'Egészség',       i:'egeszseg', c:'rozsa',     al:['Gyógyszer','Orvos','Fogorvos','Vitamin','Egyéb'] },
+        { n:'Egyéb',          i:'doboz', c:'szurke',       al:[] },
+        { n:'Étel',           i:'etel', c:'zold',          al:['Élelmiszer','Étterem','Rendelés','Reggeli','Ebéd','Vacsora','Nassolnivaló','Egyéb'] },
+        { n:'Hitel',          i:'bank', c:'piros',         al:['Lakáshitel','Autóhitel','Személyi kölcsön','Diákhitel'] },
+        { n:'Közlekedés',     i:'kozlekedes', c:'sarga',   al:['Tömegközlekedés','Vonat','Taxi','Car sharing'] },
+        { n:'Megtakarítás',   i:'erme', c:'zold',          al:['Megtakarítás','Nyugdíj-megtakarítás','Befektetés'] },
+        { n:'Oktatás',        i:'oktatas', c:'borostyan',  al:['Tandíj','Tanfolyam','Könyv','Egyéb'] },
+        { n:'Otthon',         i:'otthon', c:'rozsa',       al:['Lakbér / albérlet','Rezsi','Közös költség','Háztartás','Állatok','Egyéb'] },
+        { n:'Sport',          i:'sulyzo', c:'kek',         al:['Edzőterem','Futás','Kerékpározás','Úszás','Felszerelés','Verseny','Egyéb'] },
+        { n:'Személyes',      i:'ember', c:'turkiz',       al:['Fodrász','Kozmetika','Masszázs','Személyiségfejlesztés','Egyéb'] },
+        { n:'Szolgáltatások', i:'villam', c:'piros',       al:['Telefon','Internet','Streaming','Felhőtárhely','Bankköltség','Egyéb'] },
+        { n:'Szórakozás',     i:'pohar', c:'kek',          al:['Baráti összejövetel','Koncert / fesztivál','Mozi','Rendezvény','Alkohol','Egyéb'] },
+        { n:'Utazás',         i:'repulo', c:'borostyan',   al:PZ_UTAZAS_AL.slice() },
+        { n:'Vállalkozás',    i:'aktataska', c:'sotet',    al:['Adó','Áfa','Könyvelő','Számlavezetés','Ügyvéd','Egyéb'] },
+        { n:'Vásárlás',       i:'taska', c:'lila',         al:['Ruha','Cipő','Kiegészítő','Elektronika','Bútor / barkácsolás','App','Egyéb'] },
     ],
     bevetel: [
-        { n:'OVB Vermögensberatung Kft.', i:'iroda', c:'zold', cel:'ovb',   al:[] },
-        { n:'Finovate Solutions Kft.',    i:'epulet', c:'zold', cel:'fo',    al:[] },
-        { n:'Szécsi Márk EV.',            i:'szamla', c:'zold', cel:'fo',    al:[] },
-        { n:'Extra bevétel',              i:'penz', c:'zold', cel:'extra', al:['Baráti összejövetel','Egyéb','Refund'] },
+        { n:'Munkabér',       i:'epulet', c:'zold', cel:'fo',    al:[] },
+        { n:'Vállalkozás',    i:'szamla', c:'zold', cel:'fo',    al:[] },
+        { n:'Extra bevétel',  i:'penz', c:'zold', cel:'extra',   al:['Ajándék','Visszatérítés','Egyéb'] },
     ],
 };
 // A badge-színek DÍSZÍTŐ azonosítók, nem adatot kódolnak – ezért lehet belőlük
@@ -2014,28 +2014,36 @@ function pzBillentyuElo(){
 function pzKatModal(){
     const ov = document.createElement('div');
     ov.className = 'modal-overlay';
-    const sor = (x, tip) => `
-        <div class="pz-katsor" data-kattip="${tip}" data-keret="${x && x.k ? x.k : ''}">
+    // Főkategória kártya: fejléc (ikon, név, szín, [tervező-oszlop], törlés), alatta az alkategóriák
+    // címkékként – egyenként törölhetők, a végén egy mezővel újat adsz hozzá (Enter vagy vessző).
+    const eredeti = { kiadas: pzLista('ki'), bevetel: pzLista('bev') };
+    const alNev = a => typeof a === 'string' ? a : (a && a.n) || '';
+    const chip = a => `<span class="pz-alc" data-al="${esc(a)}">${esc(a)}<button type="button" data-aldel aria-label="${esc(a)} törlése">×</button></span>`;
+    const sor = (x, tip, idx) => `
+        <div class="pz-katsor pz-katk" data-kattip="${tip}" data-keret="${x && x.k ? x.k : ''}" data-idx="${idx == null ? '' : idx}">
+          <div class="pz-katk-fej">
             <button type="button" class="ikon pz-ikongomb" data-ikon="${esc(x ? x.i : 'cimke')}" title="Ikon kiválasztása">${pzIk(x ? x.i : 'cimke', x ? x.c : 'szurke')}</button>
+            <input class="fo" value="${esc(x ? x.n : '')}" placeholder="Főkategória neve">
             <select class="szin" title="Jelvény színe">
-                ${PZ_SZIN.map(c => `<option value="${c}"${x && x.c === c ? ' selected' : ''}>${c}</option>`).join('')}
+                ${PZ_SZIN.map(c => `<option value="${c}"${(x ? x.c : 'szurke') === c ? ' selected' : ''}>${c}</option>`).join('')}
             </select>
-            <input class="fo" value="${esc(x ? x.n : '')}" placeholder="Főkategória">
             ${tip === 'bevetel' ? `<select class="cel" title="A tervező melyik oszlopába kerüljön átemeléskor">
                 ${Object.entries(PZ_CEL_NEV).map(([k,v]) => `<option value="${k}"${x && (x.cel||'extra')===k?' selected':''}>${esc(v)}</option>`).join('')}
             </select>` : ''}
-            <input class="al" value="${esc(x ? (x.al||[]).join(', ') : '')}" placeholder="Alkategóriák vesszővel">
-            <button class="pz-torol" data-katdel title="Törlés">×</button>
+            <span class="pz-katk-db">${x && (x.al || []).length ? (x.al || []).length + ' alkategória' : ''}</span>
+            <button type="button" class="pz-torol" data-katdel title="Főkategória törlése" aria-label="Főkategória törlése">×</button>
+          </div>
+          <div class="pz-katk-al">${(x ? x.al || [] : []).map(a => chip(alNev(a))).join('')}<input class="pz-alj" placeholder="+ Alkategória" aria-label="Új alkategória" enterkeyhint="done"></div>
         </div>`;
     ov.innerHTML = `<div class="modal pz-katmodal" style="max-width:900px;">
         <div class="modal-head"><h3>Kategóriák</h3><button class="modal-x" data-pzx>&times;</button></div>
         <div class="modal-body">
-            <p class="pz-sec-note" style="margin:0 0 12px;">Az alkategóriákat vesszővel válaszd el. Az ikonra kattintva választhatsz másikat. A bevételnél azt is megadod, a tervező melyik oszlopába kerüljön az összeg átemeléskor.</p>
+            <p class="pz-sec-note" style="margin:0 0 12px;">Minden főkategória alatt címkeként látod az alkategóriákat: a × törli, a „+ Alkategória” mezőbe írva (Enter) újat adsz hozzá. Az ikonra kattintva választhatsz másikat. A bevételnél azt is megadod, a tervező melyik oszlopába kerüljön az összeg átemeléskor.</p>
             <h4 class="pz-sec-title" style="padding:0 0 8px;">Kiadás</h4>
-            <div id="pzKatKi">${pzLista('ki').map(x => sor(x,'kiadas')).join('')}</div>
+            <div id="pzKatKi">${eredeti.kiadas.map((x, i) => sor(x,'kiadas',i)).join('')}</div>
             <button class="btn" data-katuj="kiadas" style="margin:8px 0 18px;">+ Kiadás-kategória</button>
             <h4 class="pz-sec-title" style="padding:0 0 8px;">Bevétel</h4>
-            <div id="pzKatBe">${pzLista('bev').map(x => sor(x,'bevetel')).join('')}</div>
+            <div id="pzKatBe">${eredeti.bevetel.map((x, i) => sor(x,'bevetel',i)).join('')}</div>
             <button class="btn" data-katuj="bevetel" style="margin:8px 0 0;">+ Bevétel-kategória</button>
         </div>
         <div class="modal-foot">
@@ -2053,10 +2061,16 @@ function pzKatModal(){
             const box = ov.querySelector(tip === 'kiadas' ? '#pzKatKi' : '#pzKatBe');
             box.insertAdjacentHTML('beforeend', sor(null, tip));
             box.lastElementChild.querySelector('.fo').focus();
+            box.lastElementChild.scrollIntoView({ block:'nearest' });
             return;
         }
+        const ad = e.target.closest('[data-aldel]');
+        if(ad){ const k = ad.closest('.pz-katk'); ad.closest('.pz-alc').remove(); katDb(k); k.querySelector('.pz-alj').focus(); return; }
+        if(e.target.closest('.pz-katk-al') && !e.target.closest('.pz-alc')){ e.target.closest('.pz-katk-al').querySelector('.pz-alj').focus(); return; }
         if(e.target.closest('[data-katdel]')){
             const sor = e.target.closest('.pz-katsor');
+            const nev = sor.querySelector('.fo').value.trim(), db = sor.querySelectorAll('.pz-alc').length;
+            if((nev || db) && !confirm(`Törlöd a(z) „${nev || 'névtelen'}” főkategóriát${db ? ` és ${db} alkategóriáját` : ''}? A már rögzített tételek megmaradnak, csak ez a kategória tűnik el a listából.`)) return;
             if(sor.nextElementSibling?.classList.contains('pz-katsor-racs')) sor.nextElementSibling.remove();
             sor.remove(); return;
         }
@@ -2076,25 +2090,42 @@ function pzKatModal(){
             racs.remove();
         }
     });
+    // Alkategória felvétele: Enter, vessző vagy a mező elhagyása után címke lesz belőle (ismétlés nélkül).
+    const katDb = k => { const n = k.querySelectorAll('.pz-alc').length; k.querySelector('.pz-katk-db').textContent = n ? n + ' alkategória' : ''; };
+    const alFelvesz = inp => {
+        const k = inp.closest('.pz-katk'), van = new Set([...k.querySelectorAll('.pz-alc')].map(c => pzNorm(c.dataset.al)));
+        inp.value.split(',').map(v => v.trim()).filter(Boolean).forEach(v => { if(van.has(pzNorm(v))) return; van.add(pzNorm(v)); inp.insertAdjacentHTML('beforebegin', chip(v)); });
+        inp.value = ''; katDb(k);
+    };
+    ov.addEventListener('keydown', e => {
+        const inp = e.target.closest('.pz-alj'); if(!inp) return;
+        if(e.key === 'Enter' || e.key === ','){ e.preventDefault(); alFelvesz(inp); }
+        else if(e.key === 'Backspace' && !inp.value){ const c = inp.previousElementSibling; if(c && c.classList.contains('pz-alc')){ c.remove(); katDb(inp.closest('.pz-katk')); } }
+    });
+    ov.addEventListener('focusout', e => { const inp = e.target.closest('.pz-alj'); if(inp && inp.value.trim()) alFelvesz(inp); });
     // A szín átállítása azonnal látsszon a jelvényen.
     ov.addEventListener('change', e => {
         if(!e.target.classList.contains('szin')) return;
-        const g = e.target.closest('.pz-katsor').querySelector('.pz-ikongomb');
+        const g = e.target.closest('.pz-katsor').querySelector('.pz-ikongomb'); if(!g) return;
         g.innerHTML = pzIk(g.dataset.ikon, e.target.value);
     });
     ov.querySelector('#pzKatMent').addEventListener('click', () => {
         const gyujt = tip => [...ov.querySelectorAll(`.pz-katsor[data-kattip="${tip}"]`)].map(d => {
             const n = d.querySelector('.fo').value.trim();
             if(!n) return null;                       // névtelen sor nem kategória
-            const cel = d.querySelector('.cel');
-            return { n,
+            const cel = d.querySelector('.cel'), j = d.querySelector('.pz-alj');
+            if(j && j.value.trim()) alFelvesz(j);
+            // a régi kategória többi mezője (keret, egyéb beállítás) megmarad
+            const regi = d.dataset.idx !== '' ? eredeti[tip][+d.dataset.idx] : null;
+            return { ...(regi || {}), n,
                      i: d.querySelector('.ikon').dataset.ikon || 'cimke',
                      c: d.querySelector('.szin').value,
-                     al: d.querySelector('.al').value.split(',').map(x => x.trim()).filter(Boolean),
+                     al: [...d.querySelectorAll('.pz-alc')].map(c => c.dataset.al),
                      ...(cel ? { cel: cel.value } : {}),
                      ...(+d.dataset.keret ? { k: +d.dataset.keret } : {}) };
         }).filter(Boolean);
-        pzKat = { kiadas: gyujt('kiadas'), bevetel: gyujt('bevetel') };
+        const regiKat = pzKatalogus();
+        pzKat = { ...regiKat, kiadas: gyujt('kiadas'), bevetel: gyujt('bevetel') };
         pzSaveKat(); zar(); pzFrissit();
     });
 }
