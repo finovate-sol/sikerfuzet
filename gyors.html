@@ -914,17 +914,17 @@ function klapRajz(){
     <section class="kk"><h3>🔑 Személyes kulcs</h3><p>Az iPhone Parancsok ezzel küldi a fizetéseket és az egészségadatokat a háttérben – a Quicket meg sem kell nyitnia.</p>${kulcsBlokk}
       <p style="margin-top:10px">Cím (mindkét automatizáláshoz):</p>${masolSor(GYORS_BE, 'kCim')}</section>
     <section class="kk"><h3>💳 Apple Pay fizetés</h3><p>Kártyás fizetés után a költés ide, a „Jóváhagyásra vár” sorba kerül – egy koppintással rögzíted, a kategóriát a szokott módon felismeri.</p>
-      <ol><li>Parancsok app → <b>Automatizálás</b> → <b>+</b> → <b>Tranzakció</b>.</li>
+      <ol><li>Parancsok app → <b>Automatizálás</b> → <b>+</b> → <b>Tárca</b> (a lista végén).</li>
       <li>Válaszd ki a kártyáidat, majd <b>Azonnali futtatás</b> → <b>Tovább</b> → <b>Új üres parancs</b>.</li>
-      <li>Add hozzá: <b>URL tartalmának lekérése</b>. URL: a fenti cím. Kattints a <b>›</b> jelre: <b>Módszer: POST</b>, <b>Kérés törzse: JSON</b>.</li>
-      <li>Mezők (mind Szöveg): <code>k</code> = a kulcsod · <code>tip</code> = <code>fizetes</code> · <code>hely</code> = <b>Parancs bemenete → Kereskedő</b> · <code>osszeg</code> = <b>Parancs bemenete → Összeg</b> · <code>kartya</code> = <b>Parancs bemenete → Kártya vagy utalvány</b> (nem kötelező).</li>
+      <li>Add hozzá: <b>URL tartalmának lekérése</b>. URL: a fenti cím. Nyisd le a <b>⌄</b> jellel: <b>Metódus: POST</b>, <b>Kérelem szövegtörzse: JSON</b>.</li>
+      <li><b>Hozzáadás: új mező</b> → Szöveg, négyszer: <code>k</code> = a kulcsod · <code>tip</code> = <code>fizetes</code> · <code>hely</code> = <b>Parancs bemenete → Kereskedő</b> · <code>osszeg</code> = <b>Parancs bemenete → Mennyiség</b> · <code>kartya</code> = a kártya neve (nem kötelező).</li>
       <li>Kész. Fizess egyet – pár másodperc múlva itt a Quickben megjelenik.</li></ol></section>
     <section class="kk"><h3>❤️ Apple Egészség</h3><p>Lépésszám, alvás és testsúly naponta magától. A kézzel rögzített alvást és súlyt nem írja felül.</p>
       <ol><li>Parancsok → <b>Automatizálás</b> → <b>+</b> → <b>Napszak</b>: <b>21:30</b>, Naponta → <b>Azonnali futtatás</b> → <b>Új üres parancs</b>.</li>
       <li><b>Egészségminták keresése</b>: Lépések, Kezdő dátum <b>Ma</b> → utána <b>Statisztika kiszámítása</b>: <b>Összeg</b>.</li>
       <li><b>Egészségminták keresése</b>: Alvás elemzés, Kezdő dátum <b>az utolsó 1 napban</b>, Érték <b>nem Ágyban</b> → <b>Egészségminta részleteinek lekérése: Időtartam</b> → <b>Statisztika kiszámítása: Összeg</b>.</li>
       <li><b>Egészségminták keresése</b>: Testsúly, Rendezés: Kezdő dátum, legújabb elöl, Korlát: 1 → <b>Egészségminta részleteinek lekérése: Érték</b>.</li>
-      <li><b>URL tartalmának lekérése</b>: a fenti cím, POST, JSON. Mezők: <code>k</code> = kulcsod · <code>tip</code> = <code>egeszseg</code> · <code>lep</code> = 1. statisztika · <code>alv</code> = 2. statisztika · <code>kg</code> = az Érték. Amelyik adat nincs, azt hagyd ki.</li></ol>
+      <li><b>URL tartalmának lekérése</b>: a fenti cím, Metódus POST, Kérelem szövegtörzse JSON. Mezők: <code>k</code> = kulcsod · <code>tip</code> = <code>egeszseg</code> · <code>lep</code> = 1. statisztika · <code>alv</code> = 2. statisztika · <code>kg</code> = az Érték. Amelyik adat nincs, azt hagyd ki.</li></ol>
       <p>Az alvás érkezhet órában, percben vagy másodpercben is – a Quick kitalálja. Az adat a Mai rögzítések közé is bekerül.</p></section>`;
 }
 function klapNyit(){ const l = $('klap'); l.hidden = false; klapRajz(); requestAnimationFrame(() => l.classList.add('ny')); if(!gyKulcs) kulcsKer(); naptarFrissit(true).then(klapRajz); }
