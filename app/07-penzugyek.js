@@ -111,7 +111,7 @@ function renderPenzugyek(){
         return `<td${cls?` class="${cls}"`:''}><input type="text" inputmode="numeric" class="${inpCls}" data-pz="${f}" data-pzm="${r.i}"${cim} value="${r[f]!=null?esc(pzFt(r[f])):''}" placeholder="—"></td>`;
     };
     tab.innerHTML = `<thead>
-        <tr class="g"><th></th><th colspan="2">Főállás bevétel</th><th colspan="2">OVB bevétel</th><th title="Nem tervezett bevétel – csak tény oldala van">Extra bevétel</th><th colspan="2">Összes bevétel</th><th colspan="2">Költség</th><th></th><th colspan="2">Félretett</th><th></th></tr>
+        <tr class="g"><th></th><th colspan="2">Főállás bevétel</th><th colspan="2">Mellékállás bevétel</th><th title="Nem tervezett bevétel – csak tény oldala van">Extra bevétel</th><th colspan="2">Összes bevétel</th><th colspan="2">Költség</th><th></th><th colspan="2">Félretett</th><th></th></tr>
         <tr><th class="l">Hónap</th><th>Terv</th><th>Tény</th><th>Terv</th><th>Tény</th><th>Tény</th><th>Terv</th><th>Tény</th><th>Terv</th><th>Tény</th><th>Megmaradt</th><th>Terv</th><th>Tény</th><th>Vagyon</th></tr>
     </thead><tbody>${rows.map(r => {
         const ar = (r.felT && r.fel != null) ? r.fel / r.felT : null;
@@ -180,7 +180,7 @@ function renderPuTerv(rows, curIdx){
     const honap = `<section class="pu-k pu-terv-ho"><div class="pu-fej"><h3>${PZ_MONTHS[x.i]}</h3><span class="nyil"><button type="button" data-putervho="${x.i - 1}" ${x.i ? '' : 'disabled'} aria-label="Előző hónap">‹</button><button type="button" data-putervho="${x.i + 1}" ${x.i < 11 ? '' : 'disabled'} aria-label="Következő hónap">›</button></span></div>
         <div class="m"><span>${(x.megmaradt || 0) < 0 ? 'Hiány' : 'Megmaradt'}</span><b class="${(x.megmaradt || 0) < 0 ? 'pu-rossz' : ''}">${x.megmaradt == null ? '—' : puFt(Math.abs(x.megmaradt))}</b></div>
         <div class="s fejl"><span></span><span>Tény</span><span>Terv</span></div>
-        ${ms('Főállás', 'bevFo', 'bevFoT')}${ms('OVB', 'bevOvb', 'bevOvbT')}${ms('Extra', 'bevExtra', '')}
+        ${ms('Főállás', 'bevFo', 'bevFoT')}${ms('Mellékállás', 'bevOvb', 'bevOvbT')}${ms('Extra', 'bevExtra', '')}
         <div class="s ossz"><span>Bevétel</span><b>${pzFt(x.bev)}</b><b class="t">${pzFt(x.bevT)}</b></div>
         ${ms('Költség', 'kolt', 'koltT')}${ms('Félretett', 'fel', 'felT')}
         ${x.tulkoltes ? '<p class="pu-figy">Többet tettél félre, mint amennyi megmaradt. Ellenőrizd a számokat.</p>' : ''}${x.naplo ? '<p class="pu-ures">A bevétel és a költség ténye a Tranzakciókból jön.</p>' : ''}</section>`;
@@ -432,7 +432,8 @@ const PZ_KAT_ALAP = {
 // deuteranópiánál alig különbözik (ΔE 5,0), színre bízni nem szabad.
 const PZ_SZIN = ['szurke','palaszurke','sotet','kek','zold','piros','borostyan','sarga','lila','rozsa','turkiz'];
 
-const PZ_CEL_NEV = { fo:'Főállás bevétel', ovb:'OVB bevétel', extra:'Extra bevétel' };
+// A tervező bevételi oszlopai. A belső kulcs (ovb / bevOvb) a mentett adatok miatt marad, csak a felirat általános.
+const PZ_CEL_NEV = { fo:'Főállás bevétel', ovb:'Mellékállás bevétel', extra:'Extra bevétel' };
 
 let pzKat = null;                         // katalógus (betöltés után)
 let pzTranz = {};                         // "2026-09" -> tételek tömbje
@@ -3456,7 +3457,7 @@ async function renderPzAttek(csak){
         const mar = sel.be - sel.ki, e3 = v => { const x = Math.round(v / 1000); return `${x < 0 ? '−' : '+'}${pzFt(Math.abs(x))} e`; };
         const selR = pzRows(+sel.h.slice(0, 4))[+sel.h.slice(5, 7) - 1] || {}, bevO = { bevFo: 0, bevOvb: 0, bevExtra: 0 };
         if(sel.h === ho) for(const t of lista) if(pzBe(t)){ const c = { fo: 'bevFo', ovb: 'bevOvb' }[pzBevCel(t.k)] || 'bevExtra'; bevO[c] += t.o || 0; }
-        const bevL = [['bevFo', 'epulet', 'Főállás', selR.bevFoT], ['bevOvb', 'iroda', 'OVB', selR.bevOvbT], ['bevExtra', 'penz', 'Extra', null]]
+        const bevL = [['bevFo', 'epulet', 'Főállás', selR.bevFoT], ['bevOvb', 'iroda', 'Mellékállás', selR.bevOvbT], ['bevExtra', 'penz', 'Extra', null]]
             .map(([f, ik, n, terv]) => ({ ik, n, terv, o: sel.h === ho ? bevO[f] || (lista.length ? 0 : selR[f] || 0) : selR[f] || 0 })).filter(x => x.o || x.terv);
         const mibol = `<div class="pu-mibol"><h4>Miből jött</h4>${bevL.length ? bevL.map(x => `<div class="pu-sor">${puIk(x.ik, 'jo')}<span class="n"><b>${x.n}</b>${x.terv ? `<em>terv: ${puFt(x.terv)}</em>` : ''}</span><b class="o">${puFt(x.o)}</b></div>`).join('') : '<p class="pu-ures">Nincs rögzített bevétel.</p>'}</div>`;
         W.aram = `<section class="pu-k"><div class="pu-fej"><h3>Bevétel és kiadás${sel.h !== ho ? ` <span>${esc(pzHoNev(sel.h).toLowerCase())}</span>` : ''}</h3><span class="pu-jelm"><span><i class="ki"></i>Kiadás</span><span><i class="ma"></i>Megmaradt</span></span></div>
@@ -4537,7 +4538,7 @@ async function renderPzHonap(){
     const tervSor = pzMonths(+ho.slice(0,4))[+ho.slice(5,7) - 1];
     const bevTeny = { fo:0, ovb:0, extra:0 };
     for(const t of lista) if(pzBe(t)){ const c = pzBevCel(t.k); bevTeny[c in bevTeny ? c : 'extra'] += (t.o || 0); }
-    const bevSorok = [['fo','epulet','Főállás', tervSor.bevFoT], ['ovb','iroda','OVB', tervSor.bevOvbT], ['extra','penz','Extra', null]]
+    const bevSorok = [['fo','epulet','Főállás', tervSor.bevFoT], ['ovb','iroda','Mellékállás', tervSor.bevOvbT], ['extra','penz','Extra', null]]
         .filter(([c,,,terv]) => bevTeny[c] || terv);
     // --- jobb sáv: fix kifizetések ---
     const fixek = pzFixek(ho);
