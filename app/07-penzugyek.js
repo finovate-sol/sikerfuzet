@@ -843,7 +843,7 @@ function pzSzolgAv(nev, cls){
     const szavak = n.split(/[\s.,\-–*]+/).filter(Boolean);
     const bet = ((szavak[0] || '?')[0] + (szavak[1] ? szavak[1][0] : (szavak[0] || '').slice(1, 2))).toUpperCase();
     let h = 0; for(const c of pzNorm(n)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-    // A monogram alatta marad: ha a logó nem tölthető be, az látszik.
+    // A monogram alatta marad, de amíg a logó ott van, rejtve (a átlátszó logón át nem üt át); ha a logó nem tölthető be, az látszik.
     // A weboldal-ikon (favicon) nem négyzetre vágott kép: ha a széle egyszínű, azzal a
     // színnel töltjük ki a kört (lásd pzFavElemez), különben fehér körben, margóval látszik.
     // B terv: minden logó a körbe írható négyzetben (a kör 71%-a) ül, így a négyzetes sarkok sem
@@ -853,7 +853,7 @@ function pzSzolgAv(nev, cls){
     // szerver): háttérként maga a logó, 40-szeresre nagyítva, a bal szélének közepére igazítva –
     // így a körben csak a logó széle látszik. (A saját, feltöltött képnél a szín kiolvasható.)
     const hatter = szin ? 'background:' + szin : fav && !sajat ? pzFavHatter(kep) : '';
-    return `<i class="pz-szolg-av${kep ? ' kep' : ''}${fav ? ' fav' : ''}${szin ? ' tele' : ''} ${cls || ''}" style="--c:${PZ_SZOLG_SZIN[h % PZ_SZOLG_SZIN.length]}${hatter ? ';' + esc(hatter) : ''}">${esc(bet)}${kep
+    return `<i class="pz-szolg-av${kep ? ' kep' : ''}${fav ? ' fav' : ''}${szin ? ' tele' : ''} ${cls || ''}" style="--c:${PZ_SZOLG_SZIN[h % PZ_SZOLG_SZIN.length]}${hatter ? ';' + esc(hatter) : ''}"><span class="pz-av-b">${esc(bet)}</span>${kep
         ? `<img src="${esc(kep)}" alt="" loading="lazy" draggable="false" referrerpolicy="no-referrer"${fav ? `${sajat ? '' : ` data-elso="${esc(elso)}" data-alt="${esc(alt.join(' '))}"`} onload="pzFavBetolt(this)"` : ''} onerror="pzFavKov(this)">` : ''}</i>`;
 }
 // Átutalás ikonja: a két tárca egymásra csúsztatva – nagyban a forrás (pl. Revolut),
