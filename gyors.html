@@ -2,7 +2,11 @@
 <html lang="hu">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+<!-- nem lehet belenagyítani: az iOS a user-scalable=no-t figyelmen kívül hagyja, ezért a csippentést és a dupla koppintást itt tiltjuk -->
+<script>(function(){ var t = function(e){ e.preventDefault(); };
+  document.addEventListener('gesturestart', t, { passive:false }); document.addEventListener('gesturechange', t, { passive:false });
+  document.addEventListener('touchmove', function(e){ if(e.touches && e.touches.length > 1) e.preventDefault(); }, { passive:false }); })();</script>
 <meta name="theme-color" content="#eef1f5">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -26,6 +30,8 @@
 :root{--kek:#2f55a4;--kek2:#22408a;--kek-h:#e6edf8;--szov:#1b2a4a;--hal:#6b7894;--vonal:#e3e8ef;--hatter:#eef1f5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
+html{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+button,a,textarea{touch-action:manipulation}
 html,body{margin:0;height:100%;position:fixed;inset:0;width:100%;overflow:hidden;background:var(--hatter);color:var(--szov);font-family:'DM Sans',-apple-system,system-ui,sans-serif;overscroll-behavior:none}
 button{font-family:inherit;color:inherit;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-offset:2px}
