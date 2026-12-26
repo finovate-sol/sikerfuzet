@@ -767,7 +767,6 @@ const pzSzolgWebCache = new Map();
 // a böngészőben megjegyezve ('' = marad a fehér kör). Ha a kép pixelei nem
 // olvashatók (a szerver nem engedi), szintén marad a fehér kör.
 const pzFavInfo = (() => { try { return new Map(Object.entries(store.load('sf_pz_fav', {}) || {})); } catch(e){ return new Map(); } })();
-const pzFavHatter = u => `background:url("${String(u).replace(/["\\]/g, '')}") 0% 50% / 4000% auto no-repeat, #fff`;
 // A feltöltött kép (data: URL) hosszú – a megjegyzéshez rövid kulcsot képzünk belőle.
 const pzFavKulcs = u => { u = String(u || ''); if(!u.startsWith('data:')) return u; let h = 0; for(let i = 0; i < u.length; i += 7) h = (h * 31 + u.charCodeAt(i)) >>> 0; return 'd' + u.length + '_' + h.toString(36); };
 function pzFavElemez(img){
@@ -820,7 +819,7 @@ const pzFavJoMent = () => { try { store.save('sf_pz_fav_jo', Object.fromEntries(
 function pzFavKov(img, kicsi){
     const l = (img.dataset.alt || '').split(' ').filter(Boolean), av = img.parentNode;
     if(kicsi) img.dataset.kicsi = '1';
-    if(l.length){ img.dataset.alt = l.slice(1).join(' '); img.src = l[0]; if(av && !av.classList.contains('tele')) av.setAttribute('style', (av.getAttribute('style') || '').replace(/;?background:.*$/, '') + ';' + pzFavHatter(l[0])); return; }
+    if(l.length){ img.dataset.alt = l.slice(1).join(' '); img.src = l[0]; return; }
     if(img.dataset.elso && img.dataset.kicsi){ pzFavJo.set(img.dataset.elso, ''); pzFavJoMent(); }
     if(av){ av.classList.remove('kep', 'fav', 'tele'); av.style.background = ''; }
     img.remove();
@@ -852,7 +851,7 @@ function pzSzolgAv(nev, cls){
     // A kör kitöltése a logó szélének színével úgy is, ha a kép pixelei nem olvashatók (idegen
     // szerver): háttérként maga a logó, 40-szeresre nagyítva, a bal szélének közepére igazítva –
     // így a körben csak a logó széle látszik. (A saját, feltöltött képnél a szín kiolvasható.)
-    const hatter = szin ? 'background:' + szin : fav && !sajat ? pzFavHatter(kep) : '';
+    const hatter = szin ? 'background:' + szin : '';   // csak a kiolvasott, egyszínű szél színe; különben fehér kör
     return `<i class="pz-szolg-av${kep ? ' kep' : ''}${fav ? ' fav' : ''}${szin ? ' tele' : ''} ${cls || ''}" style="--c:${PZ_SZOLG_SZIN[h % PZ_SZOLG_SZIN.length]}${hatter ? ';' + esc(hatter) : ''}"><span class="pz-av-b">${esc(bet)}</span>${kep
         ? `<img src="${esc(kep)}" alt="" loading="lazy" draggable="false" referrerpolicy="no-referrer"${fav ? `${sajat ? '' : ` data-elso="${esc(elso)}" data-alt="${esc(alt.join(' '))}"`} onload="pzFavBetolt(this)"` : ''} onerror="pzFavKov(this)">` : ''}</i>`;
 }
