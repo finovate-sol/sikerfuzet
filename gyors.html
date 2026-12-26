@@ -109,6 +109,22 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-of
 .gomb-k svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .gomb-k.hall{background:#c4123a;animation:lux 1.2s infinite}
 @keyframes lux{50%{box-shadow:0 0 0 8px rgba(196,18,58,.15)}}
+/* „Ma még hiányzik” + „Gyakori”: egy koppintásos chipek */
+.gyg{flex:none;display:flex;flex-direction:column;gap:8px}
+.gyg .cs{align-items:center;flex-wrap:wrap;overflow:visible;margin:0;padding:0}
+.gyg .cim{width:100%}
+.gyg .cim{flex:none;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--hal);margin-right:2px}
+.gyg .ch{height:38px;display:inline-flex;align-items:center;gap:7px;padding:0 13px 0 6px;font-size:13.5px}
+.gyg .ch.sz{padding-left:13px}
+.gyg .ch .ik{width:26px;height:26px;border-radius:99px;display:grid;place-items:center;flex:none}
+.gyg .ch .ik svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.gyg .ch small{font-size:12px;font-weight:700;color:var(--hal)}
+.gyg .ch:active{transform:scale(.96)}
+.gy.bill-ny .gyg{display:none}
+/* diktálás után automatikus küldés: visszaszámláló gyűrű a küldés gombon */
+.komp-k.kuld.auto{position:relative;background:var(--kek);color:#fff}
+.komp-k.kuld.auto::after{content:'';position:absolute;inset:-4px;border-radius:99px;border:3px solid var(--kek);opacity:.35;animation:autok 1.6s linear forwards}
+@keyframes autok{from{clip-path:inset(0 0 0 0)}to{clip-path:inset(0 0 0 100%)}}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 
 /* alsó lap */
@@ -180,6 +196,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-of
   </div>
   <div id="gyBe" hidden></div>
   <section class="pk" id="pk" aria-label="Mai rögzítések" aria-roledescription="kártyapakli"></section>
+  <section class="gyg" id="gyg" aria-label="Egy koppintásos rögzítés" hidden></section>
   <section class="nl" id="nl" aria-live="polite" aria-label="Rögzítések"></section>
   <form class="komp" id="gyForm" autocomplete="off">
     <label for="gyIn" class="sr">Mit rögzítesz?</label>
@@ -724,7 +741,13 @@ async function tudasFrissit(kell){
     const hist = {};
     for(const t of [...((h2 || {}).tetelek || []), ...((h1 || {}).tetelek || [])]) if(t.m && t.k && (t.t === 'ki' || t.t === 'bev')) hist[t.t + '|' + norm(t.m).split(' ')[0]] = [t.k, t.a || ''];
     tud.hist = Object.assign({}, tud.hist || {}, hist);
-    ls.set(K_TUD, tud); tudIdo = Date.now();
+    // gyakori tételek: ugyanannál a boltnál ugyanaz az összeg → kész chip; változó összeg → kitöltendő chip
+    const csop = {};
+    for(const t of [...((h2 || {}).tetelek || []), ...((h1 || {}).tetelek || [])]) if(t.m && t.t === 'ki' && t.o > 0 && !t.kh){
+        const kk = norm(t.m); (csop[kk] = csop[kk] || { m: t.m, db: 0, o: {} }).db++; csop[kk].o[t.o] = (csop[kk].o[t.o] || 0) + 1; }
+    tud.gyak = Object.values(csop).filter(c => c.db >= 2).map(c => { const [o, od] = Object.entries(c.o).sort((a, b) => b[1] - a[1])[0];
+        return { m: c.m, db: c.db, o: od >= 2 && od / c.db >= 0.5 ? +o : 0 }; }).sort((a, b) => b.db - a.db).slice(0, 8);
+    ls.set(K_TUD, tud); tudIdo = Date.now(); rajzGyors();
 }
 const napIdx = s => { const [y, m, d] = s.split('-').map(Number); return (new Date(y, m - 1, d).getDay() + 6) % 7; };
 const szHeti = h => h.het > 0 && h.het < 7;
@@ -762,9 +785,9 @@ async function adatFrissit(){
             const elozo = pakli[0] && pakli[0].ref;
             pakli = k; ls.set(K_PAKLI, pakli);
             if(elozo !== (pakli[0] && pakli[0].ref)) pkI = 0;
-            MAI = { szok: es.map(h => ({ id: h.id, n: h.n, kesz: kesz.includes(h.id), heti: szHeti(h) })), edz: el, gyak: Object.fromEntries(((torzs || {}).gyakorlatok || []).map(g => [g.id, g.n])) };
+            MAI = { viz: eg.viz || 0, suly: !!mm, alv: !!eg.alv, szok: es.map(h => ({ id: h.id, n: h.n, kesz: kesz.includes(h.id), heti: szHeti(h) })), edz: el, gyak: Object.fromEntries(((torzs || {}).gyakorlatok || []).map(g => [g.id, g.n])) };
             ls.set('sf_gyors_mai_' + MA, MAI);
-            rajzPakli(); allapot();
+            rajzPakli(); allapot(); rajzGyors();
         } catch(e){ console.warn('Gyors: a mai adatok frissítése sikertelen', e); }
         finally { adatFut = null; }
     })();
@@ -883,8 +906,8 @@ function rajzNaplo(){
 }
 
 // ===================== rögzítés =====================
-function rogzit(szoveg, kenyszer, csendes, kat){
-    const r = felismer(szoveg, kenyszer); if(!r) return;
+function rogzit(szoveg, kenyszer, csendes, kat, kesz){
+    const r = kesz || felismer(szoveg, kenyszer); if(!r) return;
     katRa(r, kat);
     const bej = { id: ujId('g'), u: csendes ? '' : szoveg, ido: mostIdo(), tip: r.tip };
     if(r.tip === 'kerdes'){ bej.kerdes = r.uzen; bej.opc = r.opc || null; bej.all = 'kerdes'; bej.nyers = szoveg; naplo.push(bej); naploMent(); rajzNaplo(); return; }
@@ -894,7 +917,58 @@ function rogzit(szoveg, kenyszer, csendes, kat){
     naplo.push(bej); naploMent();
     sor.push({ id: bej.id, op: m[0], a: m[1], d: MA }); sorMent();
     rezeg(); pkI = 0; rajzNaplo(); sorFeldolgoz();
+    helyiFrissit(r, szoveg);
 }
+// rögzítés után a chipek azonnal frissülnek (a szerver később megerősíti)
+const K_GYAK = 'sf_gyors_gyak';
+let gyakHelyi = ls.get(K_GYAK, {});     // { norm(szöveg): { u, db, tip } } – ami innen gyakran megy (pl. „futás 30 perc”)
+function helyiFrissit(r, szoveg){
+    if(MAI){ if(r.tip === 'viz') MAI.viz = Math.max(0, (MAI.viz || 0) + r.db); if(r.tip === 'suly') MAI.suly = true; if(r.tip === 'alvas') MAI.alv = true;
+        if(r.tip === 'szokas') (MAI.szok || []).forEach(h => { if(h.id === r.id) h.kesz = true; });
+        ls.set('sf_gyors_mai_' + MA, MAI); }
+    if(szoveg && ['koltes', 'bevetel', 'edzes'].includes(r.tip) && !(r.tip === 'edzes' && r.mod === 'valid')){
+        const k = norm(szoveg), x = gyakHelyi[k] || { u: szoveg, db: 0, tip: r.tip }; x.db++; x.u = szoveg; x.t = Date.now(); gyakHelyi[k] = x;
+        const l = Object.entries(gyakHelyi).sort((a, b) => b[1].db - a[1].db || b[1].t - a[1].t).slice(0, 30); gyakHelyi = Object.fromEntries(l); ls.set(K_GYAK, gyakHelyi); }
+    rajzGyors();
+}
+// több dolog egy sorban: „spar 2100, víz, 94 kg” / „spar 2100 és egy víz” – csak ha minden darab egyértelmű
+const SZABAD = ['feladat', 'jegyzet', 'naplo', 'esemeny', 'kiszemelt', 'link'];
+function tobb(v, kenyszer){
+    if(kenyszer) return null;
+    const egesz = felismer(v); if(egesz && SZABAD.includes(egesz.tip)) return null;
+    const d = v.split(/\s*[;\n]\s*|,\s+|\s+(?:és|meg|plusz|valamint)\s+/i).map(x => x.trim()).filter(Boolean);
+    if(d.length < 2) return null;
+    const r = d.map(x => felismer(x));
+    if(r.some(x => !x || x.tip === 'kerdes' || SZABAD.includes(x.tip) || (x.tip === 'edzes' && x.mod === 'valid'))) return null;
+    return d.map((x, i) => ({ sz: x, r: r[i] }));
+}
+// ===================== egy koppintásos chipek =====================
+const kPip = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+function rajzGyors(){
+    const el = $('gyg'); if(!el) return;
+    const M = MAI || {}, hi = [];
+    const ch = (attr, tip, szov, kis) => `<button type="button" class="ch${tip ? '' : ' sz'}" ${attr}>${tip ? ikHtml(tip) : ''}<span>${esc(szov)}</span>${kis ? `<small>${esc(kis)}</small>` : ''}</button>`;
+    if(MAI){
+        if((M.viz || 0) < 8) hi.push(ch('data-gyors="viz"', 'viz', '+1 víz', `${M.viz || 0}/8`));
+        if(!M.suly) hi.push(ch('data-gyors="suly"', 'suly', 'Súly'));
+        if(!M.alv) hi.push(ch('data-gyors="alvas"', 'alvas', 'Alvás'));
+        for(const h of (M.szok || [])) if(!h.kesz) hi.push(ch(`data-szokk="${esc(h.id)}"`, 'szokas', h.n));
+        if((M.edz || []).some(e => !['ok', 'resz', 'ki'].includes(e.st))) hi.push(ch('data-gyors="edzes"', 'edzes', 'Mai edzés'));
+    }
+    // gyakori: amit innen gyakran rögzítesz + a tranzakcióid alapján
+    const gy = [], volt = new Set();
+    const add = (u, kesz, tip) => { const k = norm(u); if(volt.has(k) || gy.length >= 8) return; volt.add(k); gy.push(kesz ? ch(`data-gyk="${esc(u)}"`, tip, u) : ch(`data-gyki="${esc(u)} "`, tip, u + ' …')); };
+    Object.values(gyakHelyi).filter(x => x.db >= 2).forEach(x => add(x.u, true, x.tip));
+    (tud.gyak || []).forEach(g => { const nev = g.m.replace(/\s*[–-].*$/, '').trim() || g.m; add(g.o ? `${nev} ${ft(g.o)}` : nev, !!g.o, 'koltes'); });
+    const h = (hi.length ? `<div class="cs"><span class="cim">Ma még</span>${hi.join('')}</div>` : '') + (gy.length ? `<div class="cs"><span class="cim">Gyakori</span>${gy.join('')}</div>` : '');
+    if(el._h !== h){ el.innerHTML = h; el._h = h; } el.hidden = !h;
+}
+document.addEventListener('click', e => {
+    const sk = e.target.closest('[data-szokk]');
+    if(sk){ const h = ((MAI || {}).szok || []).find(x => x.id === sk.dataset.szokk); if(h) rogzit(h.n, 'szokas', true, null, { tip: 'szokas', id: h.id, n: h.n, cim: `Szokás · ${h.n} ✓` }); return; }
+    const gk = e.target.closest('[data-gyk]'); if(gk){ rogzit(gk.dataset.gyk.replace(/(\d) (?=\d{3}\b)/g, '$1')); return; }
+    const gi = e.target.closest('[data-gyki]'); if(gi){ inp.value = gi.dataset.gyki; inp.placeholder = 'írd mellé az összeget'; inp.focus(); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch(_){} tippFrissit(); }
+});
 async function visszavon(id){
     const b = naplo.find(x => x.id === id); if(!b || !b.vissza) return;
     const op = OP[b.op + 'Vissza']; if(!op) return;
@@ -995,14 +1069,29 @@ function tippFrissit(){
     const b = pill.querySelector('b'), sp = pill.querySelector('span');
     pill.classList.toggle('kez', !!(kTip || kKat)); pill.classList.remove('nem', 'ok');
     if(!v){ b.textContent = kTip ? T[kTip].n : 'Automatikus'; sp.textContent = kKat ? (kKat.a || kKat.k) : ''; return; }
+    const tb = !kKat && tobb(v, kTip);
+    if(tb){ pill.classList.add('ok'); b.textContent = tb.length + ' tétel'; sp.textContent = tb.map(x => T[x.r.tip].n).join(' · '); return; }
     const r = katRa(felismer(v, kTip), kKat);
     if(!r || r.tip === 'kerdes'){ pill.classList.add('nem'); b.textContent = 'Nem biztos'; sp.textContent = r && r.uzen && !r.opc ? r.uzen : 'koppints a típushoz'; return; }
     pill.classList.add('ok'); b.textContent = r.tip === 'edzes' && r.mod === 'valid' ? 'Edzés' : T[r.tip].n; sp.textContent = pillSzo(r);
 }
 inp.addEventListener('input', tippFrissit);
 inp.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); $('gyForm').requestSubmit(); } });
-$('gyForm').addEventListener('submit', e => { e.preventDefault(); const v = inp.value.trim(); if(!v) return;
-    const t = kTip, k = kKat; inp.value = ''; kTip = ''; kKat = null; inp.placeholder = 'Írd vagy mondd… pl. spar 2100'; tippFrissit(); rogzit(v, t, false, k); });
+$('gyForm').addEventListener('submit', e => { e.preventDefault(); autoMegse(); const v = inp.value.trim(); if(!v) return;
+    const t = kTip, k = kKat, tb = !k && tobb(v, t); inp.value = ''; kTip = ''; kKat = null; inp.placeholder = 'Írd vagy mondd… pl. spar 2100'; tippFrissit();
+    if(tb) tb.forEach(x => rogzit(x.sz, '', false, null, x.r)); else rogzit(v, t, false, k); });
+// diktálás után: ha egyértelmű, 1,6 mp múlva magától rögzít (gépelés vagy koppintás leállítja)
+let autoT = 0;
+function autoMegse(){ clearTimeout(autoT); autoT = 0; $('gyKuld').classList.remove('auto'); }
+function autoKuld(){
+    autoMegse(); const v = inp.value.trim(); if(!v || kTip || kKat) return;
+    const r = felismer(v); if(!tobb(v) && (!r || r.tip === 'kerdes')) return;
+    const g = $('gyKuld'); void g.offsetWidth; g.classList.add('auto');
+    autoT = setTimeout(() => { autoT = 0; g.classList.remove('auto'); if(inp.value.trim() === v) $('gyForm').requestSubmit(); }, 1600);
+}
+inp.addEventListener('input', autoMegse);
+['gyPill', 'gyPlusz', 'gyMik'].forEach(id => $(id).addEventListener('pointerdown', autoMegse));
+inp.addEventListener('pointerdown', autoMegse);
 
 // „+”: a gyors műveletek
 const GYORS = [['viz', '+1 víz'], ['suly', 'Súly'], ['szokas', 'Mai szokások'], ['edzes', 'Edzés'], ['alvas', 'Alvás'], ['feladat', 'Feladat'], ['naplo', 'Napló'], ['jegyzet', 'Jegyzet'], ['kiszemelt', 'Kiszemelt'], ['esemeny', 'Esemény']];
@@ -1104,7 +1193,7 @@ document.addEventListener('click', e => {
             const fn = await import(FBV + 'firebase-functions.js');
             const r = (await fn.httpsCallable(fn.getFunctions(F.app, 'europe-west1'), 'beszedFelismer', { timeout: 45000 })({ hang: pcm(minta, sr), sr: CEL_SR })).data;
             const sz = String((r && r.szoveg) || '').trim();
-            if(sz){ const elo = inp.value.trim(); inp.value = (elo ? elo + ' ' : '') + sz.charAt(0).toLowerCase() + sz.slice(1); tippFrissit(); inp.placeholder = ph; }
+            if(sz){ const elo = inp.value.trim(); inp.value = (elo ? elo + ' ' : '') + sz.charAt(0).toLowerCase() + sz.slice(1); tippFrissit(); inp.placeholder = ph; autoKuld(); }
             else jelez('Nem értettem – próbáld újra, kicsit hangosabban');
         } catch(e){
             const k = String(e && (e.code || '')); console.warn('Gyors: diktálás', e);
@@ -1315,13 +1404,16 @@ document.addEventListener('click', e => {
 // ===================== indulás =====================
 // a tegnapról ott ragadt, még nem mentett tételek a mai napra nem kerülnek át
 if(sor.some(x => x.d !== MA)){ sor = sor.filter(x => x.d === MA); sorMent(); }
-rajzNaplo(); tippFrissit();
+rajzNaplo(); tippFrissit(); rajzGyors();
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // a Firebase a felület kirajzolása után indul
 requestAnimationFrame(() => setTimeout(() => { sorFeldolgoz(); adatFrissit(); }, 0));
 // URL-ből érkező szöveg (pl. Siri-parancs: gyors.html?t=spar%202100)
 let siri = false;
-try { const q = new URLSearchParams(location.search).get('t'); if(q){ siri = true; history.replaceState(null, '', location.pathname); rogzit(q); } } catch(e){}
+try { let q = new URLSearchParams(location.search).get('t'); if(q){ siri = true; history.replaceState(null, '', location.pathname);
+    // Apple Pay / Wallet-összeg: „2 300,00 Ft”, „HUF 2,300.00” → „2300”
+    q = q.replace(/[\u202f\u2009\u00a0]/g, ' ').replace(/(\d)[,.](\d{3})(?=\D|$)/g, '$1$2').replace(/(\d)[,.]00(?=\D|$)/g, '$1').replace(/\s+/g, ' ').trim();
+    rogzit(q); } } catch(e){}
 // megnyitáskor egyből hallgat (ha nem Siri-szöveggel érkeztél)
 if(!siri) setTimeout(() => window.gyDiktal && window.gyDiktal(true), 400);
 })();
