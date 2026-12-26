@@ -1335,8 +1335,13 @@ document.addEventListener('click', e => {
     function beszedBont(t){
         let kenyszer = ''; const m = t.match(ELO_RE);
         if(m){ t = t.slice(m[0].length); if(/^(feladat|teend)/i.test(m[1])) kenyszer = 'feladat'; }
-        const d = t.split(/\s*[;\n]\s*|[,.!?]\s+|\s+(?:és|meg|plusz|valamint|aztán|aztan|utána|utana|majd)\s+|(?:^|\s)(?:az|a)\s+(?:egyik|másik|masik|első|elso|második|masodik|harmadik|negyedik|következő|kovetkezo|utolsó|utolso)(?=[\s,]|$)/i)
-            .map(x => String(x || '').replace(TOLT, '').replace(/[\s,]+(?:meg|pedig|is)$/i, '').replace(/[\s,:.\-–]+$/, '').trim()).filter(x => x && !/^(az|a|meg|és|es)$/i.test(x));
+        // „első feladat …, 2. feladat …” → sorszámos jelölők mentén vágunk, és mind feladat
+        const SORSZ = /(?:^|\s|,)(?:az?\s+)?(?:első|elso|második|masodik|harmadik|negyedik|ötödik|otodik|utolsó|utolso|\d{1,2}\.?)\s*(feladat\w*|teendő\w*|teendo\w*|dolog\w*|tétel\w*|tetel\w*)\s*[:,.\-–]?/gi;
+        if(SORSZ.test(t)){ if(/feladat|teend/i.test(t.match(SORSZ).join(' '))) kenyszer = 'feladat'; t = t.replace(SORSZ, '\n'); }
+        const d0 = t.split(/\s*[;\n]\s*|[,.!?]\s+|\s+(?:és|meg|plusz|valamint|aztán|aztan|utána|utana|majd)\s+|(?:^|\s)(?:az|a)\s+(?:egyik|másik|masik|első|elso|második|masodik|harmadik|negyedik|következő|kovetkezo|utolsó|utolso)(?=[\s,]|$)/i)
+            .map(x => String(x || '').replace(TOLT, '').replace(/[\s,]+(?:meg|pedig|is)$/i, '').replace(/[\s,:.\-–]+$/, '').trim()).filter(x => x && !/^(az|a|meg|és|es|feladat\w*)$/i.test(x));
+        // a beszédfelismerő néha névelő után tesz vesszőt („megcsinálni a, lasagnét”) – összeragasztjuk
+        const d = []; d0.forEach(x => { const e = d[d.length - 1]; if(e !== undefined && /(?:^|\s)(?:a|az|egy)$/i.test(e)) d[d.length - 1] = e + ' ' + x; else d.push(x); });
         return { d, kenyszer };
     }
     const darabFel = (x, kenyszer) => { if(kenyszer) return felismer(x, kenyszer);
@@ -1511,11 +1516,9 @@ document.addEventListener('click', e => {
     window.gyDiktal = indul;
     // fejlesztői próba (csak ha a helyi jelző be van kapcsolva): szöveg a lapra mikrofon nélkül
     try { if(localStorage.getItem('sf_gyors_teszt')) window.gyHangTeszt = (t, hall) => { torol(); szoveg = t; megy = !!hall; nyit(); gombAll(); }; } catch(_){}
-    // megnyitáskor és amikor visszatérsz az appba (legalább 5 mp után) magától hallgat – a lap csak beszédre jön fel
-    let rejtve = 0;
+    // ha az app háttérbe kerül, a felvétel leáll
     document.addEventListener('visibilitychange', () => {
-        if(document.hidden){ rejtve = Date.now(); if(megy) vege(false); if(nyitva && !szoveg) zar(); return; }
-        if(rejtve && Date.now() - rejtve > 5000 && !$('lap').classList.contains('ny') && !nyitva) setTimeout(() => indul(true), 250);
+        if(document.hidden){ if(megy) vege(false); if(nyitva && !szoveg) zar(); }
     });
 })();
 
@@ -1689,7 +1692,7 @@ try { let q = new URLSearchParams(location.search).get('t'); if(q){ siri = true;
     q = q.replace(/[\u202f\u2009\u00a0]/g, ' ').replace(/(\d)[,.](\d{3})(?=\D|$)/g, '$1$2').replace(/(\d)[,.]00(?=\D|$)/g, '$1').replace(/\s+/g, ' ').trim();
     rogzit(q); } } catch(e){}
 // megnyitáskor egyből hallgat (ha nem Siri-szöveggel érkeztél)
-if(!siri) setTimeout(() => window.gyDiktal && window.gyDiktal(true), 400);
+// a hangfelismerés csak a Mondd gombra indul (nincs automatikus hallgatás)
 })();
 </script>
 </body>
