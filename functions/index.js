@@ -753,30 +753,35 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
             console.warn('gyorsBe egeszseg: nincs adat', gyMinta(b.lep), gyMinta(b.alv), gyMinta(b.kg));
             return valasz(400, { hiba: 'Nincs használható adat.', kapott: { lep: gyMinta(b.lep), alv: gyMinta(b.alv), kg: gyMinta(b.kg) } });
         }
-        const tortent = [];
+        const tortent = [], mit = {}, miert = [];
         await db.runTransaction(async tx => {
+            tortent.length = 0; miert.length = 0; for(const kk of Object.keys(mit)) delete mit[kk];   // a tranzakció újrafuthat
             const nlRef = db.doc(`privat/${uid}_nl${ev}`), tRef = db.doc(`edzes/${uid}_torzs`);
             const [nl, t, v] = await Promise.all([tx.get(nlRef), tx.get(tRef), tx.get(varRef)]);
             const nd = nl.exists ? nl.data() : {}, x = { ...((nd.eg || {})[nap] || {}) };
             let nlIr = false;
-            if(jo.lep && x.lep !== lep){ x.lep = lep; nlIr = true; tortent.push(`${lep.toLocaleString('hu-HU')} lépés`); }
+            if(jo.lep && x.lep !== lep){ x.lep = lep; nlIr = true; mit.lep = 1; tortent.push(`${lep.toLocaleString('hu-HU')} lépés`); }
+            else if(jo.lep) miert.push('a lépésszám ugyanaz, mint az előző küldésnél');
             // a kézzel rögzített alvást nem írjuk felül, csak a korábbi automatikusat
-            if(jo.alv && (!x.alv || x.alvAuto) && x.alv !== alv){ x.alv = alv; x.alvAuto = true; nlIr = true; tortent.push(`alvás ${Math.floor(alv / 60)} ó ${alv % 60} p`); }
+            if(jo.alv && (!x.alv || x.alvAuto) && x.alv !== alv){ x.alv = alv; x.alvAuto = true; nlIr = true; mit.alv = 1; tortent.push(`alvás ${Math.floor(alv / 60)} ó ${alv % 60} p`); }
+            else if(jo.alv) miert.push(x.alvAuto ? 'az alvás ugyanaz, mint az előző küldésnél' : 'az alvást ma kézzel rögzítetted, azt nem írom felül');
+            else if(b.alv != null) miert.push(`az alvásból nem jött ki értelmes idő (${alv} perc)`);
             if(nlIr){ const u = { eg: { [nap]: x } }; if(!Array.isArray(nd.bej)) u.bej = []; tx.set(nlRef, u, { merge: true }); }
             if(jo.kg){
                 const l = Array.isArray((t.data() || {}).meresek) ? t.data().meresek : [];
                 const ma = l.find(m => m.d === nap);
                 if(!ma || (ma.auto && ma.kg !== kg)){
                     tx.set(tRef, { meresek: [...l.filter(m => m.d !== nap), { ...(ma || {}), d: nap, kg, auto: true }].sort((a, c) => a.d.localeCompare(c.d)) }, { merge: true });
-                    tortent.push(`${String(kg).replace('.', ',')} kg`);
-                }
+                    mit.kg = 1; tortent.push(`${String(kg).replace('.', ',')} kg`);
+                } else miert.push('a mai súlyt kézzel rögzítetted, vagy ugyanaz');
             }
             if(tortent.length){
                 const info = Array.isArray((v.data() || {}).info) ? v.data().info : [];
-                tx.set(varRef, { info: [...info, { id, d: nap, ido, sz: 'Apple Egészség · ' + tortent.join(' · ') }].slice(-20) }, { merge: true });
+                tx.set(varRef, { info: [...info, { id, d: nap, ido, sz: 'Apple Egészség · ' + tortent.join(' · '), mit: { ...mit } }].slice(-20) }, { merge: true });
             }
         });
-        return valasz(200, { ok: true, uzenet: tortent.length ? 'Rögzítve: ' + tortent.join(', ') : 'Nem volt új adat.' });
+        return valasz(200, { ok: true, uzenet: (tortent.length ? 'Rögzítve: ' + tortent.join(', ') : 'Nem volt új adat') + (miert.length ? ' (' + miert.join('; ') + ')' : '') + '.',
+            kapott: { lep: gyMinta(b.lep), alv: gyMinta(b.alv), kg: gyMinta(b.kg) } });
     }
     return valasz(400, { hiba: 'Ismeretlen tip (fizetes / egeszseg).' });
 });

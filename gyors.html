@@ -704,6 +704,14 @@ const OP = {
             x.alv = a.alv; if(a.le){ x.le = a.le; x.fel = a.fel; } else { delete x.le; delete x.fel; } return r; });
         return { sz: `Alvás · ${idoSz(a.alv)}${a.le ? ` · ${a.le}–${a.fel}` : ''}`, vissza: { regi } };
     },
+    // az iPhone Parancsokból (Apple Egészség) automatikusan beírt értékek visszavonása – csak az automatikusakat törli
+    async egeszsegVissza(v){
+        const d = v.d || MA, ev = d.slice(0, 4);
+        if(v.lep || v.alv) await modosit('privat', 'nl' + ev, x => { const eg = x.eg || {}, n = eg[d]; if(!n) return false;
+            if(v.lep) delete n.lep; if(v.alv && n.alvAuto){ delete n.alv; delete n.alvAuto; } if(!Object.keys(n).length) delete eg[d]; return true; });
+        if(v.kg) await modosit('edzes', 'torzs', x => { const l = Array.isArray(x.meresek) ? x.meresek : []; if(!l.some(m => m.d === d && m.auto)) return false;
+            x.meresek = l.filter(m => !(m.d === d && m.auto)); return true; });
+    },
     async alvasVissza(v){ await modosit('privat', 'nl' + EV, d => { const eg = d.eg || (d.eg = {}); if(v.regi && Object.keys(v.regi).length) eg[MA] = v.regi; else delete eg[MA]; return true; }); },
     async szokas(a){
         const r = await modosit('privat', 'szokasok', d => { const napok = d.napok || (d.napok = {}); const l = (napok[MA] || []).slice(); const van = l.includes(a.id);
@@ -855,6 +863,9 @@ try { if(localStorage.getItem('sf_gyors_teszt')) window.gyVarTeszt = l => { GV.v
 
 // ===================== iPhone Parancsok: jóváhagyásra váró fizetések, Apple Egészség (privat/{uid}_gyorsvar) =====================
 let GV = { var: [], info: [] };
+const egMit = sz => ({ lep: /lépés/.test(sz) ? 1 : 0, alv: /alvás/.test(sz) ? 1 : 0, kg: /\d kg/.test(sz) ? 1 : 0 });
+// a korábban (Visszavonás nélkül) bejött Apple Egészség sorok is visszavonhatók legyenek
+naplo.forEach(b => { if(!b.op && /^Apple Egészség · /.test(b.sz || '') && b.all === 'ok'){ b.op = 'egeszseg'; b.vissza = { d: MA, ...egMit(b.sz) }; } });
 async function gyorsvarFrissit(){
     try {
         await fbBetolt(); if(!belepve) return;
@@ -863,7 +874,7 @@ async function gyorsvarFrissit(){
         // az automatikusan bejött egészségadat a Mai rögzítések közé kerül, egyszer
         if(GV.info.length){
             const ids = GV.info.map(x => x.id);
-            GV.info.forEach(x => { if(!naplo.some(b => b.id === x.id)) naplo.push({ id: x.id, u: '', ido: x.ido || mostIdo(), tip: 'edzes', sz: x.sz, all: 'ok' }); });
+            GV.info.forEach(x => { if(!naplo.some(b => b.id === x.id)) naplo.push({ id: x.id, u: '', ido: x.ido || mostIdo(), tip: 'edzes', sz: x.sz, all: 'ok', op: 'egeszseg', vissza: { d: x.d || MA, ...(x.mit || egMit(x.sz)) } }); });
             naploMent(); rajzNaplo(); toastMutat([ids[ids.length - 1]]);
             await modosit('privat', 'gyorsvar', d => { d.info = (d.info || []).filter(x => !ids.includes(x.id)); return true; });
             GV.info = []; adatFrissit && setTimeout(() => adatFrissit(), 800);
