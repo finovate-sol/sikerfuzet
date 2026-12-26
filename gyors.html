@@ -524,6 +524,9 @@ function felismer(raw, kenyszer){
         let alv = 0, le = '', fel = '';
         const tart = n.match(/([01]?\d|2[0-3])[:.]([0-5]\d)\s*[-–]\s*([01]?\d|2[0-3])[:.]([0-5]\d)/);
         if(tart){ le = p2(tart[1]) + ':' + tart[2]; fel = p2(tart[3]) + ':' + tart[4]; let a = (+tart[3] * 60 + +tart[4]) - (+tart[1] * 60 + +tart[2]); if(a <= 0) a += 1440; alv = a; }
+        else if(/\b(\d{1,2})[:.](\d{2})\s*(ora|orat|oras)\b/.test(n) || (/\b(\d{1,2}):(\d{2})\b/.test(n) && !/\d[:.]\d{2}\s*(-|–|kor|ig)/.test(n))){
+            const m = n.match(/\b(\d{1,2})[:.](\d{2})\b/); alv = +m[1] * 60 + +m[2];               // „8:00 óra” = 8 óra alvás
+        }
         else {
             const o = n.match(/(\d+(?:[,.]\d+)?)\s*(ora|orat|oras|o\b|h\b)/), p = n.match(/(\d+)\s*(perc|p\b)/);
             if(o) alv += Math.round(parseFloat(o[1].replace(',', '.')) * 60);
@@ -1305,7 +1308,7 @@ document.addEventListener('click', e => {
     const L = $('hlap'), gomb = $('gyMondd');
     let ctx = null, stream = null, forras = null, proc = null;
     let megy = false, darabok = [], beszelt = false, beszD = false, csendKezd = 0, indult = 0, zaj = 0, zajN = 0, autoMod = false;
-    let mi = null, miSz = '', miFut = false, felul = {}, valNyit = -1;
+    let miHiba = '', mi = null, miSz = '', miFut = false, felul = {}, valNyit = -1;
     let szoveg = '', fuggo = 0, seq = 0, kovSeq = 0, kesz = {}, nyitva = false, autoT = 0, megj = '', zarT = 0;
     const lezar = () => {
         try { proc && proc.disconnect(); } catch(_){} try { forras && forras.disconnect(); } catch(_){}
@@ -1359,8 +1362,11 @@ document.addEventListener('click', e => {
                 const sz = x.szoveg; let q = x.tip === 'bizonytalan' ? felismer(x.nyers || sz) : felismer(sz, x.tip);
                 if(!q || (q.tip === 'kerdes' && x.tip !== 'bizonytalan')) q = felismer(x.nyers || sz) || q;
                 return q ? { sz, r: q, mi: 1 } : null; }).filter(Boolean);
-            mi = l.length ? l : null;
-        } catch(e){ console.warn('Quick: MI-értelmezés', e); if(miSz === t) mi = null; }
+            mi = l.length ? l : null; miHiba = l.length ? '' : 'az MI üres választ adott';
+        } catch(e){ console.warn('Quick: MI-értelmezés', e); if(miSz === t) mi = null;
+            const k = String(e && e.code || ''), uz = String(e && e.message || '');
+            miHiba = /not-found/.test(k) ? 'az MI-függvény nincs kitelepítve' : /failed-precondition/.test(k) ? 'hibás vagy hiányzó Gemini-kulcs'
+                : /resource-exhausted/.test(k) ? 'elfogyott a mai ingyenes keret' : /deadline/.test(k) ? 'túl lassan válaszolt' : (k ? k.replace(/^functions\//, '') + ': ' : '') + uz.slice(0, 80); }
         finally { if(miSz === t){ miFut = false; rajz(); vegeEll(); } }
     }
     const VAL = ['feladat', 'koltes', 'bevetel', 'jegyzet', 'naplo', 'viz', 'suly', 'alvas', 'szokas', 'edzes', 'esemeny', 'kiszemelt'];
@@ -1392,7 +1398,7 @@ document.addEventListener('click', e => {
         const rg = $('hRogz'); rg.disabled = !l.length || (megy && !szoveg) || miFut; rg.textContent = l.length > 1 ? `Rögzítés (${l.length})` : 'Rögzítés';
         $('hMegj').innerHTML = autoT ? 'Magától rögzítem 2 mp múlva – vagy koppints a Mégse gombra'
             : megj ? megj : megy ? (szoveg ? 'Ha abbahagyod a beszédet, befejezem' : 'Pl. „spar 2100, egy víz, fekvőtámasz kész”')
-            : szoveg ? '<button type="button" data-hjavit>Javítom kézzel</button>' : '';
+            : szoveg ? '<button type="button" data-hjavit>Javítom kézzel</button>' + (miHiba && !mi && !miFut ? `<br><span style="font-weight:600">MI nélkül bontottam: ${esc(miHiba)}</span>` : '') : '';
         kiemel(l);
     }
     function nyit(){ clearTimeout(zarT); if(nyitva) return rajz(); nyitva = true; L.hidden = false; requestAnimationFrame(() => L.classList.add('ny')); rajz(); }
