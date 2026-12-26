@@ -122,7 +122,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-of
 .st small{font-size:11.5px;color:var(--hal);font-weight:700}.st b{display:block;font-size:20px;font-weight:800;margin-top:2px;white-space:nowrap}.st b em{font-style:normal;font-size:12px;color:var(--hal);margin-left:3px}
 .bar{height:5px;border-radius:9px;background:var(--hatter);margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--kek);border-radius:9px;transition:width .3s}
 .lbl{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--hal);margin:16px 4px 8px}
-.racs{display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,auto);grid-auto-columns:calc((100% - 32px - 3 * 7px) / 4.3);gap:7px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-padding:0 16px;margin:0 -16px;padding:2px 16px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.racs::-webkit-scrollbar{display:none}.racs .tl{scroll-snap-align:start}
+.racs{display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,auto);grid-auto-columns:calc((100% - 3 * 7px) / 4);gap:7px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-padding:0 16px;margin:0 -16px;padding:2px 16px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.racs::-webkit-scrollbar{display:none}.racs .tl{scroll-snap-align:start}
 .tl{position:relative;border:0;text-align:left;background:#fff;border-radius:16px;padding:9px 6px 8px 7px;display:flex;flex-direction:column;gap:5px;min-height:80px;font:inherit;color:var(--szov);transition:transform .12s,box-shadow .2s,background-color .2s}
 .tl:active{transform:scale(.96)}
 .racs .tl{min-height:0;padding:7px 6px 6px 7px;gap:2px;border-radius:15px}
@@ -1270,8 +1270,8 @@ function rogzit(szoveg, kenyszer, csendes, kat, kesz){
     return bej.id;
 }
 // ===================== visszajelző sáv (a csevegés helyett) =====================
-let tstIds = [], tstT = 0;
-function toastMutat(ids){ tstIds = ids.filter(Boolean); clearTimeout(tstT); toastRajz(); }
+let tstIds = [], tstT = 0, tstMent = false;
+function toastMutat(ids){ tstIds = ids.filter(Boolean); clearTimeout(tstT); tstT = 0; toastRajz(); }
 function toastRajz(){
     const el = $('gyToast'); if(!el) return;
     const l = tstIds.map(id => naplo.find(b => b.id === id)).filter(Boolean);
@@ -1287,7 +1287,10 @@ function toastRajz(){
         const gomb = l.length > 1 ? '<button type="button" data-nlap>Lista</button>'
             : b.all === 'ok' && b.vissza ? `<button type="button" data-vissza="${esc(b.id)}">Visszavonás</button>` : b.all === 'var' ? `<button type="button" data-megse="${esc(b.id)}">Mégse</button>` : '';
         h = `${ikHtml(l.length > 1 ? 'szokas' : b.tip)}<span class="sz">${esc(szo)}${all}</span>${gomb}`;
-        if(!tstT) tstT = setTimeout(() => { tstT = 0; tstIds = []; toastRajz(); }, 7000);
+        // 3 mp után eltűnik; amíg ment, addig kivár (a Visszavonás a Mai rögzítések listában is elérhető)
+        const ment = l.some(x => x.all === 'var');
+        if(tstT && tstMent && !ment){ clearTimeout(tstT); tstT = 0; }      // elkészült a mentés: innen még 3 mp
+        if(!tstT){ tstMent = ment; tstT = setTimeout(() => { tstT = 0; tstIds = []; toastRajz(); }, ment ? 8000 : 3000); }
     }
     if(el._h !== h){ el.innerHTML = h; el._h = h; }
     el.hidden = false;
