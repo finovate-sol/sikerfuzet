@@ -35,7 +35,7 @@ button,a,textarea{touch-action:manipulation}
 html,body{margin:0;height:100%;position:fixed;inset:0;width:100%;overflow:hidden;background:var(--hatter);color:var(--szov);font-family:'DM Sans',-apple-system,system-ui,sans-serif;overscroll-behavior:none}
 button{font-family:inherit;color:inherit;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-offset:2px}
-.gy{height:100dvh;display:flex;flex-direction:column;gap:10px;padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 12px);max-width:520px;margin:0 auto}
+.gy{height:100%;display:flex;flex-direction:column;gap:10px;padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 12px);max-width:520px;margin:0 auto}
 .gy-fej{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none}
 .gy-fej h1{margin:0;font-size:22px;font-weight:800}
 .gy-fej a{color:inherit;text-decoration:none}
@@ -46,17 +46,17 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-of
 .gy-be a{color:var(--kek);margin-left:auto;white-space:nowrap}
 
 /* kártyapakli */
-.pk{position:relative;height:112px;flex:none;touch-action:none;user-select:none;-webkit-user-select:none}
-.pk-k{position:absolute;left:0;right:0;top:0;height:96px;border:0;text-align:left;background:#fff;border-radius:20px;padding:10px 14px;display:flex;flex-direction:column;gap:3px;transform-origin:50% 0;
+.pk{position:relative;height:92px;flex:none;touch-action:none;user-select:none;-webkit-user-select:none}
+.pk-k{position:absolute;left:0;right:0;top:0;height:78px;border:0;text-align:left;background:#fff;border-radius:20px;padding:8px 14px;display:flex;flex-direction:column;gap:2px;transform-origin:50% 0;
   box-shadow:0 1px 2px rgba(15,23,42,.06),0 8px 24px rgba(15,23,42,.06);transition:transform .38s cubic-bezier(.22,1,.36,1),opacity .2s ease}
 .pk-k .s1{display:flex;align-items:center;gap:10px}
-.pk-k .ik{width:26px;height:26px;border-radius:99px;flex:none;display:grid;place-items:center;font-weight:800;font-size:12px}
+.pk-k .ik{width:22px;height:22px;border-radius:99px;flex:none;display:grid;place-items:center;font-weight:800;font-size:12px}
 .pk-k .ik svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .pk-k .tip{font-size:12.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--hal);flex:1}
 .pk-k .ido{font-size:12.5px;font-weight:700;color:var(--hal)}
-.pk-k .ert{font-size:22px;font-weight:800;letter-spacing:-.01em;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk-k .ert{font-size:19px;font-weight:800;letter-spacing:-.01em;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pk-k .al{font-size:13px;color:var(--hal);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pk-k .db{position:absolute;right:14px;bottom:10px;font-size:11.5px;font-weight:700;color:#9aa5bb}
+.pk-k .db{position:absolute;right:14px;bottom:8px;font-size:11.5px;font-weight:700;color:#9aa5bb}
 .pk-ures{color:var(--hal)}
 
 /* csevegés */
@@ -116,10 +116,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-of
 .gomb-k.hall{background:#c4123a;animation:lux 1.2s infinite}
 @keyframes lux{50%{box-shadow:0 0 0 8px rgba(196,18,58,.15)}}
 /* „Ma még hiányzik” + „Gyakori”: egy koppintásos chipek */
-.nl-k.gyg{flex:none;gap:8px;padding:10px 10px 12px;border-radius:20px 20px 20px 6px;max-width:96%}
-.gyg .cs{align-items:center;flex-wrap:wrap;overflow:visible;margin:0;padding:0}
-.gyg .cim{width:100%}
-.gyg .cim{flex:none;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--hal);margin:2px 0 0 4px}
+.nl-k.gyg{flex:none;gap:6px;padding:8px 0;border-radius:20px 20px 20px 6px;max-width:100%;width:100%;align-self:stretch}
+.nl-k.gyg .cs{align-items:center;flex-wrap:nowrap;overflow-x:auto;margin:0;padding:0 10px;scroll-padding:0 10px}
+.gyg .cim{flex:none;width:52px;font-size:10.5px;line-height:1.15;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--hal);margin-left:4px}
 .gyg .ch{height:34px;display:inline-flex;align-items:center;gap:6px;padding:0 12px 0 4px;font-size:13px;background:#f6f8fb;border-color:#eef1f5}
 .gyg .ch.sz{padding-left:13px}
 .gyg .ch .ik{width:26px;height:26px;background-clip:padding-box;border-radius:99px;display:grid;place-items:center;flex:none}
@@ -1407,6 +1406,19 @@ document.addEventListener('click', e => {
         inp.blur();
     }, true);
     window.addEventListener('resize', () => { if(nyitva) igazit(); });
+})();
+
+// Beépített (iOS) billentyűzetnél a felület a látható részhez igazodik; bezárás után visszaáll.
+(() => {
+    const vv = window.visualViewport, gy = $('gy'); if(!vv) return;
+    const igaz = () => {
+        const kb = window.innerHeight - vv.height > 120;
+        gy.style.height = kb ? vv.height + 'px' : ''; gy.style.transform = kb && vv.offsetTop ? `translateY(${vv.offsetTop}px)` : '';
+        if(!kb){ window.scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; }
+        const nl = $('nl'); nl.scrollTop = nl.scrollHeight;
+    };
+    vv.addEventListener('resize', igaz); vv.addEventListener('scroll', igaz);
+    inp.addEventListener('blur', () => setTimeout(igaz, 350));
 })();
 
 // ===================== indulás =====================
