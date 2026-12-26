@@ -524,3 +524,91 @@ exports.beszedFelismer = onCall(BESZED_OPTS, async req => {
     const szoveg = (j.results || []).map(r => (r.alternatives && r.alternatives[0] && r.alternatives[0].transcript) || '').join(' ').replace(/\s+/g, ' ').trim();
     return { szoveg };
 });
+
+// ============================================================================
+//  BESZÉD ÉRTELMEZÉSE (Quick) – a kimondott, szabadon fogalmazott szöveget
+//  egy Claude-modell bontja rögzíthető tételekre. A tételek rövid, egyszerű
+//  alakban jönnek vissza (pl. „Spar 2100”, „95,2 kg”), a gyors.html saját
+//  felismerője ezekből készíti el a végleges bejegyzést.
+//
+//  TELEPÍTÉS (egyszer):
+//    1. API-kulcs: https://platform.claude.com → API keys
+//    2. firebase functions:secrets:set ANTHROPIC_API_KEY
+//    3. firebase deploy --only functions:beszedErtelmez
+// ============================================================================
+const ANTHROPIC_API_KEY = defineSecret('ANTHROPIC_API_KEY');
+const ERTELMEZ_OPTS = { region: 'europe-west1', maxInstances: 5, timeoutSeconds: 30, memory: '256MiB', secrets: [ANTHROPIC_API_KEY] };
+const ERTELMEZ_TIPUSOK = ['koltes', 'bevetel', 'viz', 'suly', 'alvas', 'szokas', 'edzes', 'feladat', 'jegyzet', 'naplo', 'esemeny', 'kiszemelt', 'bizonytalan'];
+const ERTELMEZ_RENDSZER = `Egy magyar nyelvű személyes rögzítő app (Quick) beszédértelmezője vagy. A felhasználó kimondott szövegét (beszédfelismerő kimenete, lehetnek benne hibák, töltelékszavak, bevezető mondatok) bontsd rögzíthető tételekre.
+
+Típusok és a "szoveg" mező alakja (rövid, egyszerű magyar szöveg, számjegyekkel):
+- koltes: kiadás. "<hol/mire> <összeg>", pl. "Spar 2100", "ebéd Mezopotámia Büfé 2300". Az összeg forintban, számjegyekkel.
+- bevetel: bevétel. "<forrás> <összeg>", pl. "fizetés 450000".
+- viz: megivott víz. Csak a pohárszám, pl. "1", "2". Ha nincs szám, "1".
+- suly: testsúly mérés. "<szám> kg", pl. "95,2 kg". Csak ha konkrét szám elhangzott.
+- alvas: alvás. "<óra> óra <perc> perc", pl. "7 óra 30 perc".
+- szokas: egy szokás teljesítése. Pontosan a megadott szokáslista egyik neve.
+- edzes: elvégzett edzés, pl. "futás 5 km", "edzés kész".
+- feladat: teendő, amit később meg kell csinálni. Rövid, nagybetűvel kezdődő cím; ha elhangzott határidő, a végére magyarul ("holnap", "péntek", "jan. 5."). Pl. "Táblázat elkészítése", "Testsúly felvétele holnap".
+- jegyzet: megjegyzendő információ, ötlet.
+- naplo: napló bejegyzés, érzés, élmény a napról.
+- esemeny: születésnap, névnap, évforduló, időponthoz kötött esemény.
+- kiszemelt: megvenni kívánt termék (kívánságlista).
+- bizonytalan: nem eldönthető, mi a szándék.
+
+Szabályok:
+- A bevezetést ("most két feladatot fogok mondani", "az egyik", "a másik meg") hagyd el, ne legyen belőle tétel.
+- Ha a felhasználó bejelenti a típust ("két feladat"), az utána következő tételek ilyen típusúak – akkor is, ha a tartalom más típusra hasonlít (pl. "felvenni a testsúlyomat" itt feladat, nem súlymérés).
+- Infinitívuszos szándék ("megcsinálni a táblázatot", "felhívni anyát") feladat.
+- Feladatcímnél javíts nyelvtant, a "-ni" alakot alakítsd főnévi szerkezetté vagy felszólítóvá, ha természetesebb ("Táblázat megcsinálása").
+- Ne találj ki adatot: ha összeg vagy szám nem hangzott el, ne írj számot (kivéve viz: "1").
+- Minden külön dolog külön tétel, a kimondás sorrendjében.
+- A "nyers" mező az eredeti szövegnek az a része, amiből a tétel lett.`;
+
+let anthropicKliens = null;
+exports.beszedErtelmez = onCall(ERTELMEZ_OPTS, async req => {
+    await engedelyezett(req);
+    const d = req.data || {};
+    const szoveg = String(d.szoveg || '').replace(/\s+/g, ' ').trim().slice(0, 2000);
+    if(!szoveg) return { tetelek: [] };
+    const lista = (v, n) => (Array.isArray(v) ? v : []).map(x => String(x || '').replace(/\s+/g, ' ').trim().slice(0, 80)).filter(Boolean).slice(0, n);
+    const szokasok = lista(d.szokasok, 40), boltok = lista(d.boltok, 20);
+    const ma = /^\d{4}-\d{2}-\d{2}$/.test(String(d.ma || '')) ? d.ma : new Date().toISOString().slice(0, 10);
+    if(!anthropicKliens){
+        const { Anthropic } = require('@anthropic-ai/sdk');
+        anthropicKliens = new Anthropic({ apiKey: ANTHROPIC_API_KEY.value() });
+    }
+    let v;
+    try {
+        v = await anthropicKliens.messages.create({
+            model: 'claude-haiku-5-5',
+            max_tokens: 1024,
+            system: ERTELMEZ_RENDSZER,
+            tools: [{
+                name: 'tetelek',
+                description: 'A kimondott szövegből felismert, rögzítendő tételek.',
+                input_schema: {
+                    type: 'object',
+                    properties: { tetelek: { type: 'array', items: { type: 'object', properties: {
+                        tip: { type: 'string', enum: ERTELMEZ_TIPUSOK },
+                        szoveg: { type: 'string', description: 'A tétel rövid, egyszerű alakja a típus leírása szerint.' },
+                        nyers: { type: 'string', description: 'Az eredeti szöveg érintett része.' }
+                    }, required: ['tip', 'szoveg'] } } },
+                    required: ['tetelek']
+                }
+            }],
+            tool_choice: { type: 'tool', name: 'tetelek' },
+            messages: [{ role: 'user', content:
+                `Mai dátum: ${ma}\nA felhasználó szokásai: ${szokasok.length ? szokasok.join('; ') : '(nincs)'}\nGyakori boltok: ${boltok.length ? boltok.join('; ') : '(nincs)'}\n\nKimondott szöveg:\n"""${szoveg}"""` }]
+        });
+    } catch(e){
+        console.error('Claude hiba', e && e.status, String(e && e.message || '').slice(0, 300));
+        if(e && (e.status === 401 || e.status === 403)) throw new HttpsError('failed-precondition', 'Az MI-értelmezés API-kulcsa hiányzik vagy érvénytelen.');
+        throw new HttpsError('unavailable', 'Az MI-értelmezés most nem érhető el.');
+    }
+    const blokk = (v.content || []).find(b => b.type === 'tool_use' && b.name === 'tetelek');
+    const tetelek = (blokk && Array.isArray(blokk.input && blokk.input.tetelek) ? blokk.input.tetelek : [])
+        .filter(t => t && ERTELMEZ_TIPUSOK.includes(t.tip) && typeof t.szoveg === 'string' && t.szoveg.trim())
+        .slice(0, 12).map(t => ({ tip: t.tip, szoveg: t.szoveg.trim().slice(0, 300), nyers: String(t.nyers || '').trim().slice(0, 300) }));
+    return { tetelek };
+});
