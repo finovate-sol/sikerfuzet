@@ -1331,7 +1331,7 @@ document.addEventListener('click', e => {
         const d = t.split(/\s*[;\n]\s*|,\s+|\s+(?:és|meg|plusz|valamint)\s+/i).map(x => x.trim()).filter(Boolean); return d.length > 1 ? d : null; };
     // természetes beszéd: „most két feladatot fogok mondani, az egyik …, a másik meg …” → bevezető le, darabok külön
     const ELO_RE = /^(?:(?:most|na|szóval|szoval|akkor|oké|oke|jó|jo)[\s,]+)*(?:(?:egy|két|ket|kettő|ketto|három|harom|négy|negy|pár|par|néhány|nehany|\d+)\s+)?(feladat\w*|teendő\w*|teendo\w*|dolg\w*|tétel\w*|tetel\w*)\s+(?:fogok|szeretnék|szeretnek|akarok|kell|kéne|kene)\s+(?:mondani|rögzíteni|rogziteni|felvenni|felírni|felirni|diktálni|diktalni|felvinni)\s*[:,.\-–]?\s*/i;
-    const TOLT = /^(?:(?:az|a|meg|pedig|hogy|is|és|es|szóval|szoval|aztán|aztan|utána|utana|majd|először|eloszor|elsőnek|elsonek|végül|vegul|még|meg)(?=[\s,]|$)[\s,]*|[\s,:.\-–]+)+/i;
+    const TOLT = /^(?:(?:az|a|meg|pedig|hogy|is|és|es|szóval|szoval|aztán|aztan|utána|utana|majd|először|eloszor|elsőnek|elsonek|végül|vegul|még|meg|illetve|valamint|továbbá|tovabba|plusz)(?=[\s,]|$)[\s,]*|[\s,:.\-–]+)+/i;
     function beszedBont(t){
         let kenyszer = ''; const m = t.match(ELO_RE);
         if(m){ t = t.slice(m[0].length); if(/^(feladat|teend)/i.test(m[1])) kenyszer = 'feladat'; }
@@ -1354,7 +1354,7 @@ document.addEventListener('click', e => {
         try {
             await fbBetolt(); if(!belepve) throw new Error('nincs belépve');
             const fn = await import(FBV + 'firebase-functions.js');
-            const boltok = [...new Set([...((tud && tud.gyak) || []), ...(gyakHelyi || [])].map(x => x && x.m).filter(Boolean))].slice(0, 20);
+            const boltok = [...new Set(((tud && tud.gyak) || []).map(x => x && x.m).filter(Boolean))].slice(0, 20);
             const r = (await fn.httpsCallable(fn.getFunctions(F.app, 'europe-west1'), 'beszedErtelmez', { timeout: 20000 })({
                 szoveg: t, ma: napStr(new Date()), szokasok: ((MAI && MAI.szok) || []).map(x => x.n), boltok })).data;
             if(miSz !== t) return;
