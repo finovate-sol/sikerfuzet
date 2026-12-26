@@ -747,7 +747,8 @@ async function tudasFrissit(kell){
     // gyakori tételek: ugyanannál a boltnál ugyanaz az összeg → kész chip; változó összeg → kitöltendő chip
     const csop = {};
     for(const t of [...((h2 || {}).tetelek || []), ...((h1 || {}).tetelek || [])]) if(t.m && t.t === 'ki' && t.o > 0 && !t.kh){
-        const kk = norm(t.m); (csop[kk] = csop[kk] || { m: t.m, db: 0, o: {} }).db++; csop[kk].o[t.o] = (csop[kk].o[t.o] || 0) + 1; }
+        const bolt = t.m.replace(/\s+[–—-]\s.*$/, '').replace(/\s*\*.*$/, '').trim() || t.m, kk = norm(bolt);
+        (csop[kk] = csop[kk] || { m: bolt, db: 0, o: {} }).db++; csop[kk].o[t.o] = (csop[kk].o[t.o] || 0) + 1; }
     tud.gyak = Object.values(csop).filter(c => c.db >= 2).map(c => { const [o, od] = Object.entries(c.o).sort((a, b) => b[1] - a[1])[0];
         return { m: c.m, db: c.db, o: od >= 2 && od / c.db >= 0.5 ? +o : 0 }; }).sort((a, b) => b.db - a.db).slice(0, 8);
     ls.set(K_TUD, tud); tudIdo = Date.now(); rajzGyors();
@@ -1092,7 +1093,9 @@ let autoT = 0;
 function autoMegse(){ clearTimeout(autoT); autoT = 0; $('gyKuld').classList.remove('auto'); }
 function autoKuld(){
     autoMegse(); const v = inp.value.trim(); if(!v || kTip || kKat) return;
-    const r = felismer(v); if(!tobb(v) && (!r || r.tip === 'kerdes')) return;
+    // csak az egyértelmű, adatszerű rögzítés megy magától; szabad szöveg (feladat, jegyzet, napló, esemény…) soha
+    const r = felismer(v), AUTO = ['koltes', 'bevetel', 'viz', 'suly', 'alvas', 'szokas', 'edzes'];
+    if(!tobb(v) && (!r || !AUTO.includes(r.tip) || (r.tip === 'edzes' && r.mod === 'valid'))) return;
     const g = $('gyKuld'); void g.offsetWidth; g.classList.add('auto');
     autoT = setTimeout(() => { autoT = 0; g.classList.remove('auto'); if(inp.value.trim() === v) $('gyForm').requestSubmit(); }, 1600);
 }
