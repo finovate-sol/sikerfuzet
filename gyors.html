@@ -171,7 +171,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-of
 @media (min-width:700px){html:not(.nagy) body{background:#e6ebf2}html:not(.nagy) .gy{background:var(--hatter);box-shadow:0 0 0 1px rgba(15,23,42,.04),0 10px 40px rgba(15,23,42,.08)}}
 /* ===== Nagy nézet (gépen, széles ablakban): felül számlálók és kártyák, jobbra a csevegés, alul a rögzítő mező ===== */
 .gy-csev{display:none}
-.nagy .gy{max-width:1880px;display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr) minmax(320px,400px);grid-template-rows:auto auto auto minmax(0,1fr) auto auto auto;grid-template-areas:"fel fej csev" "fel be csev" "fel pk csev" "fel tart csev" "fel tst csev" "fel fsor csev" "fel komp csev";column-gap:20px;row-gap:0;padding:20px 24px 22px}
+.nagy .gy{max-width:1880px;display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr) minmax(320px,400px);grid-template-rows:auto auto auto minmax(0,1fr) auto;grid-template-areas:"fel fej csev" "fel be csev" "fel pk csev" "fel tart csev" "fel tst csev";column-gap:20px;row-gap:0;padding:20px 24px 22px}
 .nagy .gy-fej{grid-area:fej;margin-bottom:14px}.nagy .gy-fej h1{font-size:26px}
 .nagy .gy-fej .gy-datum{font-size:15px;font-weight:700;color:var(--hal);margin-right:auto;margin-left:12px}
 .nagy #gyBe{grid-area:be;margin-bottom:12px}.nagy .pk{grid-area:pk;margin-bottom:12px;max-width:560px}
@@ -205,7 +205,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-of
 .nagy .t3k .t3.ures:only-child{max-width:none;flex:1}
 .nagy .nlap{max-width:560px;left:auto;right:0;box-shadow:-10px 0 40px rgba(15,23,42,.12)}
 .gy-fel2{display:none}
-html.nagy:not(.felsav) .gy{grid-template-columns:minmax(0,1fr) minmax(320px,400px);grid-template-areas:"fej csev" "be csev" "pk csev" "tart csev" "tst csev" "fsor csev" "komp csev"}
+html.nagy:not(.felsav) .gy{grid-template-columns:minmax(0,1fr) minmax(320px,400px);grid-template-areas:"fej csev" "be csev" "pk csev" "tart csev" "tst csev"}
 .felsav .gy-fel2{grid-area:fel;display:flex;flex-direction:column;gap:10px;min-height:0;background:#f7f9fc;border:1px solid var(--vonal);border-radius:24px;padding:16px 16px 12px}
 .nagy .gy-fel2 .flista{margin:0 -8px;padding:0 8px 8px}
 .nagy .gy-fel2 .fcsop{margin-left:4px}
@@ -220,7 +220,10 @@ html.nagy:not(.felsav) .gy{grid-template-columns:minmax(0,1fr) minmax(320px,400p
 .fsor-b .ny{flex:none;font-weight:800;color:#c2410c;transition:transform .2s}.fsor.ny .fsor-b .ny{transform:rotate(180deg)}
 .fsor:has(+ .komp:not([hidden])) + .komp,.nagy .fsor:not([hidden]) + .komp{border-top-left-radius:0;border-top-right-radius:0;border-top-color:#fcd9a8}
 .fsor:has(+ .komp[hidden]) .fsor-b{border-bottom:1px solid #fcd9a8;border-radius:99px}.fsor:has(+ .komp[hidden]){margin:0 0 2px}
-.nagy .fsor{grid-area:fsor;margin:0 0 -1px;max-width:980px;width:100%;justify-self:center}
+.nagy .fsor{margin:8px 0 -1px;width:100%}
+/* gépen a rögzítő mező a csevegés alján */
+.nagy .gy-csev .komp,.nagy .gy-csev .komp[hidden]{grid-area:auto;max-width:none;flex:none;margin-top:10px;border-radius:20px;padding:10px 10px 8px 14px}.nagy .gy-csev .fsor:not([hidden]) + .komp{margin-top:0}.nagy .gy-csev .komp textarea{font-size:16px}
+.nagy .gy-csev .nl{flex:1;min-height:0}.nagy .gy-csev .fsor-l{max-height:60vh}
 .nagy .fsor .fsor-b,.nagy .fsor .fsor-z{border-radius:20px 20px 0 0 !important;border-bottom:0 !important}
 .fsor-l{position:absolute;left:0;right:0;bottom:calc(100% + 6px);background:#fff;border-radius:18px;box-shadow:0 12px 32px rgba(15,23,42,.16);padding:4px 0;max-height:50vh;overflow-y:auto}
 .fsor-i{display:flex;align-items:center;gap:10px;padding:9px 8px 9px 14px;border-top:1px solid #f1f3f7}.fsor-i:first-child{border-top:0}
@@ -257,7 +260,7 @@ html.nagy:not(.felsav) .gy{grid-template-columns:minmax(0,1fr) minmax(320px,400p
 .zar .zures{font-size:13.5px;color:var(--hal);font-weight:600;padding:8px 0}
 /* napirend: függőleges, óránként */
 .nr{background:#fff;border-radius:18px;max-height:340px;overflow-y:auto;position:relative;overscroll-behavior:contain}
-.nagy .nr{max-height:min(480px,52vh)}
+.nagy .nr{max-height:min(640px,62vh)}
 .nr-eg{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px 4px 58px}
 .nr-eg .pr-e{display:flex;align-items:center;gap:7px;border-radius:10px;padding:5px 10px 5px 6px;font-size:12.5px;font-weight:800;background:#f3f5f9;color:inherit;text-decoration:none}
 .nr-in{position:relative;margin:8px 10px 10px 0}
@@ -2331,7 +2334,7 @@ document.addEventListener('click', async e => {
 });
 // ===== Nagy nézet: gépen (egér/trackpad), legalább 1000 px széles ablakban =====
 // A csevegés (#nl) a jobb oldali sávba kerül, a rögzítő mező mindig látszik alul.
-var nagyNezet = false, felSav = false;
+var nagyNezet = false, felSav = false, komHely = null;
 // Bal oldali Feladatok sáv (eleve nyitva, Mind / Céges / Magán váltóval) – csak elég széles ablakban
 function felSavAll(kell){
     if(kell === felSav) return; felSav = kell;
@@ -2346,7 +2349,9 @@ function nagyAll(){
     if(kell === nagyNezet) return; nagyNezet = kell;
     document.documentElement.classList.toggle('nagy', kell);
     const nl = $('nl');
-    if(kell){ $('gyCsev').appendChild(nl); $('nlap').hidden = true; $('nlap').classList.remove('ny'); $('gyForm').hidden = false; $('gy').classList.add('ir'); nl.scrollTop = nl.scrollHeight; requestAnimationFrame(() => { try { tippFrissit(); } catch(e){} }); }
+    if(!komHely){ komHely = document.createComment('komp'); $('gyFigySor').before(komHely); }
+    if(kell) $('gyCsev').append(nl, $('gyFigySor'), $('gyForm')); else komHely.after($('gyFigySor'), $('gyForm'));
+    if(kell){ $('nlap').hidden = true; $('nlap').classList.remove('ny'); $('gyForm').hidden = false; $('gy').classList.add('ir'); nl.scrollTop = nl.scrollHeight; requestAnimationFrame(() => { try { tippFrissit(); } catch(e){} }); }
     else { $('nlap').appendChild(nl); $('gyForm').hidden = true; $('gy').classList.remove('ir'); }
     if(kell) document.querySelector('.gy-fej .gy-fj').before($('gyStat')); else $('gyTart').prepend($('gyStat'));
     const d = document.querySelector('.gy-datum');
