@@ -2817,6 +2817,10 @@ function pzTorzsModal(idx, alap){
     const x = idx != null ? lista[idx] : { ...(alap || {}) };
     // a Hónap nézetből nyitva a Hónap rajzolódik újra, egyébként a Nyilvántartás
     const utana = () => pzView === 'nyilv' ? renderPzTorzs() : renderPzView();
+    // Vagyonelem: értéktörténet (x.hist = [{ d, o }]) és az előző havi érték ajánlása
+    const tortenet = d.mezok.some(m => m[0] === 'o') && d.mezok.some(m => m[0] === 'elozo');
+    let hist = tortenet ? JSON.parse(JSON.stringify(x.hist || [])) : [];
+    if(tortenet && idx != null && !hist.length && x.o) hist = [{ d: '', o: x.o }];   // régi adat: az eddigi érték, dátum nélkül
     const ov = document.createElement('div');
     ov.className = 'modal-overlay';
     const mezo = ([k, cim, tip]) => {
@@ -2838,7 +2842,7 @@ function pzTorzsModal(idx, alap){
     };
     ov.innerHTML = `<div class="modal pz-modal" style="max-width:520px;">
         <div class="modal-head"><h3>${idx!=null?'Szerkesztés':'Új '+esc(d.egy)}</h3><button class="modal-x" data-pzx>&times;</button></div>
-        <div class="modal-body"><div class="pz-form2">${d.mezok.map(mezo).join('')}</div><div class="pz-hiba" id="pzTHiba"></div></div>
+        <div class="modal-body"><div class="pz-form2">${d.mezok.map(mezo).join('')}</div>${tortenet ? '<div class="pz-vt" id="pzVt"></div>' : ''}<div class="pz-hiba" id="pzTHiba"></div></div>
         <div class="modal-foot">
             ${idx!=null?`<button class="btn" id="pzTDel" style="color:var(--red);margin-right:auto;">Törlés</button>`:''}
             <button class="btn" data-pzx>Mégse</button>
@@ -2856,6 +2860,35 @@ function pzTorzsModal(idx, alap){
         ikonHely.innerHTML = pzIkonRacsHtml(pzElofizIkon(minta), pzElofizSzin(minta));
     };
     ikonRajz();
+    const maStr = pzMaStr(), hoEleje = pzMaHo() + '-01';
+    let elozoKezi = false;
+    // előző havi ajánlás: a hónap előtti utolsó rögzített érték; ha nincs dátumozott, az eddigi érték
+    const elozoAjanl = () => { const r = hist.filter(h => h.d && h.d < hoEleje).sort((a, b) => a.d.localeCompare(b.d)).pop(); return r ? r.o : (x.o || 0); };
+    const vtRajz = () => {
+        const el = ov.querySelector('#pzVt'); if(!el) return;
+        const most = pzNum(ov.querySelector('[data-f="o"]').value) || 0;
+        const l = hist.slice().sort((a, b) => (a.d || '').localeCompare(b.d || ''));
+        const fugg = most && most !== (x.o || 0) ? { d: maStr, o: most, uj: true } : null;
+        const sorok = (fugg ? [...l.filter(h => h.d !== maStr), fugg] : l).map((h, i, a) => ({ ...h, elotte: i ? a[i - 1].o : null })).reverse();
+        const dn = v => { if(!v) return 'korábban'; const t = new Date(v + 'T12:00:00'); return `${t.getFullYear()}. ${PZ_HO_ROV[t.getMonth()]} ${t.getDate()}.`; };
+        el.innerHTML = `<div class="pz-vt-cim">Értéktörténet</div>${sorok.length ? `<table class="pz-vt-tab"><thead><tr><th>Dátum</th><th>Érték</th><th>Változás</th><th></th></tr></thead><tbody>${sorok.map(h => {
+            const v = h.elotte != null ? h.o - h.elotte : null, p = h.elotte ? Math.round(v / Math.abs(h.elotte) * 1000) / 10 : null;
+            return `<tr${h.uj ? ' class="uj"' : ''}><td>${h.uj ? 'ma <em>mentésre vár</em>' : dn(h.d)}</td><td>${pzFt(h.o)} Ft</td>
+                <td class="${v > 0 ? 'pz-up' : v < 0 ? 'pz-down' : 'pz-halvany'}">${v == null ? '—' : `${v >= 0 ? '+' : '−'}${pzFt(Math.abs(v))} Ft${p != null ? ` <small>(${p >= 0 ? '+' : '−'}${String(Math.abs(p)).replace('.', ',')}%)</small>` : ''}`}</td>
+                <td>${h.uj ? '' : `<button type="button" class="pz-vt-x" data-vtdel="${esc(h.d)}|${h.o}" title="Sor törlése" aria-label="Sor törlése">×</button>`}</td></tr>`; }).join('')}</tbody></table>`
+            : '<p class="pz-sec-note" style="margin:4px 0 0;">Még nincs rögzített érték. Mentéskor az első érték bekerül ide.</p>'}`;
+    };
+    if(tortenet){
+        vtRajz();
+        ov.querySelector('[data-f="elozo"]').addEventListener('input', () => { elozoKezi = true; });
+        ov.querySelector('[data-f="o"]').addEventListener('input', e => {
+            const most = pzNum(e.target.value) || 0, el = ov.querySelector('[data-f="elozo"]');
+            if(!elozoKezi && idx != null && most !== (x.o || 0)){ const a = elozoAjanl(); el.value = a ? pzFt(a) : ''; el.classList.add('pz-ajanl'); el.title = 'Ajánlott: a korábbi érték – átírhatod'; }
+            vtRajz();
+        });
+        ov.addEventListener('click', e => { const b = e.target.closest('[data-vtdel]'); if(!b) return;
+            const [dd, oo] = b.dataset.vtdel.split('|'); const i = hist.findIndex(h => (h.d || '') === dd && String(h.o) === oo); if(i >= 0){ hist.splice(i, 1); vtRajz(); } });
+    }
     ov.addEventListener('change', e => {
         if(e.target.dataset.f === 'k') ikonRajz();
         if(e.target.dataset.f === 'gyak'){ const h = ov.querySelector('[data-pzevho]'); if(h) h.hidden = e.target.value !== 'ev'; }
@@ -2888,6 +2921,11 @@ function pzTorzsModal(idx, alap){
             if(!uj.id) uj.id = (idx != null && lista[idx].id) || 'c' + Date.now().toString(36);
         }
         if(!uj.n){ ov.querySelector('#pzTHiba').textContent = 'A név nem lehet üres – enélkül a listában nem lehetne megkülönböztetni.'; return; }
+        if(tortenet){
+            if(uj.o && uj.o !== (x.o || 0) || (idx == null && uj.o)){ hist = hist.filter(h => h.d !== maStr); hist.push({ d: maStr, o: uj.o }); }
+            hist.sort((a, b) => (a.d || '').localeCompare(b.d || ''));
+            if(hist.length) uj.hist = hist.slice(-60); else if(idx != null) delete lista[idx].hist;
+        }
         if(idx != null){ lista[idx] = { ...lista[idx], ...uj }; if(regiEv){ delete lista[idx].gyak; delete lista[idx].evho; } } else lista.push(uj);
         pzSaveTorzs(); zar(); utana();
     });
