@@ -526,6 +526,13 @@ html:not(.nagy) #gyNapW .nr-tart{flex:1;min-height:0}html:not(.nagy) #gyNapW .nr
 .nl-mi{font-style:normal;font-size:10.5px;font-weight:900;margin-left:6px;padding:1px 6px;border-radius:99px;background:linear-gradient(135deg,#ede9fe,#fae8ff);color:#7c3aed;white-space:nowrap;vertical-align:1px}
 .nl-k .ch.x{color:#c4123a;border-color:#fecdd3}
 .fpj{font-style:normal;font-weight:900;margin-right:6px;letter-spacing:-.5px}.fpj.p3{color:#dc2626}.fpj.p2{color:#d97706}.fpj.p1{color:#0284c7}
+
+.racs-lbl{display:flex;align-items:center;justify-content:space-between}
+.racs-lap{display:inline-flex;align-items:center;gap:6px;text-transform:none;letter-spacing:0}
+.racs-lap i{font-style:normal;font-size:12px;font-weight:800;color:var(--hal);min-width:34px;text-align:center}
+.racs-lap button{width:26px;height:26px;border-radius:99px;border:0;background:#fff;box-shadow:0 2px 8px rgba(99,102,241,.15);font:inherit;font-size:16px;font-weight:900;color:#7c3aed;cursor:pointer;line-height:1}
+.racs-lap button:disabled{opacity:.35;cursor:default}
+.nagy #gyRacs{align-content:start}
 </style>
 </head>
 <body>
@@ -539,7 +546,7 @@ html:not(.nagy) #gyNapW .nr-tart{flex:1;min-height:0}html:not(.nagy) #gyNapW .nr
   <div class="gy-tart" id="gyTart">
     <div class="stat" id="gyStat"></div>
     <section class="napi" id="gyNapi" hidden></section>
-    <p class="lbl">Rutinok · egy koppintás</p>
+    <p class="lbl racs-lbl"><span>Rutinok · egy koppintás</span><span class="racs-lap" id="gyRacsLap" hidden><button type="button" data-rlap="-1" aria-label="Előző">‹</button><i id="gyRacsLapSz"></i><button type="button" data-rlap="1" aria-label="Következő">›</button></span></p>
     <div class="racs" id="gyRacs"></div>
     <div id="gyVarW" hidden><p class="lbl">Jóváhagyásra vár</p><div class="felad" id="gyVar"></div></div>
     <div id="gyNapW"><div class="nfej"><div class="nfej-c"><h2>Mai napirend <b id="gyNapDb">0</b></h2><p id="gyNapOssz"></p></div><button type="button" class="nfej-uj" data-napuj title="Egy feladat időpontra">+ Időpontra</button><button type="button" class="plan" data-plan>✨ <span class="ho">Napom megtervezése</span><span class="ro">Tervezd meg</span></button></div><div class="nr-tart"><div class="nr-be" id="gyNrBe"></div><div class="nr" id="gyNap"></div></div><div class="jav-sav" id="gyJav" hidden></div></div>
@@ -1096,6 +1103,20 @@ function nrFokusz(eroltet){
 }
 document.addEventListener('visibilitychange', () => { if(!document.hidden){ nrKezi = 0; nrFokusz(true); } });
 setInterval(() => { if(!document.hidden) nrFokusz(); }, 60000);
+// rutinok gépen: legfeljebb 3 sor (3 oszlop × 3), a többi lapozással
+let racsLap = 0;
+function racsLapoz(d){
+    const R = $('gyRacs'), N = $('gyRacsLap'); if(!R || !N) return;
+    const l = [...R.children], egy = 9, db = Math.ceil(l.length / egy);
+    if(!nagyNezet || db <= 1){ l.forEach(x => x.style.display = ''); N.hidden = true; R.style.minHeight = ''; return; }
+    racsLap = Math.max(0, Math.min(db - 1, racsLap + d));
+    l.forEach((x, i) => x.style.display = Math.floor(i / egy) === racsLap ? '' : 'none');
+    if(racsLap === 0){ R.style.minHeight = ''; requestAnimationFrame(() => { R._h0 = R.offsetHeight; }); } else if(R._h0) R.style.minHeight = R._h0 + 'px';   // ne ugráljon a napirend
+    N.hidden = false; $('gyRacsLapSz').textContent = `${racsLap + 1} / ${db}`;
+    N.querySelector('[data-rlap="-1"]').disabled = racsLap === 0; N.querySelector('[data-rlap="1"]').disabled = racsLap === db - 1;
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-rlap]'); if(b) racsLapoz(+b.dataset.rlap); });
+addEventListener('resize', () => racsLapoz(0));
 function naptarRajz(){
     const W = $('gyNapW'); if(!W) return;
     const l = NAP.d === MA ? (NAP.e || []) : [], most = Date.now(), egesz = l.filter(e => e.egesz), idos = l.filter(e => !e.egesz && e.k);
@@ -1962,6 +1983,7 @@ function rajzGyors(){
     (tud.gyak || []).forEach(g => add(g.m, g.o, 'koltes', !!g.o));
     const fr = (id, h) => { const el = $(id); if(el && el._h !== h){ el.innerHTML = h; el._h = h; } };
     fr('gyStat', stat); fr('gyRacs', r);   // a „Gyakori költés” sor kikerült
+    racsLapoz(0);
 }
 // beírás: a szövegmező csak kérésre jelenik meg (a „Mondd” sáv helyén)
 function irNyit(){ $('gyForm').hidden = false; $('gy').classList.add('ir'); inp.focus(); }
@@ -2638,7 +2660,7 @@ function felSavAll(kell){
 function nagyAll(){
     const kell = innerWidth >= 1000 && matchMedia('(pointer: fine)').matches;
     felSavAll(kell && innerWidth >= 1300);
-    if(kell === nagyNezet) return; nagyNezet = kell;
+    if(kell === nagyNezet) return; nagyNezet = kell; setTimeout(() => racsLapoz(0), 0);
     document.documentElement.classList.toggle('nagy', kell);
     const nl = $('nl');
     if(!komHely){ komHely = document.createComment('komp'); $('gyFigySor').before(komHely); }
