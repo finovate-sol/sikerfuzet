@@ -1874,7 +1874,11 @@ function rogzit(szoveg, kenyszer, csendes, kat, kesz){
 }
 // ===================== visszajelző sáv (a csevegés helyett) =====================
 let tstIds = [], tstT = 0, tstMent = false;
-function toastMutat(ids){ tstIds = ids.filter(Boolean); clearTimeout(tstT); tstT = 0; toastRajz(); }
+function toastMutat(ids){
+    // a visszakérdezés („Mivé tegyem?”) csak a csevegésben jelenik meg: azt nyitjuk meg / görgetjük oda, nem felugró kártyát
+    const kerd = ids.filter(id => { const b = naplo.find(x => x.id === id); return b && b.all === 'kerdes'; });
+    if(kerd.length){ ids = ids.filter(id => !kerd.includes(id)); setTimeout(() => { rajzNaplo(); nlapNyit(); }, 0); if(!ids.length) return; }
+    tstIds = ids.filter(Boolean); clearTimeout(tstT); tstT = 0; toastRajz(); }
 function toastRajz(){
     const el = $('gyToast'); if(!el) return;
     const l = tstIds.map(id => naplo.find(b => b.id === id)).filter(Boolean);
