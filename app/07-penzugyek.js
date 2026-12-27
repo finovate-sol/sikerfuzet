@@ -4999,7 +4999,8 @@ function pzKerIlleszk(t, szavak){
 
 let pzTovabb = 0, pzTovabbAlap = '', pzTovabbIO = null, pzTovabbFut = false;
 // ===== Gépen: a kijelölt tétel részletei a jobb oldalon (Postafiók) =====
-let pzReszletId = '', puReszletZart = false, pzRAtu = '';   // pzRAtu: ennél a tételnél nyitva az átutalás-párosító   // zárt: a felhasználó ×-szel bezárta, ne nyissuk ki magától
+let pzReszletId = '', puReszletZart = false, pzRAtu = '', pzRSzab = '';   // pzRSzab: ennél a tételnél nyitva a szabály-doboz
+   // pzRAtu: ennél a tételnél nyitva az átutalás-párosító   // zárt: a felhasználó ×-szel bezárta, ne nyissuk ki magától
 function pzReszletTalal(){
     if(!pzReszletId) return null;
     for(const l of Object.values(pzTranz)){ const t = (l || []).find(x => x.id === pzReszletId); if(t) return t; }
@@ -5099,14 +5100,26 @@ function pzReszletHtml(){
             <div class="pz-r-osz">${osszegek.map((v, i) => `<i style="height:${v ? Math.max(6, Math.round(v / max * 100)) : 3}%"${hok[i] === tH ? ' class="on"' : ''} title="${esc(pzHoNev(hok[i]))}: ${v == null ? 'nincs betöltve' : pzFt(v) + ' Ft'}"></i>`).join('')}</div>
             <div class="pz-r-hok">${hok.map(h => `<span>${(PZ_MONTHS[+h.slice(5,7) - 1] || '').slice(0, 3).toLowerCase()}</span>`).join('')}</div>
             <div class="pz-r-tipp">Összesen <b>${pzFt(osszes)} Ft</b>${db ? ` · ${db} hónapban · átlag <b>${pzFt(Math.round(osszes / db))} Ft/hó</b>` : ''}</div></div>`}
-        <div class="pz-r-gombok"><button type="button" class="pz-chip pz-r-torol" data-pzrtorol>Törlés</button><button type="button" class="pz-chip" data-pzrszerk title="A teljes szerkesztő ablak (átutalássá alakítás, szabály)">Bővebben…</button><span style="flex:1"></span>
+        ${pzRSzab === t.id && !atu ? pzRSzabHtml(t) : ''}
+        <div class="pz-r-gombok"><button type="button" class="pz-chip pz-r-torol" data-pzrtorol>Törlés</button>${atu ? '' : `${(t.o || 0) >= 2 ? `<button type="button" class="pz-chip" data-pzstfeloszt="${esc(t.id)}" title="A tétel több kategóriára bontása (pl. Lidl: étel + háztartás)">Felosztás</button>` : ''}<button type="button" class="pz-chip${pzRSzab === t.id ? ' on' : ''}" data-pzrszab title="Ami ugyanettől a szolgáltatótól jön, mindig ebbe a kategóriába kerüljön">Szabály</button>`}<button type="button" class="pz-chip pz-r-tobb" data-pzrszerk title="A teljes szerkesztő ablak" aria-label="A teljes szerkesztő ablak">⋯</button><span style="flex:1"></span>
             <button type="button" class="pz-chip" data-pzrlep="-1" title="Előző (↑)">↑</button><button type="button" class="pz-chip" data-pzrlep="1" title="Következő (↓)">↓</button></div>
     </aside>`;
+}
+// Szabály a részletpanelből: „ami Wigo, az mindig Közlekedés › Car sharing”. A kulcsszó a név első értelmes szava, átírható.
+function pzRSzabHtml(t){
+    const tip = t.t === 'bev' ? 'bev' : 'ki', van = pzSzabalyKeres(tip, t.m), kulcs = van ? van.m : pzSzabalyJavas(pzNevRovid(t.m) || t.m || '');
+    const k = pzKatOf(tip, t.k) || {};
+    return `<div class="pz-rsz">
+        ${van ? `<div class="pz-rsz-van">Már van szabály: <b>„${esc(van.m)}”</b> → ${esc(pzKatSzo(van.k, van.a))}<button type="button" data-pzrszabdel="${esc(van.id || '')}">Törlés</button></div>` : ''}
+        <label class="pz-rsz-l">Ha a név tartalmazza<input type="text" id="pzRSzM" value="${esc(kulcs)}" maxlength="40" placeholder="pl. wigo"></label>
+        <div class="pz-rsz-cel">${pzIk(k.i || 'cimke', k.c || 'szurke')}<span>akkor mindig <b>${esc(pzKatSzo(t.k || 'Egyéb', t.a))}</b></span></div>
+        <label class="pz-rsz-cb"><input type="checkbox" id="pzRSzA" checked> az idei korábbi tételekre is</label>
+        <div class="pz-rsz-g"><button type="button" class="pz-chip" data-pzrszab>Mégse</button><button type="button" class="pz-chip p" data-pzrszabok>Szabály mentése</button></div></div>`;
 }
 function pzReszletNyit(id){
     // A kijelölt sor maradjon a helyén a képernyőn (az újrarajzolás ne görgessen el).
     const sorEl = id && document.querySelector(`#pzNaplo [data-pztid="${CSS.escape(id)}"]`), elotte = sorEl ? sorEl.getBoundingClientRect().top : null;
-    pzReszletId = id || ''; if(pzRAtu !== pzReszletId) pzRAtu = '';
+    pzReszletId = id || ''; if(pzRAtu !== pzReszletId) pzRAtu = ''; if(pzRSzab !== pzReszletId) pzRSzab = '';
     if(!pzJelol && pzReszletFrissit()){
         document.querySelectorAll('#pzNaplo .pz-fk-sor.sel').forEach(x => x.classList.remove('sel'));
         if(sorEl) sorEl.classList.add('sel');
@@ -6324,6 +6337,16 @@ window.sfShowPenzugyek = function(){
         }
         if(e.target.closest('[data-pzrzar]')){ puReszletZart = true; pzReszletNyit(''); return; }
         const lep = e.target.closest('[data-pzrlep]'); if(lep){ pzReszletLep(+lep.dataset.pzrlep); return; }
+        if(e.target.closest('[data-pzrszab]')){ const t = pzReszletTalal(); if(t){ pzRSzab = pzRSzab === t.id ? '' : t.id; pzReszletFrissit(); if(pzRSzab) document.getElementById('pzRSzM')?.focus(); } return; }
+        if(e.target.closest('[data-pzrszabdel]')){ const id = e.target.closest('[data-pzrszabdel]').dataset.pzrszabdel, l = pzSzabalyok(), i = l.findIndex(r => (r.id || '') === id);
+            if(i >= 0){ l.splice(i, 1); pzSaveTorzs(); } pzReszletFrissit(); return; }
+        if(e.target.closest('[data-pzrszabok]')){ const t = pzReszletTalal(); if(!t) return;
+            const m = (document.getElementById('pzRSzM')?.value || '').trim(), reg = document.getElementById('pzRSzA')?.checked;
+            if(pzNorm(m).length < 2){ document.getElementById('pzRSzM')?.focus(); return; }
+            pzSzabalyMent(t.t === 'bev' ? 'bev' : 'ki', m, t.k || 'Egyéb', t.a || ''); pzRSzab = '';
+            if(!reg){ pzReszletFrissit(); if(typeof stoaToast === 'function') stoaToast(`Szabály mentve: „${m}” → ${pzKatSzo(t.k || 'Egyéb', t.a)}`); return; }
+            pzSzabalyAlkalmaz().then(n => { renderPzNaplo(); if(typeof stoaToast === 'function') stoaToast(`Szabály mentve${n ? ` · ${n} korábbi tétel átsorolva` : ''}`); });
+            return; }
         if(e.target.closest('[data-pzrszerk]')){ const t = pzReszletTalal(); if(t){ pzTHo = String(t.d).slice(0, 7); pzTetelModal(t); } return; }
         if(e.target.closest('[data-pzrtorol]')){ pzReszletTorol(); return; }
         const rtg = e.target.closest('[data-pzrtgdel]'); if(rtg){ pzReszletMent('tg-', rtg.dataset.pzrtgdel); return; }
