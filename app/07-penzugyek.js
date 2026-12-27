@@ -3578,7 +3578,7 @@ async function renderPzAttek(csak){
         if(uj && regi){ regi.replaceWith(uj); if(csak === 'kat') puSzink(); return; }
     }
     host.innerHTML = html;
-    { const zb = pzZarasBanner(); if(zb) host.insertAdjacentHTML('afterbegin', zb); }
+    { const zb = pzZarasBanner() + pzFigyHtml(); if(zb) host.insertAdjacentHTML('afterbegin', zb); }
     pzMobHokGorget('pzAMhok');
     pzAramIgazit();
     if(stoa) puSzink();
@@ -7523,3 +7523,31 @@ function pzZarasHtml(){
     return fej + `<div class="pz-hz-tart">${tart}</div>` + lab;
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-pzzaras]'); if(!b) return; pzFejTobbNyit = false; pzZarasNyit(b.dataset.pzzaras || ''); });
+
+// ===== Figyelmeztetések (közös számítás: app/pz-figy.js) =====
+let pzFigyMind = false;
+function pzFigyLista(){
+    if(typeof window.pzFigyCalc !== 'function') return [];
+    try { return window.pzFigyCalc({ tranz: pzTranz, kat: pzKat || {}, torzs: pzTorzsGet(), ma: pzMaStr() }); } catch(e){ console.warn('figyelmeztetések', e); return []; }
+}
+function pzFigyHtml(){
+    if(pzTHo !== pzMaHo()) return '';
+    const l = pzFigyLista(); if(!l.length) return '';
+    const ik = { keret: 'csuszka', dragult: 'grafikon', elmaradt: 'naptar', dupla: 'ismetles' }, gomb = { keret: 'Tételek', dragult: 'Előfizetések', elmaradt: 'Rögzítem', dupla: 'Megnézem' };
+    const N = innerWidth > 760 ? 4 : 3, lat = pzFigyMind ? l : l.slice(0, N);
+    return `<section class="pz-fg" id="pzFigy"><div class="pz-fg-fej"><b>Figyelj rá</b><span>${l.length}</span></div>
+        ${lat.map((x, i) => `<div class="pz-fg-s ${x.szint}"><i class="ik">${pzSvg(ik[x.tip] || 'cimke')}</i><span class="n"><b>${esc(x.cim)}</b><em>${esc(x.al)}</em></span>
+            <button type="button" class="go" data-pzfg="${i}">${gomb[x.tip] || 'Megnézem'}</button><button type="button" class="x" data-pzfgx="${esc(x.kulcs)}" title="Elrejtés" aria-label="Elrejtés">×</button></div>`).join('')}
+        ${l.length > N ? `<button type="button" class="pz-fg-mind" data-pzfgmind>${pzFigyMind ? 'Kevesebb' : `Mind a ${l.length} figyelmeztetés`}</button>` : ''}</section>`;
+}
+document.addEventListener('click', e => {
+    if(e.target.closest('[data-pzfgmind]')){ pzFigyMind = !pzFigyMind; const s = document.getElementById('pzFigy'); if(s) s.outerHTML = pzFigyHtml(); return; }
+    const x = e.target.closest('[data-pzfgx]');
+    if(x){ const t = pzTorzsGet(), l = t.figyNem || (t.figyNem = []); l.push(x.dataset.pzfgx); if(l.length > 300) l.splice(0, l.length - 300); pzSaveTorzs();
+        const s = document.getElementById('pzFigy'); if(s){ const h = pzFigyHtml(); if(h) s.outerHTML = h; else s.remove(); } return; }
+    const g = e.target.closest('[data-pzfg]'); if(!g) return;
+    const f = pzFigyLista()[+g.dataset.pzfg]; if(!f) return;
+    if(f.tip === 'keret'){ pzKoNyit = f.kat; pzKoAl = ''; pzView = 'honap'; renderPzView(); return; }
+    if(f.tip === 'dragult' || f.tip === 'elmaradt'){ pzView = 'nyilv'; pzNyilv = 'elofiz'; renderPzView(); return; }
+    if(f.tip === 'dupla'){ pzView = 'naplo'; pzReszletId = f.ids[0]; puReszletZart = false; renderPzView(); }
+});
