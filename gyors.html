@@ -157,7 +157,11 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-of
 .pr span.pr-meta{display:block;font-size:11.5px;color:var(--hal);font-weight:600;margin-top:2px}
 .pr-meet{flex:none;align-self:center;background:var(--kek);color:#fff;border-radius:99px;padding:6px 12px;font-size:12px;font-weight:800;cursor:pointer}
 .nagy #gyNapW{grid-column:1/-1}.nagy .pr{padding:12px 16px;gap:14px}.nagy .pr .ido{width:56px;font-size:15px}.nagy .pr .ido small{font-size:12px}.nagy .pr b{font-size:15px;white-space:normal}.nagy .pr span.hely{font-size:13px;white-space:normal}.nagy .pr span.leir{font-size:13px}.nagy .pr:hover{background:#f7f9fc}
-.pr.mult{opacity:.45}.pr.most .ido{color:#c4123a}.pr.most .sav{background:#c4123a}
+.pr-pip{flex:none;width:24px;height:24px;border-radius:99px;border:2px solid #c3cbd8;display:grid;place-items:center;font-size:13px;font-weight:900;color:#fff;cursor:pointer;transition:background-color .15s,border-color .15s}
+.pr-pip.yes{background:#15803d;border-color:#15803d}.pr-pip.no{background:#c4123a;border-color:#c4123a}
+.pr.st-yes b,.pr.st-no b{color:var(--hal)}.pr.st-no b{text-decoration:line-through}
+.pr span.pr-hiba{display:block;font-size:11.5px;color:#c4123a;font-weight:700}
+.pr.mult{opacity:.45}.pr.mult.st-yes,.pr.mult.st-no{opacity:.7}.pr.most .ido{color:#c4123a}.pr.most .sav{background:#c4123a}
 .vs{display:flex;gap:10px;align-items:center;padding:9px 10px 9px 12px;border-top:1px solid #f0f2f6}.vs:first-child{border-top:0}
 .vs .ik{flex:none}.vs div{flex:1;min-width:0}.vs b{display:block;font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vs small{display:block;font-size:11.5px;color:var(--hal);font-weight:600}
 .vs.fg.piros .ik{color:#c0392b}.vs.fg b{white-space:normal}
@@ -901,7 +905,7 @@ async function naptarFrissit(eroltet){
                 .map(e => ({ id: e.id, c: e.summary || '(nincs cím)', h: (e.location || '').trim().slice(0, 160), u: e.htmlLink || '', sz: c.backgroundColor || '',
                     l: String(e.description || '').replace(/<br\s*\/?>|<\/p>/gi, ' ').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim().slice(0, 220),
                     m: e.hangoutLink || ((e.conferenceData && e.conferenceData.entryPoints || []).find(x => x.entryPointType === 'video') || {}).uri || '',
-                    r: (e.attendees || []).filter(a => !a.self && !a.resource).length, nt: c.primary ? '' : (c.summaryOverride || c.summary || ''),
+                    r: (e.attendees || []).filter(a => !a.self && !a.resource).length, ci: c.id, nt: c.primary ? '' : (c.summaryOverride || c.summary || ''),
                     k: e.start.dateTime || '', v: e.end && e.end.dateTime || '', egesz: !e.start.dateTime ? 1 : 0 })))
             .catch(() => [])));
         const volt = new Set();
@@ -921,10 +925,22 @@ function naptarRajz(){
     // ami már lement, abból csak az utolsó látszik halványan; legfeljebb 4 sor
     const mult = l.filter(e => !hatra.includes(e)).slice(-1), mutat = [...mult, ...hatra].slice(0, 3);
     $('gyNap').innerHTML = mutat.map(e => { const m = !e.egesz && new Date(e.v).getTime() <= most, n = !e.egesz && !m && new Date(e.k).getTime() <= most;
-        return `<a class="pr${m ? ' mult' : ''}${n ? ' most' : ''}" href="${esc(e.u)}" target="_blank" rel="noopener"><span class="ido">${e.egesz ? 'egész<small>nap</small>' : `${hhmm(e.k)}<small>${n ? 'most' : hhmm(e.v)}</small>`}</span><span class="sav"${e.sz && !n ? ` style="background:${esc(e.sz)}"` : ''}></span><div><b>${esc(e.c)}</b>${e.h ? `<span class="hely">📍 ${esc(e.h)}</span>` : ''}${e.l ? `<span class="leir">${esc(e.l)}</span>` : ''}${e.r || e.nt ? `<span class="pr-meta">${[e.r ? `👥 ${e.r} résztvevő` : '', e.nt ? esc(e.nt) : ''].filter(Boolean).join(' · ')}</span>` : ''}</div>${e.m ? `<span class="pr-meet" role="button" tabindex="0" data-meet="${esc(e.m)}">Csatlakozás</span>` : ''}</a>`; }).join('')
+        const st = /^✅/.test(e.c) ? 'yes' : /^❌/.test(e.c) ? 'no' : '', cim = String(e.c).replace(/^[✅❌]\s*/, '');
+        return `<a class="pr${m ? ' mult' : ''}${n ? ' most' : ''}${st ? ' st-' + st : ''}" href="${esc(e.u)}" target="_blank" rel="noopener"><span class="pr-pip ${st}" role="button" tabindex="0" data-ppip="${esc(e.id)}" title="${st === 'yes' ? 'Megtörtént – koppints: elmaradt' : st === 'no' ? 'Elmaradt – koppints: törlés' : 'Koppints: megtörtént'}" aria-label="Esemény állapota">${st === 'yes' ? '✓' : st === 'no' ? '✕' : ''}</span><span class="ido">${e.egesz ? 'egész<small>nap</small>' : `${hhmm(e.k)}<small>${n ? 'most' : hhmm(e.v)}</small>`}</span><span class="sav"${e.sz && !n ? ` style="background:${esc(e.sz)}"` : ''}></span><div><b>${esc(cim)}</b>${e._hiba ? `<span class="pr-hiba">${esc(e._hiba)}</span>` : ''}${e.h ? `<span class="hely">📍 ${esc(e.h)}</span>` : ''}${e.l ? `<span class="leir">${esc(e.l)}</span>` : ''}${e.r || e.nt ? `<span class="pr-meta">${[e.r ? `👥 ${e.r} résztvevő` : '', e.nt ? esc(e.nt) : ''].filter(Boolean).join(' · ')}</span>` : ''}</div>${e.m ? `<span class="pr-meet" role="button" tabindex="0" data-meet="${esc(e.m)}">Csatlakozás</span>` : ''}</a>`; }).join('')
         + ((r => r > 0 ? `<p class="fures" style="padding:8px;font-size:12.5px">+ ${r} további program ma</p>` : '')(hatra.length - (mutat.length - mult.length)));
 }
 setInterval(naptarRajz, 60000);
+// Esemény kipipálása: a Sikerfüzettel azonos jelölés – ✅ (megtörtént) / ❌ (elmaradt) a cím elején, a Google Naptárban is
+document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-ppip]'); if(!b) return; e.preventDefault(); e.stopPropagation();
+    const ev = (NAP.e || []).find(x => x.id === b.dataset.ppip); if(!ev) return;
+    if(!ev.ci){ ev._hiba = 'Frissítés…'; naptarRajz(); await naptarFrissit(true).catch(() => null); return; }
+    const regi = ev.c, tiszta = String(regi).replace(/^[✅❌]\s*/, ''), st = /^✅/.test(regi) ? 'yes' : /^❌/.test(regi) ? 'no' : '';
+    const uj = st === '' ? '✅ ' + tiszta : st === 'yes' ? '❌ ' + tiszta : tiszta;
+    ev.c = uj; delete ev._hiba; ls.set('sf_gyors_nap', NAP); naptarRajz();
+    try { await gFetch(`/calendars/${encodeURIComponent(ev.ci)}/events/${encodeURIComponent(ev.id)}`, { method: 'PATCH', body: JSON.stringify({ summary: uj }) }, CAL_API); }
+    catch(err){ ev.c = regi; ev._hiba = err.status === 403 || err.status === 404 ? 'Ezt az eseményt nem módosíthatod.' : 'Nem sikerült menteni – próbáld újra.'; ls.set('sf_gyors_nap', NAP); naptarRajz(); setTimeout(() => { delete ev._hiba; naptarRajz(); }, 4000); }
+}, true);
 document.addEventListener('click', e => { const m = e.target.closest('[data-meet]'); if(!m) return; e.preventDefault(); e.stopPropagation(); window.open(m.dataset.meet, '_blank', 'noopener'); }, true);
 try { if(localStorage.getItem('sf_gyors_teszt')) window.gyVarTeszt = l => { GV.var = l; varRajz(); }; } catch(e){}
 
