@@ -1265,6 +1265,14 @@ async function gyorsvarFrissit(){
             await modosit('privat', 'gyorsvar', d => { d.info = (d.info || []).filter(x => !ids.includes(x.id)); return true; });
             GV.info = []; adatFrissit && setTimeout(() => adatFrissit(), 800);
         }
+        // Action gombbal / Parancsokkal diktált szöveg: úgy rögzítjük, mintha beírtad volna, egyszer
+        const szov = Array.isArray(d.szov) ? d.szov : [];
+        if(szov.length){
+            const ids = szov.map(x => x.id), kesz = ls.get('sf_gyors_szov_kesz', []) || [];
+            await modosit('privat', 'gyorsvar', d => { d.szov = (d.szov || []).filter(x => !ids.includes(x.id)); return true; });
+            szov.filter(x => !kesz.includes(x.id) && x.sz).forEach(x => rogzit(x.sz));
+            ls.set('sf_gyors_szov_kesz', [...kesz, ...ids].slice(-100));
+        }
     } catch(e){ console.warn('Quick: gyorsvar', e); }
     varRajz();
 }
@@ -1341,7 +1349,15 @@ function klapRajz(){
       <li><b>Egészségminták keresése</b>: Alvás elemzés, Kezdő dátum <b>az utolsó 1 napban</b>, Érték <b>nem Ágyban</b> → <b>Egészségminta részleteinek lekérése: Időtartam</b> → <b>Statisztika kiszámítása: Összeg</b>.</li>
       <li><b>Egészségminták keresése</b>: Testsúly, Rendezés: Kezdő dátum, legújabb elöl, Korlát: 1 → <b>Egészségminta részleteinek lekérése: Érték</b>.</li>
       <li><b>URL tartalmának lekérése</b>: a fenti cím, Metódus POST, Kérelem szövegtörzse JSON. Mezők: <code>k</code> = kulcsod · <code>tip</code> = <code>egeszseg</code> · <code>lep</code> = 1. statisztika · <code>alv</code> = 2. statisztika · <code>kg</code> = az Érték. Amelyik adat nincs, azt hagyd ki.</li></ol>
-      <p>Az alvás érkezhet órában, percben vagy másodpercben is – a Quick kitalálja. Az adat a Mai rögzítések közé is bekerül.</p></section>`;
+      <p>Az alvás érkezhet órában, percben vagy másodpercben is – a Quick kitalálja. Az adat a Mai rögzítések közé is bekerül.</p></section>
+    <section class="kk"><h3>🎙️ Action gomb – diktálás egyből a Quickbe</h3><p>Megnyomod az oldalsó gombot, bemondod („spar 2100”, „futás 30 perc”, „holnap hívjam fel Kiss Pétert”), és a Quick úgy rögzíti, mintha beírtad volna.</p>
+      <p><b>A) Háttérben (ajánlott)</b> – a Quicket meg sem kell nyitni; a következő megnyitáskor (nyitott Quicknél fél percen belül) bekerül.</p>
+      <ol><li>Parancsok app → <b>+</b> → új parancs, neve pl. <b>Quick</b>.</li>
+      <li>Add hozzá: <b>Szöveg diktálása</b> (nyelv: magyar, Leállítás: <b>Szünet után</b>).</li>
+      <li>Add hozzá: <b>URL tartalmának lekérése</b>. URL: a fenti cím. <b>⌄</b>: Metódus <b>POST</b>, Kérelem szövegtörzse <b>JSON</b>. Mezők (Szöveg): <code>k</code> = a kulcsod · <code>tip</code> = <code>szoveg</code> · <code>szoveg</code> = <b>Diktált szöveg</b>.</li>
+      <li>Nem kötelező: <b>Értesítés megjelenítése</b> → <b>Szótár értéke</b> „uzenet” a válaszból – így látod, mi ment el.</li>
+      <li>Beállítások → <b>Action gomb</b> → <b>Parancs</b> → válaszd a <b>Quick</b> parancsot.</li></ol>
+      <p><b>B) Quick megnyitásával</b> – azonnal látod a rögzítést: a 3. lépés helyett <b>URL-ek megnyitása</b>: <code>${esc(location.origin + location.pathname)}?t=</code> és utána a <b>Diktált szöveg</b> változó (a Safariban nyílik meg, ott is lépj be).</p></section>`;
 }
 function klapNyit(){ const l = $('klap'); l.hidden = false; klapRajz(); requestAnimationFrame(() => l.classList.add('ny')); if(!gyKulcs) kulcsKer(); naptarFrissit(true).then(klapRajz); }
 function klapZar(){ const l = $('klap'); l.classList.remove('ny'); setTimeout(() => { if(!l.classList.contains('ny')) l.hidden = true; }, 300); }
@@ -1430,6 +1446,8 @@ document.addEventListener('click', e => {
 });
 $('fUj').addEventListener('click', () => { flapZar(); setTimeout(() => $('gyMondd').click(), 320); });
 document.addEventListener('visibilitychange', () => { if(!document.hidden){ feladatFrissit(); naptarFrissit(); gyorsvarFrissit(); napiFrissit(); } });
+// nyitott Quicknél is hamar megjelenjen az Action gombbal diktált szöveg
+setInterval(() => { if(!document.hidden) gyorsvarFrissit(); }, 30000);
 setTimeout(() => { naptarRajz(); feladatRajz(); napiRajz(); varRajz(); figyRajz(); feladatFrissit(true); naptarFrissit(true); gyorsvarFrissit(); napiFrissit(); }, 600);
 // felismert elem → művelet
 function muvelet(r){

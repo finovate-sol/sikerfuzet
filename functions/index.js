@@ -783,5 +783,19 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
         return valasz(200, { ok: true, uzenet: (tortent.length ? 'Rögzítve: ' + tortent.join(', ') : 'Nem volt új adat') + (miert.length ? ' (' + miert.join('; ') + ')' : '') + '.',
             kapott: { lep: gyMinta(b.lep), alv: gyMinta(b.alv), kg: gyMinta(b.kg) } });
     }
-    return valasz(400, { hiba: 'Ismeretlen tip (fizetes / egeszseg).' });
+    // Diktált szöveg (pl. iPhone Action gomb → Szöveg diktálása): a Quick a következő frissítéskor
+    // úgy rögzíti, mintha beírtad volna.
+    if(tip === 'szoveg'){
+        const sz = String(b.szoveg || b.t || b.sz || '').replace(/[\u202f\u2009\u00a0]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 500);
+        if(!sz) return valasz(400, { hiba: 'Üres szöveg.' });
+        await db.runTransaction(async tx => {
+            const s = await tx.get(varRef), d = s.exists ? s.data() : {};
+            let l = Array.isArray(d.szov) ? d.szov : [];
+            if(l.some(x => x.sz === sz && Math.abs(Date.now() - (x.ts || 0)) < 60000)) return;   // dupla futás
+            l = [...l, { id, d: nap, ido, ts: Date.now(), sz }].slice(-50);
+            tx.set(varRef, { szov: l }, { merge: true });
+        });
+        return valasz(200, { ok: true, uzenet: `Elküldve a Quicknek: „${sz}”` });
+    }
+    return valasz(400, { hiba: 'Ismeretlen tip (fizetes / egeszseg / szoveg).' });
 });
