@@ -5156,7 +5156,8 @@ function ezSvNap(s){
     const hasznalt = new Set(), par = new Map();
     for(const e of ezNapLista(s)){
         if(e.sport === 'pih') continue;
-        const l = akt.filter(a => !hasznalt.has(a.id) && (EZ_STRAVA[e.sport] || []).includes(a.tip));
+        // az „Egyéb” sportág (pl. foci) azokat az aktivitásokat fogadja el, amelyek egyik mért sportághoz sem tartoznak
+        const l = akt.filter(a => !hasznalt.has(a.id) && (e.sport === 'egy' ? ezTipSport(a.tip) === 'egy' : (EZ_STRAVA[e.sport] || []).includes(a.tip)));
         l.forEach(a => hasznalt.add(a.id));
         const perc = l.reduce((x, a) => x + (a.perc || 0), 0), km = l.reduce((x, a) => x + (a.km || 0), 0);
         par.set(e.id, { akt: l, perc, km, arany: !l.length ? 0 : e.perc ? perc / e.perc : e.km ? km / e.km : 1 });

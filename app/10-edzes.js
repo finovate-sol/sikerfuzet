@@ -54,7 +54,7 @@ function ezStMaHtml(){
         kartya = tobb ? ed.map(e => egyK(e, true)).join('') : egyK(fo, false);
         const er = ezEr(fo, sel), a = er.a;
         const sv = er.src === 'strava' && er.akt && er.akt.length;
-        kartya += `<div class="st-ez-sv${sv || a === 'ok' ? ' ok' : ''}"><i>S</i><span><b>Strava-ellenőrzés</b><em>${sv ? esc(er.akt.map(x => x.n).join(', ')) + ' · ' + esc(ezAktSzoveg({ perc: er.tp, km: er.tk })) : !ezStravaKapcs() ? 'Nincs összekötve – kézzel jelölöd' : `Még nincs egyező aktivitás · szinkron: ${esc(ezSzinkIdo())}`}</em></span>
+        kartya += `<div class="st-ez-sv${sv || a === 'ok' ? ' ok' : ''}"><i>S</i><span><b>Strava-ellenőrzés</b><em>${sv ? esc(er.akt.map(x => x.n).join(', ')) + ' · ' + esc(ezAktSzoveg({ perc: er.tp, km: er.tk })) : !ezStravaKapcs() ? 'Nincs összekötve – kézzel jelölöd' : `${ezSvSzoveg(fo, sel, er).replace(/^Strava: /, '')} · szinkron: ${esc(ezSzinkIdo())}`}</em></span>
             <button type="button" data-ezstszab aria-label="Szabály" aria-expanded="${ezStSzabaly}">i</button></div>${ezStSzabaly ? `<div class="st-ez-szab">${ezSzabaly(fo)}</div>` : ''}`;
     } else kartya = `<article class="st-ez-pih">${window.stoaIllu(l.length ? 'moon' : 'calendar', { size: 84, seed: 2, tone: l.length ? 'a' : 'a2' })}
         <div><span class="k">${kicker}</span><h3>${l.length ? 'Pihenőnap' : 'Nincs betervezett edzés'}</h3><span class="m">${l.length ? 'A regeneráció is az edzés része – a pihenőnap is a terv része.' : 'Válassz egyet a sablonjaid közül, vagy tervezd meg a hetet.'}</span></div></article>`;
@@ -79,9 +79,10 @@ function ezStMaHtml(){
             ${ezMaKompaktHtml(sel, l, ed, kicker)}
             <div class="st-ez-ma-3">${ezMaHetKartyaHtml(het, st)}${ezMaCsempekHtml()}</div>
             ${typeof edzEgHtml === 'function' ? `<div class="eg-dobozok edz-eg" data-edzeghost>${edzEgHtml()}</div>` : ''}
-            <div class="st-ez-ma-2">${ezLegutobbiHtml(4)}</div>${regiKapcs}</div>
+            <div class="st-ez-ma-2">${ezLegutobbiHtml(4)}</div></div>
         <aside class="st-ez-p" aria-label="Állapot"><div class="st-ez-p-f"><span>${esc(ezHetCim(ezHet))}</span><b>Állapot és teendők</b></div>
-        <div class="st-ez-p-b">${sel === ma || ezHet === ezHetfo(ma) ? ezKeszenletHtml() : ''}${ezFigyHtml()}${ezVersenyVisszaHtml()}${kovHtml ? `<h4 class="st-ez-p-c">Következő edzés</h4>${kovHtml}` : ''}${kapcs}</div></aside></div>`;
+        <div class="st-ez-p-b">${sel === ma || ezHet === ezHetfo(ma) ? ezKeszenletHtml() : ''}${ezFigyHtml()}${ezVersenyVisszaHtml()}${kovHtml ? `<h4 class="st-ez-p-c">Következő edzés</h4>${kovHtml}` : ''}${kapcs}</div></aside>
+        ${regiKapcs ? `<div class="ez-kapcs-ov" data-ezstkapcsbg><div class="ez-kapcs-ab" role="dialog" aria-label="Kapcsolatok"><div class="ez-kapcs-fej"><b>Kapcsolatok</b><button type="button" data-ezstkapcs aria-label="Bezárás">×</button></div>${regiKapcs}</div></div>` : ''}</div>`;
 }
 // ---- Ma (gépen): kompakt nap-sáv – balra az edzés adatai, jobbra a gombok ----
 function ezMaKompaktHtml(d, l, ed, kicker){
@@ -110,7 +111,7 @@ function ezMaKompaktHtml(d, l, ed, kicker){
             <div class="ez-ko-b">${egy ? `<span class="k">${esc(kicker)}</span>` : ''}<b>${esc(e.n)}</b><div class="ez-ko-c">${chips}</div>${lepS}
                 ${egy ? `<p>${ezMaUzenet(d, ed)}</p>` : ''}</div>
             <div class="ez-ko-j"><div class="f">${fo}</div><div class="m">${mas}</div>
-                <span class="sv${sv || a === 'ok' ? ' ok' : ''}"><i>S</i>${sv ? esc(er.akt.map(x => x.n).join(', ')) : !ezStravaKapcs() ? 'Strava nincs összekötve' : 'Strava: még nincs egyező aktivitás'}</span>
+                <span class="sv${sv || a === 'ok' ? ' ok' : ''}"><i>S</i>${ezSvSzoveg(e, d, er)}</span>
                 ${lezart ? ezErzHtml(e, d) : ''}</div>
             <i class="ez-ko-ik" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${ezSp(e.sport)[2]}"/></svg></i></div>`; };
     return `<section class="ez-ko${ed.length > 1 ? ' tobb' : ''}">${ed.length > 1 ? `<div class="ez-ko-fej"><span class="k">${esc(kicker)}</span><b>${ed.length} edzés</b><span class="u">${ezMaUzenet(d, ed)}</span></div>` : ''}
@@ -165,6 +166,18 @@ function ezMaCsempekHtml(){
 }
 // ---- Érzet: egy elvégzett edzés értékelése (1–5) – a Készenlét és a Napló is használja ----
 const EZ_ERZ = [['😫', 'Nagyon nehéz'], ['😓', 'Nehéz'], ['🙂', 'Rendben'], ['😀', 'Jó'], ['🤩', 'Kiváló']];
+// A Strava-sor szövege egy tervezett edzéshez: mit talált aznap a Strava (az egyezőt, vagy ha nincs, a nap többi aktivitását).
+function ezSvSzoveg(e, d, er){
+    const nev = l => l.map(x => x.n + (ezAktSzoveg(x) ? ' (' + ezAktSzoveg(x) + ')' : '')).join(', ');
+    if(er && er.src === 'strava' && er.akt && er.akt.length) return esc(nev(er.akt));
+    if(!ezStravaKapcs()) return 'Strava nincs összekötve';
+    const sv = ezSvNap(d);
+    if(!sv) return 'Strava: erre a napra még nincs szinkron';
+    const p = sv.par.get(e.id);
+    if(p && p.akt.length) return 'Strava: ' + esc(nev(p.akt));
+    if(sv.extra.length) return `Strava: ${esc(nev(sv.extra))} – nem ${esc((EZ_SPORT[e.sport] || EZ_SPORT.egy)[0].toLowerCase())}`;
+    return 'Strava: ezen a napon nincs aktivitás';
+}
 function ezErzHtml(e, d){
     return `<div class="ez-erz"><span>${e.erz ? 'Érzet' : 'Hogy érezted magad?'}</span><div>${EZ_ERZ.map(([ik, n], i) => `<button type="button" class="${e.erz === i + 1 ? 'on' : ''}" data-ezerz="${d}|${esc(e.id)}|${i + 1}" title="${n}" aria-label="${n}" aria-pressed="${e.erz === i + 1}">${ik}</button>`).join('')}</div>${e.erz ? `<em>${EZ_ERZ[e.erz - 1][1]}</em>` : ''}</div>`;
 }
@@ -309,6 +322,7 @@ document.addEventListener('click', async e => {
     const n = e.target.closest('[data-ezstnap]'); if(n && n.dataset.ezstnap){ ezStSel = n.dataset.ezstnap; renderEdz(); return; }
     if(e.target.closest('[data-ezstszab]')){ ezStSzabaly = !ezStSzabaly; renderEdz(); return; }
     if(e.target.closest('[data-ezstkapcs]')){ ezStKapcs = !ezStKapcs; renderEdz(); return; }
+    if(e.target.matches('[data-ezstkapcsbg]')){ ezStKapcs = false; renderEdz(); return; }   // a sötét háttérre kattintva bezárul
     const tr = e.target.closest('[data-ezsttorol]'); if(tr){ const [d, id] = tr.dataset.ezsttorol.split('|'), regi = ezNapLista(d).slice(), x = regi.find(y => y.id === id); if(!x) return;
         ezNapSet(d, regi.filter(y => y.id !== id)); ezMent(d.slice(0, 4)); renderEdz();
         if(typeof stRToast === 'function') stRToast('Edzés törölve', x.n, () => { ezNapSet(d, regi); ezMent(d.slice(0, 4)); renderEdz(); }); return; }
@@ -794,7 +808,7 @@ function ezProgTervModal(pid){
 }
 const ezTipZar = () => document.querySelectorAll('.ez-tipw.nyitva').forEach(x => { x.classList.remove('nyitva'); x.firstElementChild.setAttribute('aria-expanded', 'false'); });
 document.addEventListener('click', e => { if(!e.target.closest('.ez-tipw')) ezTipZar(); });
-document.addEventListener('keydown', e => { if(e.key === 'Escape') ezTipZar(); });
+document.addEventListener('keydown', e => { if(e.key === 'Escape'){ ezTipZar(); if(ezStKapcs && document.querySelector('.ez-kapcs-ov')){ ezStKapcs = false; renderEdz(); } } });
 
 // Kategória-ikonok és színek a gyakorlatlistához.
 const EZ_KAT_IK = { mell:'M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11', hat:'M12 3.5a2 2 0 1 0 .01 0M7 8.5l5 1.5 5-1.5M12 10v6M9 21l3-5 3 5M7 8.5 5 13M17 8.5l2 4.5',

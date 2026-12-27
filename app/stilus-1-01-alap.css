@@ -985,10 +985,30 @@ html.sf-priv-indul #sfSplash.kh, html.sf-siker-indul #sfSplash.kh { display:flex
 .edz-eg .ma-alv-ert,.edz-eg [data-edzkg]{cursor:pointer}
 @media (max-width:760px){ .eg-dobozok.edz-eg{grid-template-columns:1fr;gap:10px} }
 html body #egBody > .ez-fej{display:none !important}   /* a fülsor gépen a fejlécben, telefonon a cím melletti választóban jelenik meg */
-@media (max-width:760px){
+@media (min-width:0px){
     html body .eg-dobozok.edz-eg .eg-d{display:flex !important;flex-direction:row !important;align-items:center !important;justify-content:space-between !important;flex-wrap:nowrap !important;gap:10px;padding:8px 10px 8px 12px !important;min-height:0 !important;text-align:left !important}
     html body .eg-dobozok.edz-eg .eg-d-fej{flex:0 0 104px !important;width:104px !important;margin:0 !important;justify-content:flex-start !important}
     html body .eg-dobozok.edz-eg .eg-d-fej em{display:none !important}
     html body .eg-dobozok.edz-eg .eg-lep{flex:1 1 auto !important;width:auto !important;min-width:0 !important;margin:0 !important;justify-content:space-between !important}
     html body .eg-dobozok.edz-eg{gap:8px !important}
 }
+@media (max-width:760px){ html body .eg-dobozok.edz-eg{grid-template-columns:1fr} }
+@media (min-width:1061px){
+    /* a hét + csempék ne nyomódjanak össze; ha nem fér ki, a bal oszlop görgethető */
+    html body.sf-privat #edzBody .st-ez-ma .st-ez-b{overflow-y:auto}
+    html body.sf-privat #edzBody .st-ez-ma .st-ez-ma-3{flex:1 0 auto;min-height:330px}
+    html body .eg-dobozok.edz-eg{margin:0;flex:none}
+}
+/* Kapcsolatok: felugró ablakban, nem az oldal aljára tolva */
+.ez-kapcs-ov{position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.42);display:grid;place-items:center;padding:24px}
+.ez-kapcs-ab{width:min(720px,100%);max-height:calc(100vh - 48px);overflow:auto;background:#fff;border-radius:22px;box-shadow:0 24px 60px rgba(15,23,42,.28);padding:6px 6px 10px}
+.ez-kapcs-fej{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 4px}
+.ez-kapcs-fej b{font-size:18px}
+.ez-kapcs-fej button{width:34px;height:34px;border-radius:50%;border:0;background:#eef1f6;font-size:20px;line-height:1;cursor:pointer}
+.ez-kapcs-ab .eza-kapcs{box-shadow:none !important;margin:0 !important;border:0 !important}
+@media (max-width:760px){ .ez-kapcs-ov{place-items:end stretch;padding:0} .ez-kapcs-ab{border-radius:22px 22px 0 0;max-height:88vh;padding-bottom:calc(10px + env(safe-area-inset-bottom))} }
+html body .ez-kapcs-ab .eza-ey{display:none !important}
+/* a .page saját rétegrendet nyit: amíg az ablak nyitva van, az oldalt az alsó sáv fölé emeljük */
+html body:has(.ez-kapcs-ov) .page-wrap, html body:has(.ez-kapcs-ov) #page-edzes{z-index:100000 !important}
+html body:has(.ez-kapcs-ov) :is(nav#szAlso.szm-also, button#szGomb.szm-gomb, .szm-fab, .szm-fan){display:none !important}
+html body.sf-privat:has(.ez-kapcs-ov) button#szGomb.szm-gomb:not([hidden]){display:none !important}
