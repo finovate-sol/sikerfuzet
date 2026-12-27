@@ -3229,7 +3229,7 @@ function ezStNaploHtml(){
     if(kiv){
         const a = kiv.akt[0], d = ezD(kiv.s), tp = ezNlTempo(kiv);
         pc = kiv.n; pa = `${EZ_NAP[ezNapIdx(kiv.s)]}, ${d.getFullYear()}. ${EZ_HO_R[d.getMonth()]} ${d.getDate()}.`;
-        const stat = [['Időtartam', kiv.perc ? ezIdoR(kiv.perc) : '—'], ['Táv', kiv.km ? ezKm(Math.round(kiv.km * 100) / 100) + ' km' : '—'], [kiv.sport === 'fut' ? 'Tempó' : 'Sebesség', tp || '—'], ['Forrás', kiv.akt.length ? 'Strava' : 'Kézi jelölés']];
+        const stat = [['Időtartam', kiv.perc ? ezIdoR(kiv.perc) : '—'], ['Táv', kiv.km ? ezKm(Math.round(kiv.km * 100) / 100) + ' km' : '—'], [kiv.sport === 'fut' ? 'Tempó' : 'Sebesség', tp || '—'], ['Forrás', kiv.akt.length ? 'Strava által validálva' : 'Kézi jelölés']];
         // hasonló edzések: azonos nevű, ennek híján azonos sportágú korábbiak (a teljes betöltött időszakból)
         const kor = ezIdoszakTelj(ezPlusz(kiv.s, -365), ezPlusz(kiv.s, -1));
         let has = kor.filter(x => x.n.toLowerCase() === kiv.n.toLowerCase()); const nevSz = has.length >= 2;
@@ -3240,10 +3240,11 @@ function ezStNaploHtml(){
         const hasHtml = has.length ? `<h4 class="st-ez-p-c">${nevSz ? 'Korábbi alkalmak' : 'Korábbi ' + esc(ezSp(kiv.sport)[0].toLowerCase()) + ' edzések'}</h4>
             <div class="st-nl-has-o">Az előző ${has.length} átlagához: ${kul(kiv.perc, hasAtl.perc / has.length, 'idő')} ${kiv.km ? kul(kiv.km, hasAtl.km / has.length, 'táv') : ''}</div>
             <div class="st-nl-has">${has.map(x => `<button type="button" data-eznlugr="${esc(ezNlKulcs(x))}"><span>${ezRovidD(x.s)}</span><b>${esc(x.n)}</b><em>${[x.perc ? ezIdoR(x.perc) : '', x.km ? ezKm(Math.round(x.km * 10) / 10) + ' km' : '', ezNlTempo(x)].filter(Boolean).join(' · ')}</em></button>`).join('')}</div>` : '';
-        panel = `<div class="st-nl-ny"><div class="st-nl-ny-f">${ezStIk(kiv.sport)}<span class="all ${kiv.e ? 'a-' + kiv.er.a : 'a-extra'}">${kiv.e ? (EZ_ST_ALL[kiv.er.a] || '') : 'Terven felüli'}</span>${kiv.rek ? `<span class="ez-nl-rek">${esc(kiv.rek)}</span>` : ''}
+        panel = `<div class="st-nl-ny"><div class="st-nl-ny-f">${ezStIk(kiv.sport)}<span class="all ${kiv.e ? 'a-' + kiv.er.a : 'a-extra'}">${kiv.e ? (EZ_ST_ALL[kiv.er.a] || '') : 'Terven felüli'}</span>${ezSvJel(kiv.akt)}${kiv.rek ? `<span class="ez-nl-rek">${esc(kiv.rek)}</span>` : ''}
                 <span class="st-nl-lep"><button type="button" data-eznllep="-1"${ki <= 0 ? ' disabled' : ''} aria-label="Előző (újabb) edzés" title="Előző (↑)">↑</button><button type="button" data-eznllep="1"${ki >= l.length - 1 ? ' disabled' : ''} aria-label="Következő (régebbi) edzés" title="Következő (↓)">↓</button></span>
                 <button type="button" class="st-nl-x" data-eznlkivx aria-label="Bezárás">×</button></div>
             <div class="st-nl-stat">${stat.map(([n, v]) => `<div><em>${n}</em><b>${esc(v)}</b></div>`).join('')}</div>
+            ${!kiv.akt.length && kiv.e ? `<p class="st-nl-svm"><i>S</i>${ezSvSzoveg(kiv.e, kiv.s, kiv.er)}</p>` : ''}
             ${a ? ezMetrHtml(a) + ezZonaHtml(a) : ''}
             ${kiv.e ? ezErzHtml(kiv.e, kiv.s) : ''}
             ${kiv.e && kiv.e.leiras ? `<p class="st-nl-leir">${esc(kiv.e.leiras)}</p>` : ''}
