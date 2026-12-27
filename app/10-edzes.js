@@ -55,7 +55,7 @@ function ezStMaHtml(){
         const er = ezEr(fo, sel), a = er.a;
         const sv = er.src === 'strava' && er.akt && er.akt.length;
         kartya += `<div class="st-ez-sv${sv || a === 'ok' ? ' ok' : ''}"><i>S</i><span><b>${sv ? 'Strava által validálva ✓' : 'Strava-ellenőrzés'}</b><em>${sv ? esc(er.akt.map(x => x.n).join(', ')) + ' · ' + esc(ezAktSzoveg({ perc: er.tp, km: er.tk })) : !ezStravaKapcs() ? 'Nincs összekötve – kézzel jelölöd' : `${ezSvSzoveg(fo, sel, er).replace(/^Strava: /, '')} · szinkron: ${esc(ezSzinkIdo())}`}</em></span>
-            <button type="button" data-ezstszab aria-label="Szabály" aria-expanded="${ezStSzabaly}">i</button></div>${ezStSzabaly ? `<div class="st-ez-szab">${ezSzabaly(fo)}</div>` : ''}`;
+            <button type="button" data-ezstszab aria-label="Szabály" aria-expanded="${ezStSzabaly}">i</button></div>${ezStSzabaly ? `<div class="st-ez-szab">${ezSzabaly(fo)}</div>` : ''}${ezParositHtml(sel, fo)}`;
     } else kartya = `<article class="st-ez-pih">${window.stoaIllu(l.length ? 'moon' : 'calendar', { size: 84, seed: 2, tone: l.length ? 'a' : 'a2' })}
         <div><span class="k">${kicker}</span><h3>${l.length ? 'Pihenőnap' : 'Nincs betervezett edzés'}</h3><span class="m">${l.length ? 'A regeneráció is az edzés része – a pihenőnap is a terv része.' : 'Válassz egyet a sablonjaid közül, vagy tervezd meg a hetet.'}</span></div></article>`;
     const tovabb = `<button type="button" class="st-ez-uj" data-ezuj="${sel}">+ ${fo ? 'Még egy edzés erre a napra' : 'Edzés hozzáadása'}</button>`;
@@ -112,7 +112,7 @@ function ezMaKompaktHtml(d, l, ed, kicker){
                 ${egy ? `<p>${ezMaUzenet(d, ed)}</p>` : ''}</div>
             <div class="ez-ko-j"><div class="f">${fo}</div><div class="m">${mas}</div>
                 ${sv ? `<span class="sv ok">${ezSvJel(er.akt)}<em>${ezSvSzoveg(e, d, er)}</em></span>` : `<span class="sv${a === 'ok' ? ' ok' : ''}"><i>S</i>${ezSvSzoveg(e, d, er)}</span>`}
-                ${lezart ? ezErzHtml(e, d) : ''}</div>
+                ${ezParositHtml(d, e)}${lezart ? ezErzHtml(e, d) : ''}</div>
             <i class="ez-ko-ik" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${ezSp(e.sport)[2]}"/></svg></i></div>`; };
     return `<section class="ez-ko${ed.length > 1 ? ' tobb' : ''}">${ed.length > 1 ? `<div class="ez-ko-fej"><span class="k">${esc(kicker)}</span><b>${ed.length} edzés</b><span class="u">${ezMaUzenet(d, ed)}</span></div>` : ''}
         ${ed.map(e => sor(e, ed.length === 1)).join('')}<button type="button" class="ez-ko-uj" data-ezuj="${d}">+ Még egy edzés erre a napra</button></section>`;
@@ -173,6 +173,29 @@ function ezSvJel(akt, kicsi){
     const t = 'Strava által validálva: ' + akt.map(x => x.n + (ezAktSzoveg(x) ? ' (' + ezAktSzoveg(x) + ')' : '')).join(', ');
     return `<span class="ez-svj${kicsi ? ' k' : ''}" title="${esc(t)}"><i>S</i>${kicsi ? 'Strava ✓' : 'Strava által validálva'}</span>`;
 }
+// Kézi összevonás: ha a tervtől eltérő edzés lett (pl. foci helyett HIIT), a nap Strava-aktivitását a tervhez rendelheted.
+// Tervezett edzésnél: az aznapi, párosítatlan aktivitások; terven felüli aktivitásnál: az aznapi, igazolatlan tervek.
+function ezParositHtml(d, e, aktId){
+    if(!ezStravaKapcs()) return '';
+    const sv = ezSvNap(d); if(!sv) return '';
+    const p = e ? sv.par.get(e.id) : null;
+    if(e && p && p.kezi) return `<div class="ez-par"><button type="button" class="b" data-ezsvbont="${d}|${esc(e.id)}">Összevonás bontása</button></div>`;
+    if(e){
+        if(p && p.akt.length || !sv.extra.length || e.sport === 'pih') return '';
+        return `<div class="ez-par"><span>Más edzés lett? Vond össze a Strava-aktivitással:</span>${sv.extra.map(a => `<button type="button" data-ezsvpar="${d}|${esc(e.id)}|${esc(String(a.id))}"><i>S</i>${esc(a.n)}${ezAktSzoveg(a) ? ' · ' + esc(ezAktSzoveg(a)) : ''}</button>`).join('')}</div>`;
+    }
+    const tervek = ezNapLista(d).filter(x => x.sport !== 'pih' && x.st !== 'ki' && !(sv.par.get(x.id) || {}).akt?.length);
+    if(!tervek.length) return '';
+    return `<div class="ez-par"><span>Ez volt helyette a tervezett edzés? Vond össze:</span>${tervek.map(x => `<button type="button" data-ezsvpar="${d}|${esc(x.id)}|${esc(String(aktId))}">${esc(x.n)}</button>`).join('')}</div>`;
+}
+document.addEventListener('click', e => {
+    const pr = e.target.closest('[data-ezsvpar], [data-ezsvbont]'); if(!pr) return;
+    const [d, id, aid] = (pr.dataset.ezsvpar || pr.dataset.ezsvbont).split('|');
+    const regi = ezNapLista(d).slice();
+    ezNapSet(d, regi.map(x => x.id !== id ? x : pr.dataset.ezsvpar ? Object.assign({}, x, { svk: [aid], st: x.st === 'resz' ? 'resz' : 'ok' }) : (({ svk, ...m }) => m)(x)));
+    ezMent(d.slice(0, 4)); renderEdz();
+    if(typeof stRToast === 'function') stRToast(pr.dataset.ezsvpar ? 'Összevonva – Strava által validálva' : 'Összevonás bontva', '', () => { ezNapSet(d, regi); ezMent(d.slice(0, 4)); renderEdz(); });
+});
 // A Strava-sor szövege egy tervezett edzéshez: mit talált aznap a Strava (az egyezőt, vagy ha nincs, a nap többi aktivitását).
 function ezSvSzoveg(e, d, er){
     const nev = l => l.map(x => x.n + (ezAktSzoveg(x) ? ' (' + ezAktSzoveg(x) + ')' : '')).join(', ');
@@ -3245,6 +3268,7 @@ function ezStNaploHtml(){
                 <button type="button" class="st-nl-x" data-eznlkivx aria-label="Bezárás">×</button></div>
             <div class="st-nl-stat">${stat.map(([n, v]) => `<div><em>${n}</em><b>${esc(v)}</b></div>`).join('')}</div>
             ${!kiv.akt.length && kiv.e ? `<p class="st-nl-svm"><i>S</i>${ezSvSzoveg(kiv.e, kiv.s, kiv.er)}</p>` : ''}
+            ${kiv.e ? ezParositHtml(kiv.s, kiv.e) : kiv.er && kiv.er.id ? ezParositHtml(kiv.s, null, kiv.er.id) : ''}
             ${a ? ezMetrHtml(a) + ezZonaHtml(a) : ''}
             ${kiv.e ? ezErzHtml(kiv.e, kiv.s) : ''}
             ${kiv.e && kiv.e.leiras ? `<p class="st-nl-leir">${esc(kiv.e.leiras)}</p>` : ''}

@@ -5153,9 +5153,19 @@ const ezTetelSablonbol = (s, fel) => ezTiszta({
 function ezSvNap(s){
     const akt = ((ezAdat['sv' + s.slice(0, 4)] || {}).napok || {})[s];
     if(!ezStravaKapcs() || !Array.isArray(akt)) return null;
-    const hasznalt = new Set(), par = new Map();
-    for(const e of ezNapLista(s)){
-        if(e.sport === 'pih') continue;
+    const hasznalt = new Set(), par = new Map(), lista = ezNapLista(s);
+    // kézi párosítás (e.svk: Strava-aktivitás azonosítók): elsőbbséget kap, sportágtól függetlenül
+    // (pl. focit terveztél, de HIIT lett belőle – a validálásnál összevontad a kettőt)
+    for(const e of lista){
+        if(!Array.isArray(e.svk) || !e.svk.length) continue;
+        const l = akt.filter(a => !hasznalt.has(a.id) && e.svk.includes(String(a.id)));
+        if(!l.length) continue;
+        l.forEach(a => hasznalt.add(a.id));
+        const perc = l.reduce((x, a) => x + (a.perc || 0), 0), km = l.reduce((x, a) => x + (a.km || 0), 0);
+        par.set(e.id, { akt: l, perc, km, arany: 1, kezi: true });
+    }
+    for(const e of lista){
+        if(e.sport === 'pih' || par.has(e.id)) continue;
         // az „Egyéb” sportág (pl. foci) azokat az aktivitásokat fogadja el, amelyek egyik mért sportághoz sem tartoznak
         const l = akt.filter(a => !hasznalt.has(a.id) && (e.sport === 'egy' ? ezTipSport(a.tip) === 'egy' : (EZ_STRAVA[e.sport] || []).includes(a.tip)));
         l.forEach(a => hasznalt.add(a.id));
@@ -5177,6 +5187,8 @@ function ezEr(e, s){
     const kezi = e.st === 'ok' || e.st === 'resz';
     const mult = s < ezMa(), sv = ezSvNap(s), p = sv && sv.par.get(e.id);
     // „Egyéb” sportág (pl. foci): ha a Strava talált hozzá aktivitást, igazolja; ha nem, a kézi jelölés marad
+    // kézzel összevont Strava-aktivitás: a Strava igazolja (a kézi „részben” jelölés megmarad)
+    if(p && p.kezi && p.akt.length) return { a: e.st === 'resz' ? 'resz' : 'ok', src: 'strava', tp: p.perc, tk: p.km, akt: p.akt, kezi, par: 1 };
     if(kezi && e.sport === 'egy' && p && p.akt.length && !ezAppRogzitve(e))
         return { a: e.st, src: 'strava', tp: p.perc, tk: p.km, akt: p.akt, kezi };
     if(kezi && !(sv && EZ_STRAVA[e.sport] && !ezAppRogzitve(e))) return { a: e.st, src: 'kez', tp: e.tp, tk: e.tk };
