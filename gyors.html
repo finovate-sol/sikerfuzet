@@ -550,6 +550,16 @@ html:not(.nagy) #gyNapW .nr-tart{flex:1;min-height:0}html:not(.nagy) #gyNapW .nr
 .nl-gond i:nth-child(2){animation-delay:.15s}.nl-gond i:nth-child(3){animation-delay:.3s}
 @keyframes nlPotty{0%,80%,100%{transform:translateY(0);opacity:.35}40%{transform:translateY(-5px);opacity:1}}
 @keyframes nlBe{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+.sug{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:0 0 8px;margin:0 0 2px}.sug::-webkit-scrollbar{display:none}
+.sug button{flex:none;white-space:nowrap;font:inherit;font-size:12.5px;font-weight:800;padding:6px 11px;border-radius:99px;background:#fff;border:1px solid #e9e5ff;color:#5b21b6;cursor:pointer}
+.sug button:active{transform:scale(.96)}
+.nl-val{background:linear-gradient(135deg,#eef2ff,#faf5ff) !important;border-color:#e0e7ff !important;gap:0}
+.nl-val .vt{display:block;font-size:14px;color:#5b21b6;margin-bottom:4px}
+.nl-val .vs{display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;margin-top:8px}
+.nl-val .vb{height:7px;border-radius:99px;background:#e9e5ff;margin-top:5px;overflow:hidden}.nl-val .vb i{display:block;height:100%;background:linear-gradient(90deg,#6366f1,#a855f7);border-radius:99px}
+.nl-val .vp{font-size:12.5px;color:var(--hal);font-weight:600;margin-top:6px;line-height:1.4}
+.komp textarea{min-height:37px}
 </style>
 </head>
 <body>
@@ -572,6 +582,7 @@ html:not(.nagy) #gyNapW .nr-tart{flex:1;min-height:0}html:not(.nagy) #gyNapW .nr
   <div class="tst" id="gyToast" role="status" hidden></div>
   <div class="fsor" id="gyFigySor" hidden><div class="fsor-l" id="gyFigyL" hidden></div><button type="button" class="fsor-b" data-fsor aria-expanded="false"><span class="db" id="gyFigyDb">0</span><span class="sz" id="gyFigySz"></span><span class="ny" aria-hidden="true">⌃</span></button><button type="button" class="fsor-z" id="gyZarB" data-zarnyit hidden>🌙 <span id="gyZarSz">Nap zárása</span></button></div>
   <form class="komp" id="gyForm" autocomplete="off" hidden>
+    <div class="sug" id="gySug"><button type="button" data-gyors="viz">💧 +1 víz</button><button type="button" data-sugk="Mennyit költöttem ma?">💳 Mennyit költöttem ma?</button><button type="button" data-sugk="Mi van még hátra ma?">✅ Mi van még hátra?</button><button type="button" data-sugk="Mennyit költöttem ebben a hónapban?">📅 Havi költés</button><button type="button" data-gyors="naplo">📔 Napló…</button></div>
     <label for="gyIn" class="sr">Mit rögzítesz?</label>
     <textarea id="gyIn" rows="1" enterkeyhint="send" placeholder="Írd vagy mondd… pl. spar 2100" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
     <div class="komp-al">
@@ -1778,7 +1789,8 @@ async function adatFrissit(){
             const elozo = pakli[0] && pakli[0].ref;
             pakli = k; ls.set(K_PAKLI, pakli);
             if(elozo !== (pakli[0] && pakli[0].ref)) pkI = 0;
-            MAI = { viz: eg.viz || 0, suly: !!mm, alv: !!eg.alv, kolt: ((ho || {}).tetelek || []).filter(x => x.d === MA && x.t === 'ki' && !x.kh).reduce((s2, x) => s2 + (x.o || 0), 0), sulyKg: mm ? mm.kg : 0, sulyElo: elo ? elo.kg : 0, szok: es.map(h => ({ id: h.id, n: h.n, kesz: kesz.includes(h.id), heti: szHeti(h) })), edz: el, gyak: Object.fromEntries(((torzs || {}).gyakorlatok || []).map(g => [g.id, g.n])) };
+            const kiT = ((ho || {}).tetelek || []).filter(x => x.t === 'ki' && !x.kh), katOssz = l => { const o = {}; for(const x of l) o[x.k || 'Egyéb'] = (o[x.k || 'Egyéb'] || 0) + (x.o || 0); return o; };
+            MAI = { koltK: katOssz(kiT.filter(x => x.d === MA)), hoKolt: kiT.reduce((a, x) => a + (x.o || 0), 0), hoKoltK: katOssz(kiT), viz: eg.viz || 0, suly: !!mm, alv: !!eg.alv, kolt: ((ho || {}).tetelek || []).filter(x => x.d === MA && x.t === 'ki' && !x.kh).reduce((s2, x) => s2 + (x.o || 0), 0), sulyKg: mm ? mm.kg : 0, sulyElo: elo ? elo.kg : 0, szok: es.map(h => ({ id: h.id, n: h.n, kesz: kesz.includes(h.id), heti: szHeti(h) })), edz: el, gyak: Object.fromEntries(((torzs || {}).gyakorlatok || []).map(g => [g.id, g.n])) };
             ls.set('sf_gyors_mai_' + MA, MAI);
             rajzPakli(); allapot(); rajzGyors();
         } catch(e){ console.warn('Gyors: a mai adatok frissítése sikertelen', e); }
@@ -1888,6 +1900,31 @@ function nlKartya(b, gombok){
     const al = r.length ? r.join(' › ') : (cim === tipus ? '' : tipus);
     return `<div class="nl-v nl-kar ${b.all}"><div class="r1">${ikHtml(b.tip)}<div class="kt"><b>${esc(cim)}${b.mi ? '<i class="nl-mi" title="Az MI értelmezte a bemondást">✨ MI</i>' : ''}</b>${al ? `<small>${esc(al)}</small>` : ''}</div>${ertek ? `<span class="nagy">${esc(ertek)}</span>` : ''}</div>${gombok ? `<div class="akt">${gombok}</div>` : ''}</div>`;
 }
+// ===================== kérdezz a Quicktől: válasz a helyi adatokból =====================
+function kerdesE(v){ return /\?\s*$/.test(v) || /^(mennyit|mennyi|hány|hany|hol tartok|mi van még|mi maradt)\b/i.test(v); }
+function valaszol(v){
+    const bej = { id: ujId('g'), u: v, ido: mostIdo(), tip: 'valasz', all: 'valasz', vh: valaszHtml(v), _gond: Date.now() + 500 };
+    naplo.push(bej); naploMent(); rajzNaplo(); if(!nagyNezet) nlapNyit();
+}
+function valaszHtml(v){
+    const q = v.toLowerCase(), M = MAI || {}, ftS = n => ft(Math.round(n || 0)) + ' Ft';
+    const sav = (n, ert, max) => `<div class="vs"><span>${esc(n)}</span><b>${esc(ert)}</b></div><div class="vb"><i style="width:${max ? Math.max(3, Math.min(100, (parseFloat(String(ert).replace(/\D/g, '')) || 0) / max * 100)) : 0}%"></i></div>`;
+    const katSav = o => { const l = Object.entries(o || {}).sort((a, b) => b[1] - a[1]).slice(0, 4), m = l.length ? l[0][1] : 0; return l.map(([k, x]) => sav(k, ftS(x), m)).join(''); };
+    const fej = t => `<b class="vt">✨ ${esc(t)}</b>`;
+    if(/k[öo]lt|fizet|elk[öo]lt/.test(q)){
+        if(/h[óo]nap|havi/.test(q)) return fej(`Ebben a hónapban ${ftS(M.hoKolt)}`) + (katSav(M.hoKoltK) || '<p class="vp">Még nincs költés ebben a hónapban.</p>');
+        return fej(`Ma eddig ${ftS(M.kolt)}`) + (katSav(M.koltK) || '<p class="vp">Ma még nem rögzítettél költést.</p>');
+    }
+    if(/v[íi]z|ittam|poh[áa]r/.test(q)){ const n = M.viz || 0; return fej(`Ma ${n} / 8 pohár víz`) + `<div class="vb"><i style="width:${Math.min(100, n / 8 * 100)}%"></i></div><p class="vp">${n >= 8 ? 'Megvan a napi adag. 💧' : `Még ${8 - n} pohár van hátra.`}</p>`; }
+    if(/s[úu]ly|kg|h[íi]zt|fogyt/.test(q)){ if(!M.sulyKg) return fej('Ma még nincs mérés') + '<p class="vp">Mondd be, pl. „94,2 kg”.</p>'; const d = M.sulyElo ? M.sulyKg - M.sulyElo : 0; return fej(`${kgSz(M.sulyKg)} kg`) + `<p class="vp">${M.sulyElo ? `${d > 0 ? '+' : d < 0 ? '−' : '±'}${kgSz(Math.abs(d))} kg az előző méréshez` : 'Ez az első mérés.'}</p>`; }
+    const sz = M.szok || [], szN = sz.filter(h => !h.kesz), fel = (FEL.t || []).filter(t => !t.k && t.d && t.d <= MA);
+    const szokR = () => sz.length ? `<div class="vs"><span>Szokások</span><b>${sz.length - szN.length} / ${sz.length}</b></div>${szN.length ? `<p class="vp">Hátra: ${esc(szN.slice(0, 5).map(h => h.n).join(', '))}${szN.length > 5 ? '…' : ''}</p>` : '<p class="vp">Minden szokás kész. 🎉</p>'}` : '';
+    const felR = () => `<div class="vs"><span>Mai feladatok</span><b>${fel.length} nyitva</b></div>${fel.length ? `<p class="vp">${esc(fel.slice().sort((a, b) => (PRIO_SZ[b.p] || 0) - (PRIO_SZ[a.p] || 0)).slice(0, 4).map(t => t.c).join(' · '))}</p>` : ''}`;
+    if(/szok[áa]s/.test(q)) return fej('Szokások ma') + (szokR() || '<p class="vp">Nincs mai szokás.</p>');
+    if(/feladat|teend/.test(q)) return fej('Mai feladatok') + felR();
+    if(/h[áa]tra|maradt|tartok|mi van/.test(q)) return fej('Ennyi van még hátra ma') + felR() + szokR() + `<div class="vs"><span>Víz</span><b>${M.viz || 0} / 8</b></div>`;
+    return fej('Erre még nem tudok válaszolni') + '<p class="vp">Kérdezhetsz pl.: „Mennyit költöttem ma?”, „…ebben a hónapban?”, „Mennyi vizet ittam?”, „Mi van még hátra?”, „Hány szokás van kész?”</p>';
+}
 function rajzNaplo(){
     const el = $('nl');
     if(!naplo.length){ el.innerHTML = `<div class="nl-ures"><b>Írd vagy mondd, mi történt.</b><br>„spar 2100” · „94,2 kg” · „víz” · „futás 30 perc” · „nézd meg az edzést” · „olvasás kész” · „napló: …”</div>`; rajzPakli(); allapot(); toastRajz(); return; }
@@ -1898,6 +1935,7 @@ function rajzNaplo(){
         if(b.ido && b.ido.slice(0, 4) !== ut.slice(0, 4)){ h += `<span class="nl-ido">${esc(b.ido)}</span>`; } ut = b.ido || ut;
         if(b.u) h += `<div class="nl-u">${esc(b.u)}</div>`;
         if(b._gond && b._gond > Date.now()){ h += '<div class="nl-gond" aria-label="Gondolkodom…"><i></i><i></i><i></i></div>'; clearTimeout(rajzNaplo._t); rajzNaplo._t = setTimeout(rajzNaplo, b._gond - Date.now() + 20); }
+        else if(b.vh){ h += `<div class="nl-v nl-kar nl-val">${b.vh}</div>`; }
         else if(b.kerdes){
             h += `<div class="nl-k"><span>🤔 ${esc(b.kerdes)}</span>${b.all !== 'kesz' ? `<div class="cs">${(b.opc || []).map(o => `<button type="button" class="ch" data-kenyszer="${o}" data-nid="${esc(b.id)}">${esc(T[o].n)}</button>`).join('')}<button type="button" class="ch x" data-kelvet="${esc(b.id)}" title="Törlés a csevegésből">✕ Törlés</button></div>` : ''}</div>`;
         } else if(b.sz){
@@ -2187,6 +2225,7 @@ function tippFrissit(){
 inp.addEventListener('input', tippFrissit);
 inp.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); $('gyForm').requestSubmit(); } });
 $('gyForm').addEventListener('submit', e => { e.preventDefault(); autoMegse(); const v = inp.value.trim(); if(!v) return;
+    if(kerdesE(v)){ inp.value = ''; kTip = ''; kKat = null; tippFrissit(); valaszol(v); inp.blur(); return; }
     const t = kTip, k = kKat, tb = !k && tobb(v, t); inp.value = ''; kTip = ''; kKat = null; inp.placeholder = 'Írd vagy mondd… pl. spar 2100'; tippFrissit();
     if(tb) toastMutat(tb.map(x => rogzit(x.sz, '', false, null, x.r))); else rogzit(v, t, false, k);
     inp.blur(); setTimeout(irZar, 60); });
@@ -2247,6 +2286,7 @@ pill.addEventListener('click', tipusLap);
 const ELO = { suly: ['', 'pl. 94,2 kg', ' kg'], alvas: ['alvás ', 'pl. alvás 7,5 óra vagy 23:10-6:40', ''], naplo: ['napló: ', 'mi történt ma?', ''], jegyzet: ['jegyzet: ', 'mit jegyezzek fel?', ''], feladat: ['feladat: ', 'pl. feladat: villanyszámla holnap', ''],
     kiszemelt: ['kiszemelt: ', 'pl. kiszemelt: futócipő 32000', ''], esemeny: ['esemény ', 'pl. esemény Péter kávé holnap 10:00', ''] };
 document.addEventListener('click', e => {
+    const sk = e.target.closest('[data-sugk]'); if(sk) return valaszol(sk.dataset.sugk);
     const g = e.target.closest('[data-gyors]');
     if(g){ const k = g.dataset.gyors;
         if(k === 'szokas') return szokasLap();
