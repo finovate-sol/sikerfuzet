@@ -1223,6 +1223,25 @@ function nlKartya(b, B, sz, napElso){
 }
 // ---- fő nézet ----
 const NL_NEZET = [['bej', 'Bejegyzések', 'jegyzet'], ['stat', 'Statisztika', 'attek'], ['naptar', 'Naptár', 'naptar'], ['tev', 'Tevékenységek', 'cimke']];
+// Napló és önismeret: a Napló fülsora az Önismeret két fülével (Életkerék, Szabályaim) – ezek az Önismeret oldalt nyitják,
+// az Önismeret oldalon pedig ugyanez a fülsor látszik, így oda-vissza lehet lépni.
+const NL_OI_FUL = [['oi-kerek', 'Életkerék'], ['oi-szab', 'Szabályaim']];
+function nlFulHtml(akt){
+    return `<div class="pz-seg2 nl-tabok">${NL_NEZET.concat(NL_OI_FUL).map(([k, n]) => `<button type="button" data-nlnez="${k}"${akt === k ? ' class="on"' : ''}>${n}</button>`).join('')}</div>`;
+}
+document.addEventListener('click', e => {
+    const nz = e.target.closest('#page-enaplo [data-nlnez], #page-onismeret [data-nlnez]'); if(!nz) return;
+    const k = nz.dataset.nlnez, oiOldal = !!nz.closest('#page-onismeret');
+    if(k.startsWith('oi-')){
+        oiTab = k.slice(3); store.save('sf_oi_tab', oiTab);
+        if(oiOldal) renderOnismeret(); else if(typeof prvMenj === 'function') prvMenj('onismeret');
+        return;
+    }
+    if(!oiOldal) return;   // a Napló saját fülei: a Napló oldal kezelője intézi
+    nlNezet = k;
+    const a = document.querySelector('.nav a[data-page="enaplo"]'); if(a) a.classList.remove('active');   // különben a menü „már itt vagy”-nak venné
+    if(typeof prvMenj === 'function') prvMenj('enaplo');
+});
 async function renderNaplo(){
     const host = document.getElementById('enaploBody'); if(!host) return;
     if(ezMasNezet()){ host.innerHTML = `<div class="card pv-ures">A napló privát – ránézés módban nem látszik.</div>`; return; }
@@ -1236,7 +1255,7 @@ async function renderNaplo(){
             <button type="button" class="nl-lep" data-nlho="1" aria-label="Következő hónap"${nlHo >= ma.slice(0, 7) ? ' disabled' : ''}>›</button>
             <button type="button" class="nl-ker-g${nlKerNyit ? ' on' : ''}" data-nlkerg aria-label="Keresés"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 11m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0M21 21l-5-5"/></svg></button></div>
         ${nlKerNyit ? `<input type="search" class="nl-ker" data-nlker value="${esc(nlKer)}" placeholder="Keresés a jegyzetekben, tevékenységekben…" autocomplete="off">` : ''}`;
-    const tabok = `<div class="pz-seg2 nl-tabok">${NL_NEZET.map(([k, n]) => `<button type="button" data-nlnez="${k}"${nlNezet === k ? ' class="on"' : ''}>${n}</button>`).join('')}</div>`;
+    const tabok = nlFulHtml(nlNezet);
     let tart = '';
     if(nlNezet === 'stat') tart = fej + nlStatHtml(B, sz);
     else if(nlNezet === 'naptar') tart = fej + nlNaptarHtml(B);
@@ -1247,7 +1266,8 @@ async function renderNaplo(){
     host.innerHTML = tabok + tart + sfAlsoHtml({ id: 'nlTobb', cim: 'Napló nézetei', tobbOn: nlNezet === 'tev',
         bal: [['data-nlnez="bej"', 'Bejegyzések', 'jegyzet', nlNezet === 'bej'], ['data-nlnez="stat"', 'Statisztika', 'attek', nlNezet === 'stat']],
         jobb: ['data-nlnez="naptar"', 'Naptár', 'naptar', nlNezet === 'naptar'], plusz: { attr: 'data-nluj', cim: 'Új bejegyzés' },
-        tobb: [['Továbbiak', [['data-nlnez="tev"', 'Tevékenységek', 'cimke', 'és hangulatok', nlNezet === 'tev'], ['data-nlimport', 'Daylio-import', 'import', 'mentés vagy CSV'], ['data-nlexport', 'Export', 'jegyzet', 'CSV-be']]]] });
+        tobb: [['Önismeret', [['data-nlnez="oi-kerek"', 'Életkerék', 'attek', 'és Hawkins-skála', false], ['data-nlnez="oi-szab"', 'Szabályaim', 'jegyzet', 'a hat terület szabályai', false]]],
+            ['Továbbiak', [['data-nlnez="tev"', 'Tevékenységek', 'cimke', 'és hangulatok', nlNezet === 'tev'],['data-nlimport', 'Daylio-import', 'import', 'mentés vagy CSV'], ['data-nlexport', 'Export', 'jegyzet', 'CSV-be']]]] });
     nlKepTolt(host);
     const g2 = host.querySelector('.nl-ket-b'); if(g2 && gorgT) g2.scrollTop = gorgT;
     const p2 = host.querySelector('.nl-p-b'); if(p2 && pGorgT && nlKivElozo === nlKiv) p2.scrollTop = pGorgT;
@@ -1848,7 +1868,7 @@ document.addEventListener('click', async e => {
         prvMent(nlEvKulcs(teg.slice(0, 4))); prvFrissit(); return;
     }
     if(lap.id !== 'page-enaplo') return;
-    const nz = e.target.closest('[data-nlnez]'); if(nz){ nlNezet = nz.dataset.nlnez; renderNaplo(); return; }
+    const nz = e.target.closest('[data-nlnez]'); if(nz){ if(nz.dataset.nlnez.startsWith('oi-')) return; nlNezet = nz.dataset.nlnez; renderNaplo(); return; }
     const hl = e.target.closest('[data-nlho]'); if(hl){ nlHo = pzHoLep(nlHo, +hl.dataset.nlho); renderNaplo(); return; }
     if(e.target.closest('[data-nlkerg]')){ nlKerNyit = !nlKerNyit; if(!nlKerNyit) nlKer = ''; renderNaplo(); return; }
     const nn = e.target.closest('[data-nlnap]'); if(nn && !nn.disabled){ nlNapLap(nn.dataset.nlnap); return; }
@@ -5008,7 +5028,7 @@ function pvFejFrissit(){
 // A tartalmat szűrő / váltó vezérlők (fülek, chipek, hónapléptető, kereső) gépen a fejlécbe kerülnek:
 // a fejlécben a másolatuk áll, ami az eredetit nyomja meg (az eredeti a lapon rejtve marad, a lap
 // saját kezelői így változatlanul működnek). A „sor” lapokon sok a vezérlő: ott a cím alatti sorba kerülnek.
-const PV_FEJ_VE = { celok: ['.cl-tabs'], gardrob: ['.gdr-szem', '.gdr-ful'], onismeret: ['.oi-fulek'], enaplo: ['.nl-tabok', '.nl-fej'],
+const PV_FEJ_VE = { celok: ['.cl-tabs'], gardrob: ['.gdr-szem', '.gdr-ful'], onismeret: ['.nl-tabok'], enaplo: ['.nl-tabok', '.nl-fej'],
     edzes: ['.ez-tabok'], egeszseg: ['.ez-tabok'], emberek: ['.em-szuro'], kiszemelt: ['.ksz-chipek'], mentesek: ['.mt-szur'] };
 const PV_FEJ_SOR = [];
 const PV_FEJ_LENY = { celok: { '.cl-tabs': 'Nézet' } };   // ezek a fejlécben lenyíló választók, hogy minden egy sorba férjen

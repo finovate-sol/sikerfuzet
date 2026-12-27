@@ -1849,7 +1849,7 @@ window.sfVallTerStat = function(ter){
     return l.length ? { ho: OI_HO[+ho.slice(5, 7) - 1], l } : null;
 };
 const oiHawkErtek = x => x[0] === 700 ? '700–1000' : String(x[0]);
-let oiAdat = null, oiUid = null, oiTab = store.load('sf_oi_tab', 'kerek'), oiKerekSel = null;
+let oiAdat = null, oiUid = null, oiTab = store.load('sf_oi_tab', 'kerek'), oiKerekSel = null, oiHawkNyit = false;
 const oiIk = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const oiMaStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const oiDatum = s => { const [y, m, d] = s.split('-').map(Number); return `${y}. ${['jan.','febr.','márc.','ápr.','máj.','jún.','júl.','aug.','szept.','okt.','nov.','dec.'][m - 1]} ${d}.`; };
@@ -1911,15 +1911,20 @@ async function renderOnismeret(){
     const a = await oiBetolt();
     await szAdat();   // a terület szabályai a kerék mellett
     if(!prvLap('onismeret')) return;
-    const fulek = `<div class="oi-fulek" role="tablist">${[['kerek', 'Életkerék'], ['szab', 'Szabályaim'], ['hawk', 'Hawkins-skála'], ['vall', 'Havi vállalás']].map(([k, n]) =>
-        `<button type="button" role="tab" data-oitab="${k}" class="${oiTab === k ? 'on' : ''}" aria-selected="${oiTab === k}">${n}</button>`).join('')}</div>`;
+    // Az Önismeret a Napló része: a Napló fülsora látszik, az Életkerék / Szabályaim fül aktív (a Havi vállalás és a külön Hawkins fül megszűnt)
+    if(oiTab !== 'kerek' && oiTab !== 'szab' && oiTab !== 'vall') oiTab = 'kerek';
+    const fulek = typeof nlFulHtml === 'function' ? nlFulHtml('oi-' + oiTab) : '';
+    const hawkOv = oiHawkNyit ? `<div class="ez-kapcs-ov" data-oihawkbg><div class="ez-kapcs-ab oi-hawk-ab" role="dialog" aria-label="Hawkins-skála"><div class="ez-kapcs-fej"><b>Hawkins-skála</b><button type="button" data-oihawk aria-label="Bezárás">×</button></div>${oiHawkHtml(a)}</div></div>` : '';
     const hiba = prvHiba.has('onismeret') ? '<div class="oi-hiba">Most nem érem el a szervert – újrapróbálom, addig a változások ezen az eszközön mentődnek. <button type="button" class="pv-link" data-prvujra>Újra</button></div>' : '';
     const y = window.scrollY;
-    host.innerHTML = hiba + fulek + (oiTab === 'szab' ? '<div id="szabBody"></div>' : oiTab === 'hawk' ? oiHawkHtml(a) : oiTab === 'vall' ? oiVallHtml(a) : oiKerekHtml(a));
+    host.innerHTML = hiba + fulek + (oiTab === 'szab' ? '<div id="szabBody"></div>' : oiTab === 'vall' ? oiVallHtml(a) : oiKerekHtml(a)) + hawkOv;
     window.scrollTo(0, y);
     host.querySelectorAll('textarea[data-oiind], textarea[data-oivtxt]').forEach(oiNyujt);
     if(oiTab === 'szab') await renderSzabalyok();
+    // az oldalsávban a „Napló és önismeret” pont legyen kiemelve
+    const nlA = document.querySelector('.nav a[data-page="enaplo"]'); if(nlA) nlA.classList.add('active');
 }
+document.addEventListener('keydown', e => { if(e.key === 'Escape' && oiHawkNyit && document.querySelector('[data-oihawkbg]')){ oiHawkNyit = false; renderOnismeret(); } });
 window.sfShowOnismeret = function(){ renderOnismeret(); };
 const oiNyujt = t => { t.style.height = 'auto'; t.style.height = Math.max(34, t.scrollHeight) + 'px'; };
 
@@ -1941,7 +1946,7 @@ function oiKerekHtml(a){
     const l = a.kerek.slice().sort((x, y) => x.d.localeCompare(y.d));
     const jel = `<div class="card oi-jel"><div class="oi-jel-csik"></div><div class="oi-jel-sz">${Array.from({ length: 10 }, (_, i) => `<span>${i + 1}</span>`).join('')}</div>
         <div class="oi-jel-sz oi-jel-cim"><span>Fejlesztendő</span><span>Közepes</span><span>Erős</span></div></div>`;
-    if(!l.length) return `<div class="oi-fej"><div><h2>Életkerék</h2><p>Hőtérkép – a jelenlegi állapotod (1–10)</p></div>${jel}</div>
+    if(!l.length) return `<div class="oi-fej"><div><h2>Életkerék</h2><p>Hőtérkép – a jelenlegi állapotod (1–10)</p></div><div class="oi-fej-j"><button type="button" class="oi-hawk-g" data-oihawk>Hawkins-skála</button>${jel}</div></div>
         <section class="card oi-intro"><div class="card-body"><p>Pontozd <b>1–10</b> között, hol tartasz most a hat életterületen, és írd mellé röviden, <b>mi indokolja</b>. Minden terület mellett ott vannak a Szabályaim pontjai – ahhoz mérd magad.
             Negyedévente érdemes újra kitölteni – így látod, merre mozdultál, és hová érdemes a következő időszakban figyelmet tenni.</p>
             <button type="button" class="btn primary" data-oiuj style="background:var(--blue);color:#fff;border-color:var(--blue);">Kitöltöm most</button></div></section>`;
@@ -1962,7 +1967,7 @@ function oiKerekHtml(a){
             <span class="oi-ind"><textarea data-oiind="${k}" rows="1" maxlength="400" placeholder="Mi indokolja?">${esc(ind[k] || '')}</textarea></span>
             ${ny ? `<ol class="oi-szab-l">${sl.map(x => `<li><button type="button" data-oiszabny="${esc(x.id)}">${x.p ? '★ ' : ''}${esc(x.c)}</button></li>`).join('')}</ol>` : ''}
         </div>`; }).join('');
-    return `<div class="oi-fej"><div><h2>Életkerék</h2><p>Hőtérkép – ${esc(oiDatum(sel.d))} állapot (1–10)</p></div>${jel}</div>
+    return `<div class="oi-fej"><div><h2>Életkerék</h2><p>Hőtérkép – ${esc(oiDatum(sel.d))} állapot (1–10)</p></div><div class="oi-fej-j"><button type="button" class="oi-hawk-g" data-oihawk>Hawkins-skála</button>${jel}</div></div>
         <div class="oi-felm">${l.slice(-8).map(x => `<button type="button" data-oisel="${x.id}" class="${x === sel ? 'on' : ''}">${esc(oiDatum(x.d))}</button>`).join('')}
             <button type="button" class="oi-uj" data-oiuj>+ Új felmérés</button></div>
         <div class="oi-hos"><section class="card oi-kerek-k">${oiKerekSvg(p)}</section>
@@ -2013,7 +2018,7 @@ function oiHawkHtml(a){
     const tort = l.slice(-12).reverse().map(x => { const h = oiHawkOf(x.sz) || OI_HAWK[8];
         return `<div class="oi-h-tsor"><i style="background:${h[5]}"></i><span class="d">${esc(oiDatum(x.d))}${x.ido ? ' ' + esc(x.ido) : ''}</span><b>${esc(h[1])} <small>${esc(oiHawkErtek(h))}</small></b>
             <span class="m">${esc(x.megj || '')}</span><button type="button" class="oi-h-x" data-oihtorol="${x.id}" aria-label="Bejegyzés törlése">×</button></div>`; }).join('');
-    return `<div class="oi-fej"><div><h2>Hawkins-skála</h2><p>A tudatosság térképe – honnan működsz ma?</p></div></div>
+    return `<div class="oi-fej oi-fej-hawk"><div><p>A tudatosság térképe – honnan működsz ma?</p></div></div>
         <div class="oi-h-racs"><div>${hos}${graf}
             ${tort ? `<section class="card oi-h-tort"><h4>Bejegyzések</h4>${tort}</section>` : ''}
             <section class="card oi-h-info"><div class="card-body"><p><b>David R. Hawkins</b> tudatossági térképe 20-tól 1000-ig rendezi a belső állapotokat.
@@ -2040,6 +2045,7 @@ function oiHawkModal(sz){
 }
 document.addEventListener('click', e => {
     if(!e.target.closest('#page-onismeret') || !oiAdat) return;
+    if(e.target.closest('[data-oihawk]') || e.target.matches('[data-oihawkbg]')){ oiHawkNyit = !!e.target.closest('.oi-hawk-g'); renderOnismeret(); return; }
     const tb = e.target.closest('[data-oitab]'); if(tb){ oiTab = tb.dataset.oitab; store.save('sf_oi_tab', oiTab); renderOnismeret(); return; }
     const pt = e.target.closest('[data-oipont]');
     if(pt){
