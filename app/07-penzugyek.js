@@ -2811,6 +2811,19 @@ function renderPzTorzs(){
     }
 }
 
+// Az előfizetéshez kötött tételek átírása régi azonosítóról az újra (az elmúlt 24 hónap és a következő).
+async function pzEloAtnevez(regi, uj){
+    const ma = pzMaHo(), hok = []; for(let i = -1; i < 24; i++) hok.push(pzHoLep(ma, -i));
+    await Promise.all(hok.map(h => pzLoadTranz(h).catch(() => null)));
+    const elo = `fix_elofiz_${regi}_`, erint = new Set(), nevek = new Set();
+    for(const [h, l] of Object.entries(pzTranz)) for(const t of l || []){
+        if(t.elo === regi){ t.elo = uj; erint.add(h); if(t.m) nevek.add(pzNevTiszta(t.m).slice(0, 60)); }
+        if(String(t.id).startsWith(elo) && /^\d{4}-\d{2}$/.test(String(t.id).slice(elo.length))){
+            const ujId = `fix_elofiz_${uj}_${String(t.id).slice(elo.length)}`; if(pzReszletId === t.id) pzReszletId = ujId; t.id = ujId; erint.add(h); }
+    }
+    for(const h of erint){ pzSaveTranz(h); pzSyncTervezo(h); }
+    return [...nevek];     // a kötött tételek kereskedőnevei: álnévként megjegyezzük
+}
 function pzTorzsModal(idx, alap){
     const d = PZ_TORZS_DEF[pzNyilv];
     const lista = pzTorzsGet()[pzNyilv];
@@ -2903,7 +2916,7 @@ function pzTorzsModal(idx, alap){
         if(!confirm('Biztosan törlöd?')) return;
         lista.splice(idx,1); pzSaveTorzs(); zar(); utana();
     });
-    ov.querySelector('#pzTMent').addEventListener('click', () => {
+    ov.querySelector('#pzTMent').addEventListener('click', async () => {
         const uj = {};
         for(const [k,,tip] of d.mezok){
             const el = ov.querySelector(`[data-f="${k}"]`);
@@ -2925,6 +2938,16 @@ function pzTorzsModal(idx, alap){
             if(uj.o && uj.o !== (x.o || 0) || (idx == null && uj.o)){ hist = hist.filter(h => h.d !== maStr); hist.push({ d: maStr, o: uj.o }); }
             hist.sort((a, b) => (a.d || '').localeCompare(b.d || ''));
             if(hist.length) uj.hist = hist.slice(-60); else if(idx != null) delete lista[idx].hist;
+        }
+        // Előfizetés átnevezése: a tételek a névből képzett azonosítóval kötődnek hozzá (t.elo, fix_elofiz_… id),
+        // ezért az eddigi kapcsolatokat átírjuk az új névre, hogy ne vesszenek el.
+        if(idx != null && pzNyilv === 'elofiz' && pzSlug(uj.n) !== pzSlug(lista[idx].n)){
+            const regi = pzSlug(lista[idx].n), ujS = pzSlug(uj.n);
+            if(lista.some((y, i) => i !== idx && pzSlug(y.n) === ujS)){ ov.querySelector('#pzTHiba').textContent = 'Már van ilyen nevű előfizetés – adj neki egyedi nevet.'; return; }
+            const gomb = ov.querySelector('#pzTMent'); gomb.disabled = true; gomb.textContent = 'Kapcsolatok átírása…';
+            const kerNevek = await pzEloAtnevez(regi, ujS);
+            // a régi név és a kereskedőnév álnévként megmarad: a jövőbeli tételek ehhez az előfizetéshez kötődnek, nem újat hoznak létre
+            const al = new Set([...(lista[idx].al || []), lista[idx].n, ...kerNevek]); al.delete(uj.n); uj.al = [...al].slice(-10);
         }
         if(idx != null){ lista[idx] = { ...lista[idx], ...uj }; if(regiEv){ delete lista[idx].gyak; delete lista[idx].evho; } } else lista.push(uj);
         pzSaveTorzs(); zar(); utana();
@@ -4764,7 +4787,8 @@ function pzEloKot(t){
     const lista = pzTorzsGet().elofiz, ho = String(t.d || '').slice(0, 7);
     const alap = String(pzNevTiszta(t.m || '') || t.a || t.k || 'Előfizetés').slice(0, 60), sl = v => pzSlug(v).replace(/^-+|-+$/g, ''), as = sl(alap);
     const foglalt = x => (pzTranz[ho] || []).some(y => y.id !== t.id && y.elo && y.elo === pzSlug(x.n));
-    const x0 = lista.find(x => { const n = sl(x.n); return (n === as || n.startsWith(as + '-')) && Math.abs((x.o || 0) - (t.o || 0)) <= (t.o || 0) * 0.15 && !foglalt(x); });
+    const rs = sl(pzNevRovid(t.m || ''));
+    const x0 = lista.find(x => { const ok = [x.n, ...(x.al || [])].some(v => { const n = sl(v); return n === as || n.startsWith(as + '-') || (rs && sl(pzNevRovid(v)) === rs); }); return ok && Math.abs((x.o || 0) - (t.o || 0)) <= (t.o || 0) * 0.15 && !foglalt(x); });
     if(x0){ t.elo = pzSlug(x0.n); return false; }
     const van = n => lista.some(y => pzSlug(y.n) === pzSlug(n));
     let n = alap;
@@ -6743,7 +6767,7 @@ function pzIsmetlodoJeloltek(){
         (csop.get(k) || csop.set(k, []).get(k)).push({ ho, t });
     }
     const t0 = pzTorzsGet(), nem = new Set(t0.ismNem || []);
-    const van = new Set(t0.elofiz.map(x => pzIsmKulcs(x.n)));
+    const van = new Set(t0.elofiz.flatMap(x => [x.n, ...(x.al || [])].map(pzIsmKulcs)));
     const ki = [];
     for(const [k, l] of csop){
         if(nem.has(k) || van.has(k) || [...van].some(v => v && (k.includes(v) || v.includes(k)))) continue;
@@ -6821,7 +6845,7 @@ async function pzRendszModal(szuro){
         const ut = l.slice().sort((a, b) => String(b.t.d).localeCompare(String(a.t.d)))[0].t;
         const hk = new Set(l.map(x => x.ho)), ossz = l.map(x => x.t.o), min = Math.min(...ossz), max = Math.max(...ossz);
         const napok = l.map(x => +String(x.t.d).slice(8, 10)).sort((a, b) => a - b);
-        const x = lista.find(y => !hasznalt.has(y) && (l.some(z => z.t.elo && z.t.elo === pzSlug(y.n)) || pzIsmKulcs(y.n) === k)) || null;
+        const x = lista.find(y => !hasznalt.has(y) && (l.some(z => z.t.elo && z.t.elo === pzSlug(y.n)) || [y.n, ...(y.al || [])].some(v => pzIsmKulcs(v) === k))) || null;
         if(x) hasznalt.add(x);
         sorok.push({ kulcs: k, n: x ? x.n : (pzNevTiszta(ut.m || '') || ut.m || ut.a || ut.k || k).replace(/\s+\d[\d\s*#]*$/, '').slice(0, 40),
             o: ut.o, nap: napok[Math.floor(napok.length / 2)] || 1, k: ut.k || '', a: ut.a || '', db: hk.size, ossz: ossz.reduce((a, b) => a + b, 0),
