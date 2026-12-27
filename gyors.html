@@ -163,11 +163,11 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-of
 @media (min-width:700px){html:not(.nagy) body{background:#e6ebf2}html:not(.nagy) .gy{background:var(--hatter);box-shadow:0 0 0 1px rgba(15,23,42,.04),0 10px 40px rgba(15,23,42,.08)}}
 /* ===== Nagy nézet (gépen, széles ablakban): felül számlálók és kártyák, jobbra a csevegés, alul a rögzítő mező ===== */
 .gy-csev{display:none}
-.nagy .gy{max-width:1680px;display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,420px);grid-template-rows:auto auto auto minmax(0,1fr) auto auto;grid-template-areas:"fej csev" "be csev" "pk csev" "tart csev" "tst csev" "komp csev";column-gap:20px;row-gap:0;padding:20px 28px 22px}
+.nagy .gy{max-width:1880px;display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr) minmax(320px,400px);grid-template-rows:auto auto auto minmax(0,1fr) auto auto;grid-template-areas:"fel fej csev" "fel be csev" "fel pk csev" "fel tart csev" "fel tst csev" "fel komp csev";column-gap:20px;row-gap:0;padding:20px 24px 22px}
 .nagy .gy-fej{grid-area:fej;margin-bottom:14px}.nagy .gy-fej h1{font-size:26px}
 .nagy .gy-fej .gy-datum{font-size:15px;font-weight:700;color:var(--hal);margin-right:auto;margin-left:12px}
 .nagy #gyBe{grid-area:be;margin-bottom:12px}.nagy .pk{grid-area:pk;margin-bottom:12px;max-width:560px}
-.nagy .gy-tart{grid-area:tart;margin:0;padding:0 4px 12px 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-content:start;grid-auto-flow:row dense}
+.nagy .gy-tart{grid-area:tart;margin:0;padding:0 4px 12px 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;align-content:start;grid-auto-flow:row dense}
 .nagy .gy-tart > .stat,.nagy .gy-tart > .lbl,.nagy .gy-tart > .racs{grid-column:1/-1}
 .nagy .gy-tart > .lbl{margin:4px 4px -6px}
 .nagy .gy-tart > div[id$="W"] .lbl{margin:0 4px 8px}
@@ -185,11 +185,17 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-of
 .nagy .gy-csev{grid-area:csev;display:flex;flex-direction:column;min-height:0;background:#f7f9fc;border:1px solid var(--vonal);border-radius:24px;padding:16px 16px 12px}
 .gy-csev-fej{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 2px 6px}
 .gy-csev-fej h2{margin:0;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--hal)}
+.gy-fel2-fr{border:1px solid var(--vonal);background:#fff;border-radius:99px;width:28px;height:28px;font:inherit;font-size:15px;font-weight:800;color:var(--hal);padding:0}
 .gy-csev-fej kbd{font:inherit;font-size:11.5px;font-weight:800;color:var(--hal);border:1px solid var(--vonal);background:#fff;border-radius:7px;padding:2px 7px}
 .nagy .gy-csev .nl{border-top:0;padding:6px 2px 2px}
 .nagy .lap-b,.nagy .hlap-b{max-width:560px;margin:0 auto;border-radius:28px 28px 0 0}
 .nagy .nlap{max-width:560px;left:auto;right:0;box-shadow:-10px 0 40px rgba(15,23,42,.12)}
-@media (max-width:1180px){.nagy .gy-tart{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.gy-fel2{display:none}
+html.nagy:not(.felsav) .gy{grid-template-columns:minmax(0,1fr) minmax(320px,400px);grid-template-areas:"fej csev" "be csev" "pk csev" "tart csev" "tst csev" "komp csev"}
+.felsav .gy-fel2{grid-area:fel;display:flex;flex-direction:column;gap:10px;min-height:0;background:#f7f9fc;border:1px solid var(--vonal);border-radius:24px;padding:16px 16px 12px}
+.nagy .gy-fel2 .flista{margin:0 -8px;padding:0 8px 8px}
+.nagy .gy-fel2 .fcsop{margin-left:4px}
+.felsav #gyFelW{display:none !important}
 .kk{background:#fff;border-radius:18px;padding:14px 15px;margin-top:10px}.kk h3{margin:0 0 2px;font-size:16px;font-weight:800;display:flex;align-items:center;gap:8px}
 .kk .all{font-size:12px;font-weight:800;border-radius:99px;padding:2px 9px;margin-left:auto}.kk .all.on{background:#dcfce7;color:#15803d}.kk .all.off{background:#fee2e2;color:#b91c1c}.kk .all.var{background:#eef1f6;color:var(--hal)}
 .kk p{margin:6px 0 0;font-size:13px;line-height:1.45;color:var(--hal);font-weight:600}.kk ol{margin:8px 0 0;padding-left:20px;font-size:13px;line-height:1.5;font-weight:600}.kk ol li{margin-top:4px}.kk ol b{font-weight:800}
@@ -367,6 +373,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-of
       <button type="submit" class="komp-k kuld" id="gyKuld" aria-label="Rögzítés" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
     </div>
   </form>
+  <aside class="gy-fel2" id="gyFel2" aria-label="Feladatok"><div class="gy-csev-fej"><h2>Feladatok</h2><button type="button" class="gy-fel2-fr" data-felfrissit title="Frissítés" aria-label="Frissítés">↻</button></div></aside>
   <aside class="gy-csev" id="gyCsev" aria-label="Mai rögzítések"><div class="gy-csev-fej"><h2>Csevegés · mai rögzítések</h2><kbd title="Ugrás a rögzítő mezőre">Ctrl K</kbd></div></aside>
   <div class="also" id="gyAlso">
     <button type="button" class="kgb" id="gyLista" aria-label="Mai rögzítések"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg></button>
@@ -1034,7 +1041,7 @@ function feladatRajz(){
     $('gyFel').innerHTML = felHiba && !FEL.t.length ? `<p class="fures" style="padding:16px">${esc(felHiba)}</p>`
         : mai.length ? mai.slice(0, 3).map(felSor).join('') + (mai.length > 3 ? `<button type="button" class="fs" data-flap style="color:var(--kek);font-weight:800;font-size:13px;justify-content:center">még ${mai.length - 3} mára ›</button>` : '')
         : `<p class="fures" style="padding:14px">Mára nincs esedékes feladat 🎉</p>`;
-    if(!$('flap').hidden) flapRajz();
+    if(!$('flap').hidden || felSav) flapRajz();
 }
 function flapRajz(){
     const l = FEL.t.filter(t => felSzur === 'mind' || (felSzur === 'magan' ? t.m : !t.m));
@@ -1044,7 +1051,7 @@ function flapRajz(){
     const h = cs.map(([n, f, c]) => { const x = l.filter(f).sort(felRend); return x.length ? `<p class="fcsop${c ? ' ' + c : ''}">${n} · ${x.length}</p><div class="felad">${x.map(felSor).join('')}</div>` : ''; }).join('');
     $('fLista').innerHTML = h || (felFut ? '<p class="fures">Betöltés…</p>' : felHiba ? `<p class="fures">${esc(felHiba)}</p>` : '<p class="fures">Nincs nyitott feladat 🎉</p>');
 }
-function flapNyit(){ const l = $('flap'); l.hidden = false; flapRajz(); requestAnimationFrame(() => l.classList.add('ny')); feladatFrissit(); }
+function flapNyit(){ if(felSav){ flapRajz(); feladatFrissit(); return; } const l = $('flap'); l.hidden = false; flapRajz(); requestAnimationFrame(() => l.classList.add('ny')); feladatFrissit(); }
 function flapZar(){ const l = $('flap'); l.classList.remove('ny'); setTimeout(() => { if(!l.classList.contains('ny')) l.hidden = true; }, 300); }
 async function feladatPipal(id){
     const t = FEL.t.find(x => x.id === id); if(!t) return;
@@ -1062,6 +1069,7 @@ async function feladatPipal(id){
 document.addEventListener('click', e => {
     const p = e.target.closest('[data-fpip]'); if(p){ feladatPipal(p.dataset.fpip); return; }
     if(e.target.closest('[data-flap]')) return flapNyit();
+    if(e.target.closest('[data-felfrissit]')) return feladatFrissit(true);
     if(e.target.closest('[data-flapzar]')) return flapZar();
     const sz = e.target.closest('[data-fszur]'); if(sz){ felSzur = sz.dataset.fszur; flapRajz(); }
 });
@@ -2072,9 +2080,18 @@ document.addEventListener('click', async e => {
 });
 // ===== Nagy nézet: gépen (egér/trackpad), legalább 1000 px széles ablakban =====
 // A csevegés (#nl) a jobb oldali sávba kerül, a rögzítő mező mindig látszik alul.
-var nagyNezet = false;
+var nagyNezet = false, felSav = false;
+// Bal oldali Feladatok sáv (eleve nyitva, Mind / Céges / Magán váltóval) – csak elég széles ablakban
+function felSavAll(kell){
+    if(kell === felSav) return; felSav = kell;
+    document.documentElement.classList.toggle('felsav', kell);
+    const fs = $('fSeg'), fl = $('fLista');
+    if(kell){ $('gyFel2').append(fs, fl); $('flap').hidden = true; $('flap').classList.remove('ny'); try { flapRajz(); } catch(e){} }
+    else $('fUj').before(fs, fl);
+}
 function nagyAll(){
     const kell = innerWidth >= 1000 && matchMedia('(pointer: fine)').matches;
+    felSavAll(kell && innerWidth >= 1300);
     if(kell === nagyNezet) return; nagyNezet = kell;
     document.documentElement.classList.toggle('nagy', kell);
     const nl = $('nl');
