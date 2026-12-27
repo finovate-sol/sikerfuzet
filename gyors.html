@@ -488,7 +488,7 @@ html,body{background:linear-gradient(135deg,#fdf4ff 0%,#eef4ff 45%,#ecfdf5 100%)
 #gyRacs .tl:nth-child(6n+1){background:#e0f2fe!important}#gyRacs .tl:nth-child(6n+2){background:#dcfce7!important}#gyRacs .tl:nth-child(6n+3){background:#ede9fe!important}
 #gyRacs .tl:nth-child(6n+4){background:#ffe4e6!important}#gyRacs .tl:nth-child(6n+5){background:#fef3c7!important}#gyRacs .tl:nth-child(6n){background:#ccfbf1!important}
 #gyRacs .tl.kesz{background:linear-gradient(135deg,#22c55e,#16a34a)!important;color:#fff!important}
-#gyRacs .tl.kesz b,#gyRacs .tl.kesz small{color:#fff!important}#gyRacs .tl.kesz .ik{background:rgba(255,255,255,.25)!important;color:#fff!important}
+#gyRacs .tl.kesz b,#gyRacs .tl.kesz small,#gyRacs .tl.kesz .pl{color:#fff!important}#gyRacs .tl.kesz .ik{background:rgba(255,255,255,.25)!important;color:#fff!important}
 .st{background:#fff!important;box-shadow:0 4px 14px rgba(99,102,241,.12)}
 .plan{box-shadow:0 8px 22px rgba(168,85,247,.35)!important}
 .nr{background:#fff!important}
@@ -1066,6 +1066,19 @@ async function naptarFrissit(eroltet){
     napFut = false; naptarRajz();
 }
 const hhmm = iso => { const d = new Date(iso); return `${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+// a napirend mindig oda áll, ahol épp tartunk (a most-vonal a látható rész felső harmadában);
+// ha kézzel görgetted, 45 másodpercig nem rántjuk vissza
+let nrKezi = 0;
+function nrFokusz(eroltet){
+    const nr = $('gyNap'); if(!nr) return;
+    if(!nr._fig){ nr._fig = 1; const jel = () => { if(!nr._prog) nrKezi = Date.now(); };
+        nr.addEventListener('wheel', jel, { passive: true }); nr.addEventListener('touchmove', jel, { passive: true }); }
+    if(!eroltet && Date.now() - nrKezi < 45000) return;
+    requestAnimationFrame(() => { const m = nr.querySelector('.nr-most'), inn = $('gyNrIn'); if(!m || !inn) return;
+        nr._prog = 1; nr.scrollTop = Math.max(0, inn.offsetTop + m.offsetTop - nr.clientHeight / 3); setTimeout(() => { nr._prog = 0; }, 50); });
+}
+document.addEventListener('visibilitychange', () => { if(!document.hidden){ nrKezi = 0; nrFokusz(true); } });
+setInterval(() => { if(!document.hidden) nrFokusz(); }, 60000);
 function naptarRajz(){
     const W = $('gyNapW'); if(!W) return;
     const l = NAP.d === MA ? (NAP.e || []) : [], most = Date.now(), egesz = l.filter(e => e.egesz), idos = l.filter(e => !e.egesz && e.k);
@@ -1077,7 +1090,7 @@ function naptarRajz(){
         + (most2 ? ` · most: <b>${esc(String(most2.c).replace(/^[✅❌]\s*/, ''))}</b>` : kov ? ` · következő: <b>${esc(String(kov.c).replace(/^[✅❌]\s*/, ''))}</b> ${hhmm(kov.k)}` : '');
     beosztandoRajz();
     // első rajzoláskor a mostani időponthoz görget
-    const nr = $('gyNap'); if(!nr._gorg){ nr._gorg = 1; requestAnimationFrame(() => { const m = nr.querySelector('.nr-most'), inn = $('gyNrIn'); if(m && inn) nr.scrollTop = Math.max(0, inn.offsetTop + m.offsetTop - 80); }); }
+    nrFokusz();
     feladatRajz && $('gyFel2') && felSav && flapRajz();
 }
 const NR_HP = () => nagyNezet ? 38 : 40;
@@ -1848,7 +1861,7 @@ function rajzGyors(){
         + ((M.kolt || K.kolt !== undefined) ? `<div class="st${kv('kolt')}" title="Ma költve">${ikHtml('koltes')}<b>${ft(M.kolt || 0)}</b><small>Ft ma</small></div>` : '');
     const tl = (attr, tip, nev, al, extra, cls) => `<button type="button" class="tl${cls || ''}" ${attr}>${ikHtml(tip)}<b>${esc(nev)}</b><small>${esc(al)}</small>${extra || ''}</button>`;
     let r = '';
-    r += tl('data-gyors="viz"', 'viz', 'Víz', `${M.viz || 0}/8`, K.viz !== undefined ? jel('viz') : '<span class="pl">+1</span>', kv('viz'));
+    r += tl('data-gyors="viz"', 'viz', 'Víz', `${M.viz || 0}/8`, K.viz !== undefined ? jel('viz') : '<span class="pl">+1</span>', ((M.viz || 0) >= 8 ? ' kesz' : '') + kv('viz'));
     r += tl('data-gyors="suly"', 'suly', 'Súly', M.suly ? `${kgSz(M.sulyKg || 0)} kg` : M.sulyElo ? `előző ${kgSz(M.sulyElo)}` : '', jel('suly') || (M.suly ? '<span class="uj">kész</span>' : ''), (M.suly ? ' kesz' : '') + kv('suly'));
     r += tl('data-gyors="alvas"', 'alvas', 'Alvás', '', jel('alvas') || (M.alv ? '<span class="uj">kész</span>' : ''), (M.alv ? ' kesz' : '') + kv('alvas'));
     for(const h of sz){ const k = 'sz:' + h.id;
