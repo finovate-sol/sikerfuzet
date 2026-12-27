@@ -522,6 +522,9 @@ html:not(.nagy) #gyNapW .nr-tart{flex:1;min-height:0}html:not(.nagy) #gyNapW .nr
 .fsp{display:flex;gap:6px;flex-wrap:wrap}.fsp button{border:0;border-radius:99px;background:#f1f3f7;font:inherit;font-size:13px;font-weight:800;padding:8px 13px;color:var(--szov);text-transform:none;letter-spacing:0}
 .fsp button.a{background:var(--kek);color:#fff}.fsp button.a.p3{background:#dc2626}.fsp button.a.p2{background:#d97706}.fsp button.a.p1{background:#0284c7}
 .fszk select:disabled{opacity:.6}
+
+.nl-mi{font-style:normal;font-size:10.5px;font-weight:900;margin-left:6px;padding:1px 6px;border-radius:99px;background:linear-gradient(135deg,#ede9fe,#fae8ff);color:#7c3aed;white-space:nowrap;vertical-align:1px}
+.nl-k .ch.x{color:#c4123a;border-color:#fecdd3}
 </style>
 </head>
 <body>
@@ -1320,7 +1323,7 @@ naplo.forEach(b => { if(!b.op && /^Apple Egészség · /.test(b.sz || '') && b.a
 // ===================== Mai rögzítések szinkronja eszközök között (privat/{uid}_gyorsnaplo) =====================
 // Csak a lezárt sorok (rögzítve / visszavonva) mennek át; a másik eszközön a visszavonás gomb nem jelenik meg,
 // hogy egy tételt ne lehessen két helyről kétszer visszavonni.
-const naploKozos = b => ({ id: b.id, u: b.u || '', ido: b.ido || '', tip: b.tip || '', sz: b.sz || '', all: b.all });
+const naploKozos = b => ({ id: b.id, u: b.u || '', ido: b.ido || '', tip: b.tip || '', sz: b.sz || '', all: b.all, ...(b.mi ? { mi: 1 } : {}) });
 async function naploSzinkKi(){
     try {
         await fbBetolt(); if(!belepve) return;
@@ -1846,9 +1849,9 @@ function rajzNaplo(){
         if(b.ido && b.ido.slice(0, 4) !== ut.slice(0, 4)){ h += `<span class="nl-ido">${esc(b.ido)}</span>`; } ut = b.ido || ut;
         if(b.u) h += `<div class="nl-u">${esc(b.u)}</div>`;
         if(b.kerdes){
-            h += `<div class="nl-k"><span>${esc(b.kerdes)}</span>${b.opc && b.all !== 'kesz' ? `<div class="cs">${b.opc.map(o => `<button type="button" class="ch" data-kenyszer="${o}" data-nid="${esc(b.id)}">${esc(T[o].n)}</button>`).join('')}</div>` : ''}</div>`;
+            h += `<div class="nl-k"><span>${esc(b.kerdes)}</span>${b.all !== 'kesz' ? `<div class="cs">${(b.opc || []).map(o => `<button type="button" class="ch" data-kenyszer="${o}" data-nid="${esc(b.id)}">${esc(T[o].n)}</button>`).join('')}<button type="button" class="ch x" data-kelvet="${esc(b.id)}" title="Törlés a csevegésből">✕ Törlés</button></div>` : ''}</div>`;
         } else if(b.sz){
-            h += `<div class="nl-v ${b.all}">${ikHtml(b.tip)}<span class="sz">${esc(b.all === 'hiba' ? 'Nem sikerült: ' + (b.hiba || b.sz) : b.sz)}</span>${b.all === 'ok' && b.vissza && utolsoVisszavonhato.has(b.id) ? `<button type="button" data-vissza="${esc(b.id)}">Visszavonás</button>` : ''}${b.all === 'var' ? `<button type="button" data-megse="${esc(b.id)}">Mégse</button>` : ''}${b.all === 'vissza' ? '<span class="mf" style="color:var(--hal);font-weight:600">visszavonva</span>' : ''}</div>`;
+            h += `<div class="nl-v ${b.all}">${ikHtml(b.tip)}<span class="sz">${esc(b.all === 'hiba' ? 'Nem sikerült: ' + (b.hiba || b.sz) : b.sz)}${b.mi ? '<i class="nl-mi" title="Az MI értelmezte a bemondást">✨ MI</i>' : ''}</span>${b.all === 'ok' && b.vissza && utolsoVisszavonhato.has(b.id) ? `<button type="button" data-vissza="${esc(b.id)}">Visszavonás</button>` : ''}${b.all === 'var' ? `<button type="button" data-megse="${esc(b.id)}">Mégse</button>` : ''}${b.all === 'vissza' ? '<span class="mf" style="color:var(--hal);font-weight:600">visszavonva</span>' : ''}</div>`;
         }
         return h;
     }).join('');
@@ -1861,6 +1864,7 @@ function rogzit(szoveg, kenyszer, csendes, kat, kesz){
     const r = kesz || felismer(szoveg, kenyszer); if(!r) return;
     katRa(r, kat);
     const bej = { id: ujId('g'), u: csendes ? '' : szoveg, ido: mostIdo(), tip: r.tip };
+    if(r._mi) bej.mi = 1;   // az MI (Gemini) értelmezte
     if(r.tip === 'kerdes'){ bej.kerdes = r.uzen; bej.opc = r.opc || null; bej.all = 'kerdes'; bej.nyers = szoveg; naplo.push(bej); naploMent(); toastMutat([bej.id]); rajzNaplo(); return bej.id; }
     if(r.tip === 'feladat') setTimeout(() => feladatFrissit(true), 5000);
     if(r.tip === 'edzes' && r.mod === 'valid'){ if(!csendes){ bej.sz = 'Edzés · megnyitottam a mai edzést'; bej.all = 'ok'; naplo.push(bej); naploMent(); rajzNaplo(); } edzesLap(r.mind); return; }
@@ -2202,6 +2206,7 @@ document.addEventListener('click', e => {
         tippFrissit(); return; }
     const kz = e.target.closest('[data-kenyszer]');
     if(kz){ const b = naplo.find(x => x.id === kz.dataset.nid); if(b){ b.all = 'kesz'; naploMent(); rogzit(b.nyers, kz.dataset.kenyszer, true); } return; }
+    const ke = e.target.closest('[data-kelvet]'); if(ke){ naplo = naplo.filter(x => x.id !== ke.dataset.kelvet); naploMent(); rajzNaplo(); return; }
     const vv = e.target.closest('[data-vissza]'); if(vv) return visszavon(vv.dataset.vissza);
     const ms = e.target.closest('[data-megse]'); if(ms) return megse(ms.dataset.megse);
 });
@@ -2272,7 +2277,7 @@ document.addEventListener('click', e => {
             const l = ((r && r.tetelek) || []).map(x => {
                 const sz = x.szoveg; let q = x.tip === 'bizonytalan' ? felismer(x.nyers || sz) : felismer(sz, x.tip);
                 if(!q || (q.tip === 'kerdes' && x.tip !== 'bizonytalan')) q = felismer(x.nyers || sz) || q;
-                return q ? { sz, r: q, mi: 1 } : null; }).filter(Boolean);
+                return q ? { sz, r: Object.assign(q, { _mi: 1 }), mi: 1 } : null; }).filter(Boolean);
             mi = l.length ? l : null; miHiba = l.length ? '' : 'az MI üres választ adott';
         } catch(e){ console.warn('Quick: MI-értelmezés', e); if(miSz === t) mi = null;
             const k = String(e && e.code || ''), uz = String(e && e.message || '');
