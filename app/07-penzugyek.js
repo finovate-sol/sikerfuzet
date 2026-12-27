@@ -2686,6 +2686,7 @@ function renderPzStNetto(){
     const host = document.getElementById('pzTorzs'); if(!host) return;
     const t = pzTorzsGet(), vagy = t.vagyon || [], hit = t.hitel || [], tarcak = t.penztarca || [], kint = pzKint();
     const tarca = pzTarcaOssz(), kintO = pzKintOssz(), eszk = pzEszkoz(), tart = pzTartozas(), netto = pzNetto();
+    pzNettoPillanat(eszk, tart, netto);
     // Arány-sáv: az azonos típusú vagyonelemek együtt; a 12% alatti részek neve a sáv fölé kerül.
     const tip = new Map();
     for(const x of vagy) if((x.o || 0) > 0){ const k = x.tipus || 'egyeb', e = tip.get(k) || { v: 0, n: [] }; e.v += x.o; e.n.push(x.n || '—'); tip.set(k, e); }
@@ -2708,6 +2709,7 @@ function renderPzStNetto(){
                 ${tart > 0 && netto > 0 ? `<div class="pu-savok also"><div class="tied" style="flex-grow:${netto}"><b>Ennyi a tiéd</b></div><div class="hitel" style="flex-grow:${tart}" title="Tartozás: ${puFt(tart)}"><b>${esc(hit.length === 1 ? hit[0].n || 'Tartozás' : 'Tartozás')}</b></div></div>` : ''}
             </div>` : ''}
         </section>
+        ${pzVgGrafHtml()}
         <section class="pu-k">
             <div class="pu-fej"><h3>Tárcák <span>${puFt(tarca)}</span></h3><span class="g">${tarcak.length ? '<button type="button" class="pu-l" data-pzegyeztet>Egyenlegek egyeztetése</button>' : ''}<button type="button" class="pu-l" id="pzTarcaUj2">+ Tárca</button></span></div>
             ${tarcak.length ? `<div class="pu-tarcak">${tarcak.map((w, i) => `<div class="pu-t">
@@ -2780,6 +2782,7 @@ function renderPzTorzs(){
         <b>${pzFt(d.ossz(lista))}<small> Ft</small></b>${d.hosAl ? `<span class="s">${d.hosAl(lista)}</span>` : ''}
         <span class="pz-egy-gombok">${pzNyilv === 'elofiz' ? '<button type="button" class="pz-a-hos-gomb" data-pzrendsz><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Tételek kijelölése</button>'
             : `<button type="button" class="pz-a-hos-gomb" id="pzTorzsUj"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Új ${esc(d.egy)}</button>`}</span></div></div>
+    ${pzNyilv === 'vagyon' ? (pzNettoPillanat(pzEszkoz(), pzTartozas(), pzNetto()), pzVgGrafHtml()) : ''}
     ${pzNyilv === 'cel' && lista.length ? pzCelKartyakHtml(lista) + `<div class="pz-cel-ossz"><span>${esc(d.osszCim)}</span><b>${pzFt(d.ossz(lista))} Ft</b></div>` : ''}
     ${pzNyilv === 'cel' && lista.length ? '' : lista.length ? `<section class="card pz-sec"><div class="pz-grid-wrap"><table class="pz-tab pz-tetel pz-torzs-tab">
         <thead><tr>${d.oszlop.map((o,i)=>`<th class="${i?'':'l'}">${esc(o)}</th>`).join('')}<th></th></tr></thead>
@@ -7551,3 +7554,54 @@ document.addEventListener('click', e => {
     if(f.tip === 'dragult' || f.tip === 'elmaradt'){ pzView = 'nyilv'; pzNyilv = 'elofiz'; renderPzView(); return; }
     if(f.tip === 'dupla'){ pzView = 'naplo'; pzReszletId = f.ids[0]; puReszletZart = false; renderPzView(); }
 });
+
+// ===== Vagyon alakulása =====
+// A vagyonelemek értéktörténetéből (x.hist) havonta a hónap végi érték; a nettó vagyonhoz (tárcákkal, tartozásokkal együtt)
+// havi pillanatkép kerül a törzsbe (torzs.nettoHist[ho] = { e, t, n }), mert a tárcák múltbeli egyenlegét nem tároljuk.
+let pzVgSor = '', pzNettoMentId = 0;
+function pzNettoPillanat(e, t, n){
+    const tz = pzTorzsGet(), h = tz.nettoHist || (tz.nettoHist = {}), ho = pzMaHo(), r = h[ho];
+    if(r && r.e === e && r.t === t && r.n === n) return;
+    h[ho] = { e, t, n }; const k = Object.keys(h).sort(); if(k.length > 60) delete h[k[0]];
+    clearTimeout(pzNettoMentId); pzNettoMentId = setTimeout(() => pzSaveTorzs(), 1500);
+}
+function pzVgAdat(){
+    const tz = pzTorzsGet(), vagy = tz.vagyon || [], nh = tz.nettoHist || {}, ma = pzMaHo();
+    let elso = ma; for(const x of vagy) for(const h of x.hist || []) if(h.d && h.d.slice(0, 7) < elso) elso = h.d.slice(0, 7);
+    for(const k of Object.keys(nh)) if(k < elso) elso = k;
+    const hok = []; for(let h = elso; h <= ma && hok.length < 36; h = pzHoLep(h, 1)) hok.push(h);
+    if(hok.length < 2) hok.unshift(pzHoLep(ma, -1));
+    const ertek = (x, ho) => { const l = (x.hist && x.hist.length ? x.hist : [{ d: '', o: x.o || 0 }]).filter(h => !h.d || h.d.slice(0, 7) <= ho);
+        return l.length ? l[l.length - 1].o || 0 : null; };
+    const sorok = [{ k: 'vagyon', n: 'Vagyonelemek', v: hok.map(h => { const l = vagy.map(x => ertek(x, h)); return l.every(v => v == null) ? null : l.reduce((a, v) => a + (v || 0), 0); }) },
+        { k: 'netto', n: 'Nettó vagyon', v: hok.map(h => nh[h] ? nh[h].n : null) },
+        ...vagy.map((x, i) => ({ k: 'v' + i, n: x.n || '—', v: hok.map(h => ertek(x, h)) }))];
+    return { hok, sorok };
+}
+function pzVgGrafHtml(){
+    const { hok, sorok } = pzVgAdat(); if(!(pzTorzsGet().vagyon || []).length && !Object.keys(pzTorzsGet().nettoHist || {}).length) return '';
+    const db = s => s.v.filter(v => v != null).length;
+    if(!sorok.some(s => s.k === pzVgSor)) pzVgSor = db(sorok[0]) >= 2 || db(sorok[1]) < 2 ? 'vagyon' : 'netto';
+    const s = sorok.find(x => x.k === pzVgSor), pont = s.v.map((v, i) => [i, v]).filter(p => p[1] != null);
+    const W = 640, H = 170, P = { l: 8, r: 8, t: 14, b: 22 };
+    let grafika = '';
+    if(pont.length >= 1){
+        const vs = pont.map(p => p[1]), mn0 = Math.min(...vs), mx0 = Math.max(...vs), pad = (mx0 - mn0) * 0.15 || Math.abs(mx0) * 0.05 || 1;
+        const mn = mn0 - pad, mx = mx0 + pad, X = i => P.l + (hok.length > 1 ? i / (hok.length - 1) : .5) * (W - P.l - P.r), Y = v => P.t + (1 - (v - mn) / (mx - mn)) * (H - P.t - P.b);
+        const vonal = pont.map((p, j) => `${j ? 'L' : 'M'}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(' ');
+        const terulet = pont.length > 1 ? `${vonal} L${X(pont[pont.length - 1][0]).toFixed(1)},${H - P.b} L${X(pont[0][0]).toFixed(1)},${H - P.b} Z` : '';
+        const lep = Math.max(1, Math.ceil(hok.length / 8));
+        const px = i => ((X(i) / W) * 100).toFixed(2), py = v => ((Y(v) / H) * 100).toFixed(2);
+        grafika = `<div class="pz-vg-g"><svg class="pz-vg-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(s.n)} havi alakulása">
+            <defs><linearGradient id="pzVgG" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#4f78cf" stop-opacity=".22"/><stop offset="1" stop-color="#4f78cf" stop-opacity="0"/></linearGradient></defs>
+            ${[0, .5, 1].map(f => `<line x1="${P.l}" x2="${W - P.r}" y1="${(P.t + f * (H - P.t - P.b)).toFixed(1)}" y2="${(P.t + f * (H - P.t - P.b)).toFixed(1)}" class="r" vector-effect="non-scaling-stroke"/>`).join('')}
+            ${terulet ? `<path d="${terulet}" fill="url(#pzVgG)"/>` : ''}<path d="${vonal}" class="v" vector-effect="non-scaling-stroke"/></svg>
+            ${pont.map(p => `<i class="pz-vg-p" style="left:${px(p[0])}%;top:${py(p[1])}%" title="${esc(pzHoNev(hok[p[0]]))}: ${pzFt(p[1])} Ft"></i>`).join('')}
+            ${hok.map((h, i) => i % lep && i !== hok.length - 1 ? '' : `<span class="pz-vg-h ${i === 0 ? 'b' : i === hok.length - 1 ? 'j' : ''}" style="left:${px(i)}%">${h.slice(5, 7) === '01' ? h.slice(0, 4) + ' ' : ''}${(PZ_MONTHS[+h.slice(5, 7) - 1] || '').slice(0, 3).toLowerCase()}</span>`).join('')}</div>`;
+    }
+    const ut = pont.length ? pont[pont.length - 1][1] : null, el = pont.length > 1 ? pont[0][1] : null, d = ut != null && el != null ? ut - el : null;
+    return `<section class="pu-k pz-vg"><div class="pu-fej"><h3>Vagyon alakulása</h3><div class="pz-vg-ch">${sorok.filter(x => db(x) || x.k === 'netto').map(x => `<button type="button" data-pzvg="${x.k}" class="${x.k === pzVgSor ? 'on' : ''}">${esc(x.n)}</button>`).join('')}</div></div>
+        <div class="pz-vg-k"><b>${ut != null ? pzFt(ut) + ' Ft' : '—'}</b>${d != null ? `<span class="${d >= 0 ? 'jo' : 'rossz'}">${d >= 0 ? '+' : '−'}${pzFt(Math.abs(d))} Ft${el ? ` (${d >= 0 ? '+' : '−'}${String(Math.abs(Math.round(d / Math.abs(el) * 1000) / 10)).replace('.', ',')}%)` : ''} · ${esc(pzHoNevKis(hok[pont[0][0]]))} óta</span>` : ''}</div>
+        ${pont.length >= 2 ? grafika : `<p class="pu-ures">${pzVgSor === 'netto' ? 'A nettó vagyon havonta rögzül, amikor megnyitod ezt az oldalt – a következő hónaptól látszik a vonal.' : 'Az értéktörténet a vagyonelemek frissítésével (vagy a havi zárásban) épül fel – két hónap után rajzolódik ki.'}</p>`}</section>`;
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-pzvg]'); if(!b) return; pzVgSor = b.dataset.pzvg; const s = document.querySelector('.pz-vg'); if(s) s.outerHTML = pzVgGrafHtml(); });
