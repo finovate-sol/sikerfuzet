@@ -54,7 +54,7 @@ function ezStMaHtml(){
         kartya = tobb ? ed.map(e => egyK(e, true)).join('') : egyK(fo, false);
         const er = ezEr(fo, sel), a = er.a;
         const sv = er.src === 'strava' && er.akt && er.akt.length;
-        kartya += `<div class="st-ez-sv${sv || a === 'ok' ? ' ok' : ''}"><i>S</i><span><b>Strava-ellenőrzés</b><em>${sv ? esc(er.akt.map(x => x.n).join(', ')) + ' · ' + esc(ezAktSzoveg({ perc: er.tp, km: er.tk })) : !ezStravaKapcs() ? 'Nincs összekötve – kézzel jelölöd' : `${ezSvSzoveg(fo, sel, er).replace(/^Strava: /, '')} · szinkron: ${esc(ezSzinkIdo())}`}</em></span>
+        kartya += `<div class="st-ez-sv${sv || a === 'ok' ? ' ok' : ''}"><i>S</i><span><b>${sv ? 'Strava által validálva ✓' : 'Strava-ellenőrzés'}</b><em>${sv ? esc(er.akt.map(x => x.n).join(', ')) + ' · ' + esc(ezAktSzoveg({ perc: er.tp, km: er.tk })) : !ezStravaKapcs() ? 'Nincs összekötve – kézzel jelölöd' : `${ezSvSzoveg(fo, sel, er).replace(/^Strava: /, '')} · szinkron: ${esc(ezSzinkIdo())}`}</em></span>
             <button type="button" data-ezstszab aria-label="Szabály" aria-expanded="${ezStSzabaly}">i</button></div>${ezStSzabaly ? `<div class="st-ez-szab">${ezSzabaly(fo)}</div>` : ''}`;
     } else kartya = `<article class="st-ez-pih">${window.stoaIllu(l.length ? 'moon' : 'calendar', { size: 84, seed: 2, tone: l.length ? 'a' : 'a2' })}
         <div><span class="k">${kicker}</span><h3>${l.length ? 'Pihenőnap' : 'Nincs betervezett edzés'}</h3><span class="m">${l.length ? 'A regeneráció is az edzés része – a pihenőnap is a terv része.' : 'Válassz egyet a sablonjaid közül, vagy tervezd meg a hetet.'}</span></div></article>`;
@@ -111,7 +111,7 @@ function ezMaKompaktHtml(d, l, ed, kicker){
             <div class="ez-ko-b">${egy ? `<span class="k">${esc(kicker)}</span>` : ''}<b>${esc(e.n)}</b><div class="ez-ko-c">${chips}</div>${lepS}
                 ${egy ? `<p>${ezMaUzenet(d, ed)}</p>` : ''}</div>
             <div class="ez-ko-j"><div class="f">${fo}</div><div class="m">${mas}</div>
-                <span class="sv${sv || a === 'ok' ? ' ok' : ''}"><i>S</i>${ezSvSzoveg(e, d, er)}</span>
+                ${sv ? `<span class="sv ok">${ezSvJel(er.akt)}<em>${ezSvSzoveg(e, d, er)}</em></span>` : `<span class="sv${a === 'ok' ? ' ok' : ''}"><i>S</i>${ezSvSzoveg(e, d, er)}</span>`}
                 ${lezart ? ezErzHtml(e, d) : ''}</div>
             <i class="ez-ko-ik" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${ezSp(e.sport)[2]}"/></svg></i></div>`; };
     return `<section class="ez-ko${ed.length > 1 ? ' tobb' : ''}">${ed.length > 1 ? `<div class="ez-ko-fej"><span class="k">${esc(kicker)}</span><b>${ed.length} edzés</b><span class="u">${ezMaUzenet(d, ed)}</span></div>` : ''}
@@ -166,6 +166,13 @@ function ezMaCsempekHtml(){
 }
 // ---- Érzet: egy elvégzett edzés értékelése (1–5) – a Készenlét és a Napló is használja ----
 const EZ_ERZ = [['😫', 'Nagyon nehéz'], ['😓', 'Nehéz'], ['🙂', 'Rendben'], ['😀', 'Jó'], ['🤩', 'Kiváló']];
+// „Strava által validálva” jelvény: mindenhol ez jelzi, hogy egy edzést a Strava igazolt.
+// kicsi: listasorokba (rövid felirat, a teljes szöveg a buborékban)
+function ezSvJel(akt, kicsi){
+    if(!akt || !akt.length) return '';
+    const t = 'Strava által validálva: ' + akt.map(x => x.n + (ezAktSzoveg(x) ? ' (' + ezAktSzoveg(x) + ')' : '')).join(', ');
+    return `<span class="ez-svj${kicsi ? ' k' : ''}" title="${esc(t)}"><i>S</i>${kicsi ? 'Strava ✓' : 'Strava által validálva'}</span>`;
+}
 // A Strava-sor szövege egy tervezett edzéshez: mit talált aznap a Strava (az egyezőt, vagy ha nincs, a nap többi aktivitását).
 function ezSvSzoveg(e, d, er){
     const nev = l => l.map(x => x.n + (ezAktSzoveg(x) ? ' (' + ezAktSzoveg(x) + ')' : '')).join(', ');
@@ -1441,7 +1448,7 @@ async function ezTetelModal(s, id){
         <div class="pz-seg2 ez-st-seg">${[['terv','Tervezett'],['ok','Teljesítve'],['resz','Részben'],['ki','Kihagyva']].map(([k, n]) =>
             `<button type="button" data-ezst="${k}"${st === k ? ' class="on"' : ''}>${n}</button>`).join('')}</div>
         <div class="ez-mezok2" id="eztTeny"${st === 'ok' || st === 'resz' ? '' : ' hidden'}>${ezMezo('Tényleges idő (perc)', 'eztTP', e.tp || '', ' inputmode="numeric"')}${ezMezo('Tényleges táv (km)', 'eztTK', e.tk ? ezKm(e.tk) : '', ' inputmode="decimal"')}</div>`}
-        ${(() => { const er = ezEr(e, s); return er.src === 'strava' && er.akt.length ? `<div class="ez-mezo-c">Strava-aktivitás${er.akt.length > 1 ? 'ok' : ''}${e.st === 'ki' ? ' (a „kihagyva” jelölés felülírja)' : ''}</div>
+        ${(() => { const er = ezEr(e, s); return er.src === 'strava' && er.akt.length ? `<div class="ez-mezo-c">${ezSvJel(er.akt)} Strava-aktivitás${er.akt.length > 1 ? 'ok' : ''}${e.st === 'ki' ? ' (a „kihagyva” jelölés felülírja)' : ''}</div>
             <div class="ez-akt-lista">${er.akt.map(x => `<button type="button" class="ez-kov" data-ezakt="${s}|${esc(x.id)}">${ezIk(ezTipSport(x.tip))}<span><b>${esc(x.n)}</b><em>${esc(ezAktSzoveg(x))}${x.ido ? ' · ' + esc(x.ido) : ''}</em></span><em class="ez-akt-tov">Részletek ›</em></button>`).join('')}</div>` : ''; })()}
         ${e.sport === 'pih' ? '' : `<div class="ez-mezo-c">Szettnapló</div>
         ${e.naplo && e.naplo.length ? `<div class="ez-naplo-ossz">${e.naplo.map(g => `<div><b>${esc(g.n)}</b><span>${esc(ezKeszSz(g).length ? ezSzettekRovid(g.tip, ezKeszSz(g)) : 'még nincs kész szett')}</span></div>`).join('')}</div>`
@@ -3089,7 +3096,7 @@ function ezTvNapHtml(d){
     const sv = d <= ma ? ezSvNap(d) : null, ex = sv ? sv.extra : [];
     const kick = d === ma ? 'Ma' : d === ezPlusz(ma, 1) ? 'Holnap' : d === ezPlusz(ma, -1) ? 'Tegnap' : EZ_NAP[ezNapIdx(d)];
     const sor = e => { const a = ezAll(e, d), mozd = a !== 'ok' && a !== 'resz';
-        return `<div class="ez-tvn-e"><button type="button" class="f" data-ezszerk data-ezd="${d}" data-ezid="${esc(e.id)}">${ezStIk(e.sport, 'kicsi')}<span><b>${esc(e.n)}</b><em>${esc([e.ido, ezCel(e) !== '—' ? ezCel(e) : ''].filter(Boolean).join(' · ') || ezSp(e.sport)[0])}</em></span><i class="all a-${a}">${EZ_ST_ALL[a] || ''}</i></button>
+        return `<div class="ez-tvn-e"><button type="button" class="f" data-ezszerk data-ezd="${d}" data-ezid="${esc(e.id)}">${ezStIk(e.sport, 'kicsi')}<span><b>${esc(e.n)}</b><em>${esc([e.ido, ezCel(e) !== '—' ? ezCel(e) : ''].filter(Boolean).join(' · ') || ezSp(e.sport)[0])}</em></span>${(() => { const er = ezEr(e, d); return er.src === 'strava' ? ezSvJel(er.akt, true) : ''; })()}<i class="all a-${a}">${EZ_ST_ALL[a] || ''}</i></button>
             ${mozd ? `<button type="button" class="m" data-ezstath="${d}|${esc(e.id)}">Áthelyezés</button>` : ''}</div>`; };
     return `<section class="ez-tvn"><div class="ez-tvn-f"><span><em>${esc(kick)}</em><b>${EZ_HO_R[dd.getMonth()]} ${dd.getDate()}.</b></span><button type="button" class="x" data-eztvnapx aria-label="Bezárás">×</button></div>
         ${vl.map(v => `<button type="button" class="ez-tvn-v" data-eztab="verseny">${ezVersIk('mini')}<span><b>${esc(v.n)}</b><em>Verseny</em></span></button>`).join('')}
@@ -3172,7 +3179,7 @@ function ezNlSorHtml(x){
     return `<button type="button" class="ez-nls${ezNlKiv === k ? ' on' : ''}" data-eznl="${esc(k)}" data-eznln="${esc((x.n + ' ' + ezSp(x.sport)[0]).toLowerCase())}" ${attr}>
         <span class="d"><b>${d.getDate()}</b><em>${EZ_HO_R[d.getMonth()]}</em></span>${ezStIk(x.sport, 'kicsi')}
         <span class="t"><b>${esc(x.n)}${x.rek ? `<i class="ez-nl-rek" title="${esc(x.rek)}">${x.rek === 'Leghosszabb táv' ? 'Leghosszabb táv' : 'Leghosszabb'}</i>` : ''}</b><em>${esc(EZ_NAP[ezNapIdx(x.s)])}${megj ? ' · ' + esc(megj) : ''}</em></span>
-        <span class="c ${x.e ? 'a-' + x.er.a : 'a-extra'}">${x.e ? (x.er.a === 'resz' ? 'Részben' : x.akt.length ? 'Strava ✓' : 'Kész') : 'Terven felüli'}</span></button>`;
+        ${ezSvJel(x.akt, true)}<span class="c ${x.e ? 'a-' + x.er.a : 'a-extra'}">${x.e ? (x.er.a === 'resz' ? 'Részben' : 'Kész') : 'Terven felüli'}</span></button>`;
 }
 function ezNlCsv(){
     const sor = x => [x.s, x.n, ezSp(x.sport)[0], Math.round(x.perc || 0), (Math.round((x.km || 0) * 100) / 100).toString().replace('.', ','), ezNlTempo(x), x.akt[0] && x.akt[0].pulz || '', x.akt.length ? 'Strava' : 'kézi', x.e ? (EZ_ST_ALL[x.er.a] || '') : 'Terven felüli']

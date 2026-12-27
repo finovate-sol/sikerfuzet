@@ -5176,6 +5176,9 @@ function ezEr(e, s){
     if(e.st === 'ki') return { a: 'ki', src: 'kez', tp: e.tp, tk: e.tk };
     const kezi = e.st === 'ok' || e.st === 'resz';
     const mult = s < ezMa(), sv = ezSvNap(s), p = sv && sv.par.get(e.id);
+    // „Egyéb” sportág (pl. foci): ha a Strava talált hozzá aktivitást, igazolja; ha nem, a kézi jelölés marad
+    if(kezi && e.sport === 'egy' && p && p.akt.length && !ezAppRogzitve(e))
+        return { a: e.st, src: 'strava', tp: p.perc, tk: p.km, akt: p.akt, kezi };
     if(kezi && !(sv && EZ_STRAVA[e.sport] && !ezAppRogzitve(e))) return { a: e.st, src: 'kez', tp: e.tp, tk: e.tk };
     const nincs = kezi ? (mult ? 'ki' : 'var') : (mult ? 'ki' : 'terv');
     if(p && p.akt.length)
@@ -5185,7 +5188,7 @@ function ezEr(e, s){
     return { a: mult ? 'jel' : 'terv' };
 }
 const ezAll = (e, s) => ezEr(e, s).a;
-const ezAllCim = er => EZ_ALL[er.a] + (er.src === 'strava' && er.a !== 'terv' && er.a !== 'var' ? ' · Strava' : '');
+const ezAllCim = er => EZ_ALL[er.a] + (er.src === 'strava' && er.akt && er.akt.length && er.a !== 'terv' && er.a !== 'var' ? ' · Strava által validálva' : '');
 // A nap összesített állapota a naptárhoz és a heti pöttyökhöz. Ha nem volt
 // terv (vagy csak pihenő), de a Strava szerint edzettél: "terven felüli".
 function ezNapAll(s){
