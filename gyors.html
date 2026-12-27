@@ -502,6 +502,8 @@ html,body{background:linear-gradient(135deg,#fdf4ff 0%,#eef4ff 45%,#ecfdf5 100%)
 .gy-fej .gy-all:not(.var):not(.hiba) span{display:none}.gy-fej h1{flex:none}
 html:not(.nagy) .gy-fej .st small{display:none}
 @media (max-width:420px){html:not(.nagy) .gy-fej .st .mini{display:none}html:not(.nagy) .gy-fej .st{padding:4px 9px 4px 4px;gap:5px}}
+
+#hRogz.stop{background:#c4123a}
 </style>
 </head>
 <body>
@@ -2174,9 +2176,11 @@ document.addEventListener('click', e => {
         $('hTet').innerHTML = l.length ? `<p class="lbl" style="margin:0 4px">Ezt veszem fel${l.some(x => x.mi) ? ' <span class="mi-cimke">MI</span>' : ''}<span class="fk-tipp">· koppints az ikonra a típushoz</span></p>` + l.map(({ sz, r }, i) => r.tip === 'kerdes'
             ? `<div class="fk nem">${ikGomb(i, 'kerdes')}<div>„${esc(sz)}”<small>${esc(felul[sz] && r.uzen ? r.uzen : 'Nem vagyok biztos benne, mi ez – koppints az ikonra')}</small></div></div>${valaszto(i, felul[sz])}`
             : `<div class="fk">${ikGomb(i, r.tip === 'edzes' && r.mod === 'valid' ? 'edzes' : r.tip)}<div>${esc(r.cim)}<small>${stravaKell(r) && STRAVA.all ? stravaSorHtml(r) : esc(r.al || ({ viz: `${Math.min(99, ((MAI || {}).viz || 0) + r.db)} / 8 lesz`, szokas: 'ma kész', feladat: 'Google Feladatok', suly: 'mai mérés', alvas: 'tegnap éjjel' })[r.tip] || T[r.tip].n)}</small></div>${PIP}</div>${valaszto(i, r.tip)}`).join('') : '';
-        const rg = $('hRogz'); rg.disabled = !l.length || (megy && !szoveg) || miFut; rg.textContent = l.length > 1 ? `Rögzítés (${l.length})` : 'Rögzítés';
+        const rg = $('hRogz'); rg.classList.toggle('stop', megy);
+        if(megy){ rg.disabled = false; rg.textContent = '■ Leállítás'; }   // beszéd közben: leállít, és az addig mondottat feldolgozza
+        else { rg.disabled = !l.length || miFut; rg.textContent = l.length > 1 ? `Rögzítés (${l.length})` : 'Rögzítés'; }
         $('hMegj').innerHTML = autoT ? 'Magától rögzítem 2 mp múlva – vagy koppints a Mégse gombra'
-            : megj ? megj : megy ? (szoveg ? 'Ha abbahagyod a beszédet, befejezem' : 'Pl. „spar 2100, egy víz, fekvőtámasz kész”')
+            : megj ? megj : megy ? (szoveg ? 'Ha abbahagyod a beszédet, befejezem – vagy nyomd meg a Leállítást' : 'Pl. „spar 2100, egy víz, fekvőtámasz kész”')
             : szoveg ? '<button type="button" data-hjavit>Javítom kézzel</button>' + (miHiba && !mi && !miFut ? `<br><span style="font-weight:600">MI nélkül bontottam: ${esc(miHiba)}</span>` : '') : '';
         kiemel(l);
     }
@@ -2278,7 +2282,7 @@ document.addEventListener('click', e => {
     });
     $('gyMik').addEventListener('click', () => { inp.blur(); setTimeout(() => gomb.click(), 30); });
     $('hMegse').addEventListener('click', () => { if(megy) vege(false); torol(); zar(); });
-    $('hRogz').addEventListener('click', mindRogzit);
+    $('hRogz').addEventListener('click', () => { if(megy){ vege(true); return; } mindRogzit(); });
     L.addEventListener('click', e => {
         const hv = e.target.closest('[data-hval]');
         if(hv){ clearTimeout(autoT); autoT = 0; const i = +hv.dataset.hval; valNyit = valNyit === i ? -1 : i; rajz(); return; }
