@@ -597,7 +597,11 @@ exports.beszedErtelmez = onCall(ERTELMEZ_OPTS, async req => {
     // ha egy modell nem érhető el (nincs ilyen név, túlterhelt), a következővel próbálkozunk
     let res = null, hiba = '';
     const indult = Date.now();
-    for(const modell of GEMINI_MODELLEK){
+    // túlterheltségnél (503) egy rövid szünet után még egy kört megyünk
+    const sorrend = [...GEMINI_MODELLEK, 'gemini-2.0-flash-lite', ...GEMINI_MODELLEK];
+    for(let mi = 0; mi < sorrend.length; mi++){
+        const modell = sorrend[mi];
+        if(mi === GEMINI_MODELLEK.length + 1) await new Promise(r => setTimeout(r, 700));
         const marad = 22000 - (Date.now() - indult); if(marad < 1500) break;
         try {
             res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modell}:generateContent`, {

@@ -496,6 +496,12 @@ html,body{background:linear-gradient(135deg,#fdf4ff 0%,#eef4ff 45%,#ecfdf5 100%)
 .gy-fel2 .fs,#fLista .fs,#gyFel .fs{box-shadow:inset 4px 0 0 #93c5fd}.gy-fel2 .fs:has(.fcim.m),#fLista .fs:has(.fcim.m),#gyFel .fs:has(.fcim.m){box-shadow:inset 4px 0 0 #c4b5fd}
 .nl-u{background:linear-gradient(135deg,#6366f1,#a855f7)!important}
 .nl-u{color:#fff!important}
+
+/* fejléc: számlálók a szinkronjelző mellett, a szinkronállapotot csak a pötty mutatja */
+.gy-fej .stat{margin:0 6px 0 auto;flex-wrap:nowrap;min-width:0;gap:6px}.gy-fej .st{white-space:nowrap}
+.gy-fej .gy-all:not(.var):not(.hiba) span{display:none}.gy-fej h1{flex:none}
+html:not(.nagy) .gy-fej .st small{display:none}
+@media (max-width:420px){html:not(.nagy) .gy-fej .st .mini{display:none}html:not(.nagy) .gy-fej .st{padding:4px 9px 4px 4px;gap:5px}}
 </style>
 </head>
 <body>
@@ -815,6 +821,9 @@ function felismer(raw, kenyszer){
         return ki({ tip: t === 'bev' ? 'bevetel' : 'koltes', t, o: o.o, m, k: kk.k, a: kk.a,
             cim: `${t === 'bev' ? 'Bevétel' : 'Költés'} · ${m ? m + ' · ' : ''}${ft(o.o)} Ft`, al: kk.k + (kk.a ? ' › ' + kk.a : '') });
     }
+    // ---- főnévi igeneves szándék („könyvelőnek elküldeni a szerződést”) → feladat, MI nélkül is ----
+    if(!vegso && !o && /(^|\s)[a-záéíóöőúüű]{3,}ni(\s|$)/i.test(s) && !/\b(voltam|voltunk|mentem|sikerült|sikerult|tudtam|szeretek|szeretnék|szeretnek)\b/i.test(s))
+        return felismer(s, 'feladat');
     // ---- nem biztos ----
     const opc = ['feladat', 'jegyzet', 'naplo', 'kiszemelt'];
     if(o) opc.unshift('koltes', 'bevetel');
@@ -1527,6 +1536,7 @@ function allapot(){
     if(belepve === false){ el.classList.add('hiba'); sp.textContent = 'nem vagy belépve'; }
     else if(sor.length){ el.classList.add('var'); sp.textContent = navigator.onLine ? `${sor.length} mentés folyamatban` : `${sor.length} vár · nincs net`; }
     else sp.textContent = `${db} rögzítés${belepve ? ' · szinkronban' : ''}`;
+    el.title = sp.textContent;
     $('gyBe').hidden = belepve !== false;
     if(belepve === false) $('gyBe').innerHTML = `<div class="gy-be">A mentéshez lépj be az appba ezen a telefonon. A rögzítéseid addig itt várnak.<a href="login.html">Belépés</a></div>`;
 }
@@ -2494,10 +2504,10 @@ function nagyAll(){
     if(kell) $('gyCsev').append(nl, $('gyFigySor'), $('gyForm')); else komHely.after($('gyFigySor'), $('gyForm'));
     if(kell){ $('nlap').hidden = true; $('nlap').classList.remove('ny'); $('gyForm').hidden = false; $('gy').classList.add('ir'); nl.scrollTop = nl.scrollHeight; requestAnimationFrame(() => { try { tippFrissit(); } catch(e){} }); }
     else { $('nlap').appendChild(nl); $('gyForm').hidden = true; $('gy').classList.remove('ir'); }
-    if(kell) document.querySelector('.gy-fej .gy-fj').before($('gyStat')); else $('gyTart').prepend($('gyStat'));
     const d = document.querySelector('.gy-datum');
     if(kell && !d){ const s = document.createElement('span'); s.className = 'gy-datum'; s.textContent = new Date().toLocaleDateString('hu-HU', { month: 'long', day: 'numeric', weekday: 'long' }); document.querySelector('.gy-fej h1').after(s); }
 }
+document.querySelector('.gy-fej .gy-fj').before($('gyStat'));   // a számlálók mindig a fejlécben, a szinkronjelző mellett
 nagyAll(); addEventListener('resize', nagyAll);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
