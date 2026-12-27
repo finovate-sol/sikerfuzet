@@ -525,6 +525,7 @@ html:not(.nagy) #gyNapW .nr-tart{flex:1;min-height:0}html:not(.nagy) #gyNapW .nr
 
 .nl-mi{font-style:normal;font-size:10.5px;font-weight:900;margin-left:6px;padding:1px 6px;border-radius:99px;background:linear-gradient(135deg,#ede9fe,#fae8ff);color:#7c3aed;white-space:nowrap;vertical-align:1px}
 .nl-k .ch.x{color:#c4123a;border-color:#fecdd3}
+.fpj{font-style:normal;font-weight:900;margin-right:6px;letter-spacing:-.5px}.fpj.p3{color:#dc2626}.fpj.p2{color:#d97706}.fpj.p1{color:#0284c7}
 </style>
 </head>
 <body>
@@ -1510,7 +1511,7 @@ let felKesz = new Set();          // most pipáltad ki – áthúzva marad egy d
 function felSor(t){
     const lej = t.d && t.d < MA, k = felKesz.has(t.id);
     const be = napBeosztas(t.id), top = napiTop().some(x => x.id === t.id);
-    return `<button type="button" class="fs${k ? ' kesz' : ''}" data-fszerk="${esc(t.id)}" title="Koppints a szerkesztéshez"${!k ? ` draggable="true" data-fhuz="${esc(t.id)}"` : ''}><span class="kor" data-fpip="${esc(t.id)}" title="Kész">${k ? '✓' : ''}</span><div><b>${esc(t.c)}</b><span class="meta">${t.p ? `<span class="fprio p${PRIO_SZ[t.p] || 1}" title="${esc(t.p)} prioritás">${['', '!', '!!', '!!!'][PRIO_SZ[t.p] || 1]} ${esc(t.p)}</span>` : ''}<span class="fcim ${t.m ? 'm' : 'c'}">${t.m ? 'Magán' : 'Céges'}</span>${t.ln ? `<span class="flnev" title="Lista: ${esc(t.ln)}">${esc(t.ln)}</span>` : ''}${be ? `<span class="fdat fido">📅 ma ${esc(hhmm(be.k))}</span>` : t.d ? `<span class="fdat${lej ? ' p' : ''}">${lej ? 'lejárt · ' : ''}${esc(felDat(t.d))}</span>` : ''}${top ? '<span class="fdat">☀️ top 3</span>' : ''}</span></div></button>`;
+    return `<button type="button" class="fs${k ? ' kesz' : ''}" data-fszerk="${esc(t.id)}" title="Koppints a szerkesztéshez"${!k ? ` draggable="true" data-fhuz="${esc(t.id)}"` : ''}><span class="kor" data-fpip="${esc(t.id)}" title="Kész">${k ? '✓' : ''}</span><div><b>${t.p ? `<i class="fpj p${PRIO_SZ[t.p] || 1}" title="${esc(t.p)} prioritás">${['', '!', '!!', '!!!'][PRIO_SZ[t.p] || 1]}</i>` : ''}${esc(t.c)}</b><span class="meta"><span class="fcim ${t.m ? 'm' : 'c'}">${t.m ? 'Magán' : 'Céges'}</span>${t.ln ? `<span class="flnev" title="Lista: ${esc(t.ln)}">${esc(t.ln)}</span>` : ''}${be ? `<span class="fdat fido">📅 ma ${esc(hhmm(be.k))}</span>` : t.d ? `<span class="fdat${lej ? ' p' : ''}">${lej ? 'lejárt · ' : ''}${esc(felDat(t.d))}</span>` : ''}${top ? '<span class="fdat">☀️ top 3</span>' : ''}</span></div></button>`;
 }
 const felRend = (a, b) => (a.d || '9999').localeCompare(b.d || '9999') || a.c.localeCompare(b.c, 'hu');
 function feladatRajz(){
