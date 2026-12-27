@@ -1170,18 +1170,35 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
     const sb = document.getElementById('sidebar');
     const btn = document.getElementById('sidebarCollapseBtn');
     if(!sb || !btn) return;
-    if(store.load('sf_sidebar_collapsed', false)) sb.classList.add('collapsed');
+    if(store.load('sf_sidebar_collapsed_ovb', false)) sb.classList.add('collapsed');
     btn.addEventListener('click', () => {
         const collapsed = sb.classList.toggle('collapsed');
-        if(!sb.dataset.almenu) store.save('sf_sidebar_collapsed', collapsed);
+        if(!sb.dataset.almenu) store.save('sf_sidebar_collapsed_ovb', collapsed);
     });
     // Almenüs oldalon (pl. Pénzügyek) a főmenü magától keskeny (csak ikonok); az oldalról
     // kilépve visszaáll a felhasználó saját beállítására. Az almenüs oldalon a gombbal kinyitva
     // csak arra a látogatásra nyílik ki, a mentett beállítás nem változik.
+    const privat = () => document.body.classList.contains('sf-privat') && innerWidth > 1000;
     window.sfAlmenuFomenu = aktiv => {
         if(aktiv && innerWidth > 1000){ if(!sb.dataset.almenu){ sb.dataset.almenu = '1'; sb.classList.add('collapsed'); } }
-        else if(sb.dataset.almenu){ delete sb.dataset.almenu; sb.classList.toggle('collapsed', !!store.load('sf_sidebar_collapsed', false)); }
+        else if(sb.dataset.almenu){ delete sb.dataset.almenu; sb.classList.toggle('collapsed', privat() || !!store.load('sf_sidebar_collapsed_ovb', false)); }
     };
+    // A magán részben a menü mindig csukott ikonsáv (a nevét ráhúzáskor buborék mutatja); a Sikerfüzet részben marad a saját beállítás.
+    const terIgazit = () => { if(privat()) sb.classList.add('collapsed'); else if(!sb.dataset.almenu) sb.classList.toggle('collapsed', !!store.load('sf_sidebar_collapsed_ovb', false)); };
+    window.addEventListener('sf-ter', terIgazit); window.addEventListener('resize', terIgazit); terIgazit();
+    // buborék a csukott menü elemeihez
+    let tipp = null, tippEl = null;
+    const tippSzoveg = el => ((el.querySelector('.nav-label') || {}).textContent || el.dataset.sbTitle || el.getAttribute('aria-label') || '').trim();
+    const tippRejt = () => { if(tippEl && tippEl.dataset.sbTitle){ tippEl.title = tippEl.dataset.sbTitle; delete tippEl.dataset.sbTitle; } tippEl = null; if(tipp) tipp.classList.remove('lat'); };
+    sb.addEventListener('mouseover', e => {
+        const el = sb.classList.contains('collapsed') && innerWidth > 1000 && e.target.closest('a, button, label'); if(el === tippEl) return; tippRejt(); if(!el || !sb.contains(el)) return;
+        if(el.title){ el.dataset.sbTitle = el.title; el.removeAttribute('title'); }
+        const t = tippSzoveg(el); if(!t) return;
+        if(!tipp){ tipp = document.createElement('div'); tipp.className = 'sb-tipp'; tipp.setAttribute('role', 'tooltip'); document.body.appendChild(tipp); }
+        const r = el.getBoundingClientRect(), sr = sb.getBoundingClientRect(); tipp.textContent = t; tipp.style.left = (Math.max(r.right, sr.right) + 10) + 'px'; tipp.style.top = (r.top + r.height / 2) + 'px';
+        tippEl = el; requestAnimationFrame(() => tipp.classList.add('lat'));
+    });
+    sb.addEventListener('mouseleave', tippRejt); sb.addEventListener('click', tippRejt); sb.addEventListener('scroll', tippRejt, true);
 })();
 
 // Quick (gyors.html) külön ablakban (széles ablakban a nagy nézet nyílik) – ha telepítve van appként, a böngésző az app ablakát hozza előre.
