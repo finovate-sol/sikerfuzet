@@ -472,7 +472,9 @@ function katKeres(t, m){
         const al = (x.al || []).map(alNev); return al.find(y => y === a) || al.find(y => norm(y).includes(norm(a))) || ''; };
     if(n){
         // 1. a saját kategória-szabályaid (a hosszabb kulcsszó nyer)
-        const sz = (tud.szab || []).filter(r => r.t === t && r.m && n.includes(norm(r.m)) && van(r.k)).sort((a, b) => norm(b.m).length - norm(a.m).length)[0];
+        // a tanult (auto) szabály az első szavára is illeszkedik: a „wigo carsharing” szabály az Apple Pay „WIGO” fizetésére is
+        const szoIll = r => { const e = norm(r.m).split(' ')[0]; return r.auto && e.length >= 4 && (' ' + n.replace(/[^a-z0-9]+/g, ' ') + ' ').includes(' ' + e + ' '); };
+        const sz = (tud.szab || []).filter(r => r.t === t && r.m && (n.includes(norm(r.m)) || szoIll(r)) && van(r.k)).sort((a, b) => (n.includes(norm(b.m)) - n.includes(norm(a.m))) || norm(b.m).length - norm(a.m).length)[0];
         if(sz) return { k: sz.k, a: sz.a || '', hon: 'szabály' };
         // 2. amit korábban ugyanennél a boltnál választottál
         const h = (tud.hist || {})[t + '|' + n.split(' ')[0]];
@@ -1092,7 +1094,7 @@ async function tudasFrissit(kell){
     const [kat, torzs, szok, h1, h2] = await Promise.all([olvas('pz_tranz', 'katalogus').catch(() => null), olvas('pz_tranz', 'torzs').catch(() => null),
         olvas('privat', 'szokasok').catch(() => null), olvas('pz_tranz', HO).catch(() => null), olvas('pz_tranz', elozoHo).catch(() => null)]);
     if(kat && kat.kiadas) tud.kat = { kiadas: kat.kiadas.map(x => ({ n: x.n, al: (x.al || []).map(alNev) })), bevetel: (kat.bevetel || []).map(x => ({ n: x.n, cel: x.cel || '', al: (x.al || []).map(alNev) })) };
-    if(torzs){ tud.szab = (torzs.szabalyok || []).map(r => ({ m: r.m, t: r.t, k: r.k, a: r.a || '' }));
+    if(torzs){ tud.szab = (torzs.szabalyok || []).map(r => ({ m: r.m, t: r.t, k: r.k, a: r.a || '', auto: !!r.auto }));
         let tw = ''; try { tw = localStorage.getItem('sf_pz_tarca_' + uid) || ''; } catch(e){}
         tud.tarca = (torzs.penztarca || []).some(x => x.id === tw) ? tw : ''; }
     if(szok) tud.szok = (szok.lista || []).filter(x => !x.arch).map(x => ({ id: x.id, n: x.n, napok: x.napok || [], het: x.het || 0, uj: x.uj || '' }));
