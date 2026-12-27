@@ -1033,7 +1033,7 @@ async function pzIkonModal(host){
         ov.querySelector('#pzIkLista').innerHTML = lat.length ? lat.map(x => { const van = pzVanLogo(x.n), ik = pzIkon(x.k), sz = pzSzolgOf(x.n);
             return `<div class="pz-szl-sor pz-ik-sor" data-ikn="${esc(x.n)}">
             ${van ? pzSzolgAv(x.n) : pzIk(ik.i, ik.c)}
-            <span class="n"><b>${esc(x.n)}</b><em>${x.db} tétel · ${pzFt(x.o)} Ft${x.k ? ' · ' + esc(x.k) : ''}</em></span>
+            <span class="n"><b>${esc(pzNevRovid(x.n))}</b><em>${x.db} tétel · ${pzFt(x.o)} Ft${x.k ? ' · ' + esc(x.k) : ''}</em></span>
             ${van && !nyit.has(x.n) ? `<button type="button" class="pz-szl-g pz-ik-mod" data-ikmod>Módosítás</button>`
               : `${van ? `<span class="pz-ik-szerk">Új logó:</span>` : ''}<span class="pz-ik-jel">${pzIkonJeloltek(x.n).map(d => `<button type="button" class="pz-ik-j" data-ikweb="${esc(d)}" title="${esc(d)}" hidden><img src="${esc(pzFavicon(d))}" alt="" referrerpolicy="no-referrer" onload="this.naturalWidth>16?this.parentNode.hidden=false:0"></button>`).join('')}</span>
                 <input type="text" class="pz-szl-web" data-ikwebi placeholder="weboldal (pl. parkl.hu)" maxlength="80" aria-label="Weboldal">
@@ -1386,7 +1386,7 @@ function pzStRajz(){
     lap.innerHTML = `
         <div class="st-lfej"><div class="st-ltip" role="group" aria-label="Típus">${PZ_ST_TIP.map(([k, n]) => `<button type="button" class="${S.t === k ? 'on' : ''}" data-pzsttip="${k}">${n}</button>`).join('')}</div>
             <button type="button" class="x" data-pzstzar aria-label="Bezárás">✕</button></div>
-        ${leg.length ? `<div class="st-lleg"><span class="c">Legutóbbi · egy koppintás</span><div class="st-lchip">${leg.map((t, i) => `<button type="button" data-pzstleg="${i}">${esc(pzNevTiszta(t.m))} · ${pzFt(t.o)}</button>`).join('')}</div></div>` : ''}
+        ${leg.length ? `<div class="st-lleg"><span class="c">Legutóbbi · egy koppintás</span><div class="st-lchip">${leg.map((t, i) => `<button type="button" data-pzstleg="${i}">${esc(pzNevRovid(t.m))} · ${pzFt(t.o)}</button>`).join('')}</div></div>` : ''}
         <button type="button" class="st-losszeg${S.nyit === 'osszeg' ? ' akt' : ''} ${atu ? '' : bev ? 'be' : 'ki'}" data-pzstnyit="osszeg">${o ? jel + pzFt(o) : '0'} <small>Ft</small></button>
         <div class="st-lsorok">
             ${sor('datum', 'Dátum', datumSzo, `<div class="st-lchip"><button type="button" class="${S.d === ma ? 'on' : ''}" data-pzstdatum="${ma}">Ma</button><button type="button" class="${S.d === teg ? 'on' : ''}" data-pzstdatum="${teg}">Tegnap</button>
@@ -1917,7 +1917,7 @@ function pzVarazslo(e0){
             let lat = osszes; if(!S.mind && osszes.length > 8){ lat = osszes.slice(0, 7); if(S.k && !lat.some(k => k.n === S.k)){ const x = osszes.find(k => k.n === S.k); if(x) lat = [...lat.slice(0, 6), x]; } }
             const lu = legutobb(), al = S.k ? pzAlkat(S.t, S.k) : [];
             h = `${lu.length ? `<div class="pzv-k"><div class="pzv-cim">Legutóbb</div><div class="pzv-chips">${lu.map((x, i) => { const k = pzKatOf(S.t, x.k) || {};
-                    return `<button type="button" data-pzvlu="${i}">${pzIk(k.i || 'cimke', k.c)}<span>${x.m ? `<b>${esc(pzNevTiszta(x.m) || x.m)}</b> · ` : ''}${esc(pzKatSzo(x.k, x.a))}</span></button>`; }).join('')}</div></div>` : ''}
+                    return `<button type="button" data-pzvlu="${i}">${pzIk(k.i || 'cimke', k.c)}<span>${x.m ? `<b>${esc(pzNevRovid(x.m) || x.m)}</b> · ` : ''}${esc(pzKatSzo(x.k, x.a))}</span></button>`; }).join('')}</div></div>` : ''}
                 <div class="pzv-k"><div class="pzv-racs">${lat.map(k => `<button type="button" class="pzv-kat${S.k === k.n ? ' on' : ''}" data-pzvkat="${esc(k.n)}">${pzIk(k.i, k.c)}<span>${esc(k.n)}</span></button>`).join('')}
                     ${osszes.length > 8 ? `<button type="button" class="pzv-kat" data-pzvmind>${S.mind ? pzIk('racs', 'szurke') : '<i class="pz-ikon sz-szurke"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18.5" cy="12" r="1.8"/></svg></i>'}<span>${S.mind ? 'Kevesebb' : 'Továbbiak'}</span></button>` : ''}</div>
                 ${al.length ? `<div class="pzv-cim" style="margin-top:14px">${esc(S.k)} – pontosabban? <i>nem kötelező</i></div><div class="pzv-chips">${al.map(x => `<button type="button" data-pzval="${esc(x)}" class="${S.a === x ? 'on' : ''}">${esc(x)}</button>`).join('')}</div>` : ''}</div>`;
@@ -2144,7 +2144,7 @@ const PZ_TORZS_DEF = {
         leiras:'Havonta vagy évente ismétlődő kifizetések. A nap (és éves előfizetésnél a hónap) adja a "közelgő kifizetések" sorrendjét; az éves csak a saját hónapjában esedékes.',
         mezok:[ ['n','Név','txt'], ['fajta','Típus','fajta'], ['k','Kategória','kat'], ['gyak','Gyakoriság','gyak'], ['o','Összeg (Ft)','ft'], ['evho','Melyik hónapban?','honap'], ['nap','Hónap napja','nap'], ['i','Ikon','ikon'] ],
         oszlop:['Név','Kategória','Összeg','Esedékes'],
-        sor:x => [x.n, esc(x.k || '—'), pzFt(x.o)+' Ft' + (pzElofizEves(x) ? ' / év' : ' / hó'), pzElofizEves(x) ? `évente, ${PZ_HO_ROV[(x.evho || 1) - 1]} ${x.nap || 1}.` : (x.nap||1)+'.'],
+        sor:x => [pzNevRovid(x.n), esc(x.k || '—'), pzFt(x.o)+' Ft' + (pzElofizEves(x) ? ' / év' : ' / hó'), pzElofizEves(x) ? `évente, ${PZ_HO_ROV[(x.evho || 1) - 1]} ${x.nap || 1}.` : (x.nap||1)+'.'],
         ikon: x => pzNevLogo(x.n, 'pz-ikon') || pzIk(pzElofizIkon(x), pzElofizSzin(x)),
         ossz: l => Math.round(l.reduce((s,x)=>s+pzElofizHaviResz(x),0)), osszCim:'Havonta összesen (az éves 1/12-ével)', mob:2,
         hosAl: l => l.length ? `évente kb. ${pzFt(Math.round(l.reduce((s,x)=>s+pzElofizHaviResz(x),0)) * 12)} Ft` : '' },
@@ -2756,7 +2756,7 @@ function puElofizKartyak(host, lista){
     const sorok = lista.map((x, i) => ({ n: x.n, o: x.o || 0, nap: x.nap || 1, tip: 'elofiz', k: x.k || '', ev: pzElofizEves(x), evho: x.evho, ik: pzElofizIkon(x), havi: pzElofizHaviResz(x), fix: pzElofizFajta(x) === 'fix', attr: `data-pztorzsi="${i}"` }))
         .concat(hitel.filter(x => x.torleszto).map(x => ({ n: x.n, o: x.torleszto, nap: x.nap || 1, tip: 'hitel', k: 'Hitel', ik: 'bank', havi: x.torleszto, fix: true, attr: 'data-pzview="vagyon"' })));
     const kartya = (cim, uj, l, ures) => `<section class="pu-k"><div class="pu-fej"><h3>${cim}</h3><button type="button" class="pu-l" data-pzrendsz="${uj}">Kijelölés</button></div>
-        ${l.length ? l.sort((a, b) => a.nap - b.nap).map(x => { const [al, c] = all(x); return `<button type="button" class="pu-sor" ${x.attr}>${pzNevLogo(x.n, 'pu-tlogo') || puIk(x.ik)}<span class="n"><b>${esc(x.n || '—')}</b><em class="${c}">${al}</em></span><b class="o">${puFt(x.o)}${x.ev ? ' / év' : ''}</b></button>`; }).join('')
+        ${l.length ? l.sort((a, b) => a.nap - b.nap).map(x => { const [al, c] = all(x); return `<button type="button" class="pu-sor" ${x.attr}>${pzNevLogo(x.n, 'pu-tlogo') || puIk(x.ik)}<span class="n"><b>${esc(pzNevRovid(x.n) || '—')}</b><em class="${c}">${al}</em></span><b class="o">${puFt(x.o)}${x.ev ? ' / év' : ''}</b></button>`; }).join('')
             + `<div class="pu-lab"><span>Havonta</span><b>${puFt(l.reduce((a, x) => a + x.havi, 0))}</b></div>` : `<p class="pu-ures">${ures}</p>`}</section>`;
     const uj = document.createElement('div'); uj.className = 'pu';
     uj.innerHTML = `<div class="pu-harom">${kartya('Fix kiadások', 'fix', sorok.filter(x => x.fix), 'Például lakbér, biztosítás, bérlet, törlesztő.')}${kartya('Előfizetések', 'elofiz', sorok.filter(x => !x.fix), 'Például Spotify, iCloud, telefon.')}</div>`;
@@ -3199,7 +3199,7 @@ function pzStFeloszt(id){
     const ossz = t0.o || 0;
     const marad = () => ossz - sorok.reduce((a, x) => a + x.o, 0);
     const belso = () => { const m = marad();
-        return `<div class="st-kr-fej"><div><span>${esc(pzNevTiszta(t0.m) || t0.k || 'Tétel')} · ${esc(pzNapCim(t0.d))}</span><b>${tip === 'bev' ? '+' : '−'}${pzFt(ossz)} Ft</b></div></div>
+        return `<div class="st-kr-fej"><div><span>${esc(pzNevRovid(t0.m) || t0.k || 'Tétel')} · ${esc(pzNapCim(t0.d))}</span><b>${tip === 'bev' ? '+' : '−'}${pzFt(ossz)} Ft</b></div></div>
         <section class="st-pz-kartya pad st-fo-l">${sorok.map((x, i) => { const k = pzKatOf(tip, x.k) || {};
             return `<div class="st-fo"><button type="button" class="kat" data-pzstfokat="${i}" title="Koppints a következő kategóriához">${pzIk(k.i || 'cimke', k.c || 'szurke')}<span>${esc(x.k)}</span></button>
                 <button type="button" class="pm" data-pzstfopm="${i}|-1000" aria-label="−1000 Ft">−</button>
@@ -3265,7 +3265,7 @@ async function pzStKatReszl(kat){
         ${al.size ? `<section class="st-pz-kartya pad"><div class="st-pz-fej"><h4>Alkategóriák</h4></div>${[...al.entries()].sort((a, b) => b[1] - a[1]).map(([n, v]) => `<div class="st-kr-sor"><span>${esc(n)}</span><b>${pzFt(v)} Ft</b></div>`).join('')}</section>` : ''}
         ${szolg.size ? `<section class="st-pz-kartya pad"><div class="st-pz-fej"><h4>Top szolgáltatók</h4></div>${[...szolg.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([n, v]) => `<div class="st-kr-sor"><span>${esc(n)}</span><b>${pzFt(v)} Ft</b></div>`).join('')}</section>` : ''}
         <section class="st-pz-kartya pad"><div class="st-pz-fej"><h4>Tételek</h4><span>${esc(pzHoNev(ho))}</span></div>
-            ${tet.length ? tet.map(t => `<button type="button" class="st-kr-sor gomb" data-pzstkrt="${esc(t.id)}"><span><b>${esc(pzNevTiszta(t.m) || t.a || kat)}</b><em>${esc(pzNapCim(t.d))}${t.p && pzTarcaOf(t.p) ? ' · ' + esc(pzTarcaOf(t.p).n) : ''}</em></span><b>−${pzFt(t.o)} Ft</b></button>`).join('')
+            ${tet.length ? tet.map(t => `<button type="button" class="st-kr-sor gomb" data-pzstkrt="${esc(t.id)}"><span><b>${esc(pzNevRovid(t.m) || t.a || kat)}</b><em>${esc(pzNapCim(t.d))}${t.p && pzTarcaOf(t.p) ? ' · ' + esc(pzTarcaOf(t.p).n) : ''}</em></span><b>−${pzFt(t.o)} Ft</b></button>`).join('')
             : '<span class="st-pz-halk">Ebben a hónapban nincs tétel ebben a kategóriában.</span>'}</section>`);
 }
 // Előfizetés-részletező: havi / idei / éves összeg, ártörténet, lemondás-emlékeztető
@@ -3463,17 +3463,17 @@ async function renderPzAttek(csak){
         fiz: `<section class="card pz-a-kartya">
             <div class="pz-a-fej"><h4>Közelgő kifizetések</h4><a class="link" href="#" data-pzview="elofiz">Összes</a></div>
             ${fizet.length ? `<div class="pz-a-lista">${fizet.map(x => `
-                <div class="pz-a-li">${(pzNevLogo(x.n, 'pz-ikon') || pzIk(x.ik, x.c))}<span class="n">${esc(x.n)}<em>${x.kesz ? (x.ev ? 'idén rögzítve' : 'ebben a hónapban rögzítve') : pzHatraSzo(x.h)} · ${x.nap}.${x.ev ? ' · éves' : ''}</em></span><b>${pzFt(x.o)} Ft</b></div>`).join('')}</div>`
+                <div class="pz-a-li">${(pzNevLogo(x.n, 'pz-ikon') || pzIk(x.ik, x.c))}<span class="n">${esc(pzNevRovid(x.n))}<em>${x.kesz ? (x.ev ? 'idén rögzítve' : 'ebben a hónapban rögzítve') : pzHatraSzo(x.h)} · ${x.nap}.${x.ev ? ' · éves' : ''}</em></span><b>${pzFt(x.o)} Ft</b></div>`).join('')}</div>`
             : `<div class="pz-ures">Nincs előfizetés vagy törlesztő.<br><a class="link" href="#" data-pzview="elofiz">Felvétel ↗</a></div>`}
         </section>`,
         utolso: `<section class="card pz-a-kartya">
             <div class="pz-a-fej"><h4>Legutóbbi tételek</h4><a class="link" href="#" data-pzview="naplo">Összes tranzakció</a></div>
             ${utolso.length ? `<div class="pz-a-lista">${utolso.map(t => { if(t.t === 'atu'){ const a = pzTarcaOf(t.p), b2 = pzTarcaOf(t.p2); return `
                 <button type="button" class="pz-a-li" data-pztid="${esc(t.id)}">${pzAtuAvHtml(t) || pzIk('atutal', 'kek')}
-                    <span class="n">${esc(pzNevTiszta(t.m) || 'Átutalás')}<em>${esc(pzNapCim(t.d))} · ${esc(a ? a.n : '?')} → ${esc(b2 ? b2.n : '?')}</em></span>
+                    <span class="n">${esc(pzNevRovid(t.m) || 'Átutalás')}<em>${esc(pzNapCim(t.d))} · ${esc(a ? a.n : '?')} → ${esc(b2 ? b2.n : '?')}</em></span>
                     <b class="pz-atu-o">${pzFt(t.o)} Ft</b></button>`; } const ik = pzIkon(t.k); return `
                 <button type="button" class="pz-a-li" data-pztid="${esc(t.id)}">${pzTetelIkHtml(t, ik, 'pz-a-av') || pzIk(ik.i, ik.c)}
-                    <span class="n">${esc(pzNevTiszta(t.m) || t.a || t.k)}${pzCimkekHtml(t, '', pzNapCim(t.d))}</span>
+                    <span class="n">${esc(pzNevRovid(t.m) || t.a || t.k)}${pzCimkekHtml(t, '', pzNapCim(t.d))}</span>
                     <b class="${t.t === 'bev' ? 'pz-up' : ''}">${t.t === 'bev' ? '+' : '−'}${pzFt(t.o)} Ft</b></button>`; }).join('')}</div>`
             : `<div class="pz-ures">Ebben a hónapban még nincs tétel.</div>`}
         </section>`,
@@ -3486,7 +3486,7 @@ async function renderPzAttek(csak){
         W.kpi = '';
         const koz = pzKozelgok(), koz10 = koz.filter(x => x.h <= 10);
         W.fiz = `<section class="pu-k"><div class="pu-fej"><h3>Közelgő kifizetések</h3><button type="button" class="pu-l" data-pzview="elofiz">Összes</button></div>
-            ${koz.length ? `<div>${koz.slice(0, 4).map(x => `<div class="pu-sor">${pzNevLogo(x.n, 'pu-tlogo') || puIk(x.ik)}<span class="n"><b>${esc(x.n)}</b><em>${x.mikor}</em></span><b class="o">${puFt(x.o || 0)}</b></div>`).join('')}</div>
+            ${koz.length ? `<div>${koz.slice(0, 4).map(x => `<div class="pu-sor">${pzNevLogo(x.n, 'pu-tlogo') || puIk(x.ik)}<span class="n"><b>${esc(pzNevRovid(x.n))}</b><em>${x.mikor}</em></span><b class="o">${puFt(x.o || 0)}</b></div>`).join('')}</div>
                 <div class="pu-lab"><span>A következő 10 napban</span><b>${puFt(koz10.reduce((a, x) => a + (x.o || 0), 0))}</b></div>`
             : '<p class="pu-ures">Nincs közelgő előfizetés vagy törlesztő.</p>'}</section>`;
         // Hat hónap: az oszlop a bevétel, benne a kiadás; ami fölötte marad, az a megtakarítás. Egy hónapra koppintva annak a számai látszanak.
@@ -4445,7 +4445,7 @@ async function renderPzKeretOldal(){
                 <button type="button" class="pz-ko-rend" data-pzkorend>${pzKoRend === 'nagy' ? '↕ Legnagyobb' : '↕ Legújabb'}</button><button type="button" class="pz-ko-zar" data-pzkozar aria-label="Bezárás" title="Bezárás">×</button></div>
             ${l.length ? `<table class="pz-ko-tab"><thead><tr><th><input type="checkbox" data-pzkojmind${jel && jel === l.length ? ' checked' : ''} aria-label="Mind kijelölése"></th><th>Dátum</th><th>Megnevezés</th><th>Alkategória</th><th>Kategória</th><th class="o">Összeg</th></tr></thead><tbody>
                 ${l.map(t => { const d = new Date(t.d + 'T12:00:00'); return `<tr data-pzkot="${esc(t.id)}"${pzKoJel.has(t.id) ? ' class="sel"' : ''}><td><input type="checkbox" data-pzkoj${pzKoJel.has(t.id) ? ' checked' : ''} aria-label="Kijelölés"></td>
-                    <td class="d">${PZ_HO_ROV[d.getMonth()]} ${d.getDate()}.</td><td class="n"><button type="button" data-pzkonyit title="Tétel megnyitása">${pzNevLogo(t.m || '', 'mini') || ''}<span>${esc(pzNevTiszta(t.m || '') || t.a || '—')}</span></button></td>
+                    <td class="d">${PZ_HO_ROV[d.getMonth()]} ${d.getDate()}.</td><td class="n"><button type="button" data-pzkonyit title="Tétel megnyitása">${pzNevLogo(t.m || '', 'mini') || ''}<span>${esc(pzNevRovid(t.m || '') || t.a || '—')}</span></button></td>
                     <td><select data-pzkoa aria-label="Alkategória"><option value="">—</option>${opt(t.a && !alok.includes(t.a) ? [t.a, ...alok] : alok, t.a || '')}</select></td>
                     <td><select data-pzkok aria-label="Kategória">${opt(katok2.map(x => x.n), t.k || 'Egyéb')}</select></td><td class="o">−${pzFt(t.o)} Ft</td></tr>`; }).join('')}</tbody></table>`
               : '<p class="pu-ures">Ebben a hónapban nincs ilyen tétel.</p>'}
@@ -4643,7 +4643,7 @@ async function renderPzHonap(){
         // Csak lista (nincs pipa): név, nap, összeg; ha a naplóban már megvan, „rögzítve”. Kattintásra szerkeszthető.
         return `<div class="pz-fix pz-fix-lista" role="button" tabindex="0" data-pzfixszerk="${x.tip}|${x.ei}" data-fajta="${x.fajta}" title="Szerkesztés">
                 ${(pzNevLogo(x.n, 'pz-ikon') || pzIk(x.ik, x.c))}
-            <span class="n">${esc(x.n)}<em${esedekes ? ' class="pz-warn"' : ''}>${x.nap}. nap${esedekes ? ' · esedékes volt' : kesz ? ' · rögzítve' : ''}</em></span>
+            <span class="n">${esc(pzNevRovid(x.n))}<em${esedekes ? ' class="pz-warn"' : ''}>${x.nap}. nap${esedekes ? ' · esedékes volt' : kesz ? ' · rögzítve' : ''}</em></span>
             <b>${pzFt(x.o)} Ft</b></div>`;
     };
     const fixL = fixek.filter(x => x.fajta === 'fix'), eloL = fixek.filter(x => x.fajta !== 'fix');
@@ -4732,7 +4732,7 @@ function pzAtuSorHtml(t, tarcaSzuro, datum){
     const a = pzTarcaOf(t.p), b = pzTarcaOf(t.p2);
     const jel = typeof tarcaSzuro === 'string' && tarcaSzuro ? (t.p2 === tarcaSzuro ? '+' : '−') : '';
     return pzSorKeret(t, `${pzAtuAvHtml(t) || `<i class="pz-nt-ik sz-kek">${pzSvg('atutal')}</i>`}
-        <span class="n"><b>${esc(pzNevTiszta(t.m) || 'Átutalás')}</b><span class="pz-al">${[typeof datum === 'string' ? datum : '', 'Átutalás', `${a ? a.n : '?'} → ${b ? b.n : '?'}`].filter(Boolean).map(esc).join(' · ')}</span>${pzMobAlsor(`${a ? a.n : '?'} → ${b ? b.n : '?'}`, typeof datum === 'string' ? datum : '')}</span>
+        <span class="n"><b>${esc(pzNevRovid(t.m) || 'Átutalás')}</b><span class="pz-al">${[typeof datum === 'string' ? datum : '', 'Átutalás', `${a ? a.n : '?'} → ${b ? b.n : '?'}`].filter(Boolean).map(esc).join(' · ')}</span>${pzMobAlsor(`${a ? a.n : '?'} → ${b ? b.n : '?'}`, typeof datum === 'string' ? datum : '')}</span>
         <span class="jobb"><b class="o pz-atu-o">${jel}${pzFt(t.o)} Ft</b></span>`);
 }
 // A banki importból jövő megnevezés gyakran duplázott ("Orlen Hu, Orlen Hu") – megjelenítéskor egyszer.
@@ -4795,6 +4795,24 @@ function pzEloSzetvalaszt(){
     if(torzsValt) pzSaveTorzs();
     for(const h of hok) pzSaveTranz(h);
     return hok.size > 0;
+}
+// Megjelenítéshez rövidített név: a banki kivonat „To UNIQA Biztosító Zrt., UNIQA Biztosító Zrt.” nevéből „UNIQA Biztosító”.
+// Csak a kiírásra – a kulcsok, előfizetés-kötések és logó-beállítások továbbra is a teljes névből (pzNevTiszta) számolnak.
+const PZ_CEGFORMA = /[\s,]+(?:k\.?\s?f\.?\s?t\.?|z\.?\s?r\.?\s?t\.?|ny\.?\s?rt\.?|b\.?\s?t\.?|kkt\.?|e\.?\s?v\.?|ltd\.?|limited|gmbh|inc\.?|llc|s\.?\s?a\.?|s\.?r\.?o\.?|b\.?\s?v\.?|plc|ag|oy|ab|sp\.?\s?z\s?o\.?\s?o\.?)\.?$/i;
+const pzNevRovidCache = new Map();
+function pzNevRovid(m){
+    m = String(m || ''); if(pzNevRovidCache.has(m)) return pzNevRovidCache.get(m);
+    const teljes0 = pzNevTiszta(m), vg = teljes0.match(/\s+[–—]\s+(.+)$/), teljes = vg ? teljes0.slice(0, vg.index) : teljes0, kis = v => pzNorm(v).replace(/[^a-z0-9]+/g, ' ').trim(), l = [];
+    for(let r of teljes.split(/\s*[,;]\s*/)){
+        r = r.replace(/^(?:to|from|payment (?:to|from)|transfer (?:to|from)|card payment(?: to)?|átutalás|utalás|kártyás vásárlás)\s*[:\-–]?\s+/i, '');
+        for(let i = 0; i < 3 && PZ_CEGFORMA.test(r); i++) r = r.replace(PZ_CEGFORMA, '');
+        r = r.replace(/[\s,\-–]+$/, '').trim(); if(!r || /^(?:k\.?ft|z\.?rt|b\.?t|ny\.?rt)\.?$/i.test(r)) continue;
+        const k = kis(r); if(!k) continue;
+        const j = l.findIndex(x => { const kx = kis(x); return kx === k || kx.includes(k) || k.includes(kx); });
+        if(j < 0) l.push(r); else if(r.length < l[j].length) l[j] = r;     // ismétlődő név: a rövidebb változat marad
+    }
+    const v = (l.join(', ') || teljes) + (vg ? ' – ' + vg[1] : '');     // a „ – 5 000 Ft” megkülönböztető vég marad
+    if(pzNevRovidCache.size > 3000) pzNevRovidCache.clear(); pzNevRovidCache.set(m, v); return v;
 }
 const pzNevTiszta = m => { const l = []; for(const r of pzMegjRovid(m).split(/\s*,\s*/)) if(r && !l.some(x => x.toLowerCase() === r.toLowerCase())) l.push(r); return l.join(', '); };
 
@@ -4886,7 +4904,7 @@ async function pzCimkeOsszesito(nyitott){
                     <span class="sv"><i class="sz-${esc(ik.c)}" style="width:${Math.round(x.o / max * 100)}%"></i></span></span>
                     <span class="o">${pzFt(x.o)} Ft<em>${o.ki ? Math.round(x.o / o.ki * 100) : 0}%</em></span></div>`; }).join('')}</div>
             <h4 class="pz-im-cim">Tételek</h4>
-            <div class="pz-tg-tetelek">${l.map(t => `<div class="pz-tg-t"><span class="d">${esc(t.d.slice(5).replace('-', '.'))}.</span><span class="n">${esc(pzNevTiszta(t.m) || t.a || t.k || '—')}<em>${esc([t.k, t.a].filter(Boolean).join(' › '))}</em></span><b class="${t.t === 'bev' ? 'pz-up' : ''}">${t.t === 'bev' ? '+' : '−'}${pzFt(t.o)} Ft</b></div>`).join('')}</div>
+            <div class="pz-tg-tetelek">${l.map(t => `<div class="pz-tg-t"><span class="d">${esc(t.d.slice(5).replace('-', '.'))}.</span><span class="n">${esc(pzNevRovid(t.m) || t.a || t.k || '—')}<em>${esc([t.k, t.a].filter(Boolean).join(' › '))}</em></span><b class="${t.t === 'bev' ? 'pz-up' : ''}">${t.t === 'bev' ? '+' : '−'}${pzFt(t.o)} Ft</b></div>`).join('')}</div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;"><button type="button" class="btn" data-pztgszur="${esc(n)}">Megnyitás a Tranzakciók listában</button>
                 <button type="button" class="btn" data-pztgatnev="${esc(n)}">Átnevezés</button><button type="button" class="btn pz-jtorol" data-pztgtorol="${esc(n)}">Címke törlése</button></div>`;
     };
@@ -5000,7 +5018,7 @@ function pzRAtuJeloltek(t){
 function pzRAtuHtml(t){
     const l = pzRAtuJeloltek(t), tw = pzTorzsGet().penztarca.filter(w => w.id !== t.p);
     const sor = ({ y }) => { const d = new Date(y.d + 'T12:00:00'), w = pzTarcaOf(y.p);
-        return `<button type="button" class="pz-ra-sor" data-pzrapar="${esc(y.id)}">${pzSzolgAv(y.m || w?.n || '?', 'mini')}<span><b>${esc(pzNevTiszta(y.m || '') || y.k || '—')}</b><em>${esc(w ? w.n : 'tárca nélkül')} · ${PZ_HO_ROV[d.getMonth()]} ${d.getDate()}.</em></span><b class="${y.t === 'bev' ? 'pz-up' : ''}">${y.t === 'bev' ? '+' : '−'}${pzFt(y.o)} Ft</b></button>`; };
+        return `<button type="button" class="pz-ra-sor" data-pzrapar="${esc(y.id)}">${pzSzolgAv(y.m || w?.n || '?', 'mini')}<span><b>${esc(pzNevRovid(y.m || '') || y.k || '—')}</b><em>${esc(w ? w.n : 'tárca nélkül')} · ${PZ_HO_ROV[d.getMonth()]} ${d.getDate()}.</em></span><b class="${y.t === 'bev' ? 'pz-up' : ''}">${y.t === 'bev' ? '+' : '−'}${pzFt(y.o)} Ft</b></button>`; };
     return `<div class="pz-ra">
         <b class="pz-ra-cim">${t.t === 'ki' ? 'Hová ment a pénz?' : 'Honnan jött a pénz?'}</b>
         ${l.length ? `<div class="pz-ra-al">A párja – ${t.t === 'ki' ? 'bevétel' : 'kiadás'} ugyanennyivel, a másik tárcán:</div><div class="pz-ra-lista">${l.map(sor).join('')}</div>`
@@ -5043,7 +5061,7 @@ function pzReszletHtml(){
     if(!t) return `<aside class="card pz-reszlet pz-reszlet-ures" aria-label="Tétel részletei"><div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg><b>Válassz ki egy tételt</b><span>Itt szerkesztheted az összegét, kategóriáját, tárcáját, dátumát, és csatolhatsz hozzá számlát.</span><small>↑ ↓ – lépkedés a tételek között</small></div></aside>`;
     const atu = t.t === 'atu', ik = atu ? { i:'atutal', c:'kek' } : pzIkon(t.k), x = new Date(t.d + 'T12:00:00');
     const w = t.p ? pzTarcaOf(t.p) : null, a = atu ? pzTarcaOf(t.p) : null, b2 = atu ? pzTarcaOf(t.p2) : null;
-    const nev = pzNevTiszta(t.m) || t.a || t.k || (atu ? 'Átutalás' : '—');
+    const nev = pzNevRovid(t.m) || t.a || t.k || (atu ? 'Átutalás' : '—');
     const tarcak = pzTorzsGet().penztarca;
     const opt = (l, v) => l.map(o => `<option value="${esc(o[0])}"${o[0] === v ? ' selected' : ''}>${esc(o[1])}</option>`).join('');
     const katok = atu ? [] : pzLista(t.t).map(k => [k.n, k.n]);
@@ -5384,7 +5402,7 @@ async function renderPzNaplo(){
             return `<tr class="pz-sorgomb${jel && pzJelolt.has(t.id) ? ' jelolt' : ''}${t.kh ? ' pz-kh' : ''}" data-pztid="${esc(t.id)}" role="button" tabindex="0">
                 ${jel ? `<td class="j"><span class="pz-jelolo" aria-hidden="true">${pzJelolt.has(t.id) ? '✓' : ''}</span></td>` : ''}
                 <td class="d">${esc((tobbEv ? t.d : t.d.slice(5)).replace(/-/g, '.'))}.${t.ido ? ` <small class="pz-ido">${esc(t.ido)}</small>` : ''}<span>${['V','H','K','Sze','Cs','P','Szo'][x.getDay()]}</span></td>
-                <td class="nev">${esc(pzNevTiszta(t.m) || t.a || t.k || (atu ? 'Átutalás' : '—'))}${pzTgHtml(t)}${pzIsmetlodo(t) ? `<i class="pz-ism" title="Ismétlődő">${pzSvg('ismetles')}</i>` : ''}${t.kh ? `<i class="pz-ism pz-kh-ik" title="Kihagyva a kimutatásokból">${pzKhIk}</i>` : ''}</td>
+                <td class="nev">${esc(pzNevRovid(t.m) || t.a || t.k || (atu ? 'Átutalás' : '—'))}${pzTgHtml(t)}${pzIsmetlodo(t) ? `<i class="pz-ism" title="Ismétlődő">${pzSvg('ismetles')}</i>` : ''}${t.kh ? `<i class="pz-ism pz-kh-ik" title="Kihagyva a kimutatásokból">${pzKhIk}</i>` : ''}</td>
                 <td class="kat"><span>${pzIk(ik.i, ik.c)}${esc(atu ? 'Átutalás' : (t.k || '—'))}</span></td>
                 <td>${atu ? `<span class="pz-tag sz-kek">${esc(a ? a.n : '?')} → ${esc(b2 ? b2.n : '?')}</span>` : t.a ? `<span class="pz-tag sz-${esc(ik.c)}">${esc(t.a)}</span>` : '<span class="pz-halvany">—</span>'}</td>
                 <td class="w">${atu ? '<span class="pz-halvany">—</span>' : esc(w ? w.n : '—')}</td>
@@ -5412,7 +5430,7 @@ async function renderPzNaplo(){
             const jelO = atu ? (pzNTarca ? (t.p2 === pzNTarca ? '+' : '−') : '') : t.t === 'bev' ? '+' : '−';
             return `<div class="pz-sorgomb pz-fk-sor${pzReszletId === t.id ? ' sel' : ''}${pzJelol && pzJelolt.has(t.id) ? ' jelolt' : ''}${t.kh ? ' pz-kh' : ''}" data-pztid="${esc(t.id)}" tabindex="0">
                 ${pzJelol ? `<span class="j"><span class="pz-jelolo" aria-hidden="true">${pzJelolt.has(t.id) ? '✓' : ''}</span></span>` : ''}
-                <span class="nev"><span class="pz-fk-n">${pzTetelIkHtml(t, ik, 'pz-ikon') || pzIk(ik.i, ik.c)}<span class="pz-fk-nt"><span class="t">${esc(pzNevTiszta(t.m) || t.a || t.k || (atu ? 'Átutalás' : '—'))}</span><small class="pu-al2">${al2(t, atu, ik)}</small></span>${pzIsmetlodo(t) ? ism : ''}${t.kh ? `<i class="pz-ism pz-kh-ik" title="Kihagyva a kimutatásokból">${pzKhIk}</i>` : ''}</span></span>
+                <span class="nev"><span class="pz-fk-n">${pzTetelIkHtml(t, ik, 'pz-ikon') || pzIk(ik.i, ik.c)}<span class="pz-fk-nt"><span class="t">${esc(pzNevRovid(t.m) || t.a || t.k || (atu ? 'Átutalás' : '—'))}</span><small class="pu-al2">${al2(t, atu, ik)}</small></span>${pzIsmetlodo(t) ? ism : ''}${t.kh ? `<i class="pz-ism pz-kh-ik" title="Kihagyva a kimutatásokból">${pzKhIk}</i>` : ''}</span></span>
                 <span class="w" title="${esc(atu ? `${a ? a.n : '?'} → ${b2 ? b2.n : '?'}` : w ? w.n : '')}">${atu ? `<span class="pz-w2"><span>${esc(a ? a.n : '?')} →</span><span>${esc(b2 ? b2.n : '?')}</span></span>` : w ? esc(w.n) : '<span class="pz-halvany">—</span>'}</span>
                 <span class="r o${t.t === 'bev' ? ' pz-up' : atu ? ' pz-atu-o' : ''}">${jelO}${pzFt(t.o)} Ft</span>
             </div>`;
@@ -5483,7 +5501,7 @@ async function renderPzNaplo(){
             </div>
             <a class="link pz-wl-kez" href="#" data-pzview="tarca">${torzs.penztarca.length ? 'Tárcák kezelése' : '+ Pénztárca felvétele'} ↗</a>
             ${pzAszt && pzNezet !== 'tabla' && kovetkezo.length ? `<div class="pz-bal-kov"><div class="c">Következő fizetések</div>${kovetkezo.map(x => `
-                <div class="pz-w pz-bal-kovs">${pzNevLogo(x.n, 'pz-ikon') || pzIk(x.ik, x.c)}<span class="n">${esc(x.n)}<em>${x.kesz ? 'rögzítve' : pzHatraSzo(x.h)}</em></span><b>${pzFt(x.o)}</b></div>`).join('')}</div>` : ''}
+                <div class="pz-w pz-bal-kovs">${pzNevLogo(x.n, 'pz-ikon') || pzIk(x.ik, x.c)}<span class="n">${esc(pzNevRovid(x.n))}<em>${x.kesz ? 'rögzítve' : pzHatraSzo(x.h)}</em></span><b>${pzFt(x.o)}</b></div>`).join('')}</div>` : ''}
         </aside>
         <div class="pz-b-kozep">
             ${window.stoaAktiv && window.stoaAktiv() ? pzEvGrafHtml() : ''}
