@@ -675,6 +675,7 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
     // Egy oldal: bal oldalt a témakörök, jobb oldalt a kiválasztott beállítás – felugró ablak nélkül.
     // Telefonon lista; egy pontra koppintva nyílik a beállítás, felül „‹” vissza.
     const BL_IK = {
+    kilep: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
         ma: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
         maganhozz: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
         megj: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/>',
@@ -873,7 +874,7 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
         const cim = akt ? (csop.flatMap(c => c[1]).find(x => x[0] === akt) || [])[1] : '';
         host.innerHTML = `<div class="bl${akt ? ' reszlet' : ''}" data-mob="${mob}">
             <div class="bl-fej">${mob && akt ? '<button type="button" class="bl-vissza" data-blvissza aria-label="Vissza">‹</button>' : ''}<h2>${mob && akt ? esc(cim) : 'Beállítások'}</h2></div>
-            <nav class="bl-nav card">${nav}</nav>
+            <nav class="bl-nav card">${nav}<div class="bl-lst bl-ki"><button type="button" data-blkilep>${ik('kilep', '#dc2626')}<span>Kilépés</span></button></div></nav>
             <div class="bl-pan">${akt && !mob ? `<h3 class="bl-pan-cim">${esc(cim)}</h3>` : ''}<div id="blPanTest"></div></div></div>`;
         blMagassag(); requestAnimationFrame(blMagassag);   // a lap épp most vált láthatóvá: a következő képkockában is mérünk
         if(akt) blPanel(akt, document.getElementById('blPanTest'));
@@ -896,6 +897,7 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
         // „A Ma oldal elrendezése”: a Ma oldalra visz, szerkesztő módban (ott húzhatók, rejthetők a kártyák)
         const sz = e.target.closest('[data-blszek]'); if(sz){ blSzek = sz.dataset.blszek; window.sfShowBeallitasok(); window.scrollTo(0, 0); return; }
         if(e.target.closest('[data-blvissza]')){ blSzek = null; window.sfShowBeallitasok(); return; }
+        if(e.target.closest('[data-blkilep]')){ document.getElementById('logoutBtn')?.click(); return; }   // a kilépés az oldalsáv helyett itt, a menü alján
         const dz = e.target.closest('[data-bldoboz]');
         if(dz){
             const szog = dz.dataset.bldoboz === 'szog';
