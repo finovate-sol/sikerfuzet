@@ -291,7 +291,7 @@ html.nagy:not(.felsav) .gy{grid-template-columns:minmax(0,1fr) minmax(320px,400p
 .nlv{display:flex;flex-direction:column;gap:6px;max-height:46vh;overflow-y:auto}
 .nlv button{display:flex;align-items:center;gap:10px;border:1px solid var(--vonal);background:#fff;border-radius:14px;padding:10px 12px;font:inherit;font-size:14px;font-weight:700;text-align:left;color:var(--szov);cursor:pointer}
 .nlv button.a{border-color:var(--kek);background:var(--kek-h)}.nlv button small{margin-left:auto;font-size:11.5px;color:var(--hal);font-weight:700;flex:none}
-.nlv .ch{width:20px;height:20px;border-radius:99px;border:2px solid #c3cbd8;flex:none;display:grid;place-items:center;color:#fff;font-size:11px}.nlv button.a .ch{background:var(--kek);border-color:var(--kek)}
+.nlv .nch{width:20px;height:20px;border-radius:99px;border:2px solid #c3cbd8;flex:none;display:grid;place-items:center;color:#fff;font-size:11px}.nlv button.a .nch{background:var(--kek);border-color:var(--kek)}
 .nlido{display:flex;gap:8px;align-items:center;font-size:14px;font-weight:700}.nlido input,.nlido select{border:1px solid var(--vonal);border-radius:12px;padding:9px 10px;font:inherit;font-size:15px}
 .kk{background:#fff;border-radius:18px;padding:14px 15px;margin-top:10px}.kk h3{margin:0 0 2px;font-size:16px;font-weight:800;display:flex;align-items:center;gap:8px}
 .kk .all{font-size:12px;font-weight:800;border-radius:99px;padding:2px 9px;margin-left:auto}.kk .all.on{background:#dcfce7;color:#15803d}.kk .all.off{background:#fee2e2;color:#b91c1c}.kk .all.var{background:#eef1f6;color:var(--hal)}
@@ -1058,7 +1058,7 @@ function utemezLap(){
     const d = new Date(Date.now() + 15 * 60000), p = Math.ceil(d.getMinutes() / 15) * 15; d.setMinutes(p, 0, 0);
     let val = l[0].id;
     const rajz = () => `<h2>Feladat időpontra</h2><p class="mf">Egy órás blokk kerül a Google Naptáradba, a feladat határideje mára áll.</p>
-        <div class="nlv">${l.map(t => `<button type="button" class="${t.id === val ? 'a' : ''}" data-uval="${esc(t.id)}"><span class="ch">${t.id === val ? '✓' : ''}</span>${esc(t.c)}<small>${t.d ? esc(felDat(t.d)) : ''}</small></button>`).join('')}</div>
+        <div class="nlv">${l.map(t => `<button type="button" class="${t.id === val ? 'a' : ''}" data-uval="${esc(t.id)}"><span class="nch">${t.id === val ? '✓' : ''}</span>${esc(t.c)}<small>${t.d ? esc(felDat(t.d)) : ''}</small></button>`).join('')}</div>
         <div class="nlido">Kezdés <input type="time" id="uIdo" value="${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}" step="900"> Hossz <select id="uHossz"><option value="30">30 perc</option><option value="60" selected>1 óra</option><option value="90">1,5 óra</option><option value="120">2 óra</option></select></div>
         <div class="gombsor"><button type="button" class="gs2" data-lapzar>Mégse</button><button type="button" class="gs1" data-uok>Beütemezés</button></div>`;
     lapNyit(rajz());
@@ -1069,6 +1069,8 @@ function utemezLap(){
     };
 }
 document.addEventListener('click', e => { if(e.target.closest('[data-napuj]')) utemezLap(); });
+// minden lap „Mégse”/bezáró gombja
+document.addEventListener('click', e => { if(e.target.closest('#lapB [data-lapzar]')) lapZar(); });
 
 // ===== Napindító (a mai 3 legfontosabb) és esti zárás =====
 // privat/gyorsnap: { top: { 'YYYY-MM-DD': [{id, l, c, k}] }, zar: { 'YYYY-MM-DD': 1 } } – a telefon és a gép is ugyanazt látja
@@ -1108,7 +1110,7 @@ function topLap(){
     let val = napiTop().map(x => x.id);
     const l = FEL.t.filter(t => !felKesz.has(t.id)).sort((a, b) => ((a.d && a.d <= MA) ? 0 : 1) - ((b.d && b.d <= MA) ? 0 : 1) || felRend(a, b));
     const rajz = () => `<h2>A mai 3 legfontosabb</h2><p class="mf">Válassz legfeljebb hármat – egész nap legfelül maradnak. (${val.length}/3)</p>
-        <div class="nlv">${l.map(t => `<button type="button" class="${val.includes(t.id) ? 'a' : ''}" data-tval="${esc(t.id)}"><span class="ch">${val.includes(t.id) ? val.indexOf(t.id) + 1 : ''}</span>${esc(t.c)}<small>${t.d ? esc(felDat(t.d)) : ''}</small></button>`).join('') || '<p class="mf">Nincs nyitott feladat.</p>'}</div>
+        <div class="nlv">${l.map(t => `<button type="button" class="${val.includes(t.id) ? 'a' : ''}" data-tval="${esc(t.id)}"><span class="nch">${val.includes(t.id) ? val.indexOf(t.id) + 1 : ''}</span>${esc(t.c)}<small>${t.d ? esc(felDat(t.d)) : ''}</small></button>`).join('') || '<p class="mf">Nincs nyitott feladat.</p>'}</div>
         <div class="gombsor"><button type="button" class="gs2" data-lapzar>Mégse</button><button type="button" class="gs1" data-tok>Kész</button></div>`;
     lapNyit(rajz());
     $('lapB').onclick = e => {
