@@ -310,6 +310,7 @@ html:not(.nagy) .jav-sav{position:fixed;left:12px;right:12px;bottom:calc(env(saf
 .nr-b.sz{color:#fff;border-left:0;box-shadow:0 2px 6px rgba(15,23,42,.08)}.nr-b.sz small,.nr-b.sz .leir{color:rgba(255,255,255,.9)}.nr-b.sz .pr-pip{background:rgba(255,255,255,.25);border-color:rgba(255,255,255,.75)}
 .nr-b.f.sz{color:#5a3d00}.nr-b.f.sz small{color:rgba(90,61,0,.8)}.nr-b.f.sz .pr-pip{border-color:rgba(90,61,0,.45)}
 .nr-b.sz .pr-meet{background:#fff;color:var(--kek)}
+.flnev{font-size:11.5px;font-weight:700;color:#55627d;background:#f1f3f7;border-radius:6px;padding:1px 6px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fs[draggable="true"]{cursor:grab}.fs.huz{opacity:.4}
 .fs .fido{color:#b45309;font-weight:800}
 .nagy .racs .tl{display:grid;grid-template-columns:28px minmax(0,1fr);grid-template-rows:auto auto;column-gap:9px;row-gap:0;align-items:center;align-content:center;min-height:52px;padding:8px 12px}
@@ -1359,7 +1360,7 @@ async function feladatFrissit(eroltet){
         const magan = new Set((meta && meta._magan && Array.isArray(meta._magan.l)) ? meta._magan.l : ls.get('sf_gt_magan', []) || []);
         const per = await Promise.all((listak.items || []).map(l => gFetch(`/lists/${l.id}/tasks?showCompleted=false&showHidden=false&maxResults=100`, { method: 'GET' })
             .then(d => (d.items || []).filter(t => !t.deleted && t.status !== 'completed' && String(t.title || '').trim())
-                .map(t => ({ id: t.id, l: l.id, c: String(t.title).trim(), d: t.due ? t.due.slice(0, 10) : '', m: magan.has(l.id) ? 1 : 0, pg: l.title === PG_LISTA ? 1 : 0 })))
+                .map(t => ({ id: t.id, l: l.id, c: String(t.title).trim(), d: t.due ? t.due.slice(0, 10) : '', m: magan.has(l.id) ? 1 : 0, ln: String(l.title || '').trim(), pg: l.title === PG_LISTA ? 1 : 0 })))
             .catch(() => [])));
         FEL = { t: per.flat(), ido: Date.now() }; ls.set('sf_gyors_fel', FEL); felHiba = '';
     } catch(e){ console.warn('Quick: feladatok', e); felHiba = String(e && e.message || 'nem sikerült'); }
@@ -1371,7 +1372,7 @@ let felKesz = new Set();          // most pipáltad ki – áthúzva marad egy d
 function felSor(t){
     const lej = t.d && t.d < MA, k = felKesz.has(t.id);
     const be = napBeosztas(t.id), top = napiTop().some(x => x.id === t.id);
-    return `<button type="button" class="fs${k ? ' kesz' : ''}" data-fpip="${esc(t.id)}"${!k ? ` draggable="true" data-fhuz="${esc(t.id)}"` : ''}><span class="kor">${k ? '✓' : ''}</span><div><b>${esc(t.c)}</b><span class="meta"><span class="fcim ${t.m ? 'm' : 'c'}">${t.m ? 'Magán' : 'Céges'}</span>${be ? `<span class="fdat fido">📅 ma ${esc(hhmm(be.k))}</span>` : t.d ? `<span class="fdat${lej ? ' p' : ''}">${lej ? 'lejárt · ' : ''}${esc(felDat(t.d))}</span>` : ''}${top ? '<span class="fdat">☀️ top 3</span>' : ''}</span></div></button>`;
+    return `<button type="button" class="fs${k ? ' kesz' : ''}" data-fpip="${esc(t.id)}"${!k ? ` draggable="true" data-fhuz="${esc(t.id)}"` : ''}><span class="kor">${k ? '✓' : ''}</span><div><b>${esc(t.c)}</b><span class="meta"><span class="fcim ${t.m ? 'm' : 'c'}">${t.m ? 'Magán' : 'Céges'}</span>${t.ln ? `<span class="flnev" title="Lista: ${esc(t.ln)}">${esc(t.ln)}</span>` : ''}${be ? `<span class="fdat fido">📅 ma ${esc(hhmm(be.k))}</span>` : t.d ? `<span class="fdat${lej ? ' p' : ''}">${lej ? 'lejárt · ' : ''}${esc(felDat(t.d))}</span>` : ''}${top ? '<span class="fdat">☀️ top 3</span>' : ''}</span></div></button>`;
 }
 const felRend = (a, b) => (a.d || '9999').localeCompare(b.d || '9999') || a.c.localeCompare(b.c, 'hu');
 function feladatRajz(){
