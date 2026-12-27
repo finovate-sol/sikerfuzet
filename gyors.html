@@ -509,6 +509,14 @@ html:not(.nagy) .gy-fej .st small{display:none}
 html:not(.nagy) .gy-tart{display:flex;flex-direction:column}html:not(.nagy) .gy-tart > *{flex:none}
 html:not(.nagy) #gyNapW{flex:1 1 auto;min-height:300px;display:flex;flex-direction:column}
 html:not(.nagy) #gyNapW .nr-tart{flex:1;min-height:0}html:not(.nagy) #gyNapW .nr{max-height:none;height:100%}
+
+.fszk{display:flex;flex-direction:column;gap:12px;margin:12px 0 16px}
+.fszk label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:800;color:var(--hal);text-transform:uppercase;letter-spacing:.04em}
+.fszk textarea,.fszk input,.fszk select{font:inherit;font-size:15px;font-weight:600;color:var(--szov);text-transform:none;letter-spacing:0;border:1px solid var(--vonal);border-radius:12px;padding:10px 12px;background:#fff;resize:vertical}
+.fsd{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.fsd input{flex:1;min-width:140px}
+.fsd button{border:0;border-radius:99px;background:#f1f3f7;font:inherit;font-size:13px;font-weight:800;padding:8px 12px;color:var(--szov);text-transform:none;letter-spacing:0}
+.fs-tor{align-self:flex-start;border:0;background:none;color:#c4123a;font:inherit;font-weight:800;font-size:13.5px;padding:4px 0}
+.fs .kor{cursor:pointer}
 </style>
 </head>
 <body>
@@ -1469,9 +1477,9 @@ async function feladatFrissit(eroltet){
         const magan = new Set((meta && meta._magan && Array.isArray(meta._magan.l)) ? meta._magan.l : ls.get('sf_gt_magan', []) || []);
         const per = await Promise.all((listak.items || []).map(l => gFetch(`/lists/${l.id}/tasks?showCompleted=false&showHidden=false&maxResults=100`, { method: 'GET' })
             .then(d => (d.items || []).filter(t => !t.deleted && t.status !== 'completed' && String(t.title || '').trim())
-                .map(t => ({ id: t.id, l: l.id, c: String(t.title).trim(), d: t.due ? t.due.slice(0, 10) : '', m: magan.has(l.id) ? 1 : 0, ln: String(l.title || '').trim(), pg: l.title === PG_LISTA ? 1 : 0 })))
+                .map(t => ({ id: t.id, l: l.id, c: String(t.title).trim(), d: t.due ? t.due.slice(0, 10) : '', m: magan.has(l.id) ? 1 : 0, ln: String(l.title || '').trim(), n: String(t.notes || '').slice(0, 2000), pg: l.title === PG_LISTA ? 1 : 0 })))
             .catch(() => [])));
-        FEL = { t: per.flat(), ido: Date.now() }; ls.set('sf_gyors_fel', FEL); felHiba = '';
+        FEL = { t: per.flat(), ido: Date.now(), lk: (listak.items || []).map(l => ({ id: l.id, n: String(l.title || '').trim(), m: magan.has(l.id) ? 1 : 0 })) }; ls.set('sf_gyors_fel', FEL); felHiba = '';
     } catch(e){ console.warn('Quick: feladatok', e); felHiba = String(e && e.message || 'nem sikerült'); }
     felFut = false; feladatRajz();
 }
@@ -1481,7 +1489,7 @@ let felKesz = new Set();          // most pipáltad ki – áthúzva marad egy d
 function felSor(t){
     const lej = t.d && t.d < MA, k = felKesz.has(t.id);
     const be = napBeosztas(t.id), top = napiTop().some(x => x.id === t.id);
-    return `<button type="button" class="fs${k ? ' kesz' : ''}" data-fpip="${esc(t.id)}"${!k ? ` draggable="true" data-fhuz="${esc(t.id)}"` : ''}><span class="kor">${k ? '✓' : ''}</span><div><b>${esc(t.c)}</b><span class="meta"><span class="fcim ${t.m ? 'm' : 'c'}">${t.m ? 'Magán' : 'Céges'}</span>${t.ln ? `<span class="flnev" title="Lista: ${esc(t.ln)}">${esc(t.ln)}</span>` : ''}${be ? `<span class="fdat fido">📅 ma ${esc(hhmm(be.k))}</span>` : t.d ? `<span class="fdat${lej ? ' p' : ''}">${lej ? 'lejárt · ' : ''}${esc(felDat(t.d))}</span>` : ''}${top ? '<span class="fdat">☀️ top 3</span>' : ''}</span></div></button>`;
+    return `<button type="button" class="fs${k ? ' kesz' : ''}" data-fszerk="${esc(t.id)}" title="Koppints a szerkesztéshez"${!k ? ` draggable="true" data-fhuz="${esc(t.id)}"` : ''}><span class="kor" data-fpip="${esc(t.id)}" title="Kész">${k ? '✓' : ''}</span><div><b>${esc(t.c)}</b><span class="meta"><span class="fcim ${t.m ? 'm' : 'c'}">${t.m ? 'Magán' : 'Céges'}</span>${t.ln ? `<span class="flnev" title="Lista: ${esc(t.ln)}">${esc(t.ln)}</span>` : ''}${be ? `<span class="fdat fido">📅 ma ${esc(hhmm(be.k))}</span>` : t.d ? `<span class="fdat${lej ? ' p' : ''}">${lej ? 'lejárt · ' : ''}${esc(felDat(t.d))}</span>` : ''}${top ? '<span class="fdat">☀️ top 3</span>' : ''}</span></div></button>`;
 }
 const felRend = (a, b) => (a.d || '9999').localeCompare(b.d || '9999') || a.c.localeCompare(b.c, 'hu');
 function feladatRajz(){
@@ -1507,6 +1515,48 @@ function flapRajz(){
 }
 function flapNyit(){ if(felSav){ flapRajz(); feladatFrissit(); return; } const l = $('flap'); l.hidden = false; flapRajz(); requestAnimationFrame(() => l.classList.add('ny')); feladatFrissit(); }
 function flapZar(){ const l = $('flap'); l.classList.remove('ny'); setTimeout(() => { if(!l.classList.contains('ny')) l.hidden = true; }, 300); }
+// ===================== feladat szerkesztése (cím, határidő, megjegyzés, lista, törlés) → Google Feladatok =====================
+function felSzerk(id){
+    const t = FEL.t.find(x => x.id === id); if(!t) return;
+    const lk = (FEL.lk && FEL.lk.length ? FEL.lk : [...new Map(FEL.t.filter(x => x.ln || x.l === t.l).map(x => [x.l, { id: x.l, n: x.ln || 'Lista', m: x.m }])).values()]);
+    const opc = g => lk.filter(l => !!l.m === g).map(l => `<option value="${esc(l.id)}"${l.id === t.l ? ' selected' : ''}>${esc(l.n || 'Lista')}</option>`).join('');
+    const H = holnapStr();
+    lapNyit(`<h2>Feladat szerkesztése</h2>
+      <div class="fszk">
+        <label>Cím<textarea id="fsCim" rows="2" maxlength="500">${esc(t.c)}</textarea></label>
+        <label>Határidő<span class="fsd"><input type="date" id="fsDat" value="${esc(t.d || '')}"><button type="button" data-fsd="${MA}">Ma</button><button type="button" data-fsd="${H}">Holnap</button><button type="button" data-fsd="">Nincs</button></span></label>
+        <label>Lista<select id="fsLis">${opc(false) ? `<optgroup label="Céges">${opc(false)}</optgroup>` : ''}${opc(true) ? `<optgroup label="Magán">${opc(true)}</optgroup>` : ''}</select></label>
+        <label>Megjegyzés<textarea id="fsMegj" rows="3" maxlength="2000" placeholder="Részletek, link, telefonszám…">${esc(t.n || '')}</textarea></label>
+        <button type="button" class="fs-tor" data-fstor>Feladat törlése</button>
+      </div>
+      <div class="gombsor"><button type="button" class="gs2" data-lapzar>Mégse</button><button type="button" class="gs1" data-fsment>Mentés</button></div>`);
+    $('lapB').onclick = async e => {
+        const d = e.target.closest('[data-fsd]'); if(d){ $('fsDat').value = d.dataset.fsd; return; }
+        if(e.target.closest('[data-fstor]')){
+            if(!confirm('Biztosan törlöd ezt a feladatot a Google Feladatokból?')) return;
+            lapZar(); const elozo = FEL.t.slice(); FEL.t = FEL.t.filter(x => x.id !== id); ls.set('sf_gyors_fel', FEL); feladatRajz();
+            try { await gFetch(`/lists/${t.l}/tasks/${t.id}`, { method: 'DELETE' }); }
+            catch(err){ FEL.t = elozo; ls.set('sf_gyors_fel', FEL); feladatRajz(); felHibaToast('A törlés nem sikerült', err); }
+            return;
+        }
+        if(!e.target.closest('[data-fsment]')) return;
+        const c = $('fsCim').value.replace(/\s+/g, ' ').trim(), dd = $('fsDat').value, li = $('fsLis').value, n = $('fsMegj').value.trim();
+        if(!c){ $('fsCim').focus(); return; }
+        lapZar();
+        const regi = { ...t }, l = lk.find(x => x.id === li);
+        Object.assign(t, { c, d: dd, n, l: li || t.l, ln: l ? l.n : t.ln, m: l ? l.m : t.m }); ls.set('sf_gyors_fel', FEL); feladatRajz();
+        try {
+            let tid = t.id;
+            if(li && li !== regi.l){   // másik listába: a Google Tasks áthelyezése
+                const r = await gFetch(`/lists/${regi.l}/tasks/${regi.id}/move?destinationTasklist=${encodeURIComponent(li)}`, { method: 'POST' });
+                if(r && r.id && r.id !== tid){ tid = r.id; t.id = r.id; }
+            }
+            await gFetch(`/lists/${t.l}/tasks/${tid}`, { method: 'PATCH', body: JSON.stringify({ title: c, notes: n, due: dd ? dd + 'T00:00:00.000Z' : null }) });
+            ls.set('sf_gyors_fel', FEL); feladatRajz();
+        } catch(err){ Object.keys(t).forEach(k => delete t[k]); Object.assign(t, regi); ls.set('sf_gyors_fel', FEL); feladatRajz(); felHibaToast('A mentés nem sikerült', err); }
+    };
+}
+function felHibaToast(mit, e){ const ts = $('gyToast'); ts.hidden = false; ts.className = 'tst'; ts.innerHTML = `<span>${esc(mit)}: ${esc(e && e.message || e)}</span>`; setTimeout(toastRajz, 4500); }
 async function feladatPipal(id){
     const t = FEL.t.find(x => x.id === id); if(!t) return;
     const vissza = felKesz.has(id);
@@ -1523,6 +1573,7 @@ async function feladatPipal(id){
 }
 document.addEventListener('click', e => {
     const p = e.target.closest('[data-fpip]'); if(p){ feladatPipal(p.dataset.fpip); return; }
+    const fs = e.target.closest('[data-fszerk]'); if(fs){ felSzerk(fs.dataset.fszerk); return; }
     if(e.target.closest('[data-flap]')) return flapNyit();
     if(e.target.closest('[data-felfrissit]')) return feladatFrissit(true);
     if(e.target.closest('[data-flapzar]')) return flapZar();
