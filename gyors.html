@@ -292,8 +292,12 @@ html.nagy:not(.felsav) .gy{grid-template-columns:minmax(0,1fr) minmax(320px,400p
 .nagy .nfej{padding:4px 4px 10px}.nagy .nfej h2{font-size:19px;letter-spacing:0;text-transform:none;color:var(--szov)}.nagy .nfej h2 b{display:none}.nagy .nfej p{font-size:13px}.nagy .plan{padding:10px 18px;font-size:14px}
 .nr-tart{position:relative;display:flex;min-height:0}.nr-tart .nr{flex:1;min-width:0}
 .nr-be{display:none}
+/* a beosztandó feladatok a bal oldali Feladatok listában: onnan húzod a napirendbe (külön oszlop nincs) */
+.fbeo{display:none}
+.nagy .fbeo{display:inline-flex;align-items:center;padding:1px 7px;border-radius:999px;background:#eef2ff;color:#4f46e5;font-size:10.5px;font-weight:800;white-space:nowrap}
+.nagy .fbeo.j{background:#f3e8ff;color:#7c3aed}
 .nagy .nr-tart{flex:1;background:#fff;border-radius:20px;overflow:hidden}.nagy .nr-tart .nr{border-radius:0}
-.nagy .nr-be:not(:empty){display:flex;flex-direction:column;gap:6px;width:210px;flex:none;padding:12px 10px 12px 14px;border-right:1px solid #f1f3f7;overflow-y:auto}
+.nagy .nr-be:not(:empty).regi{display:flex;flex-direction:column;gap:6px;width:210px;flex:none;padding:12px 10px 12px 14px;border-right:1px solid #f1f3f7;overflow-y:auto}
 .nr-be .lbl{margin:0 0 2px}
 .bt{background:#f6f7fb;border-radius:12px;padding:7px 10px;font-size:12.5px;font-weight:700;border-left:3px solid #e0567a;cursor:grab;line-height:1.25}.bt small{display:block;color:var(--hal);font-weight:600;font-size:11px;margin-top:1px}
 .bt.s{border-left-color:#f0a920}.bt.k{border-left-color:#4f78cf}.bt.be{opacity:.5}.bt.be b{text-decoration:line-through}.bt.nem small{color:#c2410c}
@@ -1233,8 +1237,8 @@ function beosztandoRajz(){
     else S.hidden = true;
 }
 document.addEventListener('click', async e => {
-    if(e.target.closest('[data-plan]')){ JAV = napTervez(); naptarRajz(); const nr = $('gyNap'), b = nr && nr.querySelector('.nr-b.jav'); if(b) nr.scrollTop = Math.max(0, b.offsetTop - 60); return; }
-    if(e.target.closest('[data-javno]')){ JAV = null; naptarRajz(); return; }
+    if(e.target.closest('[data-plan]')){ JAV = napTervez(); naptarRajz(); feladatRajz(); const nr = $('gyNap'), b = nr && nr.querySelector('.nr-b.jav'); if(b) nr.scrollTop = Math.max(0, b.offsetTop - 60); return; }
+    if(e.target.closest('[data-javno]')){ JAV = null; naptarRajz(); feladatRajz(); return; }
     if(e.target.closest('[data-javok]')){ const l = (JAV && JAV.l) || []; JAV = null; naptarRajz();
         for(const x of l) await felUtemez(x.t, new Date(x.k), x.perc);
         return; }
@@ -1560,7 +1564,7 @@ let felKesz = new Set();          // most pipáltad ki – áthúzva marad egy d
 function felSor(t){
     const lej = t.d && t.d < MA, k = felKesz.has(t.id);
     const be = napBeosztas(t.id), top = napiTop().some(x => x.id === t.id);
-    return `<button type="button" class="fs${k ? ' kesz' : ''}" data-fszerk="${esc(t.id)}" title="Koppints a szerkesztéshez"${!k ? ` draggable="true" data-fhuz="${esc(t.id)}"` : ''}><span class="kor" data-fpip="${esc(t.id)}" title="Kész">${k ? '✓' : ''}</span><div><b>${t.p ? `<i class="fpj p${PRIO_SZ[t.p] || 1}" title="${esc(t.p)} prioritás">${['', '!', '!!', '!!!'][PRIO_SZ[t.p] || 1]}</i>` : ''}${esc(t.c)}</b><span class="meta"><span class="fcim ${t.m ? 'm' : 'c'}">${t.m ? 'Magán' : 'Céges'}</span>${t.ln ? `<span class="flnev" title="Lista: ${esc(t.ln)}">${esc(t.ln)}</span>` : ''}${be ? `<span class="fdat fido">📅 ma ${esc(hhmm(be.k))}</span>` : t.d ? `<span class="fdat${lej ? ' p' : ''}">${lej ? 'lejárt · ' : ''}${esc(felDat(t.d))}</span>` : ''}${top ? '<span class="fdat">☀️ top 3</span>' : ''}</span></div></button>`;
+    return `<button type="button" class="fs${k ? ' kesz' : ''}" data-fszerk="${esc(t.id)}" title="Koppints a szerkesztéshez"${!k ? ` draggable="true" data-fhuz="${esc(t.id)}"` : ''}><span class="kor" data-fpip="${esc(t.id)}" title="Kész">${k ? '✓' : ''}</span><div><b>${t.p ? `<i class="fpj p${PRIO_SZ[t.p] || 1}" title="${esc(t.p)} prioritás">${['', '!', '!!', '!!!'][PRIO_SZ[t.p] || 1]}</i>` : ''}${esc(t.c)}</b><span class="meta"><span class="fcim ${t.m ? 'm' : 'c'}">${t.m ? 'Magán' : 'Céges'}</span>${t.ln ? `<span class="flnev" title="Lista: ${esc(t.ln)}">${esc(t.ln)}</span>` : ''}${be ? `<span class="fdat fido">📅 ma ${esc(hhmm(be.k))}</span>` : t.d ? `<span class="fdat${lej ? ' p' : ''}">${lej ? 'lejárt · ' : ''}${esc(felDat(t.d))}</span>` : ''}${top ? '<span class="fdat">☀️ top 3</span>' : ''}${!be && !k && ((t.d && t.d <= MA) || top) ? (() => { const j = JAV && (JAV.l || []).find(x => x.t.id === t.id); return `<span class="fbeo${j ? ' j' : ''}">${j ? '→ ' + esc(hhmm(j.k)) + ' javasolt' : '⏱ húzd a napirendbe'}</span>`; })() : ''}</span></div></button>`;
 }
 const felRend = (a, b) => (a.d || '9999').localeCompare(b.d || '9999') || a.c.localeCompare(b.c, 'hu');
 function feladatRajz(){
