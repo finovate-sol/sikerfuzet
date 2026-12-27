@@ -625,7 +625,8 @@ let naplo = ls.get(K_NAPLO, []);        // [{ id, u: beírt szöveg, ido, tip, s
 let sor = ls.get(K_SOR, []);            // [{ id (= napló id), op, a (adat), d (nap) }]
 let tud = ls.get(K_TUD, {});            // a felismeréshez: { kat, szab, hist, szok: [{id,n,...}], tarca }
 let pakli = ls.get(K_PAKLI, []);        // a szerverről összerakott mai kártyák
-const naploMent = () => ls.set(K_NAPLO, naplo.slice(-120));
+let naploSzT = 0;
+const naploMent = () => { ls.set(K_NAPLO, naplo.slice(-120)); clearTimeout(naploSzT); naploSzT = setTimeout(() => naploSzinkKi(), 1500); };
 const sorMent = () => ls.set(K_SOR, sor);
 
 // ===================== felismerés =====================
@@ -1289,7 +1290,40 @@ let GV = { var: [], info: [] };
 const egMit = sz => ({ lep: /lépés/.test(sz) ? 1 : 0, alv: /alvás/.test(sz) ? 1 : 0, kg: /\d kg/.test(sz) ? 1 : 0 });
 // a korábban (Visszavonás nélkül) bejött Apple Egészség sorok is visszavonhatók legyenek
 naplo.forEach(b => { if(!b.op && /^Apple Egészség · /.test(b.sz || '') && b.all === 'ok'){ b.op = 'egeszseg'; b.vissza = { d: MA, ...egMit(b.sz) }; } });
+// ===================== Mai rögzítések szinkronja eszközök között (privat/{uid}_gyorsnaplo) =====================
+// Csak a lezárt sorok (rögzítve / visszavonva) mennek át; a másik eszközön a visszavonás gomb nem jelenik meg,
+// hogy egy tételt ne lehessen két helyről kétszer visszavonni.
+const naploKozos = b => ({ id: b.id, u: b.u || '', ido: b.ido || '', tip: b.tip || '', sz: b.sz || '', all: b.all });
+async function naploSzinkKi(){
+    try {
+        await fbBetolt(); if(!belepve) return;
+        const sajat = naplo.filter(b => (b.all === 'ok' || b.all === 'vissza') && !b.tav).map(naploKozos);
+        const vissza = naplo.filter(b => b.tav && b.all === 'vissza').map(b => b.id);
+        if(!sajat.length && !vissza.length) return;
+        await modosit('privat', 'gyorsnaplo', d => {
+            if(d.d !== MA){ d.d = MA; d.l = []; }
+            const l = Array.isArray(d.l) ? d.l : []; let valt = false;
+            sajat.forEach(x => { const i = l.findIndex(y => y.id === x.id);
+                if(i < 0){ l.push(x); valt = true; } else if(l[i].all !== x.all || l[i].sz !== x.sz){ l[i] = x; valt = true; } });
+            vissza.forEach(id => { const y = l.find(z => z.id === id); if(y && y.all !== 'vissza'){ y.all = 'vissza'; valt = true; } });
+            d.l = l.slice(-150); return valt;
+        });
+    } catch(e){ console.warn('Quick: napló szinkron ki', e); }
+}
+async function naploSzinkBe(){
+    try {
+        await fbBetolt(); if(!belepve) return;
+        const s = await F.fs.getDoc(dRef('privat', 'gyorsnaplo')); const d = s.exists() ? s.data() : {};
+        if(d.d !== MA || !Array.isArray(d.l)) return;
+        let valt = false;
+        d.l.forEach(x => { if(!x || !x.id) return; const b = naplo.find(y => y.id === x.id);
+            if(!b){ naplo.push({ ...x, tav: 1 }); valt = true; }
+            else if(x.all === 'vissza' && b.all === 'ok'){ b.all = 'vissza'; valt = true; } });
+        if(valt){ naplo.sort((a, c) => String(a.ido || '').localeCompare(String(c.ido || ''))); ls.set(K_NAPLO, naplo.slice(-120)); rajzNaplo(); allapot(); }
+    } catch(e){ console.warn('Quick: napló szinkron be', e); }
+}
 async function gyorsvarFrissit(){
+    naploSzinkBe();
     try {
         await fbBetolt(); if(!belepve) return;
         const s = await F.fs.getDoc(dRef('privat', 'gyorsvar')); const d = s.exists() ? s.data() : {};
