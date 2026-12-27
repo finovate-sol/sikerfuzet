@@ -204,7 +204,9 @@ html.nagy:not(.felsav) .gy{grid-template-columns:minmax(0,1fr) minmax(320px,400p
 .nagy .gy-fel2 .fcsop{margin-left:4px}
 .felsav #gyFelW{display:none !important}
 /* pénzügyi figyelmeztetések: egy sor közvetlenül a beviteli mező fölött (mintha a mező teteje lenne) */
-.fsor{flex:none;position:relative;z-index:5;margin:0 -9px -1px}
+.fsor{flex:none;position:relative;z-index:5;margin:0 -9px -1px;display:flex;gap:6px;align-items:flex-end}.fsor[hidden]{display:none}.fsor-b[hidden],.fsor-z[hidden]{display:none}.fsor-b{flex:1;min-width:0}
+.fsor-z{flex:none;display:flex;align-items:center;gap:6px;border:1px solid #c9d6f2;border-bottom:0;background:#eef3fc;color:var(--kek);border-radius:20px 20px 0 0;padding:8px 14px 9px;font:inherit;font-size:13.5px;font-weight:800;white-space:nowrap;cursor:pointer}.fsor-b[hidden] + .fsor-z{flex:1;justify-content:center}
+.fsor:has(+ .komp[hidden]) .fsor-z{border-bottom:1px solid #c9d6f2;border-radius:99px}
 .fsor-b{width:100%;display:flex;align-items:center;gap:10px;border:1px solid #fcd9a8;border-bottom:0;background:#fff4e5;color:#8a3b06;border-radius:20px 20px 0 0;padding:8px 14px 9px 10px;font:inherit;font-size:13.5px;font-weight:700;white-space:nowrap;text-align:left;cursor:pointer}
 .fsor-b .db{background:#c2410c;color:#fff;border-radius:99px;font-size:11.5px;font-weight:800;padding:2px 8px;flex:none}
 .fsor-b .sz{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.fsor-b .sz b{color:#6b2a03;font-weight:800}
@@ -212,7 +214,7 @@ html.nagy:not(.felsav) .gy{grid-template-columns:minmax(0,1fr) minmax(320px,400p
 .fsor:has(+ .komp:not([hidden])) + .komp,.nagy .fsor:not([hidden]) + .komp{border-top-left-radius:0;border-top-right-radius:0;border-top-color:#fcd9a8}
 .fsor:has(+ .komp[hidden]) .fsor-b{border-bottom:1px solid #fcd9a8;border-radius:99px}.fsor:has(+ .komp[hidden]){margin:0 0 2px}
 .nagy .fsor{grid-area:fsor;margin:0 0 -1px;max-width:980px;width:100%;justify-self:center}
-.nagy .fsor .fsor-b{border-radius:20px 20px 0 0 !important;border-bottom:0 !important}
+.nagy .fsor .fsor-b,.nagy .fsor .fsor-z{border-radius:20px 20px 0 0 !important;border-bottom:0 !important}
 .fsor-l{position:absolute;left:0;right:0;bottom:calc(100% + 6px);background:#fff;border-radius:18px;box-shadow:0 12px 32px rgba(15,23,42,.16);padding:4px 0;max-height:50vh;overflow-y:auto}
 .fsor-i{display:flex;align-items:center;gap:10px;padding:9px 8px 9px 14px;border-top:1px solid #f1f3f7}.fsor-i:first-child{border-top:0}
 .fsor-i .p{width:8px;height:8px;border-radius:9px;background:#d97706;flex:none}.fsor-i.piros .p{background:#dc2626}
@@ -241,6 +243,7 @@ html.nagy:not(.felsav) .gy{grid-template-columns:minmax(0,1fr) minmax(320px,400p
 .zar{background:#fff;border-radius:18px;padding:6px 14px 12px;border:1.5px solid #c9d6f2}
 .zs{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #f1f3f7;font-size:14px;font-weight:700}.zs:first-child{border-top:0}.zs b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}
 .zb{border:1px solid var(--vonal);background:#fff;border-radius:99px;padding:5px 11px;font:inherit;font-size:12px;font-weight:800;color:var(--szov);flex:none;cursor:pointer}.zb.p{background:var(--kek);border-color:var(--kek);color:#fff}.zb.x{color:#9aa5bb;padding:5px 9px}
+.lap .zar{border:0;padding:0;border-radius:0;max-height:46vh;overflow-y:auto}
 .zar textarea{width:100%;box-sizing:border-box;margin-top:8px;border:1px solid var(--vonal);border-radius:14px;padding:9px 12px;font:inherit;font-size:14px;resize:none;min-height:52px;color:var(--szov)}
 .zar .zv{display:flex;gap:8px;margin-top:10px}.zar .zv .zb{flex:1;padding:9px}
 .gy:not(.nagy) .zb{padding:5px 9px}@media (max-width:420px){.zs .zb.p{font-size:0}.zs .zb.p::after{content:'Holnap';font-size:12px}}
@@ -441,7 +444,7 @@ html.nagy:not(.felsav) .gy{grid-template-columns:minmax(0,1fr) minmax(320px,400p
     <div id="gyFelW" hidden><p class="lbl fel-lbl"><span>Mai feladatok · <b id="gyFelDb">0</b></span><button type="button" data-flap>Mind <i id="gyFelOssz"></i> ›</button></p><div class="felad" id="gyFel"></div></div>
   </div>
   <div class="tst" id="gyToast" role="status" hidden></div>
-  <div class="fsor" id="gyFigySor" hidden><div class="fsor-l" id="gyFigyL" hidden></div><button type="button" class="fsor-b" data-fsor aria-expanded="false"><span class="db" id="gyFigyDb">0</span><span class="sz" id="gyFigySz"></span><span class="ny" aria-hidden="true">⌃</span></button></div>
+  <div class="fsor" id="gyFigySor" hidden><div class="fsor-l" id="gyFigyL" hidden></div><button type="button" class="fsor-b" data-fsor aria-expanded="false"><span class="db" id="gyFigyDb">0</span><span class="sz" id="gyFigySz"></span><span class="ny" aria-hidden="true">⌃</span></button><button type="button" class="fsor-z" id="gyZarB" data-zarnyit hidden>🌙 <span id="gyZarSz">Nap zárása</span></button></div>
   <form class="komp" id="gyForm" autocomplete="off" hidden>
     <label for="gyIn" class="sr">Mit rögzítesz?</label>
     <textarea id="gyIn" rows="1" enterkeyhint="send" placeholder="Írd vagy mondd… pl. spar 2100" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
@@ -1062,26 +1065,29 @@ function napiMent(fn){
     const regi = Object.keys(NAPI.top || {}).sort().slice(0, -14);
     modosit('privat', 'gyorsnap', d => { d.top = d.top || {}; d.zar = d.zar || {}; d.top[MA] = (NAPI.top || {})[MA] || []; if(NAPI.zar && NAPI.zar[MA]) d.zar[MA] = 1; for(const k of regi){ delete d.top[k]; delete d.zar[k]; } return true; }).catch(err => console.warn(err));
 }
-const esteVan = () => new Date().getHours() >= 18 && !(NAPI.zar && NAPI.zar[MA]);
+const esteVan = () => new Date().getHours() >= 18 && !(NAPI && NAPI.zar && NAPI.zar[MA]);
 function napiRajz(){
     const W = $('gyNapi'); if(!W) return;
     const top = napiTop();
-    if(esteVan()){
-        const nyitott = FEL.t.filter(t => t.d && t.d <= MA && !felKesz.has(t.id) && !zarRejt.has(t.id));
-        W.hidden = false;
-        W.innerHTML = `<p class="lbl fel-lbl"><span>🌙 Nap zárása${nyitott.length ? ` · <b>${nyitott.length}</b> nyitva` : ''}</span><button type="button" class="lbl-a" data-zarkesz>Lezárás ›</button></p>
-          <div class="zar">${nyitott.length ? nyitott.slice(0, 6).map(t => `<div class="zs"><span class="kor" style="width:20px;height:20px;border:2px solid #c3cbd8;border-radius:99px;flex:none"></span><b title="${esc(t.c)}">${esc(t.c)}</b><button type="button" class="zb p" data-zholnap="${esc(t.id)}">Holnapra</button><button type="button" class="zb" data-fpip="${esc(t.id)}">Kész</button><button type="button" class="zb x" data-zrejt="${esc(t.id)}" aria-label="Most nem">×</button></div>`).join('') + (nyitott.length > 6 ? `<p class="zures">+ ${nyitott.length - 6} további</p>` : '')
-            : '<p class="zures">Minden mai feladat kész vagy átkerült – szép nap volt. ✓</p>'}
-            <textarea id="zarJegy" rows="2" maxlength="500" placeholder="Egy mondat a napról… (a naplóba kerül)"></textarea>
-            <div class="zv">${nyitott.length > 1 ? `<button type="button" class="zb" data-zmindholnap>Mind holnapra</button>` : ''}<button type="button" class="zb p" data-zarkesz>Nap lezárása ✓</button></div></div>`;
-        return;
-    }
+    if(esteVan()){ const n = zarNyitott().length; $('gyZarSz').textContent = n ? `Nap zárása · ${n} nyitva` : 'Nap zárása'; }
+    figyRajz(); if(zarLapNyitva()) zarLap(true);
     W.hidden = false;
     const kesz = top.filter(x => x.k || felKesz.has(x.id)).length;
     const sorok = [0, 1, 2].slice(0, Math.min(3, top.length + 1)).map(i => { const x = top[i]; if(!x) return `<button type="button" class="t3 ures" data-topval><span class="n">+</span><b>${top.length ? 'Még egy…' : 'Válaszd ki a mai 3 legfontosabbat…'}</b></button>`;
         const t = FEL.t.find(y => y.id === x.id), k = x.k || felKesz.has(x.id) || (!t && FEL.ido > 0 && !felFut);
         return `<div class="t3${k ? ' kesz' : ''}"><button type="button" class="n" data-toppip="${esc(x.id)}" aria-label="Kész">${k ? '✓' : i + 1}</button><b title="${esc(x.c)}">${esc(x.c)}</b><small>${t ? (t.m ? 'magán' : 'céges') : ''}</small></div>`; }).join('');
     W.innerHTML = `<p class="lbl fel-lbl"><span>☀️ A mai 3 legfontosabb${top.length ? ` · <b>${kesz}/${top.length}</b>` : ''}</span><button type="button" class="lbl-a" data-topval>${top.length ? 'Módosítás' : 'Kiválasztás'}</button></p><div class="t3k">${sorok}</div>`;
+}
+const zarNyitott = () => FEL.t.filter(t => t.d && t.d <= MA && !felKesz.has(t.id) && !zarRejt.has(t.id));
+const zarLapNyitva = () => !$('lap').hidden && !!$('lapB').querySelector('.zar');
+function zarLap(ujra){
+    const nyitott = zarNyitott(), jegy = ($('zarJegy') || {}).value || '';
+    const html = `<h2>🌙 Nap zárása</h2><p class="mf">${nyitott.length ? `${nyitott.length} mai feladat nyitva – told holnapra, pipáld ki, vagy hagyd.` : 'Minden mai feladat kész vagy átkerült – szép nap volt. ✓'}</p>
+      <div class="zar">${nyitott.map(t => `<div class="zs"><span style="width:20px;height:20px;border:2px solid #c3cbd8;border-radius:99px;flex:none"></span><b title="${esc(t.c)}">${esc(t.c)}</b><button type="button" class="zb p" data-zholnap="${esc(t.id)}">Holnapra</button><button type="button" class="zb" data-fpip="${esc(t.id)}">Kész</button><button type="button" class="zb x" data-zrejt="${esc(t.id)}" aria-label="Most nem">×</button></div>`).join('')}
+        <textarea id="zarJegy" rows="2" maxlength="500" placeholder="Egy mondat a napról… (a naplóba kerül)"></textarea></div>
+      <div class="gombsor">${nyitott.length > 1 ? '<button type="button" class="gs2" data-zmindholnap>Mind holnapra</button>' : '<button type="button" class="gs2" data-lapzar>Később</button>'}<button type="button" class="gs1" data-zarkesz>Nap lezárása ✓</button></div>`;
+    if(ujra){ $('lapB').innerHTML = `<span class="lap-fog" aria-hidden="true"></span>${html}`; } else lapNyit(html);
+    $('zarJegy').value = jegy;
 }
 function topLap(){
     let val = napiTop().map(x => x.id);
@@ -1103,13 +1109,14 @@ async function zarHolnap(ids){
 document.addEventListener('click', e => {
     let b;
     if(e.target.closest('[data-topval]')) return topLap();
+    if(e.target.closest('[data-zarnyit]')) return zarLap();
     if((b = e.target.closest('[data-toppip]'))){ const id = b.dataset.toppip, t = FEL.t.find(x => x.id === id);
         if(t) feladatPipal(id); napiMent(N => { const x = (N.top[MA] || []).find(y => y.id === id); if(x){ if(x.k) delete x.k; else x.k = 1; } }); return; }
     if((b = e.target.closest('[data-zholnap]'))) return zarHolnap([b.dataset.zholnap]);
     if((b = e.target.closest('[data-zrejt]'))){ zarRejt.add(b.dataset.zrejt); return napiRajz(); }
     if(e.target.closest('[data-zmindholnap]')) return zarHolnap(FEL.t.filter(t => t.d && t.d <= MA && !felKesz.has(t.id) && !zarRejt.has(t.id)).map(t => t.id));
     if(e.target.closest('[data-zarkesz]')){ const j = ($('zarJegy') || {}).value; if(j && j.trim()) rogzit(j.trim(), 'naplo');
-        napiMent(N => { N.zar = N.zar || {}; N.zar[MA] = 1; }); return; }
+        napiMent(N => { N.zar = N.zar || {}; N.zar[MA] = 1; }); lapZar(); figyRajz(); return; }
 });
 setInterval(napiRajz, 5 * 60000);
 setInterval(naptarRajz, 60000);
@@ -1151,7 +1158,8 @@ async function gyorsvarFrissit(){
 }
 function figyRajz(){
     const W = $('gyFigySor'); if(!W) return; const l = (tud.figy || []).slice().sort((a, b) => (a.szint === 'piros' ? 0 : 1) - (b.szint === 'piros' ? 0 : 1));
-    W.hidden = !l.length; if(!l.length){ W.classList.remove('ny'); $('gyFigyL').hidden = true; return; }
+    const este = typeof esteVan === 'function' && esteVan(); $('gyZarB').hidden = !este; W.querySelector('.fsor-b').hidden = !l.length;
+    W.hidden = !l.length && !este; if(!l.length){ W.classList.remove('ny'); $('gyFigyL').hidden = true; return; }
     const rov = x => x.tip === 'keret' ? `${x.kat} ${(String(x.al).match(/\+[\d\s ]+Ft/) || [String(x.al).split(' · ')[0]])[0].replace(/\s*Ft$/, '')}` : x.tip === 'dragult' ? x.cim : x.cim.replace(/: még nincs rögzítve$/, ' – nincs rögzítve');
     const mindTul = l.every(x => x.tip === 'keret' && x.szint === 'piros');
     $('gyFigyDb').textContent = l.length;
@@ -1164,7 +1172,7 @@ document.addEventListener('click', e => {
     if(W.classList.contains('ny') && !e.target.closest('#gyFigySor')){ W.classList.remove('ny'); $('gyFigyL').hidden = true; }
 });
 document.addEventListener('click', e => { const b = e.target.closest('[data-fgx]'); if(!b) return; const k = b.dataset.fgx;
-    tud.figy = (tud.figy || []).filter(x => x.kulcs !== k); ls.set(K_TUD, tud); figyRajz();
+    tud.figy = (tud.figy || []).filter(x => x.kulcs !== k); tud.figyNemH = [...(tud.figyNemH || []).filter(x => x !== k), k].slice(-100); ls.set(K_TUD, tud); figyRajz();
     modosit('pz_tranz', 'torzs', d => { const l = d.figyNem || (d.figyNem = []); if(!l.includes(k)) l.push(k); if(l.length > 300) l.splice(0, l.length - 300); return true; }).catch(err => console.warn(err)); });
 function varRajz(){
     const W = $('gyVarW'); if(!W) return;
@@ -1292,6 +1300,7 @@ async function feladatPipal(id){
     const vissza = felKesz.has(id);
     if(vissza) felKesz.delete(id); else felKesz.add(id);
     rezeg(); feladatRajz();
+    if(typeof zarLapNyitva === 'function' && zarLapNyitva()) zarLap(true);
     try {
         await gFetch(`/lists/${t.l}/tasks/${t.id}`, { method: 'PATCH', body: JSON.stringify(vissza ? { status: 'needsAction', completed: null } : { status: 'completed' }) });
         if(!vissza) setTimeout(() => { if(felKesz.has(id)){ felKesz.delete(id); FEL.t = FEL.t.filter(x => x.id !== id); ls.set('sf_gyors_fel', FEL); feladatRajz(); } }, 4000);
@@ -1382,7 +1391,7 @@ async function tudasFrissit(kell){
     if(kat && kat.kiadas) tud.kat = { kiadas: kat.kiadas.map(x => ({ n: x.n, al: (x.al || []).map(alNev) })), bevetel: (kat.bevetel || []).map(x => ({ n: x.n, cel: x.cel || '', al: (x.al || []).map(alNev) })) };
     // pénzügyi figyelmeztetések (közös számítás: app/pz-figy.js)
     if(torzs && typeof window.pzFigyCalc === 'function'){
-        try { tud.figy = window.pzFigyCalc({ tranz: { [HO]: (h1 || {}).tetelek || [], [elozoHo]: (h2 || {}).tetelek || [] }, kat: { kiadas: (kat && kat.kiadas) || [] }, torzs, ma: MA })
+        try { tud.figy = window.pzFigyCalc({ tranz: { [HO]: (h1 || {}).tetelek || [], [elozoHo]: (h2 || {}).tetelek || [] }, kat: { kiadas: (kat && kat.kiadas) || [] }, torzs: { ...torzs, figyNem: [...(torzs.figyNem || []), ...(tud.figyNemH || [])] }, ma: MA })
             .slice(0, 4).map(x => ({ kulcs: x.kulcs, szint: x.szint, cim: x.cim, al: x.al })); } catch(e){ console.warn('Quick: figyelmeztetések', e); }
     }
     if(torzs){ tud.szab = (torzs.szabalyok || []).map(r => ({ m: r.m, t: r.t, k: r.k, a: r.a || '', auto: !!r.auto }));

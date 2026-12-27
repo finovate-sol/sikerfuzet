@@ -37,11 +37,14 @@
             l.push({ kulcs: `elmaradt|${ho}|${s}`, tip: 'elmaradt', szint: 'sarga', cim: `${x.n}: még nincs rögzítve`, al: `a hónap ${x.nap}. napján esedékes · ${ft(x.o)} Ft` }); }
         // 4. duplán szereplő tétel: ugyanaz a hely és összeg, legfeljebb 1 nap eltéréssel
         const ny = lista.filter(t => t && t.t !== 'atu' && (t.o || 0) > 0 && t.m).map(t => ({ t, k: nevKulcs(t.m), n: Date.parse(t.d + 'T12:00:00') }));
-        const latott = new Set();
-        for(let i = 0; i < ny.length; i++) for(let j = i + 1; j < ny.length; j++){ const a = ny[i], b = ny[j];
-            if(a.t.o !== b.t.o || a.t.t !== b.t.t || !a.k || a.k !== b.k || Math.abs(a.n - b.n) > 864e5) continue;
-            const kulcs = `dupla|${[a.t.id, b.t.id].sort().join('|')}`; if(latott.has(kulcs)) continue; latott.add(kulcs);
-            l.push({ kulcs, tip: 'dupla', szint: 'sarga', cim: `Lehet, hogy duplán szerepel: ${String(a.t.m).slice(0, 40)}`, al: `${ft(a.t.o)} Ft · ${a.t.d.slice(5).replace('-', '.')}. és ${b.t.d.slice(5).replace('-', '.')}.`, ids: [a.t.id, b.t.id] }); }
+        // egy csoport (ugyanaz a hely, összeg, ±1 nap) = egy figyelmeztetés; a kulcs tartalom alapú, így az elrejtés megmarad akkor is, ha a tételek azonosítója változik
+        const csop = [];
+        for(const x of ny.sort((p, q) => p.n - q.n)){
+            const c = csop.find(g => g.k === x.k && g.o === x.t.o && g.tt === x.t.t && x.n - g.utolso <= 864e5);
+            if(c){ c.l.push(x); c.utolso = x.n; } else csop.push({ k: x.k, o: x.t.o, tt: x.t.t, utolso: x.n, l: [x] });
+        }
+        for(const g of csop){ if(g.l.length < 2) continue; const a = g.l[0].t, nap = g.l.map(x => x.t.d.slice(5).replace('-', '.') + '.');
+            l.push({ kulcs: `dupla|${a.d}|${g.k}|${g.o}`, tip: 'dupla', szint: 'sarga', cim: `Lehet, hogy duplán szerepel: ${String(a.m).slice(0, 40)}`, al: `${g.l.length}× ${ft(a.o)} Ft · ${[...new Set(nap)].join(' és ')}`, ids: g.l.map(x => x.t.id) }); }
         const sorrend = { piros: 0, sarga: 1 };
         return l.filter(x => !nem.has(x.kulcs)).sort((a, b) => sorrend[a.szint] - sorrend[b.szint]);
     }
