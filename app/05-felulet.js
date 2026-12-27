@@ -1184,10 +1184,10 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
     };
 })();
 
-// Quick (gyors.html) külön, telefonméretű ablakban – ha telepítve van appként, a böngésző az app ablakát hozza előre.
+// Quick (gyors.html) külön ablakban (széles ablakban a nagy nézet nyílik) – ha telepítve van appként, a böngésző az app ablakát hozza előre.
 document.addEventListener('click', e => {
     const a = e.target.closest('a[data-sfquick]'); if(!a || e.metaKey || e.ctrlKey || e.shiftKey || innerWidth < 700) return;
     e.preventDefault();
-    const w = window.open(a.href, 'sfQuick', 'popup=yes,width=460,height=900,left=' + Math.max(0, screen.availWidth - 500) + ',top=40');
+    const w = window.open(a.href, 'sfQuick', 'popup=yes,width=' + Math.min(1360, screen.availWidth - 40) + ',height=' + Math.min(880, screen.availHeight - 40) + ',left=20,top=20');
     if(w) w.focus(); else location.href = a.href;
 });
