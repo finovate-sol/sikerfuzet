@@ -76,6 +76,7 @@ function ezStMaHtml(){
         ${meta ? `<div class="st-ez-fo-m">${meta}</div>` : ''}<p class="st-ez-fo-u">${ezMaUzenet(sel, ed)}</p>
         ${fo ? `<i class="st-ez-fo-ik" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${ezSp(fosp)[2]}"/></svg></i>` : `<span class="st-ez-fo-ill">${window.stoaIllu ? window.stoaIllu(l.length ? 'moon' : 'calendar', { size: 96, seed: 4, tone: 'a2' }) : ''}</span>`}</div>`;
     return `<div class="st-ez st-ez-ma"><div class="st-ez-b"><section class="st-ez-fo" style="--sz:${ezStSzin(fosp)}">${fej}<div class="st-ez-fo-b">${ezMaIdojHtml(sel, ed)}${fo ? kartya : ''}${tovabb}</div></section>
+            ${typeof edzEgHtml === 'function' ? `<div class="eg-dobozok edz-eg" data-edzeghost>${edzEgHtml()}</div>` : ''}
             ${ezMaKompaktHtml(sel, l, ed, kicker)}
             <div class="st-ez-ma-3">${ezMaHetKartyaHtml(het, st)}${ezMaCsempekHtml()}</div>
             <div class="st-ez-ma-2">${ezLegutobbiHtml(4)}</div>${regiKapcs}</div>
@@ -2687,7 +2688,8 @@ document.addEventListener('visibilitychange', () => {
         }
         if(e.target.closest('[data-ezkapcs]')){ ezKapcsNyit = !e.target.closest('details').open; return; }
         const t = e.target.closest('[data-eztab]');
-        if(t){ ezTab = t.dataset.eztab === 'meres' ? 'ma' : t.dataset.eztab; renderEdz(); return; }
+        if(t){ if(t.dataset.eztab === 'eg'){ if(typeof prvMenj === 'function') prvMenj('egeszseg'); return; }
+            ezTab = t.dataset.eztab === 'meres' ? 'ma' : t.dataset.eztab; renderEdz(); return; }
         const l = e.target.closest('[data-ezlep]');
         if(l){
             const n = +l.dataset.ezlep;

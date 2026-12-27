@@ -2871,16 +2871,84 @@ function egQMent(v){
     if(v == null) delete x.alvM; else x.alvM = Math.max(0, Math.min(100, Math.round(v)));
     if(!Object.keys(x).length) delete eg[ma];
     prvMent(nlEvKulcs(y)); egFrissit();
-    document.querySelectorAll('[data-maeghost]').forEach(h => { h.innerHTML = maEgHtml(); });
+    document.querySelectorAll('[data-maeghost]').forEach(h => { h.innerHTML = maEgHtml(); }); edzEgFrissit();
 }
+// ---- Edzés „Ma” fül: kompakt alvás / víz / testsúly kártyák (az Egészség dobozainak felső része) ----
+let edzEgTolt = false, edzKgT = null;
+function edzEgHtml(){
+    if(ezMasNezet()) return '';
+    const ma = ezMa();
+    if(!PRV[nlEvKulcs(ma.slice(0, 4))] || !ezAdat.torzs){ if(!edzEgTolt){ edzEgTolt = true; edzEgBetolt(); } }
+    const doc = PRV[nlEvKulcs(ma.slice(0, 4))], x = doc ? nlEg(ma) : {}, alv = doc ? nlNapAlv(ma) : 0, viz = doc ? nlNapViz(ma) : 0;
+    const l = ezAdat.torzs ? ezMeresek().slice().sort((a, b) => a.d.localeCompare(b.d)) : [], ut = l[l.length - 1];
+    return `<section class="card eg-d eg-alv">
+        <div class="eg-d-fej"><i style="color:#4361ee">${sfIkon('agy')}</i><b>Alvás</b><em>${x.le && x.fel ? `${esc(x.le)}–${esc(x.fel)}` : 'ma éjjel'}</em></div>
+        <div class="ma-eg-lep eg-lep"><button type="button" data-maeg="alv|-1" aria-label="Kevesebb alvás">−</button>
+            <b class="ma-alv-ert" data-maalv role="button" tabindex="0" aria-label="Alvás részletei">${alv ? nlSzam(alv / 60) : '—'}<small> óra</small></b>
+            <button type="button" data-maeg="alv|1" aria-label="Több alvás">+</button></div></section>
+    <section class="card eg-d eg-viz">
+        <div class="eg-d-fej"><i style="color:#0e7490">${sfIkon('csepp')}</i><b>Víz</b><em>ma</em></div>
+        <div class="ma-eg-lep eg-lep"><button type="button" data-maeg="viz|-1" aria-label="Egy pohárral kevesebb">−</button>
+            <b>${viz}<small> / ${NL_VIZ_CEL} pohár</small></b><button type="button" data-maeg="viz|1" aria-label="Egy pohár víz">+</button></div></section>
+    <section class="card eg-d eg-suly">
+        <div class="eg-d-fej"><i style="color:#0e7490">${sfIkon('merleg')}</i><b>Testsúly</b><em>${ut ? (ut.d === ma ? 'ma' : 'utolsó mérés: ' + esc(prvDatumSzo(ut.d))) : 'még nincs mérés'}</em></div>
+        <div class="ma-eg-lep eg-lep"><button type="button" data-edzkgl="-1" aria-label="0,1 kg-mal kevesebb">−</button>
+            <b data-edzkg role="button" tabindex="0" aria-label="Mai testsúly megadása">${ut ? ezMKg(ut.kg) : '—'}<small> kg</small></b>
+            <button type="button" data-edzkgl="1" aria-label="0,1 kg-mal több">+</button></div></section>`;
+}
+async function edzEgBetolt(){
+    const ma = ezMa();
+    await Promise.all([ezBetolt('torzs'), nlBeall(), nlEv(+ma.slice(0, 4))]).catch(() => null);
+    edzEgFrissit();
+}
+function edzEgFrissit(){ document.querySelectorAll('[data-edzeghost]').forEach(h => { h.innerHTML = edzEgHtml(); }); }
+// mai testsúly: kg megadva, vagy ±0,1 kg az utolsó méréshez képest (a mai mérés felülíródik)
+function edzKgMent(kg, azonnal){
+    if(!kg || kg < 20 || kg > 400 || !ezAdat.torzs) return;
+    const ma = ezMa(), regi = ezMeresek().find(x => x.d === ma) || {};
+    const l = ezMeresek().filter(x => x.d !== ma);
+    l.push(ezTiszta(Object.assign({}, regi, { d: ma, kg: Math.round(kg * 10) / 10 })));
+    ezAdat.torzs.meresek = l.sort((a, b) => a.d.localeCompare(b.d));
+    edzEgFrissit();
+    clearTimeout(edzKgT); edzKgT = setTimeout(() => { ezMent('torzs'); if(prvLap('egeszseg')) renderEgeszseg(); }, azonnal ? 0 : 700);
+}
+document.addEventListener('click', e => {
+    if(!e.target.closest('#page-edzes [data-edzeghost]')) return;
+    const eg = e.target.closest('[data-maeg]'); if(eg){ const [m, i] = eg.dataset.maeg.split('|'); maEgValt(m, +i); return; }
+    if(e.target.closest('[data-maalv]')){ alvModal(); return; }
+    const kl = e.target.closest('[data-edzkgl]');
+    if(kl){ const l = ezMeresek().slice().sort((a, b) => a.d.localeCompare(b.d)), ut = l[l.length - 1];
+        if(!ut){ e.target.closest('[data-edzeghost]').querySelector('[data-edzkg]').click(); return; }
+        edzKgMent(ut.kg + (+kl.dataset.edzkgl) * 0.1); return; }
+    if(e.target.closest('[data-edzkg]')){
+        const l = ezMeresek().slice().sort((a, b) => a.d.localeCompare(b.d)), ut = l[l.length - 1];
+        const v = prompt('Mai testsúly (kg):', ut ? ezMKg(ut.kg) : ''); if(v === null) return;
+        const n = ezSzam(v); if(n) edzKgMent(n, true);
+    }
+});
+// az Egészség oldal tetején ugyanaz a fülsor, mint az Edzésen (gépen a fejlécbe kerül)
+function egFulHtml(){
+    const stoa = !!(window.stoaAktiv && window.stoaAktiv());
+    return `<div class="card ez-fej"><b class="ez-cim">Edzés és egészség</b><div class="pz-seg2 ez-tabok">${(stoa ? [['ma','Ma'],['terv','Terv'],['naplo','Napló'],['halad','Haladás'],['eg','Egészség']] : [['ma','Ma'],['attek','Áttekintés'],['csucs','Csúcsok'],['verseny','Versenyek'],['sablon','Sablonok'],['eg','Egészség']])
+        .map(([k, n]) => `<button type="button" data-eztab="${k}"${k === 'eg' ? ' class="on"' : ''}>${n}</button>`).join('')}</div></div>`;
+}
+document.addEventListener('click', e => {
+    const t = e.target.closest('#page-egeszseg [data-eztab]'); if(!t) return;
+    if(t.dataset.eztab === 'eg') return;
+    const tab = t.dataset.eztab;
+    const a = document.querySelector('.nav a[data-page="edzes"]'); if(a) a.classList.remove('active');   // különben a menü „már itt vagy”-nak venné
+    // az Edzés oldal megnyitáskor a Ma fülre áll – utána váltunk a választott fülre
+    if(typeof prvMenj === 'function') prvMenj('edzes', () => { ezTab = tab; if(typeof renderEdz === 'function') renderEdz(); });
+});
 async function renderEgeszseg(){
     const host = document.getElementById('egBody'); if(!host) return;
-    if(ezMasNezet()){ host.innerHTML = `<div class="card pv-ures">Az egészség-adatok privátak – ránézés módban nem látszanak.</div>`; return; }
+    { const a = document.querySelector('.nav a[data-page="edzes"]'); if(a) a.classList.add('active'); }   // az összevont menüpont világít
+    if(ezMasNezet()){ host.innerHTML = `${egFulHtml()}<div class="card pv-ures">Az egészség-adatok privátak – ránézés módban nem látszanak.</div>`; return; }
     if(!host.innerHTML) host.innerHTML = sfVaz();
     const ma = ezMa();
     await Promise.all([ezBetolt('torzs'), nlBeall(), nlEv(+ma.slice(0, 4)), nlEv(+ezPlusz(ma, -29).slice(0, 4))]).catch(() => null);
     if(!prvLap('egeszseg')) return;
-    host.innerHTML = `<div class="sf-hos eg-hos" data-eghos>${egHosHtml()}</div>
+    host.innerHTML = `${egFulHtml()}<div class="sf-hos eg-hos" data-eghos>${egHosHtml()}</div>
         <div class="eg-dobozok" data-egdobozok>${egDobozokHtml()}</div>
         <div class="eg-also"><div class="eg-also-b">${egTortHtml()}</div>
             <div class="eg-also-j"><h3 class="eg-al-cim">${sfIkon('merleg')} Testsúly</h3>${ezMeresHtml('', true)}</div></div>`;
@@ -4941,7 +5009,7 @@ function pvFejFrissit(){
 // a fejlécben a másolatuk áll, ami az eredetit nyomja meg (az eredeti a lapon rejtve marad, a lap
 // saját kezelői így változatlanul működnek). A „sor” lapokon sok a vezérlő: ott a cím alatti sorba kerülnek.
 const PV_FEJ_VE = { celok: ['.cl-tabs'], gardrob: ['.gdr-szem', '.gdr-ful'], onismeret: ['.oi-fulek'], enaplo: ['.nl-tabok', '.nl-fej'],
-    edzes: ['.ez-tabok'], emberek: ['.em-szuro'], kiszemelt: ['.ksz-chipek'], mentesek: ['.mt-szur'] };
+    edzes: ['.ez-tabok'], egeszseg: ['.ez-tabok'], emberek: ['.em-szuro'], kiszemelt: ['.ksz-chipek'], mentesek: ['.mt-szur'] };
 const PV_FEJ_SOR = [];
 const PV_FEJ_LENY = { celok: { '.cl-tabs': 'Nézet' } };   // ezek a fejlécben lenyíló választók, hogy minden egy sorba férjen
 // Célok: a terület és a státusz a Szűrő gomb paneljében van (a többi szűrővel együtt)
@@ -5870,7 +5938,7 @@ async function alvModal(nap){
             if(x.alvM != null) u.alvM = Math.max(0, Math.min(100, Math.round(x.alvM)));
             if(Object.keys(u).length) eg[nap] = u; else delete eg[nap];
             prvMent(nlEvKulcs(y)); zar();
-            document.querySelectorAll('[data-maeghost]').forEach(h => { h.innerHTML = maEgHtml(); });
+            document.querySelectorAll('[data-maeghost]').forEach(h => { h.innerHTML = maEgHtml(); }); edzEgFrissit();
             egFrissit();
         }
     });
@@ -5884,7 +5952,7 @@ function maEgValt(mit, irany){
     if(mit === 'alv'){ x.alv = Math.max(0, Math.min(16 * 60, (nlNapAlv(ma) || 420) + irany * 30)); if(!x.alv) delete x.alv; delete x.le; delete x.fel; }
     else { x.viz = Math.max(0, Math.min(30, (x.viz || 0) + irany)); if(!x.viz) delete x.viz; }
     if(!Object.keys(x).length) delete eg[ma];
-    document.querySelectorAll('[data-maeghost]').forEach(h => { h.innerHTML = maEgHtml(); });
+    document.querySelectorAll('[data-maeghost]').forEach(h => { h.innerHTML = maEgHtml(); }); edzEgFrissit();
     egFrissit();
     try { if(irany > 0 && navigator.vibrate) navigator.vibrate(8); } catch(e){}
     clearTimeout(maEgIdozito); maEgIdozito = setTimeout(() => prvMent(nlEvKulcs(y)), 600);

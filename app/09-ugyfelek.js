@@ -5278,7 +5278,8 @@ async function renderEdz(){
 }
 function ezFejHtml(){
     const stoa = !!(window.stoaAktiv && window.stoaAktiv());
-    const tabok = (stoa ? [['ma','Ma'],['terv','Terv'],['naplo','Napló'],['halad','Haladás']] : [['ma','Ma'],['attek','Áttekintés'],['csucs','Csúcsok'],['verseny','Versenyek'],['sablon','Sablonok']]).map(([k, n]) =>
+    // az Egészség (alvás, víz, testsúly) is itt van egy fülként – a saját oldalára visz
+    const tabok = (stoa ? [['ma','Ma'],['terv','Terv'],['naplo','Napló'],['halad','Haladás'],['eg','Egészség']] : [['ma','Ma'],['attek','Áttekintés'],['csucs','Csúcsok'],['verseny','Versenyek'],['sablon','Sablonok'],['eg','Egészség']]).map(([k, n]) =>
         `<button type="button" data-eztab="${k}"${(stoa && typeof ezFulCsop === 'function' ? ezFulCsop() === k : ezTab === k) ? ' class="on"' : ''}>${n}</button>`).join('');
     let lep = '';
     if(ezTab === 'ma' && !(window.stoaAktiv && window.stoaAktiv())) lep = `<button type="button" class="ez-lep" data-ezlep="-1" aria-label="Előző hét">‹</button><b>${ezHetCim(ezHet)}</b>
