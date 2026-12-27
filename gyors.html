@@ -158,6 +158,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-of
 .vs .ik{flex:none}.vs div{flex:1;min-width:0}.vs b{display:block;font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vs small{display:block;font-size:11.5px;color:var(--hal);font-weight:600}
 .vs.fg.piros .ik{color:#c0392b}.vs.fg b{white-space:normal}
 .vs button{flex:none;border:0;border-radius:99px;font:inherit;font-weight:800;font-size:13px;height:34px;padding:0 13px}.vs .ok{background:var(--kek);color:#fff}.vs .el{background:#eef1f6;color:var(--hal);width:34px;padding:0;font-size:15px}
+.telep{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 60px);z-index:60;display:flex;align-items:center;gap:4px;background:#13254a;border-radius:99px;padding:4px 4px 4px 6px;box-shadow:0 8px 24px rgba(15,23,42,.25)}
+.telep button{border:0;background:none;color:#fff;font:inherit;font-weight:800;font-size:13.5px;padding:8px 12px;cursor:pointer}.telep .x{opacity:.6;font-size:17px;padding:6px 10px}
+@media (min-width:700px){body{background:#e6ebf2}.gy{background:var(--bg,#eef1f5);box-shadow:0 0 0 1px rgba(15,23,42,.04),0 10px 40px rgba(15,23,42,.08)}}
 .kk{background:#fff;border-radius:18px;padding:14px 15px;margin-top:10px}.kk h3{margin:0 0 2px;font-size:16px;font-weight:800;display:flex;align-items:center;gap:8px}
 .kk .all{font-size:12px;font-weight:800;border-radius:99px;padding:2px 9px;margin-left:auto}.kk .all.on{background:#dcfce7;color:#15803d}.kk .all.off{background:#fee2e2;color:#b91c1c}.kk .all.var{background:#eef1f6;color:var(--hal)}
 .kk p{margin:6px 0 0;font-size:13px;line-height:1.45;color:var(--hal);font-weight:600}.kk ol{margin:8px 0 0;padding-left:20px;font-size:13px;line-height:1.5;font-weight:600}.kk ol li{margin-top:4px}.kk ol b{font-weight:800}
@@ -933,6 +936,7 @@ function klapRajz(){
     const kulcsBlokk = k ? `<p>Személyes kulcsod (ezzel azonosít a szerver – ne oszd meg):</p>${masolSor(k, 'kKulcs')}<p style="margin-top:8px"><button type="button" class="gomb m" data-kujkulcs>Új kulcs (a régi megszűnik)</button></p>`
         : `<p>${kulcsHiba ? esc(kulcsHiba) : 'Kulcs lekérése…'}</p>${kulcsHiba ? '<p><button type="button" class="gomb" data-kkulcs>Újra</button></p>' : ''}`;
     L.innerHTML = `
+    ${telepBlokk()}
     <section class="kk"><h3>📅 Google Naptár<span class="all ${napOk ? 'on' : napHiba ? 'off' : 'var'}">${napOk ? 'kapcsolva' : napHiba ? 'hiba' : 'ellenőrzés…'}</span></h3>
       <p>${napOk ? `A mai programjaid a Ma képernyőn, a feladatok fölött látszanak (${NAP.e.length} ma). A kijelölt naptáraidat mutatja.` : napHiba === 'nincs kapcsolat' ? 'Most nincs internetkapcsolat, később újrapróbálja.' : napHiba ? esc(napHiba) + ' – a Sikerfüzetben a Naptár oldalon kösd össze újra a Google-fiókodat.' : 'Ugyanazt a Google-kapcsolatot használja, mint a Sikerfüzet naptára.'}</p></section>
     <section class="kk"><h3>🔑 Személyes kulcs</h3><p>Az iPhone Parancsok ezzel küldi a fizetéseket és az egészségadatokat a háttérben – a Quicket meg sem kell nyitnia.</p>${kulcsBlokk}
@@ -2012,6 +2016,33 @@ if(sor.some(x => x.d !== MA)){ sor = sor.filter(x => x.d === MA); sorMent(); }
 $('gyIr').addEventListener('click', irNyit);
 inp.addEventListener('blur', () => setTimeout(() => { if(document.activeElement !== inp) irZar(); }, 250));
 rajzNaplo(); tippFrissit(); rajzGyors();
+// ===== Külön app gépen is (Chrome / Edge: telepítés; Safari: Hozzáadás a Dockhoz) =====
+let telepPrompt = null;
+const onallo = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: window-controls-overlay)').matches || navigator.standalone === true;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); telepPrompt = e; telepGomb(); });
+window.addEventListener('appinstalled', () => { telepPrompt = null; telepGomb(); if($('klap') && !$('klap').hidden) klapRajz(); });
+function telepGomb(){
+    let b = $('gyTelep'); const kell = telepPrompt && !onallo() && !ls.get('sf_gyors_telep_nem', false);
+    if(!kell){ if(b) b.remove(); return; }
+    if(!b){ b = document.createElement('div'); b.id = 'gyTelep'; b.className = 'telep';
+        b.innerHTML = '<button type="button" data-telep>💻 Quick telepítése külön appként</button><button type="button" class="x" data-telepx aria-label="Elrejtés">×</button>'; document.body.appendChild(b); }
+}
+function telepBlokk(){
+    const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua), mac = /Macintosh/.test(ua) && !('ontouchend' in document), safari = /Safari/.test(ua) && !/Chrome|Chromium|Edg/.test(ua);
+    const lepes = onallo() ? '<p>A Quick külön appként fut ✓</p>'
+        : telepPrompt ? '<p>Saját ablakban, a Dockon / tálcán is elérhető lesz, a böngészőtől függetlenül.</p><p style="margin-top:8px"><button type="button" class="gomb" data-telep>Telepítés</button></p>'
+        : ios ? '<ol><li>Safariban nyisd meg ezt az oldalt</li><li><b>Megosztás</b> gomb → <b>Főképernyőhöz adás</b></li></ol>'
+        : mac && safari ? '<ol><li>Safari menü: <b>Fájl → Hozzáadás a Dockhoz…</b></li><li>A Quick saját ablakban nyílik a Dockról</li></ol>'
+        : '<ol><li>Chrome / Edge: a címsor jobb szélén a <b>telepítés</b> ikon (monitor lefelé nyíllal)</li><li>vagy menü (⋮) → <b>Mentés és megosztás → Telepítés oldalként / App telepítése</b></li></ol>';
+    return `<section class="kk"><h3>💻 Quick külön appként<span class="all ${onallo() ? 'on' : 'var'}">${onallo() ? 'telepítve' : 'böngészőben'}</span></h3>${lepes}</section>`;
+}
+document.addEventListener('click', async e => {
+    if(e.target.closest('[data-telepx]')){ ls.set('sf_gyors_telep_nem', true); telepGomb(); return; }
+    if(!e.target.closest('[data-telep]') || !telepPrompt) return;
+    telepPrompt.prompt(); try { await telepPrompt.userChoice; } catch(err){} telepPrompt = null; telepGomb(); if($('klap') && !$('klap').hidden) klapRajz();
+});
+// Gépen, külön ablakban: első indításkor telefonszerű méretre áll (utána megjegyzi, amire átméretezed)
+if(onallo() && innerWidth > 700 && !ls.get('sf_gyors_ablak', false)){ try { resizeTo(460, 900); } catch(e){} ls.set('sf_gyors_ablak', true); }
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // a Firebase a felület kirajzolása után indul
 requestAnimationFrame(() => setTimeout(() => { sorFeldolgoz(); adatFrissit(); }, 0));
