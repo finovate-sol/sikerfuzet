@@ -3343,7 +3343,7 @@ function ezStTervHtml(){
     else naptar = ezTvHoHtml();
     const gc = ezGcNaptar();
     const beall = `<section class="ez-tvb"><h4 class="st-ez-p-c">Beállítás</h4>
-        ${sabMod ? `<button type="button" class="ez-tvb-k on" data-eztab="terv"><i>${ezStIk('ero', 'kicsi')}</i><span><b>Vissza a naptárhoz</b><em>a sablonkönyvtár most a naptár helyén látszik</em></span><u>‹</u></button>`
+        ${sabMod ? `<button type="button" class="ez-tvb-k on" data-eztab="terv"><i class="vissza"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></i><span><b>Vissza a naptárhoz</b><em>bezárja a sablonkönyvtárat</em></span></button>`
             : `<button type="button" class="ez-tvb-k" data-eztab="sablon"><i>${ezStIk('ero', 'kicsi')}</i><span><b>Sablonkönyvtár és gyakorlatok</b><em>itt jelölöd ★-gal, mi jelenjen meg fent</em></span><u>›</u></button>`}
         <div class="ez-tv-gc"><i class="${gc && gc.id ? 'on' : ''}"></i>${gc && gc.id ? 'Google Naptárral szinkronban' : 'Google Naptár nincs összekötve'}<button type="button" data-ezstkapcs>Kapcsolatok ›</button></div></section>`;
     const panel = `${ezTvHoOsszHtml()}${ezTvSabHtml()}${beall}`;
