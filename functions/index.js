@@ -725,15 +725,39 @@ const gyFazisOf = v => { const s = String(v || ''); const t = GY_FAZIS.find(([re
 const gyUnio = l => { const s = l.slice().sort((a, b) => a[0] - b[0]), o = []; for(const [a, b] of s){ const u = o[o.length - 1]; if(u && a <= u[1]) u[1] = Math.max(u[1], b); else o.push([a, b]); } return o; };
 const gyPercOsszeg = l => Math.round(gyUnio(l).reduce((s, [a, b]) => s + (b - a), 0) / 60000);
 const bpOraPerc = t => new Intl.DateTimeFormat('hu-HU', { timeZone: 'Europe/Budapest', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(t));
-function gyFazisok(fazis, kezd, veg){
+const bpNapOf = t => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Budapest' }).format(new Date(t));
+function gyMintak(fazis, kezd, veg){
     const f = gyElemek(fazis), k = gyElemek(kezd), v = gyElemek(veg);
     if(!f.length || f.length !== k.length || k.length !== v.length) return null;
-    const sz = { ebr: [], agy: [], mely: [], rem: [], kor: [] };
+    const l = [];
     for(let i = 0; i < f.length; i++){
         const t = gyFazisOf(f[i]), a = Date.parse(k[i]), b = Date.parse(v[i]);
-        if(!t || !(b > a) || b - a > 16 * 3600000) continue;
-        sz[t].push([a, b]);
+        if(t && b > a && b - a <= 16 * 3600000) l.push({ t, a, b });
     }
+    return l;
+}
+// Több éjszaka egyszerre (a Parancs az utolsó 14 nap mintáit küldi): éjszakánként szétválogatjuk.
+// Egy éjszaka annak a napnak a reggele, amelyre ébredsz (a minta kezdete + 12 óra napja). Egy éjszakán belül
+// a leghosszabb, 3 óránál nagyobb szünet nélküli alvásblokk számít – a délutáni szunyókálás nem lefekvés.
+function gyEjszakak(fazis, kezd, veg){
+    const l = gyMintak(fazis, kezd, veg); if(!l || !l.length) return null;
+    const cs = {};
+    for(const m of l){ const k = bpNapOf(m.a + 12 * 3600000); (cs[k] || (cs[k] = [])).push(m); }
+    const o = [];
+    for(const nap of Object.keys(cs).sort()){
+        const ml = cs[nap], alvo = gyUnio(ml.filter(m => m.t !== 'ebr' && m.t !== 'agy').map(m => [m.a, m.b]));
+        if(!alvo.length) continue;
+        const bl = []; for(const s of alvo){ const u = bl[bl.length - 1]; if(u && s[0] - u[1] < 3 * 3600000) u[1] = Math.max(u[1], s[1]); else bl.push([s[0], s[1]]); }
+        const [b0, b1] = bl.reduce((x, y) => (y[1] - y[0] > x[1] - x[0] ? y : x));
+        const fz = gyFazisMintak(ml.filter(m => m.b > b0 - 3600000 && m.a < b1 + 3600000).map(m => ({ ...m, a: Math.max(m.a, b0 - 3600000), b: Math.min(m.b, b1 + 3600000) })));
+        if(fz) o.push({ nap, ...fz });
+    }
+    return o.length ? o : null;
+}
+function gyFazisok(fazis, kezd, veg){ const l = gyMintak(fazis, kezd, veg); return l ? gyFazisMintak(l) : null; }
+function gyFazisMintak(l){
+    const sz = { ebr: [], agy: [], mely: [], rem: [], kor: [] };
+    for(const { t, a, b } of l) sz[t].push([a, b]);
     const alvo = [...sz.mely, ...sz.rem, ...sz.kor]; if(!alvo.length) return null;
     const u = gyUnio(alvo), t0 = u[0][0], t1 = u[u.length - 1][1];
     // megszakítás: ébrenlét az első elalvás és az utolsó ébredés között (az alvásban lévő rések is)
@@ -764,7 +788,9 @@ function gyPontBecsles(fz, elozoLe){
         bb = elt > 0 ? Math.max(0, 30 - 0.225 * Math.max(0, elt - 17)) : Math.max(0, 30 - 0.4 * Math.sqrt(Math.max(0, -elt - 40)));
     }
     const i = Math.max(0, 20 - 1.2 * Math.max(0, fz.meg - 3) - 0.08 * Math.max(0, fz.ebr - 16));
-    return { p: Math.round(d + bb + i), i: Math.round(d), l: Math.round(bb), m: Math.round(i), elt: elt == null ? null : Math.round(elt), nap: valodi };
+    const atl = l.length ? Math.round(l.reduce((s, v) => s + v, 0) / l.length) : null;
+    const atlSz = atl == null ? '' : `${String(Math.floor(((atl + 720) % 1440) / 60)).padStart(2, '0')}:${String((atl + 720) % 60).padStart(2, '0')}`;
+    return { p: Math.round(d + bb + i), i: Math.round(d), l: Math.round(bb), m: Math.round(i), elt: elt == null ? null : Math.round(elt), nap: valodi, atl: atlSz };
 }
 const GY_LEF_ALAP = '23:00';
 // pontszám (0–100) és összetevői: „42/50”, „42”, 42
@@ -812,11 +838,15 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
     //  · test:   kg (testsúly)
     if(tip === 'egeszseg'){
         const VAN = k => b[k] != null && b[k] !== '';
-        const MEZOK = ['alv', 'fazis', 'kezd', 'veg', 'pont', 'pIdo', 'pLef', 'pMeg', 'lep', 'kg'];
+        const MEZOK = ['alv', 'fazis', 'kezd', 'veg', 'atlagLe', 'pont', 'pIdo', 'pLef', 'pMeg', 'lep', 'kg'];
         const kapott = () => { const o = {}; for(const kk of MEZOK) if(VAN(kk)) o[kk] = gyMinta(b[kk]);
             if(VAN('fazis') || VAN('kezd') || VAN('veg')) o.sorok = `fazis ${gyElemek(b.fazis).length} · kezd ${gyElemek(b.kezd).length} · veg ${gyElemek(b.veg).length}`;
             return o; };
-        const fz = gyFazisok(b.fazis, b.kezd, b.veg);
+        // a minták több éjszakát is lefedhetnek: a mai (vagy a legutolsó) éjszaka az alvás, a korábbiak csak a lefekvési szokáshoz kellenek
+        const ejsz = gyEjszakak(b.fazis, b.kezd, b.veg) || [];
+        const fz0 = ejsz.find(e => e.nap === nap) || ejsz[ejsz.length - 1] || null;
+        const fz = fz0 ? (({ nap: _n, ...r }) => r)(fz0) : null;
+        const mintaLe = {}; for(const e of ejsz) if(fz0 && e.nap < fz0.nap) mintaLe[e.nap] = e.le;
         const pont = gyPont(b.pont, 100), pr = { i: gyPont(b.pIdo, 50), l: gyPont(b.pLef, 30), m: gyPont(b.pMeg, 20) };
         const vanPr = Object.values(pr).some(v => v != null);
         const lep = gyLep(b.lep), alv = fz ? fz.alv : gyAlv(b.alv), kg = Math.round(gyLep(b.kg) * 10) / 10;
@@ -848,14 +878,17 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
             }
             // nincs Apple-pontszám, de vannak fázisok: becsüljük (az előző 13 éjszaka automatikus lefekvéséből)
             if(pont == null && !vanPr && fz && jo.alv && (x.alvM == null || x.alvMAuto)){
-                const eg = nd.eg || {}, elozo = Object.keys(eg).filter(dd => dd < nap && eg[dd].le).sort().slice(-13).map(dd => eg[dd].le);
+                // korábbi lefekvések: a most küldött mintákból, ahol nincs, a tárolt napokból; vagy a Parancs által küldött átlag (atlagLe)
+                const eg = nd.eg || {}, osszes = { ...Object.fromEntries(Object.keys(eg).filter(dd => dd < nap && eg[dd].le).map(dd => [dd, eg[dd].le])), ...mintaLe };
+                const atlagLe = VAN('atlagLe') && gyDelPerc(String(b.atlagLe).trim()) != null ? String(b.atlagLe).trim() : '';
+                const elozo = atlagLe ? [atlagLe, atlagLe, atlagLe] : Object.keys(osszes).filter(dd => dd < nap).sort().slice(-13).map(dd => osszes[dd]);
                 const bs = gyPontBecsles(fz, elozo), p = { i: bs.i, l: bs.l, m: bs.m };
                 if(x.alvM !== bs.p || JSON.stringify(x.alvP) !== JSON.stringify(p)){
                     x.alvM = bs.p; x.alvMAuto = true; x.alvP = p; x.alvPB = 1; nlIr = true; mit.alv = 1;
                     tortent.push(`becsült alvási pontszám ${bs.p} (időtartam ${bs.i}/50, lefekvés ${bs.l}/30, megszakítások ${bs.m}/20)`
-                        + (bs.elt != null ? ` – ${Math.abs(bs.elt)} perccel ${bs.elt > 0 ? 'később' : 'korábban'} feküdtél le a szokásosnál` : ''));
+                        + (bs.elt != null ? ` – ${Math.abs(bs.elt)} perccel ${bs.elt > 0 ? 'később' : 'korábban'} feküdtél le a szokásosnál (átlag ${bs.atl}${atlagLe ? ', a Parancsból' : `, ${Math.min(bs.nap, 13)} éjszakából`})` : ''));
                 }
-                if(bs.nap < 3) miert.push(`a lefekvést még csak ${bs.nap} korábbi éjszakához tudtam mérni, a hiányzókat ${GY_LEF_ALAP}-s lefekvéssel számoltam`);
+                if(bs.nap < 3 && !atlagLe) miert.push(`a lefekvést még csak ${bs.nap} korábbi éjszakához tudtam mérni, a hiányzókat ${GY_LEF_ALAP}-s lefekvéssel számoltam`);
             }
             // Apple alvási pontszám → Alvásminőség %, ha nem kézzel adtad meg
             if(pont != null && (x.alvM == null || x.alvMAuto) && x.alvM !== pont){ x.alvM = pont; x.alvMAuto = true; delete x.alvPB; nlIr = true; mit.alv = 1; tortent.push(`alvási pontszám ${pont}`); }
