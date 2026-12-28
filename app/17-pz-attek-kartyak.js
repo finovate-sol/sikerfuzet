@@ -71,7 +71,7 @@ function pzAkHtml(ho){
         ${pzAkVonal([{ v: beV, c: '#16a34a', ter: true }, { v: beEV, c: '#cbd5e1' }], { n: napok, mn: 0, cimkek: napCimkek, ma: ho === ma ? maNap - 1 : -1 })}`);
 
     // 5. Partnerek: legnagyobb befizetők és kifizetések
-    const par = new Map(); for(const t of lista){ if(t.t === 'atu' || !t.m || !pzSzolgNevOk(t.m)) continue; const s = pzKmSzolgKulcs(t); if(!s) continue; const x = par.get(s.k) || { n: s.n, o: 0 }; x.o += (t.t === 'bev' ? 1 : -1) * (t.o || 0); par.set(s.k, x); }
+    const par = new Map(); for(const t of lista){ if(t.t === 'atu' || !t.m) continue; const s = pzKmSzolgKulcs(t); if(!s) continue; const x = par.get(s.k) || { n: s.n, o: 0 }; x.o += (t.t === 'bev' ? 1 : -1) * (t.o || 0); par.set(s.k, x); }
     const pl = [...par.values()], fel = pl.filter(x => x.o > 0).sort((a, b) => b.o - a.o).slice(0, 3), le = pl.filter(x => x.o < 0).sort((a, b) => a.o - b.o).slice(0, 3);
     const pMax = Math.max(1, ...[...fel, ...le].map(x => Math.abs(x.o)));
     const psor = x => `<button type="button" class="pzak-p" data-pzptprof="${esc(x.n)}">${pzSzolgAv(x.n, 'kicsi')}<span>${esc(pzNevRovid(x.n))}</span><b class="${x.o > 0 ? 'bev' : 'ki'}">${pzpFt(x.o)}</b><i class="sav"><i style="width:${Math.max(3, Math.abs(x.o) / pMax * 100).toFixed(1)}%" class="${x.o > 0 ? 'bev' : 'ki'}"></i></i></button>`;
@@ -98,5 +98,5 @@ document.addEventListener('click', e => {
         else { pzView = 'kimut'; pzKmIdo = 'ho'; pzKmVeg = pzTHo; pzKmTip = v === 'kimutbev' ? 'bev' : 'ki'; }
         renderPzView(); return; }
     if((b = e.target.closest('[data-pzakkat]'))){ pzView = 'kimut'; pzKmIdo = 'ho'; pzKmVeg = pzTHo; pzKmTip = 'ki'; pzKmNez = 'kat'; renderPzView(); return; }
-    if((b = e.target.closest('[data-pzptprof]'))){ pzBeallAl = 'prof'; pzBeallSzolg = b.dataset.pzptprof; pzView = 'beall'; renderPzView(); }
+    if((b = e.target.closest('[data-pzptprof]'))){ pzPartnerProfil(b.dataset.pzptprof); }
 });

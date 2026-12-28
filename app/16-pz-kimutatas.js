@@ -26,9 +26,9 @@ const pzKmJo = t => t && t.t !== 'atu' && !t.kh && (pzKmTip === 'bev' ? t.t === 
 const pzKmTetelek = hok => hok.flatMap(h => (pzTranz[h] || []).filter(pzKmJo));
 const pzKmKat = t => t.k || 'Nincs kategória';
 function pzKmSzolgKulcs(t){
-    if(!t.m || !pzSzolgNevOk(t.m)) return null;
+    if(!t.m) return null;
     const k = pzSzolgKulcs(t.m); if(!k) return null;
-    const sz = pzSzolgOf(t.m); return sz && sz.al && sz.al.length ? { k: 'p:' + sz.id, n: sz.n } : { k, n: pzNevTiszta(t.m).trim() };
+    const sz = pzSzolgOf(t.m); return sz && sz.id ? { k: 'p:' + sz.id, n: sz.n } : { k, n: pzNevTiszta(t.m).trim() };
 }
 async function renderPzKimut(){
     const host = document.getElementById('pzKimut'); if(!host) return;
@@ -122,7 +122,7 @@ document.addEventListener('click', e => {
     if((b = e.target.closest('[data-pzkmnez]'))){ pzKmNez = b.dataset.pzkmnez; pzKmLap = 40; renderPzKimut(); return; }
     if((b = e.target.closest('[data-pzkmlep]'))){ const d = +b.dataset.pzkmlep, lep = pzKmIdo === 'ev' ? 12 : pzKmIdo === 'negyed' ? 3 : 1;
         const uj = pzHoLep(pzKmVeg || pzMaHo(), d * lep); pzKmVeg = uj <= pzMaHo() ? uj : pzMaHo(); renderPzKimut(); return; }
-    if((b = e.target.closest('[data-pzptprof]'))){ pzBeallAl = 'prof'; pzBeallSzolg = b.dataset.pzptprof; pzView = 'beall'; renderPzView(); return; }
+    if((b = e.target.closest('[data-pzptprof]'))){ pzPartnerProfil(b.dataset.pzptprof); return; }
     if((b = e.target.closest('[data-pzkmho]'))){ pzKmIdo = 'ho'; pzKmVeg = b.dataset.pzkmho; renderPzKimut(); return; }
     if(e.target.closest('[data-pzkmtobb]')){ pzKmLap += 40; renderPzKimut(); return; }
     if((b = e.target.closest('[data-pzkmtet]'))){ const t = (pzTranz[b.dataset.ho] || []).find(x => x.id === b.dataset.pzkmtet); if(t){ pzTHo = b.dataset.ho; pzTetelModal(t); } return; }

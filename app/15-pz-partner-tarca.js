@@ -52,7 +52,7 @@ function pzPtAdat(hok){
         if(!t.m) continue;
         let k = pzSzolgKulcs(t.m); if(!k) continue;
         nevesDb++;
-        const sz = pzSzolgOf(t.m), ossz = sz && sz.al && sz.al.length;
+        const sz = pzSzolgOf(t.m), ossz = sz && sz.id;
         if(ossz) k = 'p:' + sz.id;
         const x = m.get(k) || { k, n: ossz ? sz.n : pzNevTiszta(t.m).trim(), db: 0, o: 0, kat: new Map() };
         x.db++; x.o += elo; x.kat.set(t.k || '', (x.kat.get(t.k || '') || 0) + 1); m.set(k, x);
@@ -125,7 +125,7 @@ document.addEventListener('click', e => {
         else { const uj = pzHoLep(pzPtHo, d); if(uj <= pzMaHo()) pzPtHo = uj; }
         pzPtLap = 60; renderPzPartner(); return; }
     if(e.target.closest('[data-pzpttobb]')){ pzPtLap += 60; renderPzPartner(); return; }
-    if((b = e.target.closest('[data-pzptprof]'))){ pzBeallAl = 'prof'; pzBeallSzolg = b.dataset.pzptprof; pzView = 'beall'; renderPzView(); }
+    if((b = e.target.closest('[data-pzptprof]'))){ pzPartnerProfil(b.dataset.pzptprof); }
 });
 document.addEventListener('change', e => {
     if(e.target.id === 'pzPtTarca'){ pzPtTarca = e.target.value; renderPzPartner(); }

@@ -1063,9 +1063,9 @@ async function pzIkonGyujt(csakBetoltott){
     for(const h of hok) for(const t of (pzTranz[h] || [])){
         if(!t || !t.m || t.t === 'atu' || !pzSzolgNevOk(t.m)) continue;
         let k = pzSzolgKulcs(t.m); if(!k) continue;
-        const sz = pzSzolgOf(t.m), ossz = sz && sz.al && sz.al.length;
+        const sz = pzSzolgOf(t.m), ossz = sz && sz.id;   // egy profilhoz tartozó nevek egy sorban
         if(ossz) k = 'p:' + sz.id;
-        const x = m.get(k) || { n: ossz ? sz.n : pzNevTiszta(t.m).trim(), db: 0, o: 0, k: t.k, t: t.t, nevek: ossz ? 1 + sz.al.length : 1 }; x.db++; x.o += Math.abs(t.o || 0); m.set(k, x);
+        const x = m.get(k) || { n: ossz ? sz.n : pzNevTiszta(t.m).trim(), db: 0, o: 0, k: t.k, t: t.t, nevek: ossz ? 1 + (sz.al || []).length : 1 }; x.db++; x.o += Math.abs(t.o || 0); m.set(k, x);
     }
     return [...m.values()];
 }
@@ -1116,7 +1116,7 @@ async function pzIkonModal(host, mod){
             return `<div class="pz-szl-sor pz-ik-sor${jel.has(x.n) ? ' jel' : ''}" data-ikn="${esc(x.n)}">
             <input type="checkbox" class="pz-ik-jb" data-ikjel${jel.has(x.n) ? ' checked' : ''} aria-label="Kijelölés összevonáshoz" title="Kijelölés összevonáshoz">
             ${van ? pzSzolgAv(x.n) : pzIk(ik.i, ik.c)}
-            <button type="button" class="n pz-ik-prof" data-ikprof title="Szolgáltatói profil"><b>${esc(pzNevRovid(x.n))}</b><em>${x.db} tétel · ${pzFt(x.o)} Ft${x.k ? ' · ' + esc(x.k) : ''}${x.nevek > 1 ? ` · ${x.nevek} név összevonva` : ''}</em></button>
+            <button type="button" class="n pz-ik-prof" data-ikprof title="Partnerprofil"><b>${esc(pzNevRovid(x.n))}</b><em>${x.db} tétel · ${pzFt(x.o)} Ft${x.k ? ' · ' + esc(x.k) : ''}${x.nevek > 1 ? ` · ${x.nevek} név összevonva` : ''}</em></button>
             ${van && !nyit.has(x.n) ? `<button type="button" class="pz-szl-g pz-ik-mod" data-ikmod>Módosítás</button>`
               : `${van ? `<span class="pz-ik-szerk">Új logó:</span>` : ''}<span class="pz-ik-jel">${pzIkonJeloltek(x.n).map(d => `<button type="button" class="pz-ik-j" data-ikweb="${esc(d)}" title="${esc(d)}" hidden><img src="${esc(pzFavicon(d))}" alt="" referrerpolicy="no-referrer" onload="this.naturalWidth>16?this.parentNode.hidden=false:0"></button>`).join('')}</span>
                 <input type="text" class="pz-szl-web" data-ikwebi placeholder="weboldal (pl. parkl.hu)" maxlength="80" aria-label="Weboldal">
@@ -1136,7 +1136,8 @@ async function pzIkonModal(host, mod){
             if(!fo.kep && !fo.web){ if(x.kep) fo.kep = x.kep; else if(x.web) fo.web = x.web; }
             if(!fo.megj && x.megj) fo.megj = x.megj;
             const i = L.indexOf(x); if(i >= 0) L.splice(i, 1); }
-        al.delete(pzSzolgKulcs(fo.n)); fo.al = [...al];
+        for(const n of nevek) al.add(pzSzolgKulcs(n));      // a kijelölt nevek mind ide tartoznak – akkor is, ha eddig is erre a profilra mutattak
+        al.delete(pzSzolgKulcs(fo.n)); al.delete(''); fo.al = [...al];
         if(nev.trim()) fo.nev = nev.trim().slice(0, 40);
         jel.clear(); pzNevRovidCache.clear(); kesz();
         pzIkonGyujt(true).then(r => { l = r.sort((a, b) => b.db - a.db || b.o - a.o); rajz(); });
@@ -6501,6 +6502,7 @@ function renderPzView(){
     renderPzTabs();
 
     const hiba = e => console.warn('Pénzügyek:', e);
+    if(pzView !== 'beall') pzProfVissza = '';      // a partnerprofil „vissza” gombja csak közvetlenül odalépve érvényes
     if(pzView === 'honap') renderPzHonap().catch(hiba);
     else if(pzView === 'naplo') renderPzNaplo().catch(hiba);
     else if(pzView === 'attek') renderPzAttek().catch(hiba);
@@ -6514,7 +6516,9 @@ function renderPzView(){
 
 // Pénzügyek · Beállítások fül: az Összkép elrendezése, keretek, kategóriák, import és a tranzakció-logók egy helyen
 // Aloldalak: '' (menü), 'szolg' (szolgáltatók listája), 'logo' (logó-szabályok), 'prof' (egy szolgáltató profilja: pzBeallSzolg)
-let pzBeallAl = '', pzBeallSzolg = '';
+let pzBeallAl = '', pzBeallSzolg = '', pzProfVissza = '';   // pzProfVissza: melyik oldalról nyílt a partnerprofil (oda visz vissza)
+const PZ_PROF_HONNAN = { partner: 'Partnerek', kimut: 'Kimutatás', attek: 'Áttekintés' };
+function pzPartnerProfil(n){ pzProfVissza = PZ_PROF_HONNAN[pzView] ? pzView : ''; pzBeallAl = 'prof'; pzBeallSzolg = n; pzView = 'beall'; renderPzView(); window.scrollTo(0, 0); }
 async function renderPzBeall(){
     const host = document.getElementById('pzBeall'); if(!host) return;
     const sor = (attr, ik, cim, al) => `<button type="button" class="pz-bl-sor" ${attr}><i>${pzSvg(ik)}</i><span><b>${cim}</b><small>${al}</small></span><em>›</em></button>`;
@@ -6523,7 +6527,7 @@ async function renderPzBeall(){
         host.innerHTML = `${vissza(pzBeallAl === 'szolg' ? 'Szolgáltatók' : 'Logó-szabályok')}<section class="card pz-bl pz-bl-logo"><div class="pz-bl-beagy">${typeof sfVaz === 'function' ? sfVaz(1) : ''}</div></section>`;
         await pzIkonModal(host.querySelector('.pz-bl-beagy'), pzBeallAl === 'szolg' ? 'lista' : 'szab'); return;
     }
-    if(pzBeallAl === 'prof'){ host.innerHTML = vissza('Szolgáltatói profil', 'szolg') + `<div id="pzSzpHost">${typeof sfVaz === 'function' ? sfVaz(1) : ''}</div>`; await pzSzolgProfil(host.querySelector('#pzSzpHost'), pzBeallSzolg); return; }
+    if(pzBeallAl === 'prof'){ host.innerHTML = (pzProfVissza ? `<div class="pz-bl-fej"><button type="button" class="pz-bl-vissza" data-pzprofvissza>‹ ${PZ_PROF_HONNAN[pzProfVissza]}</button><h3>Partnerprofil</h3></div>` : vissza('Partnerprofil', 'szolg')) + `<div id="pzSzpHost">${typeof sfVaz === 'function' ? sfVaz(1) : ''}</div>`; await pzSzolgProfil(host.querySelector('#pzSzpHost'), pzBeallSzolg); return; }
     host.innerHTML = `<section class="card pz-bl">
             ${sor('data-pzbeall="elrend"', 'racs', 'Áttekintés elrendezése', 'A kártyák sorrendje, mérete, láthatósága')}
             ${sor('data-pzkeretbtn', 'csuszka', 'Havi keretek', 'Mennyit szánsz egy hónapban kategóriánként')}
@@ -6536,6 +6540,7 @@ async function renderPzBeall(){
             ${sor('data-pzbeallal="logo"', 'kereses', 'Logó-szabályok', 'Ha a név tartalmaz egy szöveget, mindig ez a logó')}
         </section>`;
 }
+document.addEventListener('click', e => { if(e.target.closest('[data-pzprofvissza]')){ const v = pzProfVissza || 'partner'; pzBeallAl = ''; pzView = v; renderPzView(); return; } });
 document.addEventListener('click', e => { const b = e.target.closest('[data-pzbeallal]'); if(!b) return; pzBeallAl = b.dataset.pzbeallal; pzView = 'beall'; renderPzView(); window.scrollTo(0, 0); });
 function pzSzolgProfilNyit(n){ pzBeallAl = 'prof'; pzBeallSzolg = n; pzView = 'beall'; renderPzView(); window.scrollTo(0, 0); }
 
@@ -6548,7 +6553,7 @@ async function pzSzolgProfil(host, n){
     await Promise.all(hokT.map(h => pzLoadTranz(h).catch(() => null)));
     const kulcs = pzSzolgKulcs(n);
     const kulcsok = () => { const x = pzSzolgOf(n); return new Set([kulcs, ...(x && x.al ? x.al : []), ...(x ? [pzSzolgKulcs(x.n)] : [])]); };
-    const tetelek = () => { const K = kulcsok(); return hokT.flatMap(h => (pzTranz[h] || []).filter(t => t && t.m && t.t !== 'atu' && K.has(pzSzolgKulcs(t.m)))).sort((a, b) => String(b.d).localeCompare(String(a.d))); };
+    const tetelek = () => { const K = kulcsok(), P = pzSzolgOf(n); return hokT.flatMap(h => (pzTranz[h] || []).filter(t => t && t.m && t.t !== 'atu' && (K.has(pzSzolgKulcs(t.m)) || (P && pzSzolgOf(t.m) === P)))).sort((a, b) => String(b.d).localeCompare(String(a.d))); };
     const sz = () => pzSzolgOf(n) || pzSzolgFelvesz(n, false);
     let mindT = false, logoNyit = false;
     const rajz = () => {
