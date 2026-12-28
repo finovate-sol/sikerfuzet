@@ -1474,7 +1474,8 @@ naplo.forEach(b => { if(!b.op && /^Apple Egészség · /.test(b.sz || '') && b.a
 // hogy egy tételt ne lehessen két helyről kétszer visszavonni.
 const NL_SZINK = ['ok', 'vissza', 'kerdes', 'kesz', 'torolt'], NL_LEZART = ['vissza', 'kesz', 'torolt'];
 const naploKozos = b => ({ id: b.id, u: b.u || '', ido: b.ido || '', tip: b.tip || '', sz: b.sz || '', all: b.all, ...(b.mi ? { mi: 1 } : {}),
-    ...(b.kerdes ? { kerdes: b.kerdes, opc: b.opc || null, nyers: b.nyers || '' } : {}) });
+    ...(b.kerdes ? { kerdes: b.kerdes, opc: b.opc || null, nyers: b.nyers || '' } : {}),
+    ...(b.all === 'ok' && b.op && b.vissza ? { op: b.op, vissza: b.vissza } : {}) });
 async function naploSzinkKi(){
     try {
         await fbBetolt(); if(!belepve) return;
@@ -1485,7 +1486,7 @@ async function naploSzinkKi(){
             if(d.d !== MA){ d.d = MA; d.l = []; }
             const l = Array.isArray(d.l) ? d.l : []; let valt = false;
             sajat.forEach(x => { const i = l.findIndex(y => y.id === x.id);
-                if(i < 0){ l.push(x); valt = true; } else if(l[i].all !== x.all || l[i].sz !== x.sz){ l[i] = x; valt = true; } });
+                if(i < 0){ l.push(x); valt = true; } else if(l[i].all !== x.all || l[i].sz !== x.sz || (x.all === 'ok' && !!x.vissza !== !!l[i].vissza)){ l[i] = x; valt = true; } });
             vissza.forEach(([id, all]) => { const y = l.find(z => z.id === id); if(y && y.all !== all){ y.all = all; valt = true; } });
             d.l = l.slice(-150); return valt;
         });
@@ -1499,7 +1500,8 @@ async function naploSzinkBe(){
         let valt = false;
         d.l.forEach(x => { if(!x || !x.id) return; const b = naplo.find(y => y.id === x.id);
             if(!b){ naplo.push({ ...x, tav: 1 }); valt = true; }
-            else if(NL_LEZART.includes(x.all) && (b.all === 'ok' || b.all === 'kerdes')){ b.all = x.all; valt = true; } });
+            else if(NL_LEZART.includes(x.all) && (b.all === 'ok' || b.all === 'kerdes')){ b.all = x.all; if(x.all === 'vissza') b.vissza = null; valt = true; }
+            else if(b.tav && b.all === 'ok' && !b.vissza && x.op && x.vissza){ b.op = x.op; b.vissza = x.vissza; valt = true; } });
         if(valt){ naplo.sort((a, c) => String(a.ido || '').localeCompare(String(c.ido || ''))); ls.set(K_NAPLO, naplo.slice(-120)); rajzNaplo(); allapot(); }
         naploSzinkKi();   // ami csak itt van (pl. egy korábbi kérdés), az is menjen át
     } catch(e){ console.warn('Quick: napló szinkron be', e); }
@@ -1523,7 +1525,7 @@ async function gyorsvarFrissit(){
         if(szov.length){
             const ids = szov.map(x => x.id), kesz = ls.get('sf_gyors_szov_kesz', []) || [];
             await modosit('privat', 'gyorsvar', d => { d.szov = (d.szov || []).filter(x => !ids.includes(x.id)); return true; });
-            szov.filter(x => !kesz.includes(x.id) && x.sz).forEach(x => rogzit(x.sz));
+            szov.filter(x => !kesz.includes(x.id) && x.sz).forEach(x => { if(kerdesE(x.sz)) return valaszol(x.sz); const tb = tobb(x.sz); if(tb) toastMutat(tb.map(y => rogzit(y.sz, '', false, null, y.r))); else rogzit(x.sz); });
             ls.set('sf_gyors_szov_kesz', [...kesz, ...ids].slice(-100));
         }
     } catch(e){ console.warn('Quick: gyorsvar', e); }
@@ -2246,8 +2248,22 @@ async function visszavon(id){
     const b = naplo.find(x => x.id === id); if(!b || !b.vissza) return;
     const op = OP[b.op + 'Vissza']; if(!op) return;
     b.all = 'var'; rajzNaplo();
-    try { await fbBetolt(); await op(b.vissza); b.all = 'vissza'; b.vissza = null; }
-    catch(e){ b.all = 'ok'; alert('A visszavonás nem sikerült: ' + (e.message || e)); }
+    let foglalt = false;
+    try {
+        await fbBetolt();
+        // a közös naplóban jelöljük visszavontnak – ha a másik eszköz már visszavonta, itt nem csinálunk semmit
+        let mar = false;
+        await modosit('privat', 'gyorsnaplo', d => { if(d.d !== MA || !Array.isArray(d.l)) return false; const y = d.l.find(z => z.id === id); if(!y) return false;
+            if(y.all === 'vissza'){ mar = true; return false; } y.all = 'vissza'; delete y.vissza; return true; }).catch(() => null);
+        foglalt = true;
+        if(!mar) await op(b.vissza);
+        b.all = 'vissza'; b.vissza = null;
+    }
+    catch(e){
+        b.all = 'ok';
+        if(foglalt) modosit('privat', 'gyorsnaplo', d => { const y = (d.l || []).find(z => z.id === id); if(!y) return false; y.all = 'ok'; return true; }).catch(() => null);
+        alert('A visszavonás nem sikerült: ' + (e.message || e));
+    }
     naploMent(); rajzNaplo(); lapZar(); adatFrissit();
 }
 function megse(id){ sor = sor.filter(x => x.id !== id); sorMent(); const b = naplo.find(x => x.id === id); if(b){ b.all = 'vissza'; naploMent(); } rajzNaplo(); }
