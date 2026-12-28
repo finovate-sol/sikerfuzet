@@ -79,6 +79,7 @@ function pzRows(year){
 function renderPenzugyek(){
     const tab = document.getElementById('pzTable');
     if(!tab) return;
+    if(pzView === 'terv') pzTervSyncEv(pzYear);
     const rows = pzRows(pzYear);
     const now = new Date();
     const curIdx = (now.getFullYear() === pzYear) ? now.getMonth() : -1;
@@ -221,10 +222,70 @@ function renderPuTerv(rows, curIdx){
     // A részletes táblázat alapból nyitva (egyszer nyitjuk ki; ha bezárod, zárva marad, amíg újra nem töltöd az oldalt).
     const rd = document.querySelector('#pzTerv .pu-reszl'); if(rd && !rd.dataset.nyitva){ rd.dataset.nyitva = '1'; rd.open = true; }
     host.innerHTML = `<div class="pu">${hos}<div class="pu-ket pu-terv-ket">${abra}${honap}</div>${tabla}${ot}</div>`;
+    puCsempek();
     const ujF = fk && host.querySelector(`.pu-terv-ho [data-pz="${fk[0]}"][data-pzm="${fk[1]}"]`);
     if(ujF){ ujF.value = fk[2]; ujF.focus({ preventScroll:true }); }
     const ujO = fot && host.querySelector(`[data-pzot="${fot}"]`); if(ujO){ ujO.focus({ preventScroll:true }); try { ujO.select(); } catch(_){} }
 }
+// ===== Tervező csempékben =====
+// A modulok (Bevétel és kiadás, a hónap, Havi bontás, 5 éves terv, Részletes táblázat) egy képernyőn, nagy
+// csempékként, kicsinyített előnézettel. Csempére kattintva nagyban nyílik meg (jobb felül X, vagy Esc).
+// A nyitott modul az újrarajzolás után is nyitva marad (a mezők szerkesztése közben a tábla újraépül).
+const PU_CS = [['abra', '.pu-terv-abra', 'Bevétel és kiadás'], ['ho', '.pu-terv-ho', 'A hónap terve'], ['havi', '.pu-terv-havi', 'Havi bontás'],
+    ['ot', '.pu-terv-ot', 'Felépített vagyon – 5 év'], ['reszl', '.pu-reszl', 'Részletes táblázat']];
+let puNagy = '';
+const PU_X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+function puCsempek(){
+    const terv = document.getElementById('pzTerv'); if(!terv) return;
+    terv.classList.add('pu-csm');
+    for(const [k, sel, nev] of PU_CS){
+        const el = terv.querySelector(sel); if(!el) continue;
+        el.classList.add('pu-cs'); el.dataset.pucs = k;
+        if(k === 'reszl') el.open = true;
+        if(!el.querySelector(':scope > .pu-cs-x')) el.insertAdjacentHTML('beforeend', `<button type="button" class="pu-cs-x" data-pucsx aria-label="${nev} bezárása" title="Bezárás (Esc)">${PU_X}</button><span class="pu-cs-ny" aria-hidden="true">Megnyitás<svg viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg></span>`);
+        el.setAttribute('aria-label', nev);
+        if(puNagy === k){ el.classList.add('pu-nagy'); el.removeAttribute('tabindex'); el.removeAttribute('role'); }
+        else { el.classList.remove('pu-nagy'); el.tabIndex = 0; el.setAttribute('role', 'button'); }
+    }
+    let h = document.getElementById('puCsHatter');
+    if(!h){ h = document.createElement('div'); h.id = 'puCsHatter'; h.className = 'pu-cs-hatter'; terv.appendChild(h); h.addEventListener('click', () => puCsZar()); }   // a Tervezőn belül, hogy ugyanabban a rétegben legyen, mint a nagy modul
+    h.classList.toggle('on', !!puNagy && pzView === 'terv');
+    document.documentElement.classList.toggle('pu-cs-nyitva', !!puNagy && pzView === 'terv');
+}
+function puCsNyit(el){
+    const k = el.dataset.pucs; if(!k || puNagy === k) return;
+    const r0 = el.getBoundingClientRect();
+    puNagy = k; puCsempek();
+    const r1 = el.getBoundingClientRect();
+    el.scrollTop = 0;
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches && r1.width && r1.height){
+        el.animate([{ transform:`translate(${r0.left - r1.left}px,${r0.top - r1.top}px) scale(${r0.width / r1.width},${r0.height / r1.height})`, opacity:.6, borderRadius:'28px' }, { transform:'none', opacity:1 }],
+            { duration:380, easing:'cubic-bezier(.2,.9,.25,1)' });
+        document.getElementById('puCsHatter')?.animate([{ opacity:0 }, { opacity:1 }], { duration:300 });
+    }
+    el.querySelector('.pu-cs-x')?.focus({ preventScroll:true });
+}
+function puCsZar(){
+    if(!puNagy) return;
+    const el = document.querySelector(`#pzTerv [data-pucs="${puNagy}"]`);
+    const r0 = el ? el.getBoundingClientRect() : null;
+    puNagy = ''; puCsempek();
+    if(el && r0 && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+        const r1 = el.getBoundingClientRect();
+        if(r1.width && r1.height) el.animate([{ transform:`translate(${r0.left - r1.left}px,${r0.top - r1.top}px) scale(${r0.width / r1.width},${r0.height / r1.height})`, zIndex:60 }, { transform:'none', zIndex:60 }],
+            { duration:320, easing:'cubic-bezier(.3,.8,.3,1)' });
+        el.focus({ preventScroll:true });
+    }
+}
+document.addEventListener('click', e => {
+    if(e.target.closest('#pzTerv [data-pucsx]')){ e.preventDefault(); e.stopPropagation(); puCsZar(); return; }
+    const cs = e.target.closest('#pzTerv .pu-cs:not(.pu-nagy)');
+    if(cs){ e.preventDefault(); e.stopPropagation(); puCsNyit(cs); }
+}, true);
+document.addEventListener('keydown', e => {
+    if(e.key === 'Escape' && puNagy && pzView === 'terv' && !document.querySelector('.modal-overlay.open, .sf-modal.open')){ e.preventDefault(); puCsZar(); return; }
+    if((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('#pzTerv .pu-cs:not(.pu-nagy)')){ e.preventDefault(); puCsNyit(e.target); }
+});
 document.addEventListener('click', e => {
     const h = e.target.closest('#puTerv [data-putervho]'), g = e.target.closest('#puTerv [data-putervg]');
     if(!h && !g) return;
@@ -6423,9 +6484,23 @@ const pzNyilvSegHtml = () => {
         `<button type="button" data-pznyilv="${k}"${k===pzNyilv?' class="on"':''}>${c}</button>`).join('')}</div>`;
 };
 
+// A Tervező tény-számai a naplóból jönnek, de csak a szerkesztett hónap számolódik újra. A Tervező megnyitásakor
+// az év eddigi hónapjait újraszámoljuk (pl. hogy a „kihagyva a kimutatásokból” tételek se számítsanak bele).
+let pzTervSyncKulcs = '';
+function pzTervSyncEv(ev){
+    const k = ev + '|' + pzUid(); if(pzTervSyncKulcs === k || pzAdatAllapot !== 'ok') return; pzTervSyncKulcs = k;
+    const ma = pzMaHo(), hok = Array.from({ length:12 }, (_, i) => `${ev}-${String(i + 1).padStart(2, '0')}`).filter(h => h <= ma);
+    Promise.all(hok.map(h => pzLoadTranz(h).catch(() => null))).then(() => {
+        const elotte = JSON.stringify(pzData.months[String(ev)] || []);
+        // csak a naplóból töltött hónapok – a kézzel beírt tény-számokat nem írjuk felül
+        for(const h of hok) if(!pzTranzNemFriss(h) && pzMonths(ev)[+h.slice(5) - 1].naplo) pzSyncTervezo(h);
+        if(JSON.stringify(pzData.months[String(ev)] || []) !== elotte && pzView === 'terv') renderPenzugyek();
+    });
+}
 function renderPzView(){
     const panel = { honap:'pzHonap', naplo:'pzNaplo', attek:'pzAttek', terv:'pzTerv', nyilv:'pzTorzs', beall:'pzBeall' };
     if(!panel[pzView]) pzView = 'attek';
+    if(pzView !== 'terv' && puNagy){ puNagy = ''; document.getElementById('puCsHatter')?.classList.remove('on'); document.documentElement.classList.remove('pu-cs-nyitva'); }
     const aktiv = panel[pzView];
     if(pzView !== 'naplo'){ const w = document.querySelector('#page-penzugyek .page-wrap'); if(w) w.style.paddingBottom = ''; }
     for(const id of Object.values(panel)){
