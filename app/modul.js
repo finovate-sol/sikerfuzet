@@ -2673,7 +2673,10 @@
                                                     : { bg: hex, tx: contrastTextColor(hex), cs: hex };
         const ido = d => d.getHours() + ":" + pad2(d.getMinutes());
         let hetekHtml = "";
-        for (let w = 0; w < 6; w++){
+        // csak annyi hét-sor, ahány a hónaphoz tartozik (4–6) – a következő hónap teljes hete nem kell
+        const utolso = new Date(viewAnchor.getFullYear(), viewAnchor.getMonth() + 1, 0);
+        const HETEK = Math.ceil((napIdx(utolso) + 1) / 7);
+        for (let w = 0; w < HETEK; w++){
             // sávok elrendezése: korábban kezdődő, majd hosszabb elöl; mindegyik az első szabad sorba
             const sav = savok[w].sort((a, b) => a.s - b.s || (b.e - b.s) - (a.e - a.s));
             const sorok = [];
