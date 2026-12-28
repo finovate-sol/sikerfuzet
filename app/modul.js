@@ -4761,7 +4761,9 @@
     // A PG-lista feladatainál a "kész" a notes-ban tárolt metaadatban van (ez a
     // PG Modul régi megoldása), minden más listánál a Tasks API status mezőjében.
     function taskIsDone(t){
-        return t.status === "completed" || (t.listId && t.listId === pgListId && !!pgMeta(t).done);
+        // A Google Tasks állapota az irányadó minden listán – a PG notes-beli „done” jelző régen
+        // nem mindig jutott át a Google-ba, ezért eltérhetett (a Google és a Quick nyitottnak látta).
+        return t.status === "completed";
     }
     // mikor lett kész (ISO) – a Google mezője, a PG listán a notes-ban tárolt kipipálási idő
     function taskKeszIdo(t){
@@ -5060,8 +5062,11 @@
             const meta = pgMeta(t); meta.done = done;
             // a kipipálás ideje – a Ma nézet ebből tudja, hogy ma lett kész (sikerélmény: ott marad)
             if(done) meta.doneAt = new Date().toISOString(); else delete meta.doneAt;
-            await tasksFetch(`/lists/${t.listId}/tasks/${t.id}`, { method:"PATCH", body: JSON.stringify({ notes: JSON.stringify(meta) }) }, true);
-            t.notes = JSON.stringify(meta);
+            // a Google saját állapota is átáll, hogy a Google, a Quick és a Sikerfüzet ugyanazt lássa
+            const v = await tasksFetch(`/lists/${t.listId}/tasks/${t.id}`, { method:"PATCH", body: JSON.stringify({ notes: JSON.stringify(meta),
+                ...(done ? { status:"completed" } : { status:"needsAction", completed: null }) }) }, true);
+            t.notes = JSON.stringify(meta); t.status = done ? "completed" : "needsAction";
+            if(done) t.completed = (v && v.completed) || meta.doneAt; else delete t.completed;
             const p2 = pgTasks.find(x => x.id === t.id); if(p2) p2.notes = t.notes;
         } else {
             // Idegen listán a notes a felhasználó saját jegyzete – SOHA nem írjuk
@@ -5844,8 +5849,9 @@
                 const t = pgTasks.find(x => x.id === a.taskId);
                 const meta = t ? pgMeta(t) : {};
                 meta.done = done;
-                await tasksFetch(`/lists/${pgListId}/tasks/${a.taskId}`, { method:'PATCH', body: JSON.stringify({ notes: JSON.stringify(meta) }) }, false);
-                if(t) t.notes = JSON.stringify(meta);
+                await tasksFetch(`/lists/${pgListId}/tasks/${a.taskId}`, { method:'PATCH', body: JSON.stringify({ notes: JSON.stringify(meta),
+                    ...(done ? { status:'completed' } : { status:'needsAction', completed: null }) }) }, false);
+                if(t){ t.notes = JSON.stringify(meta); t.status = done ? 'completed' : 'needsAction'; }
                 if(document.getElementById('railFeladatokMount')) renderRailFeladatok();
             } catch(e){ console.warn('A Google Task frissítése sikertelen:', e); }
         }
