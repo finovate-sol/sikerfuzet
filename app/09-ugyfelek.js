@@ -5853,8 +5853,8 @@ window.sfOvbImportPanel = async function(host){
         l.innerHTML = `<p class="bl-megj ovbi-info">Mivel fent vannak a Portálon, az új ügyfelek <b>„Lezárt – Ügyfél”</b> státuszt és <b>„Portálon fent”</b> jelölést kapnak (a havi teljesítménybe nem számít bele).</p>
             <p class="bl-megj">${sorok.length} ügyfél a fájlban · <b>${uj}</b> új${sorok.length - uj ? ` · ${sorok.length - uj} már szerepel a füzetedben (ezeknél bepipálva csak az üres mezőket töltöm ki)` : ''}. Pipáld ki, akit nem kérsz.</p>
             <div class="ovbi-fej"><label class="ovbi-pipa"><input type="checkbox" data-ovbimind${sorok.every(s => s.be) ? ' checked' : ''}> Mind</label><span>Név</span><span>Telefon</span><span>Település</span><span>Egyéb</span></div>
-            <div class="ovbi-l">${sorok.map((s, i) => `<label class="ovbi-s${s.dup ? ' dup' : ''}"><input type="checkbox" data-ovbis="${i}"${s.be ? ' checked' : ''}>
-                <b>${esc(s.u.name)}${s.dup ? ' <em>már szerepel</em>' : ''}</b><span>${esc(s.u.phone || '—')}</span><span>${esc(s.u.lakhely || '—')}</span>
+            <div class="ovbi-l">${sorok.map((s, i) => `<label class="ovbi-s${s.dup || s.tel ? ' dup' : ''}"><input type="checkbox" data-ovbis="${i}"${s.be ? ' checked' : ''}>
+                <b>${esc(s.u.name)}${s.dup ? ` <em>${s.sajat ? 'már szerepel' : 'másnál szerepel'}</em>` : s.tel ? ` <em class="tel" title="Ugyanez a telefonszám: ${esc(s.tel.name || '')}">azonos szám: ${esc(s.tel.name || '')}</em>` : ''}</b><span>${esc(s.u.phone || '—')}</span><span>${esc(s.u.lakhely || '—')}</span>
                 <small>${esc([s.u.details.eletkor ? s.u.details.eletkor + ' éves' : '', s.u.details.lakas, s.u.details.gyerekek, s.u.tanacsado ? 'Tanácsadó: ' + s.u.tanacsado : '', s.u.kezelo ? 'Kezelő: ' + s.u.kezelo : '', s.u.details.megjegyzes ? 'megjegyzés' : ''].filter(Boolean).join(' · '))}</small></label>`).join('')}</div>
             <div class="bl-ej-g"><button type="button" class="btn primary" data-ovbiment></button><button type="button" class="btn" data-ovbimegse>Mégse</button></div>`;
         szamol();
@@ -5866,10 +5866,24 @@ window.sfOvbImportPanel = async function(host){
             const f = e.target.files && e.target.files[0]; e.target.value = ''; if(!f) return;
             try {
                 const lista = ovbXmlSorok(await f.text()).map(ovbUgyfel).filter(u => u.name);
-                const sajat = registry.filter(r => !r.ownerUid || !owner.uid || r.ownerUid === owner.uid);
-                sorok = lista.map(u => { const m = sajat.find(r => nevKulcs(r.name) === nevKulcs(u.name) && (!telKulcs(u.phone) || !telKulcs(r.phone) || telKulcs(r.phone) === telKulcs(u.phone)));
-                    return { u, dup: m || null, be: !m }; });
-                uzi(`${f.name} · ${sorok.length} ügyfél beolvasva`); rajz();
+                // Duplikáció: a füzetben már szereplő (név – ékezet és sorrend nélkül – vagy azonos telefonszám), és a fájlon belüli ismétlés
+                const tk = v => { const t = telKulcs(v); return t.length >= 8 ? t : ''; };
+                // ugyanaz az ember: azonos név, és a telefonszám nem mond ellent. Az azonos telefonszám önmagában nem elég
+                // (családtagok, cégek osztoznak rajta) – azt csak jelezzük.
+                const egyezik = (a, b) => !!ovbNevKulcs(a.name) && ovbNevKulcs(a.name) === ovbNevKulcs(b.name) && (!tk(a.phone) || !tk(b.phone) || tk(a.phone) === tk(b.phone));
+                const telEgy = (a, b) => !!tk(a.phone) && tk(a.phone) === tk(b.phone);
+                const latott = []; let ism = 0;
+                sorok = [];
+                for(const u of lista){
+                    if(latott.some(x => egyezik(x, u))){ ism++; continue; }   // a fájlban kétszer szerepel: csak egyszer jön át
+                    latott.push(u);
+                    const m = registry.find(r => r && !regIsArchived(r.status) && egyezik(r, u)) || registry.find(r => r && egyezik(r, u));
+                    const sajatE = m && (!m.ownerUid || !owner.uid || m.ownerUid === owner.uid);
+                    const tel = !m ? registry.find(r => r && telEgy(r, u)) : null;   // más néven, azonos számmal: új ügyfél, de alapból nincs bepipálva
+                    sorok.push({ u, dup: m || null, sajat: !!sajatE, tel: tel || null, be: !m && !tel });
+                }
+                if(ism) uzi(`${ism} ismétlődő sort a fájlon belül kihagytam.`);
+                uzi(`${f.name} · ${sorok.length} ügyfél beolvasva${ism ? ` · ${ism} ismétlődő sor a fájlban kihagyva` : ''}`); rajz();
             } catch(err){ uzi(''); alert('Nem sikerült beolvasni: ' + (err && err.message || err)); }
             return;
         }
@@ -5878,12 +5892,13 @@ window.sfOvbImportPanel = async function(host){
     });
     host.addEventListener('click', e => {
         if(e.target.closest('[data-ovbimegse]')){ sorok = []; host.querySelector('[data-ovbilista]').innerHTML = ''; uzi(''); return; }
-        if(!e.target.closest('[data-ovbiment]')) return;
+        const mb = e.target.closest('[data-ovbiment]'); if(!mb || mb.disabled) return; mb.disabled = true;   // dupla kattintás se vegye fel kétszer
         const status = 'Lezárt – Ügyfél', portal = true;   // a Portálon lévő ügyfél már lezárt ügyfél
         let uj = 0, kieg = 0;
         sorok.forEach((s, n) => {
             if(!s.be) return;
-            if(s.dup){   // meglévő ügyfél: csak az üres mezők
+            if(s.dup){   // meglévő ügyfél: új nem jön létre, csak a saját ügyfeled üres mezői töltődnek ki
+                if(!s.sajat) return;
                 const r = s.dup; let valt = false;
                 for(const k of ['phone', 'lakhely']) if(!String(r[k] || '').trim() && s.u[k]){ r[k] = s.u[k]; valt = true; }
                 if(!String(r.munkatars || '').trim() && s.u.tanacsado){ r.munkatars = s.u.tanacsado; valt = true; }
