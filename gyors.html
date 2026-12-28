@@ -545,7 +545,8 @@ html:not(.nagy) #gyNapW .nr-tart{flex:1;min-height:0}html:not(.nagy) #gyNapW .nr
 .nl-kar .r1{display:flex;gap:10px;align-items:center}
 .nl-kar .ik{width:34px;height:34px;border-radius:11px}.nl-kar .ik svg{width:17px;height:17px}
 .nl-kar .kt{flex:1;min-width:0}.nl-kar .kt b{display:block;font-size:14px;font-weight:800}.nl-kar .kt small{display:block;font-size:12px;color:var(--hal);font-weight:600;margin-top:1px}
-.nl-kar .nagy{font-size:16.5px;font-weight:900;white-space:nowrap}
+.nl-kar .nagy{font-size:16.5px;font-weight:900;white-space:nowrap;flex:none;max-width:55%;overflow:hidden;text-overflow:ellipsis}
+.nl-kar .kt b{overflow-wrap:anywhere}
 .nl-kar .akt{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}.nl-kar .akt:empty{display:none}
 .nl-kar .akt button{background:#f4f5f9;border:0;color:#c4123a}
 .nl-kar.var .kt small::after{content:' · mentés…'}
@@ -1485,7 +1486,7 @@ async function gyorsvarFrissit(){
         // az automatikusan bejött egészségadat a Mai rögzítések közé kerül, egyszer
         if(GV.info.length){
             const ids = GV.info.map(x => x.id);
-            GV.info.forEach(x => { if(!naplo.some(b => b.id === x.id)) naplo.push({ id: x.id, u: '', ido: x.ido || mostIdo(), tip: 'edzes', sz: x.sz, all: 'ok', op: 'egeszseg', vissza: { d: x.d || MA, ...(x.mit || egMit(x.sz)) } }); });
+            GV.info.forEach(x => { if(!naplo.some(b => b.id === x.id)) naplo.push({ id: x.id, u: '', ido: x.ido || mostIdo(), tip: /alvás|alvási/.test(x.sz) && !/lépés|\d kg/.test(x.sz) ? 'alvas' : /\d kg/.test(x.sz) && !/lépés|alvás/.test(x.sz) ? 'suly' : 'edzes', sz: x.sz, all: 'ok', op: 'egeszseg', vissza: { d: x.d || MA, ...(x.mit || egMit(x.sz)) } }); });
             naploMent(); rajzNaplo(); toastMutat([ids[ids.length - 1]]);
             await modosit('privat', 'gyorsvar', d => { d.info = (d.info || []).filter(x => !ids.includes(x.id)); return true; });
             GV.info = []; adatFrissit && setTimeout(() => adatFrissit(), 800);
@@ -1968,7 +1969,7 @@ function reszletek(c){
 function nlKartya(b, gombok){
     if(b.all === 'hiba') return `<div class="nl-v hiba">${ikHtml(b.tip)}<span class="sz">${esc('Nem sikerült: ' + (b.hiba || b.sz))}</span>${gombok}</div>`;
     const r = String(b.sz || '').split(' · '), tipus = r.length > 1 ? r.shift() : ''; let cim = r.shift() || tipus;
-    const ertekE = x => /\d/.test(x) && /(Ft|kg|perc|km|óra|db|\/\d|%)/.test(x);
+    const ertekE = x => x.length <= 16 && /\d/.test(x) && /(Ft|kg|perc|km|óra|db|\/\d|%)/.test(x);   // csak rövid érték kerülhet a jobb oldalra
     if(tipus && ertekE(cim)){ r.unshift(cim); cim = tipus; }
     const ei = r.findIndex(ertekE), ertek = ei >= 0 ? r.splice(ei, 1)[0] : '';
     const al = r.length ? r.join(' › ') : (cim === tipus ? '' : tipus);

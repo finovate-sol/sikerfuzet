@@ -754,15 +754,19 @@ const gyDelPerc = hm => { const m = String(hm || '').match(/^(\d{1,2}):(\d{2})/)
 function gyPontBecsles(fz, elozoLe){
     const ora = fz.alv / 60;
     const d = Math.min(50, Math.max(0, 50 - 3.1 * Math.max(0, 8.3 - ora) ** 2));
-    const ma = gyDelPerc(fz.le), l = elozoLe.map(gyDelPerc).filter(v => v != null);
+    const ma = gyDelPerc(fz.le), l = elozoLe.map(gyDelPerc).filter(v => v != null), valodi = l.length;
+    // kevés korábbi éjszaka: az átlagot a szokásos 23:00-s lefekvéssel egészítjük ki 3 éjszakára,
+    // különben az első napokon a lefekvés mindig teljes pontot kapna (nem lenne mihez mérni)
+    while(l.length < 3) l.push(gyDelPerc(GY_LEF_ALAP));
     let bb = 30, elt = null;
     if(ma != null && l.length){
         elt = ma - l.reduce((s, v) => s + v, 0) / l.length;
         bb = elt > 0 ? Math.max(0, 30 - 0.225 * Math.max(0, elt - 17)) : Math.max(0, 30 - 0.4 * Math.sqrt(Math.max(0, -elt - 40)));
     }
     const i = Math.max(0, 20 - 1.2 * Math.max(0, fz.meg - 3) - 0.08 * Math.max(0, fz.ebr - 16));
-    return { p: Math.round(d + bb + i), i: Math.round(d), l: Math.round(bb), m: Math.round(i), elt: elt == null ? null : Math.round(elt), nap: l.length };
+    return { p: Math.round(d + bb + i), i: Math.round(d), l: Math.round(bb), m: Math.round(i), elt: elt == null ? null : Math.round(elt), nap: valodi };
 }
+const GY_LEF_ALAP = '23:00';
 // pontszám (0–100) és összetevői: „42/50”, „42”, 42
 const gyPont = (v, max) => { const n = gySzam(String(v == null ? '' : v).split('/')[0]); return n >= 0 && n <= max ? Math.round(n) : null; };
 // a hibaüzenetbe: mit kaptunk ténylegesen (a beállítás javításához)
@@ -848,9 +852,10 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
                 const bs = gyPontBecsles(fz, elozo), p = { i: bs.i, l: bs.l, m: bs.m };
                 if(x.alvM !== bs.p || JSON.stringify(x.alvP) !== JSON.stringify(p)){
                     x.alvM = bs.p; x.alvMAuto = true; x.alvP = p; x.alvPB = 1; nlIr = true; mit.alv = 1;
-                    tortent.push(`becsült alvási pontszám ${bs.p} (időtartam ${bs.i}/50, lefekvés ${bs.l}/30, megszakítások ${bs.m}/20)`);
+                    tortent.push(`becsült alvási pontszám ${bs.p} (időtartam ${bs.i}/50, lefekvés ${bs.l}/30, megszakítások ${bs.m}/20)`
+                        + (bs.elt != null ? ` – ${Math.abs(bs.elt)} perccel ${bs.elt > 0 ? 'később' : 'korábban'} feküdtél le a szokásosnál` : ''));
                 }
-                if(bs.nap < 3) miert.push(`a lefekvés pontja még csak ${bs.nap} korábbi éjszakán alapul, pár nap után pontosabb`);
+                if(bs.nap < 3) miert.push(`a lefekvést még csak ${bs.nap} korábbi éjszakához tudtam mérni, a hiányzókat ${GY_LEF_ALAP}-s lefekvéssel számoltam`);
             }
             // Apple alvási pontszám → Alvásminőség %, ha nem kézzel adtad meg
             if(pont != null && (x.alvM == null || x.alvMAuto) && x.alvM !== pont){ x.alvM = pont; x.alvMAuto = true; delete x.alvPB; nlIr = true; mit.alv = 1; tortent.push(`alvási pontszám ${pont}`); }
