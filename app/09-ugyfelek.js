@@ -4950,6 +4950,8 @@ const EZ_GC_SPORT = { bri: 'Bicikli' };
 function ezGcCim(e){
     const sp = EZ_GC_SPORT[e.sport] || (EZ_SPORT[e.sport] || EZ_SPORT.egy)[0];
     const n = String(e.n || '').trim();
+    // „Egyéb” sportnál a saját neve megy a naptárba (pl. „Foci - Kispálya”), nem „Egyéb (Foci)”
+    if((e.sport === 'egy' || !EZ_SPORT[e.sport]) && n) return n;
     return !n || n.toLowerCase() === sp.toLowerCase() || n.toLowerCase() === (EZ_SPORT[e.sport] || [''])[0].toLowerCase() ? sp : `${sp} (${n})`;
 }
 function ezGcIdozit(){

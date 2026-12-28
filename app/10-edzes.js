@@ -1002,16 +1002,21 @@ function ezStSablonHtml(){
         `<button type="button" role="tab" class="${ful === k ? 'on' : ''}" aria-selected="${ful === k}" data-ezsabful="${k}">${n} <span>${db}</span></button>`).join('')}</div>`;
     if(ful !== 'sab'){ ezSabFul = ful; const regi = ezSablonHtml(); return `<div class="st-sab">${seg}${regi.replace(/^<div class="ez-fulsor">[\s\S]*?<\/div>\s*<span class="ez-hely"><\/span>[\s\S]*?<\/div>/, '')}</div>`; }
     const NAP = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M12 12v6M9 15h6"/></svg>';
-    const sportok = Object.keys(EZ_SPORT).map(k => [k, sab.filter(x => x.sport === k).length + tar.filter(x => x.sport === k).length]).filter(([, n]) => n);
+    // az „Egyéb” sportág helyett a saját sportok (Foci, Snowboard / sí…) külön chipként: kulcs „egy:Név”
+    const spKulcs = x => x.sport === 'egy' ? 'egy:' + ezEgyCimke(x.n) : x.sport;
+    const egyek = [...new Set([...sab, ...tar].filter(x => x.sport === 'egy').map(spKulcs))].sort((a, b) => a.localeCompare(b, 'hu'));
+    const sportok = [...Object.keys(EZ_SPORT).filter(k => k !== 'egy' && k !== 'pih'), ...egyek, 'pih']
+        .map(k => [k, [...sab, ...tar].filter(x => spKulcs(x) === k).length]).filter(([, n]) => n);
     if(ezSabSport && !sportok.some(([k]) => k === ezSabSport)) ezSabSport = '';
-    const chip = (k, n, db) => `<button type="button" class="${ezSabSport === k ? 'on' : ''}" data-ezsabsport="${k}" aria-pressed="${ezSabSport === k}"><i style="--sc:${k ? ezStSzin(k) : 'currentColor'}"></i>${esc(n)} <span>${db}</span></button>`;
+    const spNev = k => k.startsWith('egy:') ? k.slice(4) : ezSp(k)[0];
+    const chip = (k, n, db) => `<button type="button" class="${ezSabSport === k ? 'on' : ''}" data-ezsabsport="${esc(k)}" aria-pressed="${ezSabSport === k}"><i style="--sc:${k ? ezStSzin(k.startsWith('egy:') ? 'egy' : k) : 'currentColor'}"></i>${esc(n)} <span>${db}</span></button>`;
     const ido = x => x.perc ? `${x.perc} p` : x.km ? `${ezKm(x.km)} km` : '';
     const sor = (x, at, tv, al, rejt) => `<div class="st-sab-sor${rejt ? ' rejt' : ''}" data-ezstsabn="${esc(String(x.n).toLowerCase())}" ${at.replace('data-', 'data-ezsthosszu-')}>
         <button type="button" class="f" ${at}><i class="ik" style="--sc:${ezStSzin(x.sport)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ezIkP(x.sport, x.n)}"/></svg></i><span><b>${esc(x.n)}</b>${al ? `<em>${esc(al)}</em>` : ''}</span>${ido(x) ? `<i class="p">${esc(ido(x))}</i>` : ''}</button>
         ${x.id && sab.includes(x) ? `<button type="button" class="kedv${x.kedv ? ' on' : ''}" data-ezsabkedv="${esc(x.id)}" aria-pressed="${!!x.kedv}" aria-label="${esc(x.n)} – kedvenc" title="${x.kedv ? 'Kivétel a kedvencek közül' : 'Kedvenc – megjelenik a Terv oldalon'}">★</button>` : ''}
         <button type="button" class="nap" ${tv} aria-label="${esc(x.n)} – tervezés">${NAP}</button></div>`;
     const sabAl = x => { const m = ezSabMeta(x).split(' · '); m.shift(); return [m.join(' · '), x.gyak && x.gyak.length ? `${x.gyak.length} gyakorlat` : x.cel || (x.leiras || '').split('\n')[0]].filter(y => y && y !== '—')[0] || ezSp(x.sport)[0]; };
-    const szur = l => l.filter(x => !ezSabSport || x.sport === ezSabSport);
+    const szur = l => l.filter(x => !ezSabSport || spKulcs(x) === ezSabSport);
     const sajat = szur(sab.filter(x => !ezSabProg(x))), progok = EZ_PROGRAMOK.map(pr => [pr, szur(sab.filter(x => x.prog === pr.id))]).filter(([, l]) => l.length);
     const szek = (cim, db, l, mind) => l.length ? `<section class="st-sab-szek"><div class="h"><span>${esc(cim)} · ${db}</span>${mind || ''}</div><div class="l">${l.join('')}</div></section>` : '';
     const sajatSor = sajat.map((x, i) => sor(x, `data-ezsabnyit="${esc(x.id)}"`, `data-eztervez="${esc(x.id)}"`, sabAl(x), !ezStSabMind && i >= 5));
@@ -1020,7 +1025,7 @@ function ezStSablonHtml(){
         + EZ_TAR.map(g => [g, szur(tar.filter(t => t.cs === g.cs))]).filter(([, l]) => l.length).map(([g, l]) => szek(g.cs, l.length, l.map(t => sor(t, `data-ezsttarnyit="${esc(t.id)}"`, `data-ezsttarterv="${esc(t.id)}"`, t.cel || ezSp(t.sport)[0])))).join('');
     return `<div class="st-sab">${seg}
         <div class="st-sab-ker"><label><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" data-ezstsabker placeholder="Keresés ${ossz} sablonban" autocomplete="off"></label><button type="button" data-ezsabuj>+ Új</button></div>
-        <div class="st-sab-chip">${chip('', 'Mind', ossz)}${sportok.map(([k, n]) => chip(k, ezSp(k)[0], n)).join('')}</div>
+        <div class="st-sab-chip">${chip('', 'Mind', ossz)}${sportok.map(([k, n]) => chip(k, spNev(k), n)).join('')}</div>
         ${html || '<p class="ez-megj">Ebben a sportágban még nincs sablon.</p>'}<p class="st-sab-ures" hidden>Nincs találat.</p></div>`;
 }
 document.addEventListener('click', e => {
