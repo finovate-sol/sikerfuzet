@@ -1094,7 +1094,7 @@ async function pzIkonModal(host, mod){
             <div class="modal-foot"><button class="btn primary" data-pzx style="background:var(--blue);color:#fff;border-color:var(--blue);">Kész</button></div></div>`;
         document.body.appendChild(ov);
     }
-    let l = [], mind = true, q = '', lap = 60, qId = 0; const nyit = new Set(), jel = new Set();
+    let l = [], szuro = 'mind', q = '', lap = 60, qId = 0; const nyit = new Set(), jel = new Set();   // szuro: 'mind' | 'van' (logóval) | 'nincs' (logó nélkül)
     const szRajz = () => {
         const sz = pzTorzsGet().ikonSzab; if(!ov.querySelector('#pzIkSz')) return;
         ov.querySelector('#pzIkSz').innerHTML = sz.map(r => `<div class="pz-szl-sor pz-iksz-sor" data-ikszid="${esc(r.id)}">
@@ -1106,11 +1106,11 @@ async function pzIkonModal(host, mod){
             <button type="button" class="pz-szl-x" data-ikszx aria-label="Szabály törlése">×</button></div>`).join('') || '<div class="pz-ures" style="padding:8px 0;">Még nincs saját szabály.</div>';
     };
     const rajz = () => { szRajz(); if(!ov.querySelector('#pzIkLista')) return;
-        const nincs = l.filter(x => !pzVanLogo(x.n)), lat0 = mind ? [...nincs, ...l.filter(x => pzVanLogo(x.n))] : nincs;
+        const nincs = l.filter(x => !pzVanLogo(x.n)), vanL = l.filter(x => pzVanLogo(x.n)), lat0 = szuro === 'nincs' ? nincs : szuro === 'van' ? vanL : [...nincs, ...vanL];
         const latM = q ? lat0.filter(x => { const sz = x._q || (x._q = pzNorm(x.n + ' ' + pzNevRovid(x.n) + ' ' + (x.k || ''))); return q.split(/\s+/).every(w => sz.includes(w)); }) : lat0;
         const lat = latM.slice(0, lap);   // egyszerre csak az első 60 sor (a logó-képek miatt), a többi gombra
-        ov.querySelector('#pzIkFej').innerHTML = `<span><b>${l.length}</b> szolgáltató · <b>${l.length - nincs.length}</b> logóval · <b>${nincs.length}</b> logó nélkül</span>
-            <button type="button" class="pz-szl-g" data-pzikmind>${mind ? 'Csak a logó nélküliek' : 'Mind mutatása'}</button>
+        ov.querySelector('#pzIkFej').innerHTML = `<div class="pz-seg2 pz-ik-ful" role="tablist" aria-label="Szűrés logó szerint">${[['mind', 'Mind', l.length], ['van', 'Logóval', vanL.length], ['nincs', 'Logó nélkül', nincs.length]].map(([v, c, db]) =>
+                `<button type="button" role="tab" data-pzikful="${v}"${szuro === v ? ' class="on" aria-selected="true"' : ' aria-selected="false"'}>${c} <em>${db}</em></button>`).join('')}</div>
             ${jel.size >= 2 ? `<button type="button" class="pz-szl-g pz-ik-osszevon" data-pzikossz>${jel.size} összevonása egy szolgáltatóvá</button>` : jel.size ? '<span class="pz-halvany">Jelölj ki még egyet az összevonáshoz</span>' : ''}`;
         ov.querySelector('#pzIkLista').innerHTML = lat.length ? lat.map(x => { const van = pzVanLogo(x.n), ik = pzIkon(x.k), sz = pzSzolgOf(x.n);
             return `<div class="pz-szl-sor pz-ik-sor${jel.has(x.n) ? ' jel' : ''}" data-ikn="${esc(x.n)}">
@@ -1121,7 +1121,7 @@ async function pzIkonModal(host, mod){
               : `${van ? `<span class="pz-ik-szerk">Új logó:</span>` : ''}<span class="pz-ik-jel">${pzIkonJeloltek(x.n).map(d => `<button type="button" class="pz-ik-j" data-ikweb="${esc(d)}" title="${esc(d)}" hidden><img src="${esc(pzFavicon(d))}" alt="" referrerpolicy="no-referrer" onload="this.naturalWidth>16?this.parentNode.hidden=false:0"></button>`).join('')}</span>
                 <input type="text" class="pz-szl-web" data-ikwebi placeholder="weboldal (pl. parkl.hu)" maxlength="80" aria-label="Weboldal">
                 <button type="button" class="pz-szl-g" data-ikkep>Kép</button>${sz && (sz.kep || sz.web) ? '<button type="button" class="pz-szl-g" data-ikvissza>Visszaállítás</button>' : ''}`}</div>`; }).join('')
-            : `<div class="pz-ures">${q ? 'Nincs találat.' : l.length ? 'Minden szolgáltatónak van logója.' : 'Az elmúlt 6 hónapban nincs megjegyzéssel (szolgáltatóval) rögzített tétel.'}</div>`;
+            : `<div class="pz-ures">${q ? 'Nincs találat.' : l.length ? (szuro === 'van' ? 'Még egyik szolgáltatónak sincs logója.' : 'Minden szolgáltatónak van logója.') : 'Az elmúlt 6 hónapban nincs megjegyzéssel (szolgáltatóval) rögzített tétel.'}</div>`;
         if(latM.length > lap) ov.querySelector('#pzIkLista').insertAdjacentHTML('beforeend', `<button type="button" class="pz-szl-g pz-ik-tobb" data-pziktobb>További ${Math.min(60, latM.length - lap)} mutatása (még ${latM.length - lap})</button>`);
     };
     // több szolgáltató összevonása: az első (legtöbb tételes) profil marad, a többi neve hozzá csatolódik
@@ -1153,7 +1153,7 @@ async function pzIkonModal(host, mod){
         if(e.target.closest('[data-ikszkep]')){ const id = e.target.closest('[data-ikszid]').dataset.ikszid, d = await pzSzolgKepValaszt();
             const r = d && pzTorzsGet().ikonSzab.find(y => y.id === id); if(r){ r.kep = d; delete r.web; kesz(); } return; }
         if(e.target.closest('[data-ikszkepx]')){ const r = szOf(e.target); if(r){ delete r.kep; kesz(); } return; }
-        if(e.target.closest('[data-pzikmind]')){ mind = !mind; lap = 60; rajz(); return; }
+        const fb = e.target.closest('[data-pzikful]'); if(fb){ szuro = fb.dataset.pzikful; lap = 60; rajz(); return; }
         if(e.target.closest('[data-pziktobb]')){ lap += 60; rajz(); return; }
         if(e.target.closest('[data-pzikossz]')){ osszevon(); return; }
         const jb = e.target.closest('[data-ikjel]'); if(jb){ const n = jb.closest('[data-ikn]').dataset.ikn; if(jb.checked) jel.add(n); else jel.delete(n); rajz(); return; }
