@@ -780,16 +780,27 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
         return valasz(200, { ok: true, uzenet: `Jóváhagyásra vár a Quickben: ${hely} ${o ? o + ' Ft' : ''}`.trim() });
     }
 
-    if(tip === 'egeszseg' || tip === 'alvas'){
-        // tip=alvas: külön Parancs csak az alvásra (fázisok, pontszám); a lépés és a súly ilyenkor nem kell
+    // Egészség: egy típus, minden mező elhagyható – több automatizálás küldheti a saját részét
+    // (pl. reggel az alvás, este a lépés és a súly). Csak azt dolgozzuk fel és írjuk vissza, ami megjött.
+    //  · alvás:  fazis + kezd + veg (a minták Érték / Kezdés / Befejezés listája, ISO 8601), vagy alv (összeg),
+    //            pont (0–100), pIdo (/50), pLef (/30), pMeg (/20)
+    //  · mozgás: lep (lépésszám)
+    //  · test:   kg (testsúly)
+    if(tip === 'egeszseg'){
+        const VAN = k => b[k] != null && b[k] !== '';
+        const MEZOK = ['alv', 'fazis', 'kezd', 'veg', 'pont', 'pIdo', 'pLef', 'pMeg', 'lep', 'kg'];
+        const kapott = () => { const o = {}; for(const kk of MEZOK) if(VAN(kk)) o[kk] = gyMinta(b[kk]);
+            if(VAN('fazis') || VAN('kezd') || VAN('veg')) o.sorok = `fazis ${gyElemek(b.fazis).length} · kezd ${gyElemek(b.kezd).length} · veg ${gyElemek(b.veg).length}`;
+            return o; };
         const fz = gyFazisok(b.fazis, b.kezd, b.veg);
         const pont = gyPont(b.pont, 100), pr = { i: gyPont(b.pIdo, 50), l: gyPont(b.pLef, 30), m: gyPont(b.pMeg, 20) };
         const vanPr = Object.values(pr).some(v => v != null);
         const lep = gyLep(b.lep), alv = fz ? fz.alv : gyAlv(b.alv), kg = Math.round(gyLep(b.kg) * 10) / 10;
         const jo = { lep: lep > 0 && lep < 200000, alv: alv >= 30 && alv <= 1080, kg: kg >= 25 && kg <= 300, pont: pont != null || vanPr };
         if(!jo.lep && !jo.alv && !jo.kg && !jo.pont){
-            console.warn('gyorsBe egeszseg: nincs adat', gyMinta(b.lep), gyMinta(b.alv), gyMinta(b.kg));
-            return valasz(400, { hiba: 'Nincs használható adat.', kapott: { lep: gyMinta(b.lep), alv: gyMinta(b.alv), kg: gyMinta(b.kg) } });
+            const k0 = kapott(); console.warn('gyorsBe egeszseg: nincs adat', JSON.stringify(k0));
+            return valasz(400, { hiba: Object.keys(k0).length ? 'A beküldött mezőkből nem jött ki használható adat.' : 'Nem jött egy mező sem.',
+                kapott: k0, mezok: 'alvás: fazis + kezd + veg (vagy alv), pont, pIdo, pLef, pMeg · mozgás: lep · test: kg' });
         }
         const tortent = [], mit = {}, miert = [];
         await db.runTransaction(async tx => {
@@ -803,7 +814,7 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
             // a kézzel rögzített alvást nem írjuk felül, csak a korábbi automatikusat
             if(jo.alv && (!x.alv || x.alvAuto) && x.alv !== alv){ x.alv = alv; x.alvAuto = true; nlIr = true; mit.alv = 1; tortent.push(`alvás ${Math.floor(alv / 60)} ó ${alv % 60} p`); }
             else if(jo.alv) miert.push(x.alvAuto ? 'az alvás ugyanaz, mint az előző küldésnél' : 'az alvást ma kézzel rögzítetted, azt nem írom felül');
-            else if(b.alv != null || b.fazis != null) miert.push(`az alvásból nem jött ki értelmes idő (${alv} perc)${b.fazis != null && !fz ? ' – a fazis, kezd és veg listának ugyanannyi sorból kell állnia, a dátumok ISO 8601 formátumban' : ''}`);
+            else if(VAN('alv') || VAN('fazis')) miert.push(`az alvásból nem jött ki értelmes idő (${alv} perc)${b.fazis != null && !fz ? ' – a fazis, kezd és veg listának ugyanannyi sorból kell állnia, a dátumok ISO 8601 formátumban' : ''}`);
             // fázisok, lefekvés–ébredés, megszakítások: mindig az utolsó automatikus adat (a kézi lefekvést nem írjuk felül)
             if(fz && jo.alv){
                 const r = { mely: fz.mely, rem: fz.rem, kor: fz.kor, ebr: fz.ebr, meg: fz.meg };
@@ -831,9 +842,7 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
             }
         });
         return valasz(200, { ok: true, uzenet: (tortent.length ? 'Rögzítve: ' + tortent.join(', ') : 'Nem volt új adat') + (miert.length ? ' (' + miert.join('; ') + ')' : '') + '.',
-            kapott: { lep: gyMinta(b.lep), alv: gyMinta(b.alv), kg: gyMinta(b.kg),
-                ...(b.fazis != null ? { fazis: gyMinta(b.fazis), kezd: gyMinta(b.kezd), veg: gyMinta(b.veg), fazisSzam: [gyElemek(b.fazis).length, gyElemek(b.kezd).length, gyElemek(b.veg).length].join('/') } : {}),
-                ...(b.pont != null || vanPr ? { pont: gyMinta(b.pont), pIdo: gyMinta(b.pIdo), pLef: gyMinta(b.pLef), pMeg: gyMinta(b.pMeg) } : {}) } });
+            kapott: kapott() });
     }
     // Diktált szöveg (pl. iPhone Action gomb → Szöveg diktálása): a Quick a következő frissítéskor
     // úgy rögzíti, mintha beírtad volna.
@@ -849,5 +858,5 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
         });
         return valasz(200, { ok: true, uzenet: `Elküldve a Quicknek: „${sz}”` });
     }
-    return valasz(400, { hiba: 'Ismeretlen tip (fizetes / egeszseg / alvas / szoveg).' });
+    return valasz(400, { hiba: 'Ismeretlen tip (fizetes / egeszseg / szoveg).' });
 });
