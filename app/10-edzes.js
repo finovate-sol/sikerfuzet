@@ -3570,9 +3570,9 @@ function ezTempoHtml(l365){
         <p class="ez-megj">Magasabb oszlop = gyorsabb tempó.</p></section>`;
 }
 function ezStHaladasHtml(){
-    const seg = ezAlSeg([['halad', 'Áttekintés'], ['csucs', 'Csúcsok'], ['verseny', 'Versenyek']]);
-    if(ezTab === 'csucs') return `<div class="st-ez-hl2">${seg}${ezCsucsHtml()}</div>`;
-    if(ezTab === 'verseny') return `<div class="st-ez-hl2">${seg}${ezVersenyHtml()}</div>`;
+    // nincs külön fülsor: az Áttekintés az alap, a Csúcsok a jobb panelben, a Versenyek a panel aljáról nyílik a bal oldalon
+    if(ezTab === 'csucs') ezTab = 'halad';
+    const vers = ezTab === 'verseny';
     const ma = ezMa(), y = +ma.slice(0, 4), mmdd = ma.slice(5), M = ezHlMetr, f = EZ_HL_M[M][1];
     const m1 = ezNapOssz(`${y}-01-01`, ma), m0 = ezNapOssz(`${y - 1}-01-01`, `${y - 1}-12-31`);
     const all = { ...m0, ...m1 };
@@ -3618,9 +3618,11 @@ function ezStHaladasHtml(){
         ['Leghosszabb táv', hossz ? ezKm(Math.round(hossz.km * 10) / 10) + ' km' : '—', hossz ? `${hossz.n} · ${ezRovidD(hossz.s)}` : ''],
         ['Sorozatok', `${sorHet} hét`, `aktív hetek most egymás után · leghosszabb napi sorozat: ${napMax} nap`]];
     const panel = `<div class="ez-ec-gep">${ezEvesCelHtml(iden, y)}</div>${ezVersenyVisszaHtml()}<h4 class="st-ez-p-c">Rekordok · utolsó 1 év</h4><div class="ez-rek">${rek.map(([n, v, a]) => `<div><em>${esc(n)}</em><b>${esc(v)}</b>${a ? `<span>${esc(a)}</span>` : ''}</div>`).join('')}</div>
-        <button type="button" class="st-ez-auto" data-eztab="csucs">Legjobb időim (Csúcsok) ›</button>`;
-    const bal = `<div class="ez-tv-fs">${seg}${metr}</div>${ev}<div class="ez-ec-mob">${ezEvesCelHtml(iden, y)}</div>${ezKumHtml(m1, m0, y)}<div class="ez-hl-2">${havi}${intenz}</div>${ezHoterHtml(all)}${ezTerhelesHtml()}<div class="ez-hl-2">${spk}${ezTempoHtml(l365)}</div>`;
-    return ezKetHasab(bal, 'Célok és rekordok', `${y}`, panel, 'st-ez-halad');
+        <h4 class="st-ez-p-c">Csúcsok · legjobb időim</h4><div class="ez-cs-p">${ezCsucsHtml()}</div>
+        <div class="ez-hl-vers">${vers ? `<button type="button" class="ez-tvb-k on" data-eztab="halad"><i class="vissza"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></i><span><b>Vissza az áttekintéshez</b><em>bezárja a versenyeket</em></span></button>`
+            : `<button type="button" class="ez-tvb-k" data-eztab="verseny"><i>${ezStIk('fut', 'kicsi')}</i><span><b>Versenyek</b><em>közelgő és lefutott versenyeid</em></span><u>›</u></button>`}</div>`;
+    const bal = vers ? `<div class="st-ez-hl2">${ezVersenyHtml()}</div>` : `<div class="ez-tv-fs">${metr}</div>${ev}<div class="ez-ec-mob">${ezEvesCelHtml(iden, y)}</div>${ezKumHtml(m1, m0, y)}<div class="ez-hl-2">${havi}${intenz}</div>${ezHoterHtml(all)}${ezTerhelesHtml()}<div class="ez-hl-2">${spk}${ezTempoHtml(l365)}</div>`;
+    return ezKetHasab(bal, 'Célok, rekordok, csúcsok', vers ? 'Versenyek' : `${y}`, panel, 'st-ez-halad' + (vers ? ' ez-hl-v' : ''));
 }
 
 // ---- események ----
