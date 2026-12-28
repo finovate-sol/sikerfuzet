@@ -1736,7 +1736,7 @@ document.addEventListener('click', e => {
 // ===================== Feladatok áttekintése (céges + magán, Google Feladatok) =====================
 // Minden Google Feladatok lista; hogy melyik magán, azt az app a task_meta/{uid} „_magan” bejegyzésében tartja.
 // Gyorsítótár: a legutóbbi lista azonnal látszik, a háttérben frissül.
-let FEL = ls.get('sf_gyors_fel', null) || { t: [], ido: 0 }, felFut = false, felHiba = '', felSzur = 'mind';
+let FEL = ls.get('sf_gyors_fel', null) || { t: [], ido: 0 }, felFut = false, felHiba = '', felSzur = 'ma';
 const PG_LISTA = 'Sikerfüzet – PG Modul';
 // prioritás: a PG listán a notes-beli JSON „p” mezője, máshol a task_meta (ugyanúgy, mint a Sikerfüzetben)
 const PRIO = ['Alacsony', 'Közepes', 'Magas'], PRIO_SZ = { 'Magas': 3, 'Közepes': 2, 'Alacsony': 1 };
@@ -1802,9 +1802,11 @@ function feladatRajz(){
     if(typeof napiRajz === 'function') napiRajz();
 }
 function flapRajz(){
-    const l = FEL.t.filter(t => felSzur === 'mind' || (felSzur === 'magan' ? t.m : !t.m));
-    const db = k => FEL.t.filter(t => !felKesz.has(t.id) && (k === 'mind' || (k === 'magan' ? t.m : !t.m))).length;
-    $('fSeg').innerHTML = [['mind', 'Mind'], ['ceges', 'Céges'], ['magan', 'Magán']].map(([k, n]) => `<button type="button" class="${felSzur === k ? 'a' : ''}" data-fszur="${k}">${n}<small>${db(k)}</small></button>`).join('');
+    // Ma: a mára szóló és a lejárt feladatok (a „Ma” fül az alapértelmezett)
+    const szur = k => t => k === 'mind' || (k === 'ma' ? !!t.d && t.d <= MA : k === 'magan' ? t.m : !t.m);
+    const l = FEL.t.filter(szur(felSzur));
+    const db = k => FEL.t.filter(t => !felKesz.has(t.id) && (k === 'mind' || (k === 'ma' ? !!t.d && t.d <= MA : k === 'magan' ? t.m : !t.m))).length;
+    $('fSeg').innerHTML = [['ma', 'Ma'], ['mind', 'Mind'], ['ceges', 'Céges'], ['magan', 'Magán']].map(([k, n]) => `<button type="button" class="${felSzur === k ? 'a' : ''}" data-fszur="${k}">${n}<small>${db(k)}</small></button>`).join('');
     const H = holnapStr(), cs = [['Lejárt', t => t.d && t.d < MA, 'p'], ['Ma', t => t.d === MA], ['Holnap', t => t.d === H], ['Később', t => t.d && t.d > H], ['Határidő nélkül', t => !t.d]];
     // napszakaszon belül listák szerint csoportosítva: a lista a fejléc, a sorban csak a cím és egy kis jelölő
     const h = cs.map(([n, f, c]) => { const x = l.filter(f).sort(felRend); if(!x.length) return '';
@@ -1814,7 +1816,7 @@ function flapRajz(){
             return `<div class="fgr"><div class="fgr-f"><span class="fgr-b ${m ? 'm' : 'c'}">${m ? 'Magán' : 'Céges'}</span><b>${esc(ln)}</b><i>${tl.length}</i></div><div class="felad fgr-l">${tl.map(t => felSorC(t, n)).join('')}</div></div>`; }).join('')}`; }).join('');
     $('fLista').innerHTML = h || (felFut ? '<p class="fures">Betöltés…</p>' : felHiba ? `<p class="fures">${esc(felHiba)}</p>` : '<p class="fures">Nincs nyitott feladat 🎉</p>');
 }
-function flapNyit(){ if(felSav){ flapRajz(); feladatFrissit(); return; } const l = $('flap'); l.hidden = false; flapRajz(); requestAnimationFrame(() => l.classList.add('ny')); feladatFrissit(); }
+function flapNyit(){ felSzur = 'ma'; if(felSav){ flapRajz(); feladatFrissit(); return; } const l = $('flap'); l.hidden = false; flapRajz(); requestAnimationFrame(() => l.classList.add('ny')); feladatFrissit(); }
 function flapZar(){ const l = $('flap'); l.classList.remove('ny'); setTimeout(() => { if(!l.classList.contains('ny')) l.hidden = true; }, 300); }
 // ===================== feladat szerkesztése (cím, határidő, megjegyzés, lista, törlés) → Google Feladatok =====================
 function felSzerk(id){
@@ -3245,7 +3247,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261228-9';
+const QUICK_VER = '20261228-10';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
