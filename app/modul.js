@@ -2245,17 +2245,11 @@
             if (e.target.closest(".wk-ev-meet, .ag-meet")) return;
             if (e.target.closest(".wk-ev-del, .ag-del")){
                 if (kulsoCsakOlvas(id)) return;
-                const evObj = eventsById[id];
-                let scope = "single";
-                if (isRecurring(evObj)){
-                    scope = await askRecurringScope(host.dataset.title || "", "törlés");
-                    if (!scope) return;
-                } else if (!confirm("Törlöd ezt az eseményt a naptárból?\n\n" + (host.dataset.title || ""))) return;
-                try { await deleteRecurringScope(evObj, id, scope); initCalendar(); }
-                catch (err) { alert("Nem sikerült törölni: " + (err.message || err)); }
+                await esemenyTorlesKerdez(id, host.dataset.title || "");
                 return;
             }
-            openEditEventModal(id);
+            // kattintásra a gyors nézet (mint a Google Naptárban); szerkesztés onnan, a ceruzával
+            if (eventsById[id]) openEventPeek(id, host); else openEditEventModal(id);
         });
     }
 
@@ -3742,6 +3736,133 @@
     }
 
     // Egy esemény megnyitása szerkesztésre – bármelyik nézetből ugyanide jut a felhasználó.
+    // ===== Esemény gyors nézete (mint a Google Naptárban): kattintásra egy kártya a részletekkel,
+    // fent szerkesztés · törlés · további · bezárás; gépen az esemény mellett, telefonon alulról felcsúszva.
+    const PK_NAP = ["vasárnap", "hétfő", "kedd", "szerda", "csütörtök", "péntek", "szombat"];
+    const PK_BYDAY = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
+    const pkSvg = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+    const PK_IK = {
+        szerk: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+        torol: '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/>',
+        tobb: '<circle cx="12" cy="5" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="19" r="1.3"/>',
+        zar: '<path d="M6 6l12 12M18 6 6 18"/>',
+        hely: '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+        emb: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 4.5a3 3 0 0 1 0 6M18 14.8c1.9.7 3 2.6 3 5.2"/>',
+        szov: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+        csengo: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+        naptar: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>',
+        auto: '<path d="M4 16V9.5L5.8 6h12.4L20 9.5V16"/><path d="M2 16h20"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/>',
+        video: '<rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3"/>',
+        ism: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>'
+    };
+    function pkIsmSzo(rec, kezd){
+        const r = (rec || []).find(x => /^RRULE:/i.test(x)); if (!r) return "";
+        const p = Object.fromEntries(r.slice(6).split(";").map(x => x.split("=")));
+        const iv = +p.INTERVAL || 1, napok = p.BYDAY ? p.BYDAY.split(",").map(x => PK_NAP[PK_BYDAY[x.replace(/^[-\d]+/, "")]]).filter(Boolean) : [PK_NAP[kezd.getDay()]];
+        let s = p.FREQ === "DAILY" ? (iv === 1 ? "Naponta" : `${iv} naponta`)
+            : p.FREQ === "WEEKLY" ? (iv === 1 ? "Hetente" : iv === 2 ? "Kéthetente" : `${iv} hetente`) + ", " + napok.join(", ")
+            : p.FREQ === "MONTHLY" ? (iv === 1 ? "Havonta" : `${iv} havonta`) : p.FREQ === "YEARLY" ? "Évente" : "Ismétlődő";
+        if (p.UNTIL){ const u = p.UNTIL; s += `, ${u.slice(0, 4)}. ${HU_MONTHS[+u.slice(4, 6) - 1]} ${+u.slice(6, 8)}-ig`; }
+        else if (p.COUNT) s += `, ${p.COUNT} alkalom`;
+        return s;
+    }
+    const pkEmlSzo = m => m % 10080 === 0 ? `${m / 10080} héttel előtte` : m % 1440 === 0 ? `${m / 1440} nappal előtte` : m % 60 === 0 ? `${m / 60} órával előtte` : `${m} perccel előtte`;
+    // a leírás: a Google HTML-jéből sima szöveg, a linkek kattinthatók
+    function pkLeiras(d){
+        const t = String(d || "").replace(/<br\s*\/?>|<\/p>|<\/div>|<\/li>/gi, "\n").replace(/<[^>]+>/g, "")
+            .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\n{3,}/g, "\n\n").trim();
+        return escM(t).replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)\]])/g, '<a href="$1" target="_blank" rel="noopener">$1</a>').replace(/\n/g, "<br>");
+    }
+    function pkIdoSzo(ev){
+        const egesz = !ev.start.dateTime;
+        const s = egesz ? new Date(ev.start.date + "T00:00:00") : new Date(ev.start.dateTime);
+        const e = egesz ? addDays(new Date(((ev.end && ev.end.date) || ev.start.date) + "T00:00:00"), -1) : new Date((ev.end && ev.end.dateTime) || ev.start.dateTime);
+        const nap = d => `${d.getFullYear()}. ${HU_MONTHS[d.getMonth()]} ${d.getDate()}., ${PK_NAP[d.getDay()]}`, ora = d => pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+        if (egesz) return sameDay(s, e) ? `${nap(s)} · egész nap` : `${nap(s)} – ${nap(e)}`;
+        return sameDay(s, e) ? `${nap(s)} · ${ora(s)} – ${ora(e)}` : `${nap(s)} ${ora(s)} – ${nap(e)} ${ora(e)}`;
+    }
+    function pkBezar(){ const o = document.getElementById("evPeek"); if (o){ o.remove(); document.removeEventListener("keydown", pkBill, true); } }
+    function pkBill(e){ if (e.key === "Escape"){ e.stopPropagation(); pkBezar(); } }
+    async function esemenyTorlesKerdez(id, cim){
+        const evObj = eventsById[id]; let scope = "single";
+        if (isRecurring(evObj)){ scope = await askRecurringScope(cim || "", "törlés"); if (!scope) return false; }
+        else if (!confirm("Törlöd ezt az eseményt a naptárból?\n\n" + (cim || ""))) return false;
+        try { await deleteRecurringScope(evObj, id, scope); initCalendar(); return true; }
+        catch (err) { alert("Nem sikerült törölni: " + (err.message || err)); return false; }
+    }
+    function openEventPeek(id, host){
+        const ev = eventsById[id]; if (!ev) return;
+        pkBezar();
+        const { clean, status } = parseValidation(ev.summary || ""), csakOlvas = !!(ev._kulso && !ev._iras);
+        const masNezet = window.sfViewedUid && window.sfCurrentUser && window.sfViewedUid !== window.sfCurrentUser.uid;
+        const tip = esemTipusa(ev, clean), szin = eventColorHex(ev, clean), kezd = new Date(ev.start.dateTime || (ev.start.date + "T00:00:00"));
+        const priv = (ev.extendedProperties || {}).private || {}, travel = parseInt(priv.sfTravelMin, 10) || 0;
+        const meet = ev.hangoutLink || ((ev.conferenceData && ev.conferenceData.entryPoints || []).find(x => x.entryPointType === "video") || {}).uri || "";
+        const vendeg = (ev.attendees || []).filter(a => !a.resource);
+        const igen = vendeg.filter(a => a.responseStatus === "accepted").length, nem = vendeg.filter(a => a.responseStatus === "declined").length, talan = vendeg.filter(a => a.responseStatus === "tentative").length;
+        const naptar = (() => { try { const cid = ev._kulso || decodeURIComponent(activeCalendarId()); const c = (calLista || []).find(x => x.id === cid) || (cid === "primary" ? (calLista || []).find(x => x.primary) : null); return c ? c.nev : ""; } catch(_){ return ""; } })();
+        const helyR = String(ev.location || "").trim(), helyV = helyR.split(","), helyF = helyV.shift().trim(), helyA = helyV.join(",").trim();
+        const eml = ev.reminders && !ev.reminders.useDefault ? (ev.reminders.overrides || []).slice().sort((a, b) => a.minutes - b.minutes).map(x => pkEmlSzo(x.minutes)) : [];
+        const sor = (ik, belso, cls) => `<div class="pk-sor${cls ? " " + cls : ""}"><span class="pk-ik">${pkSvg(PK_IK[ik])}</span><div class="pk-tx">${belso}</div></div>`;
+        const monogram = a => { const n = (a.displayName || String(a.email || "").split("@")[0] || "?").trim(); return n.split(/[\s._-]+/).filter(Boolean).slice(0, 2).map(x => x[0].toUpperCase()).join("") || "?"; };
+        const allJel = a => a.responseStatus === "accepted" ? '<i class="pk-v ok">✓</i>' : a.responseStatus === "declined" ? '<i class="pk-v nem">✕</i>' : a.responseStatus === "tentative" ? '<i class="pk-v talan">?</i>' : "";
+        const tud = [igen && `${igen} igen`, nem && `${nem} nem`, talan && `${talan} talán`, (vendeg.length - igen - nem - talan) && `${vendeg.length - igen - nem - talan} válaszra vár`].filter(Boolean).join(", ");
+        const ism = isRecurring(ev) ? (pkIsmSzo(ev.recurrence, kezd) || "Ismétlődő esemény") : "";
+        const o = document.createElement("div"); o.id = "evPeek"; o.className = "pk-ov";
+        o.innerHTML = `<div class="pk" role="dialog" aria-label="${escM(clean || "Esemény")}">
+            <div class="pk-fej">
+                ${!csakOlvas && !masNezet ? `<button type="button" class="pk-gb" data-pk="szerk" title="Szerkesztés" aria-label="Szerkesztés">${pkSvg(PK_IK.szerk)}</button><button type="button" class="pk-gb" data-pk="torol" title="Törlés" aria-label="Törlés">${pkSvg(PK_IK.torol)}</button>` : ""}
+                <button type="button" class="pk-gb" data-pk="tobb" title="További lehetőségek" aria-label="További lehetőségek">${pkSvg(PK_IK.tobb)}</button>
+                <button type="button" class="pk-gb" data-pk="zar" title="Bezárás" aria-label="Bezárás">${pkSvg(PK_IK.zar)}</button>
+                <div class="pk-menu" hidden>
+                    ${!csakOlvas && !masNezet ? `<button type="button" data-pk="masol">Másolat készítése</button><button type="button" data-pk="masolszerk">Másolás szerkesztéssel</button>` : ""}
+                    ${ev.htmlLink && !masNezet ? `<button type="button" data-pk="google">Megnyitás a Google Naptárban</button>` : ""}
+                </div>
+            </div>
+            <div class="pk-cim"><span class="pk-szin" style="background:${escM(szin)}"></span><div><h3>${escM(statusTitle(clean, status))}</h3>
+                <p>${escM(pkIdoSzo(ev))}</p>${ism ? `<p class="pk-ism">${escM(ism)}</p>` : ""}${tip && tip.label !== "Egyéb" ? `<span class="pk-tip" style="--c:${escM(GCAL_HEX[tip.colorId] || szin)}">${escM(tip.label)}</span>` : ""}</div></div>
+            ${!csakOlvas && !masNezet && !ev.start.date ? `<div class="pk-all" role="group" aria-label="Megvalósulás">
+                <button type="button" data-pkst="no" class="${status === "no" ? "on" : ""}">✕ Elmaradt</button><button type="button" data-pkst="" class="${!status ? "on" : ""}">Még nincs</button><button type="button" data-pkst="yes" class="${status === "yes" ? "on" : ""}">✓ Megtörtént</button></div>` : ""}
+            ${meet ? `<a class="pk-meet" href="${escM(meet)}" target="_blank" rel="noopener">${pkSvg(PK_IK.video)}Csatlakozás a Google Meet-híváshoz</a>` : ""}
+            ${helyR ? sor("hely", `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(helyR)}" target="_blank" rel="noopener"><b>${escM(helyF)}</b></a>${helyA ? `<small>${escM(helyA)}</small>` : ""}`) : ""}
+            ${travel ? sor("auto", `Utazási idő: ${travel} perc`) : ""}
+            ${vendeg.length ? sor("emb", `<b>${vendeg.length} meghívott</b>${tud ? `<small>${escM(tud)}</small>` : ""}<ul class="pk-vl">${vendeg.slice(0, 8).map(a => `<li><span class="pk-av">${escM(monogram(a))}${allJel(a)}</span>${escM(a.displayName || String(a.email || "").split("@")[0])}${a.organizer ? " <em>szervező</em>" : ""}</li>`).join("")}${vendeg.length > 8 ? `<li class="pk-tobb">+${vendeg.length - 8} további</li>` : ""}</ul>`) : ""}
+            ${ev.description ? sor("szov", `<div class="pk-le">${pkLeiras(ev.description)}</div>`) : ""}
+            ${eml.length ? sor("csengo", escM(eml.join(", "))) : ""}
+            ${naptar ? sor("naptar", `${escM(naptar)}${ev.creator && ev.creator.displayName && !ev.creator.self ? `<small>Létrehozta: ${escM(ev.creator.displayName)}</small>` : ""}`) : ""}
+        </div>`;
+        document.body.appendChild(o);
+        const k = o.querySelector(".pk");
+        // gépen az esemény mellé (jobbra, ha nem fér, balra), telefonon alulra
+        if (innerWidth >= 761 && host && host.getBoundingClientRect){
+            const r = host.getBoundingClientRect(), w = k.offsetWidth, h = k.offsetHeight;
+            let x = r.right + 10; if (x + w > innerWidth - 12) x = r.left - w - 10; if (x < 12) x = Math.max(12, Math.min(innerWidth - w - 12, r.left));
+            const y = Math.max(12, Math.min(innerHeight - h - 12, r.top - 20));
+            k.style.left = x + "px"; k.style.top = y + "px"; o.classList.add("lebeg");
+        } else o.classList.add("lap");
+        requestAnimationFrame(() => o.classList.add("ny"));
+        document.addEventListener("keydown", pkBill, true);
+        o.addEventListener("click", async e => {
+            if (e.target === o) return pkBezar();
+            const st = e.target.closest("[data-pkst]");
+            if (st){ const uj = st.dataset.pkst || null; if (uj === status) return;
+                o.querySelectorAll("[data-pkst]").forEach(b => b.classList.toggle("on", b === st));
+                try { await updateCalendarEvent(id, { summary: statusTitle(clean, uj).replace(/^\(névtelen\)$/, "") }); pkBezar(); initCalendar(); }
+                catch (err){ alert("Nem sikerült menteni: " + (err.message || err)); }
+                return; }
+            const b = e.target.closest("[data-pk]"); if (!b) return;
+            const m = o.querySelector(".pk-menu");
+            switch (b.dataset.pk){
+                case "zar": return pkBezar();
+                case "tobb": m.hidden = !m.hidden; return;
+                case "szerk": pkBezar(); return openEditEventModal(id);
+                case "torol": pkBezar(); return esemenyTorlesKerdez(id, clean);
+                case "masol": pkBezar(); return masolAzonnal(id);
+                case "masolszerk": pkBezar(); return masolEventModal(id);
+                case "google": pkBezar(); window.open(ev.htmlLink, "_blank", "noopener"); return;
+            }
+        });
+    }
     function openEditEventModal(id){
         if (kulsoCsakOlvas(id)) return;
         const ev = eventsById[id]; if (!ev) return;
