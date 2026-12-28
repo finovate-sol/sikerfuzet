@@ -30,7 +30,10 @@ jobs:
           enablement: true
 
       - name: Build-azonosító (automatikus frissítéshez)
-        run: sed -i "s/__SF_BUILD__/${GITHUB_SHA::8}/g" index.html
+        run: |
+          sed -i "s/__SF_BUILD__/${GITHUB_SHA::8}/g" index.html
+          VER="$(TZ=Europe/Budapest date +'%Y.%m.%d %H:%M') · ${GITHUB_SHA::7}"
+          sed -i "s/__SF_VER__/${VER}/g" index.html
 
       - name: Chrome-bővítmény csomagolása (Sikerfüzet → Erfolgsjournal)
         run: cd bovitmeny/chrome && zip -r -q ../sikerfuzet-ej.zip . && cd ../..
