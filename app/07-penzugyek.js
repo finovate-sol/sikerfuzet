@@ -5793,27 +5793,40 @@ async function renderPzNaplo(){
     }).join('');
     pzLathatoIdk = lista.map(t => t.id);
     // Táblázat nézet: igazított oszlopok, napokra bontás nélkül, alul összesítő sorral.
+    // Táblázat nézet: napok szerint csoportosítva – a nap fejlécében a dátum és a napi egyenleg,
+    // soronként időpont · ikon + név (alatta a tárca) · színes kategóriacímke · összeg.
     const tablaHtml = () => {
-        const jel = pzJelol;
+        const tel = window.innerWidth <= 760, jel = pzJelol, N = (jel ? 5 : 4) - (tel ? 1 : 0);   // telefonon a kategória a név alá kerül
         const tobbEv = new Set(lista.map(t => String(t.d).slice(0, 4))).size > 1;
+        const HO = ['január','február','március','április','május','június','július','augusztus','szeptember','október','november','december'];
+        const NAP = ['vasárnap','hétfő','kedd','szerda','csütörtök','péntek','szombat'];
+        const netto = t => t.t === 'bev' ? (t.o || 0) : t.t === 'atu' ? (pzNTarca ? (t.p2 === pzNTarca ? (t.o || 0) : -(t.o || 0)) : 0) : -(t.o || 0);
+        const ftJ = v => (v > 0 ? '+' : v < 0 ? '−' : '') + pzFt(Math.abs(v)) + ' Ft';
         const sor = t => {
             const atu = t.t === 'atu', ik = atu ? { i:'atutal', c:'kek' } : pzIkon(t.k), w = t.p ? pzTarcaOf(t.p) : null;
-            const a = atu ? pzTarcaOf(t.p) : null, b2 = atu ? pzTarcaOf(t.p2) : null, x = new Date(t.d + 'T12:00:00');
+            const a = atu ? pzTarcaOf(t.p) : null, b2 = atu ? pzTarcaOf(t.p2) : null;
             const jelO = atu ? (pzNTarca ? (t.p2 === pzNTarca ? '+' : '−') : '') : t.t === 'bev' ? '+' : '−';
+            const al = atu ? `${esc(a ? a.n : '?')} → ${esc(b2 ? b2.n : '?')}` : w ? esc(w.n) : '';
+            const kat = atu ? 'Átutalás' : t.k ? esc(t.k) + (t.a ? ` · ${esc(t.a)}` : '') : '<b>Kategorizálatlan</b>';
             return `<tr class="pz-sorgomb${jel && pzJelolt.has(t.id) ? ' jelolt' : ''}${t.kh ? ' pz-kh' : ''}" data-pztid="${esc(t.id)}" role="button" tabindex="0">
                 ${jel ? `<td class="j"><span class="pz-jelolo" aria-hidden="true">${pzJelolt.has(t.id) ? '✓' : ''}</span></td>` : ''}
-                <td class="d">${esc((tobbEv ? t.d : t.d.slice(5)).replace(/-/g, '.'))}.${t.ido ? ` <small class="pz-ido">${esc(t.ido)}</small>` : ''}<span>${['V','H','K','Sze','Cs','P','Szo'][x.getDay()]}</span></td>
-                <td class="nev">${esc(pzNevRovid(t.m) || t.a || t.k || (atu ? 'Átutalás' : '—'))}${pzTgHtml(t)}${pzIsmetlodo(t) ? `<i class="pz-ism" title="Ismétlődő">${pzSvg('ismetles')}</i>` : ''}${t.kh ? `<i class="pz-ism pz-kh-ik" title="Kihagyva a kimutatásokból">${pzKhIk}</i>` : ''}</td>
-                <td class="kat"><span>${pzIk(ik.i, ik.c)}${esc(atu ? 'Átutalás' : (t.k || '—'))}</span></td>
-                <td>${atu ? `<span class="pz-tag sz-kek">${esc(a ? a.n : '?')} → ${esc(b2 ? b2.n : '?')}</span>` : t.a ? `<span class="pz-tag sz-${esc(ik.c)}">${esc(t.a)}</span>` : '<span class="pz-halvany">—</span>'}</td>
-                <td class="w">${atu ? '<span class="pz-halvany">—</span>' : esc(w ? w.n : '—')}</td>
+                <td class="d">${t.ido ? esc(t.ido) : ''}</td>
+                <td class="nev"><span class="pz-t2-n">${pzTetelIkHtml(t, ik, 'pz-ikon') || pzIk(ik.i, ik.c)}<span class="pz-t2-nt"><span class="t">${esc(pzNevRovid(t.m) || t.a || t.k || (atu ? 'Átutalás' : '—'))}${pzTgHtml(t)}${pzIsmetlodo(t) ? `<i class="pz-ism" title="Ismétlődő">${pzSvg('ismetles')}</i>` : ''}${t.kh ? `<i class="pz-ism pz-kh-ik" title="Kihagyva a kimutatásokból">${pzKhIk}</i>` : ''}</span>${al ? `<small>${al}</small>` : ''}${tel ? `<small class="pz-t2-mk">${kat}</small>` : ''}</span></span></td>
+                ${tel ? '' : `<td class="kat"><span class="pz-t2-chip"><i style="background:${atu ? '#3b82f6' : PZ_SZIN_EROS[ik.c] || '#8a97a8'}"></i>${kat}</span></td>`}
                 <td class="r o${t.t === 'bev' ? ' pz-up' : atu ? ' pz-atu-o' : ''}">${jelO}${pzFt(t.o)} Ft</td>
             </tr>`;
         };
-        return `<table class="pz-tabla"><colgroup>${jel ? '<col style="width:38px">' : ''}<col style="width:${tobbEv ? 150 : 112}px"><col><col style="width:20%"><col style="width:19%"><col style="width:12%"><col style="width:140px"></colgroup>
-            <thead><tr>${jel ? '<th class="j"></th>' : ''}<th>Dátum</th><th>Megnevezés</th><th>Kategória</th><th>Alkategória</th><th>Tárca</th><th class="r">Összeg</th></tr></thead>
-            <tbody>${lista.map(sor).join('')}</tbody>
-            <tfoot><tr><td colspan="${jel ? 4 : 3}">${lista.length} tétel</td><td colspan="3" class="r">kiadás <b>−${pzFt(ki)} Ft</b> · bevétel <b class="pz-up">+${pzFt(be)} Ft</b></td></tr></tfoot></table>`;
+        let body = '', i = 0;
+        while(i < lista.length){
+            const d = lista[i].d; let j = i; while(j < lista.length && lista[j].d === d) j++;
+            const nap = lista.slice(i, j), x = new Date(d + 'T12:00:00'), ossz = nap.reduce((s, t) => s + netto(t), 0);
+            body += `<tr class="pz-t2-nap"><td colspan="${N - 1}">${tobbEv ? x.getFullYear() + '. ' : ''}${HO[x.getMonth()].replace(/^./, c => c.toUpperCase())} ${x.getDate()}. <span>· ${NAP[x.getDay()]} · ${nap.length} tétel</span></td><td class="r${ossz > 0 ? ' pz-up' : ''}">${ftJ(ossz)}</td></tr>` + nap.map(sor).join('');
+            i = j;
+        }
+        return `<table class="pz-tabla pz-tabla2"><colgroup>${jel ? '<col style="width:38px">' : ''}<col style="width:${tel ? 52 : 72}px"><col>${tel ? '' : '<col style="width:26%">'}<col style="width:${tel ? 112 : 150}px"></colgroup>
+            <thead><tr>${jel ? '<th class="j"></th>' : ''}<th>Idő</th><th>Megnevezés</th>${tel ? '' : '<th>Kategória</th>'}<th class="r">Összeg</th></tr></thead>
+            <tbody>${body}</tbody>
+            <tfoot><tr><td colspan="${N - 2}">${lista.length} tétel</td><td colspan="2" class="r">kiadás <b>−${pzFt(ki)} Ft</b> · bevétel <b class="pz-up">+${pzFt(be)} Ft</b></td></tr></tfoot></table>`;
     };
     const tovHtml = !vegtelen ? '' : pzTovabb < 24 && !(plusz.length >= 3 && plusz.slice(-3).every(m => !(pzTranz[m] || []).length))
         ? `<div class="pz-tovabb" id="pzTovabb">Előző hónap betöltése…</div>` : `<div class="pz-tovabb">Nincs korábbi tétel.</div>`;
