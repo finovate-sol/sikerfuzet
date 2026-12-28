@@ -529,6 +529,7 @@ html:not(.nagy) #gyNapW .nr-tart{flex:1;min-height:0}html:not(.nagy) #gyNapW .nr
 .fsp button.a{background:var(--kek);color:#fff}.fsp button.a.p3{background:#dc2626}.fsp button.a.p2{background:#d97706}.fsp button.a.p1{background:#0284c7}
 .fszk select:disabled{opacity:.6}
 
+.nl-mi-x{display:inline-block;align-self:flex-start;width:auto;background:#fef3c7 !important;color:#b45309 !important;margin:0 4px 0 0 !important}
 .nl-mi{font-style:normal;font-size:10.5px;font-weight:900;margin-left:6px;padding:1px 6px;border-radius:99px;background:linear-gradient(135deg,#ede9fe,#fae8ff);color:#7c3aed;white-space:nowrap;vertical-align:1px}
 .nl-k .ch.x{color:#c4123a;border-color:#fecdd3}
 .nl-k .ch.uj{background:#16a34a;border-color:#16a34a;color:#fff;font-weight:700}
@@ -2028,10 +2029,15 @@ async function csevegRogzit(v, helyiFn){
     if(!miKell(v, r0) || !navigator.onLine){ return helyiFn(); }
     const gond = { id: ujId('g'), u: v, ido: mostIdo(), tip: 'valasz', all: 'gond', _gond: Date.now() + 25000 };
     naplo.push(gond); rajzNaplo();
-    let l = null;
-    try { l = await miBont(v); } catch(e){ console.warn('Quick: MI a csevegésben', e); }
+    let l = null, hiba = '';
+    try { l = await miBont(v); if(!l.length) hiba = 'üres választ adott'; }
+    catch(e){ console.warn('Quick: MI a csevegésben', e); const k = String(e && e.code || ''), uz = String(e && e.message || '');
+        hiba = /not-found/.test(k) ? 'az MI-függvény nincs kitelepítve' : /failed-precondition/.test(k) ? 'hibás vagy hiányzó Gemini-kulcs'
+            : /resource-exhausted/.test(k) ? 'elfogyott a mai ingyenes keret' : /deadline/.test(k) ? 'túl lassan válaszolt' : /nincs belépve/.test(uz) ? 'nem vagy belépve' : (uz || k || 'ismeretlen hiba').slice(0, 120); }
     naplo = naplo.filter(x => x !== gond);
-    if(!l || !l.length) return helyiFn();
+    if(!l || !l.length){ helyiFn();
+        naplo.push({ id: ujId('g'), u: '', ido: mostIdo(), tip: 'valasz', all: 'valasz', vh: `<span class="nl-mi nl-mi-x">⚠ MI</span> Az MI most nem ellenőrizte (${esc(hiba)}), a helyi felismeréssel rögzítettem.` });
+        naploMent(); rajzNaplo(); return; }
     const ids = l.map((x, i) => rogzit(x.sz, '', i > 0, null, x.r));
     // a beírt szöveg egyszer látszik, az első tétel fölött
     const elso = naplo.find(b => b.id === ids[0]); if(elso){ elso.u = v; naploMent(); rajzNaplo(); }
@@ -2964,6 +2970,20 @@ document.querySelector('.gy-fej .gy-fj').before($('gyStat'));   // a számláló
 nagyAll(); addEventListener('resize', nagyAll);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+// Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
+const QUICK_VER = '20261228-3';
+async function verzioNez(){
+    if(location.protocol !== 'https:') return;
+    try {
+        const u = location.origin + location.pathname, r = await fetch(u + '?nc=' + Date.now(), { cache: 'no-store' }); if(!r.ok) return;
+        const t = await r.clone().text(), m = t.match(/const QUICK_VER = '([^']+)'/); if(!m || m[1] === QUICK_VER) return;
+        if('caches' in window) for(const k of await caches.keys()){ const c = await caches.open(k); await c.put(new Request(u), new Response(t, { headers: { 'Content-Type': 'text/html; charset=utf-8' } })); }
+        const ir = document.getElementById('gyIn'), irsz = document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
+        if(!irsz && !(ir && ir.value)) location.reload();
+    } catch(e){}
+}
+document.addEventListener('visibilitychange', () => { if(!document.hidden) verzioNez(); });
+setTimeout(verzioNez, 4000);
 // a Firebase a felület kirajzolása után indul
 requestAnimationFrame(() => setTimeout(() => { sorFeldolgoz(); adatFrissit(); }, 0));
 // URL-ből érkező szöveg (pl. Siri-parancs: gyors.html?t=spar%202100)
