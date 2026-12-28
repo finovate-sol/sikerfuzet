@@ -167,6 +167,9 @@
                 let f = lathatoMap[user.uid], lep = 0; const lat = new Set([user.uid]);
                 while (f && !lat.has(f) && lep < 10){ lat.add(f); const e = byUid.get(f); if (e && e.email) kap.push({ uid: f, nev: e.name || e.email, email: e.email, rel: lep === 0 ? "felettes" : "felettes+" }); f = lathatoMap[f]; lep++; }
                 getSubordinateUids(user.uid, lathatoMap).forEach(u => { const e = byUid.get(u); if (e && e.email && u !== user.uid) kap.push({ uid: u, nev: e.name || e.email, email: e.email, rel: lathatoMap[u] === user.uid ? "beosztott" : "beosztott+" }); });
+                // saját magam is (pl. csapatnaptárba szervezett eseménynél a „mindenki” engem is meghív)
+                const en = byUid.get(user.uid), enEmail = (en && en.email) || user.email;
+                if (kap.length && enEmail) kap.push({ uid: user.uid, nev: (en && en.name) || user.displayName || enEmail, email: enEmail, rel: "en" });
                 window.sfStrukturaKapcsolatok = kap;
             } catch(e){ window.sfStrukturaKapcsolatok = []; } })();
             // az ügyfelek betöltésének hibája ne vigye el a ránézés-választót (szem ikon) is
@@ -3191,8 +3194,8 @@
     // meghívás: a struktúrában fölöttem / alattam lévők gyors hozzáadása
     function evbKapcsHtml(){
         const k = window.sfStrukturaKapcsolatok || []; if (!k.length) return "";
-        const cimke = { "felettes": "felettes", "felettes+": "felettes", "beosztott": "MT", "beosztott+": "MT" };
-        const sorr = x => ({ "felettes": 0, "felettes+": 1, "beosztott": 2, "beosztott+": 3 })[x.rel];
+        const cimke = { "en": "én", "felettes": "felettes", "felettes+": "felettes", "beosztott": "MT", "beosztott+": "MT" };
+        const sorr = x => ({ "en": -1, "felettes": 0, "felettes+": 1, "beosztott": 2, "beosztott+": 3 })[x.rel];
         return `<div class="evb-kapcs"><span>Struktúra:</span>${k.slice().sort((a, b) => sorr(a) - sorr(b) || a.nev.localeCompare(b.nev, "hu")).map(x =>
             `<button type="button" data-evbkap="${escM(x.email)}" class="${x.rel.startsWith("felettes") ? "fel" : ""}" title="${escM(x.email)}">+ ${escM(x.nev)} <i>${cimke[x.rel]}</i></button>`).join("")}
             ${k.length > 1 ? `<button type="button" data-evbkapmind class="mind">+ mindenki</button>` : ""}</div>`;
