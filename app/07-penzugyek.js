@@ -2071,9 +2071,10 @@ function pzKatModal(){
     // címkékként – egyenként törölhetők, a végén egy mezővel újat adsz hozzá (Enter vagy vessző).
     const eredeti = { kiadas: pzLista('ki'), bevetel: pzLista('bev') };
     const alNev = a => typeof a === 'string' ? a : (a && a.n) || '';
-    const chip = a => `<span class="pz-alc" data-al="${esc(a)}">${esc(a)}<button type="button" data-aldel aria-label="${esc(a)} törlése">×</button></span>`;
+    // az alkategória neve rákattintva átírható (data-orig: az eredeti neve, ebből tudjuk, mit kell a tételekben átírni)
+    const chip = (a, orig) => `<span class="pz-alc" data-al="${esc(a)}"${orig ? ` data-orig="${esc(orig)}"` : ''}><span class="t" data-alnev title="Kattints az átnevezéshez">${esc(a)}</span><button type="button" data-aldel aria-label="${esc(a)} törlése">×</button></span>`;
     const sor = (x, tip, idx) => `
-        <div class="pz-katsor pz-katk" data-kattip="${tip}" data-keret="${x && x.k ? x.k : ''}" data-idx="${idx == null ? '' : idx}">
+        <div class="pz-katsor pz-katk" data-kattip="${tip}" data-keret="${x && x.k ? x.k : ''}" data-idx="${idx == null ? '' : idx}" data-orig="${esc(x ? x.n : '')}">
           <div class="pz-katk-fej">
             <button type="button" class="ikon pz-ikongomb" data-ikon="${esc(x ? x.i : 'cimke')}" title="Ikon kiválasztása">${pzIk(x ? x.i : 'cimke', x ? x.c : 'szurke')}</button>
             <input class="fo" value="${esc(x ? x.n : '')}" placeholder="Főkategória neve">
@@ -2086,12 +2087,12 @@ function pzKatModal(){
             <span class="pz-katk-db">${x && (x.al || []).length ? (x.al || []).length + ' alkategória' : ''}</span>
             <button type="button" class="pz-torol" data-katdel title="Főkategória törlése" aria-label="Főkategória törlése">×</button>
           </div>
-          <div class="pz-katk-al">${(x ? x.al || [] : []).map(a => chip(alNev(a))).join('')}<input class="pz-alj" placeholder="+ Alkategória" aria-label="Új alkategória" enterkeyhint="done"></div>
+          <div class="pz-katk-al">${(x ? x.al || [] : []).map(a => chip(alNev(a), alNev(a))).join('')}<input class="pz-alj" placeholder="+ Alkategória" aria-label="Új alkategória" enterkeyhint="done"></div>
         </div>`;
     ov.innerHTML = `<div class="modal pz-katmodal" style="max-width:900px;">
         <div class="modal-head"><h3>Kategóriák</h3><button class="modal-x" data-pzx>&times;</button></div>
         <div class="modal-body">
-            <p class="pz-sec-note" style="margin:0 0 12px;">Minden főkategória alatt címkeként látod az alkategóriákat: a × törli, a „+ Alkategória” mezőbe írva (Enter) újat adsz hozzá. Az ikonra kattintva választhatsz másikat. A bevételnél azt is megadod, a tervező melyik oszlopába kerüljön az összeg átemeléskor.</p>
+            <p class="pz-sec-note" style="margin:0 0 12px;">A főkategória nevét a mezőben, az alkategóriáét a nevére kattintva írhatod át – mentéskor a már rögzített tételek, szabályok és előfizetések is az új nevet kapják. Minden főkategória alatt címkeként látod az alkategóriákat: a × törli, a „+ Alkategória” mezőbe írva (Enter) újat adsz hozzá. Az ikonra kattintva választhatsz másikat. A bevételnél azt is megadod, a tervező melyik oszlopába kerüljön az összeg átemeléskor.</p>
             <h4 class="pz-sec-title" style="padding:0 0 8px;">Kiadás</h4>
             <div id="pzKatKi">${eredeti.kiadas.map((x, i) => sor(x,'kiadas',i)).join('')}</div>
             <button class="btn" data-katuj="kiadas" style="margin:8px 0 18px;">+ Kiadás-kategória</button>
@@ -2117,6 +2118,11 @@ function pzKatModal(){
             box.lastElementChild.scrollIntoView({ block:'nearest' });
             return;
         }
+        const an = e.target.closest('[data-alnev]');
+        if(an){ const c = an.closest('.pz-alc'), regi = c.dataset.al, uj = (prompt('Az alkategória új neve:', regi) || '').trim().slice(0, 40);
+            if(!uj || uj === regi) return;
+            if([...c.parentNode.querySelectorAll('.pz-alc')].some(x => x !== c && pzNorm(x.dataset.al) === pzNorm(uj))){ alert('Ilyen nevű alkategória már van ennél a kategóriánál.'); return; }
+            c.dataset.al = uj; an.textContent = uj; return; }
         const ad = e.target.closest('[data-aldel]');
         if(ad){ const k = ad.closest('.pz-katk'); ad.closest('.pz-alc').remove(); katDb(k); k.querySelector('.pz-alj').focus(); return; }
         if(e.target.closest('.pz-katk-al') && !e.target.closest('.pz-alc')){ e.target.closest('.pz-katk-al').querySelector('.pz-alj').focus(); return; }
@@ -2177,10 +2183,45 @@ function pzKatModal(){
                      ...(cel ? { cel: cel.value } : {}),
                      ...(+d.dataset.keret ? { k: +d.dataset.keret } : {}) };
         }).filter(Boolean);
+        // átnevezések: főkategória (régi név → új) és alkategória (kategória új neve → régi al → új al)
+        const atn = { ki: {}, bev: {} }, alAtn = { ki: {}, bev: {} };
+        for(const d of ov.querySelectorAll('.pz-katsor')){
+            const tip = d.dataset.kattip === 'bevetel' ? 'bev' : 'ki', orig = d.dataset.orig || '', n = d.querySelector('.fo').value.trim();
+            if(!orig || !n) continue;
+            if(orig !== n) atn[tip][orig] = n;
+            for(const c of d.querySelectorAll('.pz-alc[data-orig]')) if(c.dataset.orig !== c.dataset.al) (alAtn[tip][orig] = alAtn[tip][orig] || {})[c.dataset.orig] = c.dataset.al;
+        }
         const regiKat = pzKatalogus();
         pzKat = { ...regiKat, kiadas: gyujt('kiadas'), bevetel: gyujt('bevetel') };
-        pzSaveKat(); zar(); pzFrissit();
+        pzSaveKat(); zar();
+        const van = Object.keys(atn.ki).length + Object.keys(atn.bev).length + Object.keys(alAtn.ki).length + Object.keys(alAtn.bev).length;
+        if(van) pzKatAtnevez(atn, alAtn).then(db => { pzFrissit(); if(db && typeof stoaToast === 'function') stoaToast(`Átnevezve · ${db} tétel frissítve`); });
+        else pzFrissit();
     });
+}
+
+// Kategória-átnevezés visszamenőleg: az elmúlt 3 év tételei, a kategória-szabályok és az előfizetések is az új nevet kapják.
+// atn: { ki|bev: { régi: új } }, alAtn: { ki|bev: { régi kategórianév: { régi al: új al } } }
+async function pzKatAtnevez(atn, alAtn){
+    const ma = pzMaHo(), hok = new Set(Object.keys(pzTranz));
+    for(let i = 0; i < 36; i++) hok.add(pzHoLep(ma, -i));
+    for(let i = 1; i <= 12; i++) hok.add(pzHoLep(ma, i));
+    await Promise.all([...hok].map(h => pzLoadTranz(h).catch(() => null)));
+    const uj = (tip, k, a) => { const n = atn[tip][k] || k, am = (alAtn[tip][k] || {}); return [n, a && am[a] ? am[a] : a]; };
+    const tipOf = t => t && t.t === 'bev' ? 'bev' : 'ki';
+    let db = 0;
+    for(const h of hok){ let valt = false;
+        for(const t of pzTranz[h] || []){ if(!t || !t.k) continue;
+            const tip = tipOf(t), [k2, a2] = uj(tip, t.k, t.a || '');
+            if(k2 !== t.k || (a2 || '') !== (t.a || '')){ t.k = k2; if(a2) t.a = a2; db++; valt = true; }
+            for(const f of t.bont || t.fel || []){ if(f && f.k){ const [fk, fa] = uj(tip, f.k, f.a || ''); if(fk !== f.k || (fa || '') !== (f.a || '')){ f.k = fk; if(fa) f.a = fa; valt = true; } } }
+        }
+        if(valt){ pzSaveTranz(h); try { pzSyncTervezo(h); } catch(_){} }
+    }
+    try { for(const r of pzSzabalyok() || []){ const tip = r.t === 'bev' ? 'bev' : 'ki'; if(r.k){ const [k2, a2] = uj(tip, r.k, r.a || ''); r.k = k2; if(a2) r.a = a2; } } } catch(_){}
+    for(const e of (pzTorzsGet().elofiz || [])){ if(e.k && atn.ki[e.k]) e.k = atn.ki[e.k]; }
+    pzSaveTorzs();
+    return db;
 }
 
 /* ---- NYILVÁNTARTÁSOK ----
@@ -4620,7 +4661,8 @@ async function renderPzKeretOldal(){
         const al = e.target.closest('[data-pzkoal]'); if(al){ pzKoAl = al.dataset.pzkoal; koRajz(); return; }
         if(e.target.closest('[data-pzkorend]')){ pzKoRend = pzKoRend === 'nagy' ? 'uj' : 'nagy'; koRajz(); return; }
         if(e.target.closest('[data-pzkopzar]')){ pzKoZart = true; pzKoNyit = ''; pzKoAl = ''; host.querySelectorAll('.pz-ko-s.sel').forEach(d => d.classList.remove('sel')); koRajz(); return; }
-        const osel = e.target.closest('[data-pzkosel]'); if(osel){ const k = katok[+osel.dataset.pzkosel]; if(k){ pzKoZart = false; pzKoNyit = k.n; pzKoAl = ''; renderPzKeretOldal(); } return; }
+        const osel = e.target.closest('[data-pzkosel]'); if(osel){ const i = +osel.dataset.pzkosel, k = katok[i]; if(k){ pzKoZart = false; pzKoNyit = k.n; pzKoAl = '';
+            host.querySelectorAll('.pz-ko-s.sel').forEach(d => d.classList.remove('sel')); const d = host.querySelector(`.pz-ko-s[data-i="${i}"]`); if(d){ d.classList.add('sel'); d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } koRajz(); } return; }
         if(e.target.closest('[data-pzkozar]')){ pzKoNyit = ''; pzKoJel.clear(); renderPzKeretOldal(); return; }
         if(e.target.closest('[data-pzkonyit]')){ const x = koTetel(e.target); if(x){ pzTetelModal(x); } return; }
         if(e.target.closest('[data-pzkonaplo]')){ const n = pzKoNyit; pzSz = { ...pzSz, kat: [n], al: [] }; pzKerHat = 'ho'; pzView = 'naplo'; renderPzView(); return; }
@@ -4631,6 +4673,10 @@ async function renderPzKeretOldal(){
         const kar = e.target.closest('.pz-ko-s');
         if(kar && !e.target.closest('input, select, button, label, .pz-ko-xj')){
             const n = katok[+kar.dataset.i].n; pzKoZart = false; pzKoNyit = koGep ? n : pzKoNyit === n ? '' : n; pzKoAl = ''; pzKoJel.clear();
+            // gépen csak a kijelölés és a jobb doboz változik – a lista nem rajzolódik újra, így nem ugrik fel
+            if(koGep){ host.querySelectorAll('.pz-ko-s.sel').forEach(d => d.classList.remove('sel')); kar.classList.add('sel'); koRajz();
+                const hi = hat.filter(h => !pzTranz[h]); if(hi.length) Promise.all(hi.map(h => pzLoadTranz(h).catch(() => null))).then(() => { if(pzView === 'honap' && pzKoNyit === n) koRajz(); });
+                return; }
             renderPzKeretOldal().then(() => { const d = host.querySelector('.pz-ko-s.nyit'); if(d) d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
             const hi = hat.filter(h => !pzTranz[h]); if(pzKoNyit && hi.length) Promise.all(hi.map(h => pzLoadTranz(h).catch(() => null))).then(() => { if(pzView === 'honap' && pzKoNyit === n) koRajz(); });
         }
