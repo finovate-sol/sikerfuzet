@@ -2975,13 +2975,15 @@
     // Ismétlődő esemény törlése a hatókör szerint: egy alkalom, ez és a későbbiek (a sorozat
     // ennél az alkalomnál véget ér – RRULE UNTIL), vagy a teljes sorozat.
     async function deleteRecurringScope(ev, id, scope){
-        if (scope === "all") return deleteCalendarEvent(seriesIdOf(ev));
+        // a sorozat alkalmai saját azonosítóval vannak a gyorsítótárban – egész sorozatnál az egészet újratöltjük
+        const sorozatTorol = async () => { await deleteCalendarEvent(seriesIdOf(ev)); calCache = []; statsUtolso.t = 0; return true; };
+        if (scope === "all") return sorozatTorol();
         if (scope !== "following") return deleteCalendarEvent(id);
         const mester = await getCalendarEvent(seriesIdOf(ev));
         const kezd = ev && ev.originalStartTime ? (ev.originalStartTime.dateTime || ev.originalStartTime.date) : ev && ev.start && (ev.start.dateTime || ev.start.date);
         const mKezd = mester.start && (mester.start.dateTime || mester.start.date);
         // az első alkalomtól: az egész sorozat megy
-        if (!kezd || !mKezd || new Date(kezd) <= new Date(mKezd)) return deleteCalendarEvent(seriesIdOf(ev));
+        if (!kezd || !mKezd || new Date(kezd) <= new Date(mKezd)) return sorozatTorol();
         const egesz = !!(mester.start && mester.start.date && !mester.start.dateTime);
         const vege = new Date(new Date(kezd).getTime() - (egesz ? 86400000 : 1000));
         const z = n => String(n).padStart(2, "0");
@@ -2990,6 +2992,18 @@
         const rec = (mester.recurrence || []).map(r => /^RRULE:/i.test(r)
             ? r.replace(/;(UNTIL|COUNT)=[^;]*/gi, "") + ";UNTIL=" + until : r);
         await updateCalendarEvent(mester.id, { recurrence: rec });
+        // a külön módosított alkalmak (kivételek) a levágás után is megmaradhatnak – ezeket egyenként töröljük
+        try {
+            const tok = getCalendarToken();
+            const r = await fetch("https://www.googleapis.com/calendar/v3/calendars/" + calIdFor(mester.id) + "/events/" + encodeURIComponent(mester.id)
+                + "/instances?maxResults=2500&timeMin=" + encodeURIComponent(new Date(new Date(kezd).getTime() - 60000).toISOString()), { headers: { Authorization: "Bearer " + tok } });
+            if (r.ok){
+                const l = ((await r.json()).items || []).filter(x => x.status !== "cancelled" && new Date((x.originalStartTime && (x.originalStartTime.dateTime || x.originalStartTime.date)) || (x.start && (x.start.dateTime || x.start.date))) >= new Date(kezd));
+                for (const x of l) await deleteCalendarEvent(x.id).catch(() => {});
+            }
+        } catch(_){}
+        // a gyorsítótárban még ott vannak a levágott alkalmak – újratöltés a Google-ből
+        calCache = []; statsUtolso.t = 0;
     }
     async function deleteCalendarEvent(id){
         let token = getCalendarToken();
