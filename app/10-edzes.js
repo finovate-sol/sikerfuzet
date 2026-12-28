@@ -3313,7 +3313,13 @@ function ezTvSabHtml(){
 }
 document.addEventListener('click', e => {
     if(!e.target.closest('#page-edzes')) return;
-    const t = e.target.closest('[data-eztvsab]'); if(t){ ezTvSabTab = t.dataset.eztvsab; renderEdz(); return; }
+    const t = e.target.closest('[data-eztvsab]');
+    if(t){ ezTvSabTab = t.dataset.eztvsab;
+        // újrarajzolás után a fülsor ne ugorjon vissza az elejére: a görgetés megmarad, a választott fül látszik
+        const bal = (t.closest('.ez-tvs-tab') || {}).scrollLeft || 0;
+        renderEdz().then(() => { const sor = document.querySelector('#page-edzes .ez-tvs-tab'); if(!sor) return; sor.scrollLeft = bal;
+            const on = sor.querySelector('.on'); if(on && (on.offsetLeft < sor.scrollLeft || on.offsetLeft + on.offsetWidth > sor.scrollLeft + sor.clientWidth)) on.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
+        return; }
     if(e.target.closest('[data-eztvsabker]')){ ezTvSabKer = !ezTvSabKer; renderEdz().then(() => document.querySelector('[data-eztvsabq]')?.focus()); return; }
     if(e.target.closest('[data-ezhoma]')){ ezHo = ezMa().slice(0, 7); renderEdz(); return; }
     const k = e.target.closest('[data-ezsabkedv]'); if(k){ e.stopPropagation(); const x = ((ezAdat.torzs || {}).sablonok || []).find(s => s.id === k.dataset.ezsabkedv); if(x){ x.kedv = !x.kedv || undefined; ezMent('torzs'); renderEdz(); } return; }
@@ -3324,18 +3330,21 @@ document.addEventListener('input', e => { if(!e.target.matches('[data-eztvsabq]'
     r.querySelector('.ez-tvs-u').hidden = !!van; });
 function ezStTervHtml(){
     const seg = ezAlSeg([['terv', 'Naptár'], ['sablon', 'Sablonkönyvtár']]);
-    if(ezTab === 'sablon') return `<div class="st-ez-terv st-ez-sabk">${seg}${ezSablonHtml()}</div>`;
+    // a Sablonkönyvtár a naptár helyén nyílik (bal oszlop), a jobb oldali panel marad
+    const sabMod = ezTab === 'sablon';
     const ma = ezMa(); ezTvHet = ezTvHet || ezHetfo(ma);
     let naptar;
-    if(ezTvNezet === 'het'){ const sel = ezTvNap || (ezHet7(ezTvHet).includes(ma) ? ma : '');
+    if(sabMod) naptar = `<div class="st-ez-sabk">${seg}${ezSablonHtml()}</div>`;
+    else if(ezTvNezet === 'het'){ const sel = ezTvNap || (ezHet7(ezTvHet).includes(ma) ? ma : '');
         naptar = ezTvHetHtml().replace('<div class="ez-nt-fej">', '<div class="ez-nt-fej">' + `<div class="st-nl-ido ez-tv-nez">${[['ho', 'Hónap'], ['het', 'Hét']].map(([k, n]) => `<button type="button" data-eztvnez="${k}" class="${ezTvNezet === k ? 'on' : ''}">${n}</button>`).join('')}</div>`) + (sel ? ezTvSavHtml(sel) : ''); }
     else naptar = ezTvHoHtml();
     const gc = ezGcNaptar();
     const beall = `<section class="ez-tvb"><h4 class="st-ez-p-c">Beállítás</h4>
-        <button type="button" class="ez-tvb-k" data-eztab="sablon"><i>${ezStIk('ero', 'kicsi')}</i><span><b>Sablonkönyvtár és gyakorlatok</b><em>itt jelölöd ★-gal, mi jelenjen meg fent</em></span><u>›</u></button>
+        ${sabMod ? `<button type="button" class="ez-tvb-k on" data-eztab="terv"><i>${ezStIk('ero', 'kicsi')}</i><span><b>Vissza a naptárhoz</b><em>a sablonkönyvtár most a naptár helyén látszik</em></span><u>‹</u></button>`
+            : `<button type="button" class="ez-tvb-k" data-eztab="sablon"><i>${ezStIk('ero', 'kicsi')}</i><span><b>Sablonkönyvtár és gyakorlatok</b><em>itt jelölöd ★-gal, mi jelenjen meg fent</em></span><u>›</u></button>`}
         <div class="ez-tv-gc"><i class="${gc && gc.id ? 'on' : ''}"></i>${gc && gc.id ? 'Google Naptárral szinkronban' : 'Google Naptár nincs összekötve'}<button type="button" data-ezstkapcs>Kapcsolatok ›</button></div></section>`;
     const panel = `${ezTvHoOsszHtml()}${ezTvSabHtml()}${beall}`;
-    return ezKetHasab(naptar, 'Tervezés és sablonok', ezTvNezet === 'het' ? ezHetCim(ezTvHet) : `${ezHo.slice(0, 4)}. ${EZ_HO[+ezHo.slice(5, 7) - 1]}`, panel, 'st-ez-terv ez-tv2');
+    return ezKetHasab(naptar, 'Tervezés és sablonok', sabMod ? 'Sablonkönyvtár' : ezTvNezet === 'het' ? ezHetCim(ezTvHet) : `${ezHo.slice(0, 4)}. ${EZ_HO[+ezHo.slice(5, 7) - 1]}`, panel, 'st-ez-terv ez-tv2' + (sabMod ? ' ez-tv-sab' : ''));
 }
 document.addEventListener('click', async e => {
     if(!e.target.closest('#page-edzes')) return;
