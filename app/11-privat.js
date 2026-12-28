@@ -2921,20 +2921,39 @@ function edzEgHtml(){
     if(!PRV[nlEvKulcs(ma.slice(0, 4))] || !ezAdat.torzs){ if(!edzEgTolt){ edzEgTolt = true; edzEgBetolt(); } }
     const doc = PRV[nlEvKulcs(ma.slice(0, 4))], x = doc ? nlEg(ma) : {}, alv = doc ? nlNapAlv(ma) : 0, viz = doc ? nlNapViz(ma) : 0;
     const l = ezAdat.torzs ? ezMeresek().slice().sort((a, b) => a.d.localeCompare(b.d)) : [], ut = l[l.length - 1];
-    return `<section class="card eg-d eg-alv">
-        <div class="eg-d-fej"><i style="color:#4361ee">${sfIkon('agy')}</i><b>Alvás</b><em>${x.le && x.fel ? `${esc(x.le)}–${esc(x.fel)}` : 'ma éjjel'}</em></div>
-        <div class="ma-eg-lep eg-lep"><button type="button" data-maeg="alv|-1" aria-label="Kevesebb alvás">−</button>
-            <b class="ma-alv-ert" data-maalv role="button" tabindex="0" aria-label="Alvás részletei">${alv ? nlSzam(alv / 60) : '—'}<small> óra</small></b>
-            <button type="button" data-maeg="alv|1" aria-label="Több alvás">+</button></div></section>
-    <section class="card eg-d eg-viz">
-        <div class="eg-d-fej"><i style="color:#0e7490">${sfIkon('csepp')}</i><b>Víz</b><em>ma</em></div>
-        <div class="ma-eg-lep eg-lep"><button type="button" data-maeg="viz|-1" aria-label="Egy pohárral kevesebb">−</button>
-            <b>${viz}<small> / ${NL_VIZ_CEL} pohár</small></b><button type="button" data-maeg="viz|1" aria-label="Egy pohár víz">+</button></div></section>
-    <section class="card eg-d eg-suly">
-        <div class="eg-d-fej"><i style="color:#0e7490">${sfIkon('merleg')}</i><b>Testsúly</b><em>${ut ? (ut.d === ma ? 'ma' : 'utolsó mérés: ' + esc(prvDatumSzo(ut.d))) : 'még nincs mérés'}</em></div>
-        <div class="ma-eg-lep eg-lep"><button type="button" data-edzkgl="-1" aria-label="0,1 kg-mal kevesebb">−</button>
-            <b data-edzkg role="button" tabindex="0" aria-label="Mai testsúly megadása">${ut ? ezMKg(ut.kg) : '—'}<small> kg</small></b>
-            <button type="button" data-edzkgl="1" aria-label="0,1 kg-mal több">+</button></div></section>`;
+    // alvás: pontszám, fázisok, lefekvés a szokásos (előző max. 13 éjszaka) átlagához képest
+    const q = doc ? nlNapAlvM(ma) : null, p = x.alvP || null;
+    const perc = hm => { const m = String(hm || '').match(/^(\d{1,2}):(\d{2})/); return m ? ((+m[1] * 60 + +m[2]) - 720 + 1440) % 1440 : null; };
+    let lefSzo = '';
+    if(doc && x.le){ const elozo = []; for(let i = 1; i <= 13; i++){ const v = perc(nlEg(ezPlusz(ma, -i)).le); if(v != null) elozo.push(v); }
+        const most = perc(x.le);
+        if(elozo.length && most != null){ const atl = elozo.reduce((a, b) => a + b, 0) / elozo.length, elt = Math.round(most - atl), am = Math.round(atl + 720) % 1440;
+            const atlSz = `${String(Math.floor(am / 60)).padStart(2, '0')}:${String(am % 60).padStart(2, '0')}`;
+            lefSzo = Math.abs(elt) < 15 ? `a szokásos időben feküdtél le (${atlSz})` : `${egPm(Math.abs(elt))}-cel ${elt > 0 ? 'később' : 'korábban'}, mint az átlagod (${atlSz})`; } }
+    const alvHtml = `<section class="card ez-meg ez-meg-alv" data-maalv role="button" tabindex="0" aria-label="Alvás részletei">
+        <div class="ez-meg-f"><span>Alvás · ma éjjel</span>${q != null ? `<em class="pt ${q >= 81 ? 'jo' : q >= 61 ? 'kozep' : 'gy'}">${q} · ${egApplePontSzo(q)}</em>` : ''}</div>
+        <div class="ez-meg-e"><b>${alv ? `${Math.floor(alv / 60)} ó ${String(alv % 60).padStart(2, '0')} p` : '—'}</b>${x.le && x.fel ? `<small>${esc(x.le)} – ${esc(x.fel)}</small>` : ''}</div>
+        ${egFazisHtml(x) || (alv ? '' : '<p class="ez-meg-u">Még nincs mai alvás – koppints a rögzítéshez.</p>')}
+        ${p && p.l != null || lefSzo ? `<p class="ez-meg-n">${p && p.l != null ? `<b>Lefekvés ${p.l}/30</b>` : ''}${p && p.l != null && lefSzo ? ' · ' : ''}${esc(lefSzo)}</p>` : ''}
+        <div class="ez-meg-pm"><button type="button" data-maeg="alv|-1" aria-label="Kevesebb alvás">−</button><button type="button" data-maeg="alv|1" aria-label="Több alvás">+</button></div></section>`;
+    // víz: poharak, és hogy az eddigi tempóval mikorra lesz meg
+    const most = new Date(), ora = most.getHours() + most.getMinutes() / 60;
+    const tempo = viz > 0 && viz < NL_VIZ_CEL && ora > 8 ? (() => { const v = 8 + (ora - 8) / viz * NL_VIZ_CEL; return v < 24 ? `Az eddigi tempóval ${String(Math.floor(v)).padStart(2, '0')}:${String(Math.round((v % 1) * 6) * 10 % 60).padStart(2, '0')}-ra meglesz` : 'Gyorsíts egy kicsit, hogy meglegyen ma'; })()
+        : viz >= NL_VIZ_CEL ? 'Megvan a mai adag 💧' : 'Kezdd egy pohár vízzel';
+    const vizHtml = `<section class="card ez-meg ez-meg-viz"><div class="ez-meg-f"><span>Víz</span><em>${viz} / ${NL_VIZ_CEL}</em></div>
+        <div class="ez-meg-poh">${Array.from({ length: Math.max(NL_VIZ_CEL, viz) }, (_, i) => `<i class="${i < viz ? 'on' : ''}"></i>`).join('')}</div>
+        <p class="ez-meg-u">${esc(tempo)}</p>
+        <div class="ez-meg-vg"><button type="button" data-maeg="viz|-1" aria-label="Egy pohárral kevesebb">−</button><button type="button" class="p" data-maeg="viz|1">+ 1 pohár</button></div></section>`;
+    // testsúly: utolsó mérés, 30 napos változás és görbe
+    const l30 = l.filter(m => m.d >= ezPlusz(ma, -30)), elso = l30[0], valt = ut && elso && elso !== ut ? Math.round((ut.kg - elso.kg) * 10) / 10 : null;
+    const gorbe = (() => { if(l30.length < 2) return ''; const k = l30.map(m => m.kg), mn = Math.min(...k), mx = Math.max(...k), r = mx - mn || 1;
+        const pt = l30.map((m, i) => `${(i / (l30.length - 1) * 200).toFixed(1)},${(6 + (mx - m.kg) / r * 36).toFixed(1)}`).join(' ');
+        return `<svg viewBox="0 0 200 48" preserveAspectRatio="none" class="ez-meg-g" aria-hidden="true"><polygon points="0,48 ${pt} 200,48" class="t"/><polyline points="${pt}"/></svg>`; })();
+    const sulyHtml = `<section class="card ez-meg ez-meg-suly"><div class="ez-meg-f"><span>Testsúly</span>${valt != null ? `<em class="pt ${valt <= 0 ? 'jo' : 'kozep'}">${valt > 0 ? '+' : valt < 0 ? '−' : '±'}${ezMKg(Math.abs(valt))} kg / 30 nap</em>` : ''}</div>
+        <div class="ez-meg-e"><b data-edzkg role="button" tabindex="0" aria-label="Mai testsúly megadása">${ut ? ezMKg(ut.kg) : '—'}</b><small>kg</small>
+            <span class="ez-meg-pm"><button type="button" data-edzkgl="-1" aria-label="0,1 kg-mal kevesebb">−</button><button type="button" data-edzkgl="1" aria-label="0,1 kg-mal több">+</button></span></div>
+        ${gorbe}<p class="ez-meg-u">${ut ? (ut.d === ma ? 'ma mérve' : 'utolsó mérés: ' + esc(prvDatumSzo(ut.d))) : 'még nincs mérés – koppints a számra'}</p></section>`;
+    return alvHtml + vizHtml + sulyHtml;
 }
 async function edzEgBetolt(){
     const ma = ezMa();

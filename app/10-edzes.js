@@ -59,10 +59,11 @@ function ezStMaHtml(){
     } else kartya = `<article class="st-ez-pih">${window.stoaIllu(l.length ? 'moon' : 'calendar', { size: 84, seed: 2, tone: l.length ? 'a' : 'a2' })}
         <div><span class="k">${kicker}</span><h3>${l.length ? 'Pihenőnap' : 'Nincs betervezett edzés'}</h3><span class="m">${l.length ? 'A regeneráció is az edzés része – a pihenőnap is a terv része.' : 'Válassz egyet a sablonjaid közül, vagy tervezd meg a hetet.'}</span></div></article>`;
     const tovabb = `<button type="button" class="st-ez-uj" data-ezuj="${sel}">+ ${fo ? 'Még egy edzés erre a napra' : 'Edzés hozzáadása'}</button>`;
-    let kov = null;
-    for(let i = 1; i <= 14 && !kov; i++){ const d = ezPlusz(sel, i); const e = ezIdoRend(ezNapLista(d)).find(x => x.sport !== 'pih'); if(e) kov = [d, e]; }
-    const kovHtml = kov ? (() => { const [d, e] = kov, dd = ezD(d); return `<button type="button" class="st-ez-kov" data-ezstnap="${het.includes(d) ? d : ''}" ${het.includes(d) ? '' : `data-ezszerk data-ezd="${d}" data-ezid="${esc(e.id)}"`}>
-        <span class="d"><b>${dd.getDate()}</b><em>${EZ_HO_R[dd.getMonth()]}</em></span><span class="t"><b>${esc(e.n)}</b><em>${[e.ido, EZ_NAP[ezNapIdx(d)], ezCel(e)].filter(x => x && x !== '—').map(esc).join(' · ')}</em></span>${ezStIk(e.sport, 'kicsi')}</button>`; })() : '';
+    // a következő (legfeljebb 3) betervezett edzés a kiválasztott nap után
+    const kovL = [];
+    for(let i = 1; i <= 21 && kovL.length < 3; i++){ const d = ezPlusz(sel, i); for(const e of ezIdoRend(ezNapLista(d)).filter(x => x.sport !== 'pih')) if(kovL.length < 3) kovL.push([d, e]); }
+    const kovHtml = kovL.map(kov => { const [d, e] = kov, dd = ezD(d); return `<button type="button" class="st-ez-kov" data-ezstnap="${het.includes(d) ? d : ''}" ${het.includes(d) ? '' : `data-ezszerk data-ezd="${d}" data-ezid="${esc(e.id)}"`}>
+        <span class="d"><b>${dd.getDate()}</b><em>${EZ_HO_R[dd.getMonth()]}</em></span><span class="t"><b>${esc(e.n)}</b><em>${[e.ido, EZ_NAP[ezNapIdx(d)], ezCel(e)].filter(x => x && x !== '—').map(esc).join(' · ')}</em></span>${ezStIk(e.sport, 'kicsi')}</button>`; }).join('');
     const halad = ezStHaladHtml(het, st), kapcs = ezStKapcsHtml();
     const regiKapcs = ezStKapcs ? (() => { const m = ezMaHtmlRegi().match(/<section class="card eza-kapcs">[\s\S]*?<\/details>\s*<\/section>/); return m ? m[0].replace('<details class="eza-kapcs-r"', '<details class="eza-kapcs-r" open') : ''; })() : '';
     // Ma fül: balra a hét, a kiválasztott nap (hős kártya), a heti cél és a legutóbbi edzések;
@@ -77,11 +78,11 @@ function ezStMaHtml(){
         ${fo ? `<i class="st-ez-fo-ik" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${ezSp(fosp)[2]}"/></svg></i>` : `<span class="st-ez-fo-ill">${window.stoaIllu ? window.stoaIllu(l.length ? 'moon' : 'calendar', { size: 96, seed: 4, tone: 'a2' }) : ''}</span>`}</div>`;
     return `<div class="st-ez st-ez-ma"><div class="st-ez-b"><section class="st-ez-fo" style="--sz:${ezStSzin(fosp)}">${fej}<div class="st-ez-fo-b">${ezMaIdojHtml(sel, ed)}${fo ? kartya : ''}${tovabb}</div></section>
             ${ezMaKompaktHtml(sel, l, ed, kicker)}
-            <div class="st-ez-ma-3">${ezMaHetKartyaHtml(het, st)}${ezMaCsempekHtml()}</div>
-            ${typeof edzEgHtml === 'function' ? `<div class="eg-dobozok edz-eg" data-edzeghost>${edzEgHtml()}</div>` : ''}
+            ${typeof edzEgHtml === 'function' ? `<div class="ez-ma-eg" data-edzeghost>${edzEgHtml()}</div>` : ''}
+            ${ezMaHet2Html(het, st)}
             <div class="st-ez-ma-2">${ezLegutobbiHtml(4)}</div></div>
         <aside class="st-ez-p" aria-label="Állapot"><div class="st-ez-p-f"><span>${esc(ezHetCim(ezHet))}</span><b>Állapot és teendők</b></div>
-        <div class="st-ez-p-b">${sel === ma || ezHet === ezHetfo(ma) ? ezKeszenletHtml() : ''}${ezFigyHtml()}${ezVersenyVisszaHtml()}${kovHtml ? `<h4 class="st-ez-p-c">Következő edzés</h4>${kovHtml}` : ''}${kapcs}</div></aside>
+        <div class="st-ez-p-b">${sel === ma || ezHet === ezHetfo(ma) ? ezKeszenletHtml() : ''}${ezFigyHtml()}${ezVersenyVisszaHtml()}${sel === ma ? ezMaTeendokHtml() : ''}${kovHtml ? `<section class="st-pz-kartya pad ez-kovl"><div class="st-pz-fej"><h4>Következő edzések</h4><button type="button" class="lnk" data-eztab="terv">Terv ›</button></div>${kovHtml}</section>` : ''}${kapcs}</div></aside>
         ${regiKapcs ? `<div class="ez-kapcs-ov" data-ezstkapcsbg><div class="ez-kapcs-ab" role="dialog" aria-label="Kapcsolatok"><div class="ez-kapcs-fej"><b>Kapcsolatok</b><button type="button" data-ezstkapcs aria-label="Bezárás">×</button></div>${regiKapcs}</div></div>` : ''}</div>`;
 }
 // ---- Ma (gépen): kompakt nap-sáv – balra az edzés adatai, jobbra a gombok ----
@@ -153,6 +154,57 @@ function ezMaHetKartyaHtml(het, st){
         <div class="ez-mh-o">${osz}</div>
         <div class="ez-mh-l"><button type="button" data-ezhcel>${cel.perc || cel.km ? `Heti cél: ${[cel.perc ? ezIdoR(cel.perc) : '', cel.km ? ezKm(cel.km) + ' km' : ''].filter(Boolean).join(' · ')}` : '+ Heti cél'}</button><button type="button" data-ezhet>Heti terv</button><button type="button" data-ezauto>Automatikus terv</button></div></section>`;
 }
+// ---- Ma: a hét napjai (tervezett / elvégzett) és a 8 hetes terhelés egy kártyában ----
+function ezMaHet2Html(het, st){
+    const ma = ezMa(), cel = ezHetiCel() || {}, ezaHet = ezHet === ezHetfo(ma), y = +ma.slice(0, 4), h0 = ezHetfo(ma);
+    const napok = het.map((d, i) => {
+        const lista = ezNapLista(d), terv = ezIdoRend(lista).filter(e => e.sport !== 'pih'), telj = ezNapTeljesitett(d);
+        const kesz = telj.length > 0, fo = terv[0] || telj[0] || null;
+        const sp = fo ? fo.sport : 'pih', nev = fo ? (fo.n || (EZ_SPORT[sp] || EZ_SPORT.egy)[0]) : lista.length ? 'pihenő' : '';
+        const perc = kesz ? ezOsszeg(telj).perc : terv.reduce((a, e) => a + (e.perc || 0), 0);
+        return `<button type="button" class="ez-h2-n${d === ma ? ' ma' : ''}${d === ezStSel ? ' on' : ''}${kesz ? ' kesz' : fo ? ' terv' : ''}${!kesz && d < ma && terv.length ? ' mult' : ''}" style="--sz:${ezStSzin(sp)}" data-ezstnap="${d}">
+            <span class="h">${EZ_NAP_R[i]} ${+d.slice(8)}</span>${fo ? ezStIk(sp, 'kicsi') : '<i class="ez-h2-ures"></i>'}<b>${esc(nev || '–')}</b><em>${perc ? `${kesz ? '✓ ' : ''}${ezIdoR(perc)}` : '&nbsp;'}</em></button>`; }).join('');
+    // terhelés: az utolsó 8 hét, a szaggatott vonal a megelőző 4 hét átlaga
+    const het8 = [7, 6, 5, 4, 3, 2, 1, 0].map(i => ezHetTerheles(ezPlusz(h0, -7 * i)).perc), atl4 = (het8[2] + het8[3] + het8[4] + het8[5]) / 4;
+    const max = Math.max(30, atl4, ...het8), H = 96;
+    const oszl = het8.map((v, i) => { const h = Math.max(v ? 4 : 2, Math.round(v / max * H)); return `<rect x="${i * 37 + 4}" y="${H - h + 4}" width="26" height="${h}" rx="4"${i === 7 ? ' class="most"' : ''}><title>${i === 7 ? 'Ez a hét' : i === 6 ? 'Múlt hét' : `${7 - i} hete`}: ${ezIdoR(v)}</title></rect>`; }).join('');
+    const vy = Math.round(H - atl4 / max * H + 4), ar = atl4 >= 30 ? Math.round((het8[6] / atl4 - 1) * 100) : null;
+    let sor = het8[7] > 0 ? 1 : 0; for(let i = 1; i <= 104; i++){ if(ezHetTerheles(ezPlusz(h0, -7 * i)).perc > 0) sor++; else break; }
+    const iden = ezOsszeg(ezIdoszakTelj(`${y}-01-01`, ma)), tavaly = ezOsszeg(ezIdoszakTelj(`${y - 1}-01-01`, `${y - 1}-${ma.slice(5)}`)), v = ezSzazVal(iden.perc, tavaly.perc);
+    const terv = het.reduce((a, d) => a + ezNapLista(d).filter(e => e.sport !== 'pih').reduce((b, e) => b + (e.perc || 0), 0), 0);
+    return `<section class="st-pz-kartya pad ez-h2"><div class="ez-h2-b">
+        <div class="ez-h2-f"><h4>${ezaHet ? 'Ez a hét' : 'A hét'} <span>${esc(ezHetCim(ezHet))} · ${st.ok} / ${st.n} kész${terv || cel.perc ? ` · ${ezIdoR(st.perc)} / ${ezIdoR(cel.perc || terv)}` : ''}</span></h4>
+            <span class="ez-mh-lep"><button type="button" data-ezlep="-1" aria-label="Előző hét">‹</button>${ezaHet ? '' : '<button type="button" class="m" data-ezlep="0">Ma</button>'}<button type="button" data-ezlep="1" aria-label="Következő hét">›</button></span></div>
+        <div class="ez-h2-nk">${napok}</div>
+        <div class="ez-h2-gb"><button type="button" data-ezhcel>${cel.perc || cel.km ? `Heti cél: ${[cel.perc ? ezIdoR(cel.perc) : '', cel.km ? ezKm(cel.km) + ' km' : ''].filter(Boolean).join(' · ')}` : '+ Heti cél'}</button><button type="button" data-ezhet>Heti terv</button><button type="button" data-ezauto>Automatikus terv</button></div></div>
+      <div class="ez-h2-t"><div class="ez-h2-f"><h4>Terhelés <span>8 hét</span></h4>${ar != null ? `<em class="${ar > 30 ? 'fel' : ar < -30 ? 'le' : ''}" title="A múlt hét a megelőző 4 hét átlagához képest">${ar > 0 ? '+' : ''}${ar}% a 4 heti átlaghoz</em>` : ''}</div>
+        <svg viewBox="0 0 300 ${H + 8}" preserveAspectRatio="none" class="ez-h2-g" role="img" aria-label="Heti edzésidő az utolsó 8 hétben">${oszl}${atl4 ? `<line x1="0" x2="300" y1="${vy}" y2="${vy}"/>` : ''}</svg>
+        <div class="ez-h2-l"><button type="button" data-eztab="halad">${sor ? `🔥 ${sor} hét sorozat` : 'Kezdj ma egy új sorozatot'}</button><button type="button" data-eztab="halad">idén ${iden.db} edzés · ${ezIdoR(iden.perc)}${v != null ? ` · ${v >= 0 ? '▲' : '▼'}${Math.abs(v)}%` : ''}</button></div></div></section>`;
+}
+// ---- Ma: a mai teendők a jobb panelben (edzés, alvás, súly, víz, érzet) ----
+function ezMaTeendokHtml(){
+    const ma = ezMa(), l = [];
+    const ed = ezIdoRend(ezNapLista(ma)).filter(e => e.sport !== 'pih');
+    for(const e of ed){ const a = ezAll(e, ma), k = a === 'ok' || a === 'resz';
+        l.push({ k, n: e.n, r: k ? (a === 'resz' ? 'részben' : 'kész') : (e.ido || (e.perc ? e.perc + ' p' : '')), cls: k ? '' : 'fo', attr: `data-ezstnap="${ma}"` });
+        if(k && !e.erz) l.push({ k: false, n: 'Érzet értékelése', r: e.n, attr: `data-ezstnap="${ma}"` }); }
+    if(!ezMasNezet() && typeof nlNapAlv === 'function' && typeof PRV !== 'undefined' && PRV[nlEvKulcs(ma.slice(0, 4))]){
+        const alv = nlNapAlv(ma), viz = nlNapViz(ma), cel = typeof NL_VIZ_CEL === 'number' ? NL_VIZ_CEL : 8;
+        l.push({ k: alv > 0, n: 'Alvás rögzítve', r: alv ? `${Math.floor(alv / 60)} ó ${String(alv % 60).padStart(2, '0')} p` : '', attr: 'data-ezmaalv' });
+        if(ezAdat.torzs){ const m = ezMeresek().find(x => x.d === ma); l.push({ k: !!m, n: 'Testsúly mérése', r: m ? ezMKg(m.kg) + ' kg' : '', attr: 'data-ezmakg' }); }
+        l.push({ k: viz >= cel, n: `Víz · ${cel} pohár`, r: `${viz} / ${cel}`, attr: 'data-ezmaviz' });
+    }
+    if(!l.length) return '';
+    const kesz = l.filter(x => x.k).length;
+    return `<section class="st-pz-kartya pad ez-ted"><div class="st-pz-fej"><h4>Mai teendők</h4><span class="ez-kesz-m">${kesz} / ${l.length}</span></div>
+        ${l.map(x => `<button type="button" class="ez-ted-s${x.k ? ' ok' : ''}${x.cls ? ' ' + x.cls : ''}" ${x.attr || ''}><i aria-hidden="true">${x.k ? '<svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>' : ''}</i><span>${esc(x.n)}</span>${x.r ? `<em>${esc(x.r)}</em>` : ''}</button>`).join('')}</section>`;
+}
+document.addEventListener('click', e => {
+    if(!e.target.closest('#page-edzes .ez-ted')) return;
+    if(e.target.closest('[data-ezmaviz]') && typeof maEgValt === 'function'){ maEgValt('viz', 1); setTimeout(() => { if(ezTab === 'ma') renderEdz(); }, 60); return; }
+    if(e.target.closest('[data-ezmaalv]') && typeof alvModal === 'function'){ alvModal(); return; }
+    if(e.target.closest('[data-ezmakg]')){ const k = document.querySelector('#page-edzes [data-edzkg]'); if(k) k.click(); }
+});
 // ---- Ma: mutató-csempék (sorozat, idén eddig, ez a hónap) ----
 function ezMaCsempekHtml(){
     const ma = ezMa(), y = +ma.slice(0, 4), h0 = ezHetfo(ma);
@@ -246,7 +298,7 @@ function ezKeszenletHtml(){
     const alv = typeof nlNapAlv === 'function' ? nlNapAlv(ma) : 0, alvM = typeof nlNapAlvM === 'function' ? nlNapAlvM(ma) : null;
     if(alv){
         const o = alv / 60, lev = o < 6 ? 25 : o < 7 ? 10 : 0; pont -= lev;
-        tenyezok.push({ n: 'Alvás', v: `${Math.floor(alv / 60)} ó ${String(alv % 60).padStart(2, '0')} p${alvM != null ? ` · ${alvM}%` : ''}`, a: lev >= 25 ? 'rossz' : lev ? 'kozep' : 'jo' });
+        tenyezok.push({ n: 'Alvás', v: `${Math.floor(alv / 60)} ó ${String(alv % 60).padStart(2, '0')} p${alvM != null ? ` · ${alvM}` : ''}`, a: lev >= 25 ? 'rossz' : lev ? 'kozep' : 'jo', p: Math.min(100, alv / 480 * 100) });
         if(alvM != null && alvM < 40){ pont -= 15; }
     } else tenyezok.push({ n: 'Alvás', v: 'nincs rögzítve', a: 'nincs' });
     // terhelés: a múlt hét a megelőző 4 hét átlagához képest
@@ -254,16 +306,16 @@ function ezKeszenletHtml(){
     const elozo = [2, 3, 4, 5].map(i => ezHetTerheles(ezPlusz(h, -7 * i)).perc), atl = elozo.reduce((a, b) => a + b, 0) / 4;
     if(atl >= 30){
         const ar = mult / atl, lev = ar > 1.5 ? 30 : ar > 1.3 ? 20 : 0; pont -= lev;
-        tenyezok.push({ n: 'Terhelés', v: ar >= 3 ? `${ar >= 10 ? 'sokszorosa' : Math.round(ar * 10) / 10 + '×'} a 4 heti átlagnak` : `${ar >= 1 ? '+' : ''}${Math.round((ar - 1) * 100)}% a 4 heti átlaghoz`, a: lev >= 30 ? 'rossz' : lev ? 'kozep' : 'jo' });
+        tenyezok.push({ n: 'Terhelés', v: ar >= 3 ? `${ar >= 10 ? 'sokszorosa' : Math.round(ar * 10) / 10 + '×'} a 4 heti átlagnak` : `${ar >= 1 ? '+' : ''}${Math.round((ar - 1) * 100)}% a 4 heti átlaghoz`, a: lev >= 30 ? 'rossz' : lev ? 'kozep' : 'jo', p: Math.min(100, ar * 50) });
     } else if(mult) tenyezok.push({ n: 'Terhelés', v: `${ezIdoSzo(Math.round(mult))} a múlt héten`, a: 'jo' });
     // egymás utáni edzésnapok (tegnaptól visszafelé)
     let sor = 0; for(let i = 1; i <= 14; i++){ const a = ezNapAll(ezPlusz(ma, -i)); if(a === 'ok' || a === 'extra' || a === 'resz') sor++; else break; }
     { const lev = sor >= 6 ? 25 : sor >= 4 ? 15 : 0; pont -= lev;
-      tenyezok.push({ n: 'Pihenő óta', v: sor ? `${sor} edzésnap egymás után` : 'tegnap pihentél', a: lev >= 25 ? 'rossz' : lev ? 'kozep' : 'jo' }); }
+      tenyezok.push({ n: 'Pihenő óta', v: sor ? `${sor} edzésnap egymás után` : 'tegnap pihentél', a: lev >= 25 ? 'rossz' : lev ? 'kozep' : 'jo', p: Math.min(100, sor / 6 * 100) }); }
     // az elmúlt 3 nap edzéseinek érzete (ha értékelted őket)
     { const erz = []; for(let i = 0; i <= 3; i++){ const d = ezPlusz(ma, -i); ezNapLista(d).forEach(e => { if(e.erz) erz.push(e.erz); }); }
       if(erz.length){ const at = erz.reduce((a, b) => a + b, 0) / erz.length, lev = at <= 1.8 ? 20 : at <= 2.6 ? 10 : 0; pont -= lev;
-        tenyezok.push({ n: 'Érzet', v: `${EZ_ERZ[Math.round(at) - 1][0]} ${EZ_ERZ[Math.round(at) - 1][1].toLowerCase()} (utóbbi napok)`, a: lev >= 20 ? 'rossz' : lev ? 'kozep' : 'jo' }); } }
+        tenyezok.push({ n: 'Érzet', v: `${EZ_ERZ[Math.round(at) - 1][0]} ${EZ_ERZ[Math.round(at) - 1][1].toLowerCase()} (utóbbi napok)`, a: lev >= 20 ? 'rossz' : lev ? 'kozep' : 'jo', p: at / 5 * 100 }); } }
     pont = Math.max(0, Math.min(100, pont));
     const [cim, tipp, szin] = pont >= 75 ? ['Jó formában', 'Mehet a tervezett vagy akár egy keményebb edzés.', '#0ea47a']
         : pont >= 50 ? ['Közepes', 'Mérsékelt intenzitás ajánlott – figyelj a testedre.', '#d97706'] : ['Fáradt', 'Könnyű mozgás vagy pihenőnap ajánlott.', '#dc2626'];
@@ -271,7 +323,7 @@ function ezKeszenletHtml(){
     return `<section class="st-pz-kartya pad ez-kesz"><div class="st-pz-fej"><h4>Készenlét</h4><span class="ez-kesz-m">ma</span></div>
         <div class="ez-kesz-f"><span class="ez-kesz-gy" style="--c:${szin}"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="22" class="h"/><circle cx="26" cy="26" r="22" class="f" stroke-dasharray="${(pont / 100 * K).toFixed(1)} ${K.toFixed(1)}" transform="rotate(-90 26 26)"/></svg><b>${pont}</b></span>
             <span class="ez-kesz-t"><b style="color:${szin}">${cim}</b><em>${tipp}</em></span></div>
-        <div class="ez-kesz-l">${tenyezok.map(t => `<div class="a-${t.a}"><i></i><span>${t.n}</span><b>${esc(t.v)}</b></div>`).join('')}</div>
+        <div class="ez-kesz-l">${tenyezok.map(t => `<div class="a-${t.a}"><i></i><span>${t.n}</span>${t.p != null ? `<u class="sv"><s style="width:${Math.max(4, Math.round(t.p))}%"></s></u>` : ''}<b>${esc(t.v)}</b></div>`).join('')}</div>
         ${alv ? '' : '<p class="ez-kesz-megj">Az alvást az Egészség oldalon rögzítheted – így pontosabb a kép.</p>'}</section>`;
 }
 // ---- Visszaszámlálás a következő versenyig ----
