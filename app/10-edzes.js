@@ -3256,10 +3256,10 @@ function ezTvHoHtml(){
             const mas = s.slice(0, 7) !== ezHo;
             const l = ezIdoRend(ezNapLista(s)), ed = l.filter(e => e.sport !== 'pih'), sv = s <= ma ? ezSvNap(s) : null, ex = sv ? sv.extra : [], vl = ezVersenyekNapon(s);
             const p = ezTvNapPerc(s), sn = ezStat([s]), lv = p ? (p < 45 ? 1 : p < 90 ? 2 : 3) : 0;
-            const cls = sn.ki && !sn.ok && !sn.resz && !ex.length ? 'kh' : lv ? 'l' + lv : '';
+            const cls = sn.ki && !sn.ok && !sn.resz && !ex.length ? 'kh' : lv ? 'l' + lv : ed.length ? 'tv' : '';
             const tp = p ? ezIdoR(p) : ed.reduce((a, e) => a + (e.perc || 0), 0);
             const ch = [...ed.map(e => ezTvChip(e, s)), ...ex.map(x => `<span class="ez-tk-e ok" style="--sz:${ezStSzin(ezTipSport(x.tip))}" data-ezakt="${s}|${esc(x.id)}" title="${esc(x.n)} · Strava">${ezStIk(ezTipSport(x.tip), 'mini', x.n)}<span>${esc(x.n)}</span></span>`)];
-            return `<div class="ez-tk-d ${cls}${mas ? ' mas' : ''}${s === ma ? ' ma' : ''}${s === sel ? ' sel' : ''}" role="button" tabindex="0" data-ezugrik="${s}" data-ezdrop="${s}" title="${ezRovidD(s)}${vl.length ? ' · Verseny: ' + esc(vl.map(v => v.n).join(', ')) : ''}">
+            return `<div class="ez-tk-d ${cls}${mas ? ' mas' : ''}${s === ma ? ' ma' : ''}${s === sel ? ' sel' : ''}"${cls === 'tv' ? ` style="--tvsz:${ezStSzin(ed[0].sport)}"` : ''} role="button" tabindex="0" data-ezugrik="${s}" data-ezdrop="${s}" title="${ezRovidD(s)}${vl.length ? ' · Verseny: ' + esc(vl.map(v => v.n).join(', ')) : ''}">
                 <span class="n"><b>${+s.slice(8)}${vl.length ? ezVersIk('mini') : ''}</b>${s === ma ? '<em>MA</em>' : tp ? `<small>${typeof tp === 'number' ? ezIdoR(tp) : tp}</small>` : ''}</span>
                 ${ch.slice(0, 2).join('')}${ch.length > 2 ? `<span class="ez-tk-t">+${ch.length - 2}</span>` : !ch.length && l.length ? '<span class="ez-tk-pih">pihenő</span>' : ''}</div>`; }).join('');
     }
