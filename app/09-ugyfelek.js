@@ -4848,7 +4848,7 @@ const ezUjId = () => 'e' + Date.now().toString(36) + Math.random().toString(36).
 // A Firestore nem fogad undefined mezőt – az üreseket kidobjuk.
 const ezTiszta = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== '' && v !== 0));
 const ezSp = k => EZ_SPORT[k] || EZ_SPORT.egy;
-const ezIk = (sport, cls) => `<i class="ez-ik sz-${ezSp(sport)[1]}${cls ? ' ' + cls : ''}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ezSp(sport)[2]}"/></svg></i>`;
+const ezIk = (sport, cls, n) => `<i class="ez-ik sz-${ezSp(sport)[1]}${cls ? ' ' + cls : ''}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${typeof ezIkP === 'function' ? ezIkP(sport, n) : ezSp(sport)[2]}"/></svg></i>`;
 const ezCel = e => [e.perc ? `${e.perc} perc` : '', e.km ? `${ezKm(e.km)} km` : '', e.cel || ''].filter(Boolean).join(' · ') || '—';
 
 // ---- betöltés / mentés ----
