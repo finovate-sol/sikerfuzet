@@ -849,5 +849,5 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
         });
         return valasz(200, { ok: true, uzenet: `Elküldve a Quicknek: „${sz}”` });
     }
-    return valasz(400, { hiba: 'Ismeretlen tip (fizetes / egeszseg / szoveg).' });
+    return valasz(400, { hiba: 'Ismeretlen tip (fizetes / egeszseg / alvas / szoveg).' });
 });
