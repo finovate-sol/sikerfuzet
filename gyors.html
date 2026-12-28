@@ -144,6 +144,14 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-of
 .fseg button{flex:1;border:0;background:none;padding:8px 0;border-radius:11px;font:inherit;font-size:13.5px;font-weight:800;color:var(--hal)}
 .fseg button.a{background:#fff;color:var(--szov);box-shadow:0 1px 3px rgba(15,23,42,.1)}.fseg small{font-weight:700;opacity:.7;margin-left:3px;font-size:12px}
 .flista{flex:1;min-height:0;overflow-y:auto;margin:0 -16px;padding:0 16px 8px;-webkit-overflow-scrolling:touch}
+.fgr{margin:0 0 10px}.fgr-f{display:flex;align-items:center;gap:8px;margin:8px 4px 5px;font-size:12.5px;color:#56657c}
+.fgr-f b{font-weight:800;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fgr-f i{font-style:normal;font-weight:800;font-size:11.5px;background:#eef1f6;border-radius:99px;padding:1px 8px}
+.fgr-b{font-size:10.5px;font-weight:800;color:#fff;border-radius:99px;padding:2px 8px;flex:none}.fgr-b.c{background:#3b6fe0}.fgr-b.m{background:#a855f7}
+.fs.fsc{align-items:center;padding:9px 12px;box-shadow:none!important}.fs.fsc b{flex:1;min-width:0;font-size:13.5px;font-weight:600;line-height:1.3}
+.fs.fsc .kor{width:20px;height:20px;flex:none}
+.fpill{flex:none;font-size:11.5px;font-weight:800;border-radius:8px;padding:3px 7px;white-space:nowrap}
+.fpill.fpt{background:#fff1dc;color:#b45309}.fpill.fpp{background:#fee2e2;color:#dc2626}.fpill.fpk{background:#fef3c7;color:#b45309}.fpill.fpn{background:#f1f5f9;color:#56657c}.fpill.jav{opacity:.75}
+.fgr-l .fs.fsc:first-child{border-top:0}
 .fcsop{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--hal);margin:12px 4px 6px}.fcsop.p{color:#c4123a}
 .fures{text-align:center;color:var(--hal);font-weight:700;font-size:14px;padding:40px 20px}.fures button{border:0;background:none;color:var(--kek);font:inherit;font-weight:800}
 .nlap .f-uj{flex:0 0 56px;width:100%}
@@ -1767,6 +1775,18 @@ function felSor(t){
     const be = napBeosztas(t.id), top = napiTop().some(x => x.id === t.id);
     return `<button type="button" class="fs${k ? ' kesz' : ''}" data-fszerk="${esc(t.id)}" title="Koppints a szerkesztéshez"${!k ? ` draggable="true" data-fhuz="${esc(t.id)}"` : ''}><span class="kor" data-fpip="${esc(t.id)}" title="Kész">${k ? '✓' : ''}</span><div><b>${t.p ? `<i class="fpj p${PRIO_SZ[t.p] || 1}" title="${esc(t.p)} prioritás">${['', '!', '!!', '!!!'][PRIO_SZ[t.p] || 1]}</i>` : ''}${esc(t.c)}</b><span class="meta"><span class="fcim ${t.m ? 'm' : 'c'}">${t.m ? 'Magán' : 'Céges'}</span>${t.ln ? `<span class="flnev" title="Lista: ${esc(t.ln)}">${esc(t.ln)}</span>` : ''}${be ? `<span class="fdat fido">📅 ma ${esc(hhmm(be.k))}</span>` : t.d ? `<span class="fdat${lej ? ' p' : ''}">${lej ? 'lejárt · ' : ''}${esc(felDat(t.d))}</span>` : ''}${top ? '<span class="fdat">☀️ top 3</span>' : ''}${!be && !k && ((t.d && t.d <= MA) || top) ? (() => { const j = JAV && (JAV.l || []).find(x => x.t.id === t.id); return `<span class="fbeo${j ? ' j' : ''}">${j ? '→ ' + esc(hhmm(j.k)) + ' javasolt' : '⏱ húzd a napirendbe'}</span>`; })() : ''}</span></div></button>`;
 }
+// csupa nagybetűs cím normál írásmóddal (a rövid rövidítések – BB, EH, Q1 – maradnak); csak megjelenítés
+const felSzep = c => { const b = String(c || '').match(/\p{L}/gu) || [], n = b.filter(x => x !== x.toLowerCase()).length; if(b.length < 6 || n / b.length < .6) return c;
+    return String(c).replace(/[\p{L}\d]+/gu, w => w.length > 3 && w === w.toUpperCase() ? w.toLowerCase() : w).replace(/(^|[-–—:.]\s+|\(\s*)(\p{Ll})/gu, (m, a, x) => a + x.toUpperCase()); };
+function felSorC(t, szak){
+    const lej = t.d && t.d < MA, k = felKesz.has(t.id), be = napBeosztas(t.id), top = napiTop().some(x => x.id === t.id), pr = PRIO_SZ[t.p] || 0;
+    const j = !be && !k && JAV && (JAV.l || []).find(x => x.t.id === t.id);
+    const jel = [pr >= 2 ? ['!!'.padEnd(pr, '!'), pr >= 3 ? 'fpp' : 'fpk'] : null, top ? ['☀️', 'fpt'] : null].filter(Boolean);
+    const ido = be ? hhmm(be.k) : j ? '→ ' + hhmm(j.k) : (szak === 'Ma' || szak === 'Holnap' || !t.d) ? '' : felDat(t.d);
+    const cls = jel.length ? jel[0][1] : be ? 'fpt' : lej ? 'fpp' : 'fpn';
+    const pill = jel.length || ido ? `<span class="fpill ${cls}${j ? ' jav' : ''}">${jel.map(x => x[0]).join(' ')}${jel.length && ido ? ' ' : ''}${esc(ido)}</span>` : '';
+    return `<button type="button" class="fs fsc${k ? ' kesz' : ''}" data-fszerk="${esc(t.id)}" title="${esc(t.c)} · koppints a szerkesztéshez"${!k ? ` draggable="true" data-fhuz="${esc(t.id)}"` : ''}><span class="kor" data-fpip="${esc(t.id)}" title="Kész">${k ? '✓' : ''}</span><b>${esc(felSzep(t.c))}</b>${pill}</button>`;
+}
 const felRend = (a, b) => (a.d || '9999').localeCompare(b.d || '9999') || a.c.localeCompare(b.c, 'hu');
 function feladatRajz(){
     const W = $('gyFelW'); if(!W) return;
@@ -1786,7 +1806,12 @@ function flapRajz(){
     const db = k => FEL.t.filter(t => !felKesz.has(t.id) && (k === 'mind' || (k === 'magan' ? t.m : !t.m))).length;
     $('fSeg').innerHTML = [['mind', 'Mind'], ['ceges', 'Céges'], ['magan', 'Magán']].map(([k, n]) => `<button type="button" class="${felSzur === k ? 'a' : ''}" data-fszur="${k}">${n}<small>${db(k)}</small></button>`).join('');
     const H = holnapStr(), cs = [['Lejárt', t => t.d && t.d < MA, 'p'], ['Ma', t => t.d === MA], ['Holnap', t => t.d === H], ['Később', t => t.d && t.d > H], ['Határidő nélkül', t => !t.d]];
-    const h = cs.map(([n, f, c]) => { const x = l.filter(f).sort(felRend); return x.length ? `<p class="fcsop${c ? ' ' + c : ''}">${n} · ${x.length}</p><div class="felad">${x.map(felSor).join('')}</div>` : ''; }).join('');
+    // napszakaszon belül listák szerint csoportosítva: a lista a fejléc, a sorban csak a cím és egy kis jelölő
+    const h = cs.map(([n, f, c]) => { const x = l.filter(f).sort(felRend); if(!x.length) return '';
+        const cs2 = new Map(); x.forEach(t => { const k = (t.m ? 1 : 0) + '|' + (t.ln || 'Feladatok'); if(!cs2.has(k)) cs2.set(k, []); cs2.get(k).push(t); });
+        const g = [...cs2.entries()].sort((a, b) => a[0][0] - b[0][0] || b[1].length - a[1].length || a[0].localeCompare(b[0], 'hu'));
+        return `<p class="fcsop${c ? ' ' + c : ''}">${n} · ${x.length}</p>${g.map(([k, tl]) => { const m = k[0] === '1', ln = k.slice(2);
+            return `<div class="fgr"><div class="fgr-f"><span class="fgr-b ${m ? 'm' : 'c'}">${m ? 'Magán' : 'Céges'}</span><b>${esc(ln)}</b><i>${tl.length}</i></div><div class="felad fgr-l">${tl.map(t => felSorC(t, n)).join('')}</div></div>`; }).join('')}`; }).join('');
     $('fLista').innerHTML = h || (felFut ? '<p class="fures">Betöltés…</p>' : felHiba ? `<p class="fures">${esc(felHiba)}</p>` : '<p class="fures">Nincs nyitott feladat 🎉</p>');
 }
 function flapNyit(){ if(felSav){ flapRajz(); feladatFrissit(); return; } const l = $('flap'); l.hidden = false; flapRajz(); requestAnimationFrame(() => l.classList.add('ny')); feladatFrissit(); }
@@ -3220,7 +3245,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261228-8';
+const QUICK_VER = '20261228-9';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
