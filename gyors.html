@@ -806,7 +806,7 @@ function katKeres(t, m){
 }
 function szokasKeres(n){
     const l = (tud.szok || []).filter(h => !h.arch); if(!l.length) return null;
-    const ker = szoNelkul(n, /\b(kesz|megvolt|megcsinaltam|pipa|pipald|szokas|ma)\b/g); if(ker.length < 3) return null;
+    const ker = szoNelkul(n, /\b(kesz|megvolt|megcsinaltam|pipa|pipald|szokas|ma|bevettem|bevetel|vettem be|csinaltam|voltam|a|az)\b/g); if(ker.length < 3) return null;
     let leg = null, pont = 0;
     for(const h of l){
         const hn = norm(h.n); let p = 0;
@@ -2183,10 +2183,12 @@ const SZABAD = ['feladat', 'jegyzet', 'naplo', 'esemeny', 'kiszemelt', 'link'];
 function tobb(v, kenyszer){
     if(kenyszer) return null;
     const egesz = felismer(v); if(egesz && SZABAD.includes(egesz.tip)) return null;
-    const d = v.split(/\s*[;\n]\s*|,\s+|\s+(?:és|meg|plusz|valamint|aztán|aztan|utána|utana|majd)\s+/i).map(x => x.trim().replace(/^(?:(?:aztán|aztan|utána|utana|majd|először|eloszor|elsőnek|végül|vegul|még|pedig)\s+)+/i, '')).filter(Boolean);
+    const d = v.split(/\s*[;\n]\s*|,\s+|\s+(?:és|meg|plusz|valamint|illetve|továbbá|tovabba|aztán|aztan|utána|utana|majd)\s+/i).map(x => x.trim().replace(/^(?:(?:aztán|aztan|utána|utana|majd|először|eloszor|elsőnek|végül|vegul|még|pedig)\s+)+/i, '')).filter(Boolean);
     if(d.length < 2) return null;
     const r = d.map(x => felismer(x));
-    if(r.some(x => !x || x.tip === 'kerdes' || SZABAD.includes(x.tip) || (x.tip === 'edzes' && x.mod === 'valid'))) return null;
+    // a felismert részek rögzülnek, a bizonytalan részre (legfeljebb annyira, ahány felismert van) külön rákérdezünk
+    const ker = r.filter(x => x && x.tip === 'kerdes').length;
+    if(r.some(x => !x || SZABAD.includes(x.tip) || (x.tip === 'edzes' && x.mod === 'valid')) || ker > r.length - ker) return null;
     return d.map((x, i) => ({ sz: x, r: r[i] }));
 }
 // ===================== egy koppintásos chipek =====================
@@ -2502,7 +2504,7 @@ document.addEventListener('click', e => {
     }
     // a kimondott szöveg darabjai: „spar 2100, egy víz és fekvőtámasz kész” → három tétel; a bizonytalan darab külön kérdés lesz
     const darabol = t => { const egesz = felismer(t); if(egesz && SZABAD.includes(egesz.tip)) return null;
-        const d = t.split(/\s*[;\n]\s*|,\s+|\s+(?:és|meg|plusz|valamint)\s+/i).map(x => x.trim()).filter(Boolean); return d.length > 1 ? d : null; };
+        const d = t.split(/\s*[;\n]\s*|,\s+|\s+(?:és|meg|plusz|valamint|illetve|továbbá|tovabba)\s+/i).map(x => x.trim()).filter(Boolean); return d.length > 1 ? d : null; };
     // természetes beszéd: „most két feladatot fogok mondani, az egyik …, a másik meg …” → bevezető le, darabok külön
     const ELO_RE = /^(?:(?:most|na|szóval|szoval|akkor|oké|oke|jó|jo)[\s,]+)*(?:(?:egy|két|ket|kettő|ketto|három|harom|négy|negy|pár|par|néhány|nehany|\d+)\s+)?(feladat\w*|teendő\w*|teendo\w*|dolg\w*|tétel\w*|tetel\w*)\s+(?:fogok|szeretnék|szeretnek|akarok|kell|kéne|kene)\s+(?:mondani|rögzíteni|rogziteni|felvenni|felírni|felirni|diktálni|diktalni|felvinni)\s*[:,.\-–]?\s*/i;
     const TOLT = /^(?:(?:az|a|meg|pedig|hogy|is|és|es|szóval|szoval|aztán|aztan|utána|utana|majd|először|eloszor|elsőnek|elsonek|végül|vegul|még|meg|illetve|valamint|továbbá|tovabba|plusz)(?=[\s,]|$)[\s,]*|[\s,:.\-–]+)+/i;
