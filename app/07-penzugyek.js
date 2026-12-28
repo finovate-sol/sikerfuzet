@@ -7570,7 +7570,7 @@ function pzOpenTranzImport(){
 // Ha egy Pénzügyek-oldal tartalma magasabb a képernyőnél, arányosan kicsinyítjük (CSS zoom), hogy görgetés nélkül kiférjen.
 // 80% alá nem megyünk: ennél hosszabb tartalomnál inkább görgetődik. Nyitott Részletes táblázatnál és az Áttekintés
 // szerkesztésekor nem kicsinyítünk.
-const PZ_KIFER = ['pzAttek', 'pzTerv', 'pzTorzs', 'pzHonap'];
+const PZ_KIFER = ['pzAttek', 'pzTerv', 'pzTorzs'];   // a Havi keretek nem: ott a lista maga görget, a jobb doboz a Tranzakciókéval azonos méretű marad
 let pzKiferT = 0;
 function pzKifer(){
     clearTimeout(pzKiferT);
