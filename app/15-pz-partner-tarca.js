@@ -41,13 +41,15 @@ function pzPtIdoCim(){
 function pzPtAdat(hok){
     const m = new Map(); let osszDb = 0, nevesDb = 0, bev = 0, ki = 0;
     for(const h of hok) for(const t of (pzTranz[h] || [])){
-        if(!t || t.t === 'atu' || t.kh) continue;
-        if(pzPtTarca && t.p !== pzPtTarca) continue;
-        const elo = t.t === 'bev' ? (t.o || 0) : -(t.o || 0);
+        // minden tétel számít, aminek partnere van – a kimutatásból kihagyott (pl. megtakarítás) és a partnerhez
+        // kötött átutalás is (az a forrás tárcából kimenő pénz); a partner nélküli átutalás a saját tárcák közti mozgás
+        if(!t || (t.t === 'atu' && !t.m)) continue;
+        if(pzPtTarca && t.p !== pzPtTarca && t.p2 !== pzPtTarca) continue;
+        const elo = t.t === 'bev' || (t.t === 'atu' && pzPtTarca && t.p2 === pzPtTarca) ? (t.o || 0) : -(t.o || 0);
         if(pzPtTip === 'ki' && elo > 0) continue;
         if(pzPtTip === 'bev' && elo < 0) continue;
         osszDb++; if(elo > 0) bev += elo; else ki += elo;
-        if(!t.m || !pzSzolgNevOk(t.m)) continue;
+        if(!t.m) continue;
         let k = pzSzolgKulcs(t.m); if(!k) continue;
         nevesDb++;
         const sz = pzSzolgOf(t.m), ossz = sz && sz.al && sz.al.length;
