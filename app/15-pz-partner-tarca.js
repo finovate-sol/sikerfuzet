@@ -39,7 +39,7 @@ function pzPtIdoCim(){
 }
 // partnerenként összesít (az összevont szolgáltatói profilok egy sorban)
 function pzPtAdat(hok){
-    const m = new Map(); let osszDb = 0, nevesDb = 0, bev = 0, ki = 0;
+    const m = new Map(); let osszDb = 0, nevesDb = 0, bev = 0, ki = 0, nincsO = 0;
     for(const h of hok) for(const t of (pzTranz[h] || [])){
         // minden tétel számít, aminek partnere van – a kimutatásból kihagyott (pl. megtakarítás) és a partnerhez
         // kötött átutalás is (az a forrás tárcából kimenő pénz); a partner nélküli átutalás a saját tárcák közti mozgás
@@ -50,8 +50,8 @@ function pzPtAdat(hok){
         if(pzPtTip === 'ki' && elo > 0) continue;
         if(pzPtTip === 'bev' && elo < 0) continue;
         osszDb++; if(elo > 0) bev += elo; else ki += elo;
-        if(!t.m) continue;
-        let k = pzSzolgKulcs(t.m); if(!k) continue;
+        const k0 = t.m ? pzSzolgKulcs(t.m) : ''; if(!k0){ nincsO += elo; continue; }
+        let k = k0;
         nevesDb++;
         const sz = pzSzolgOf(t.m), ossz = sz && sz.id;
         if(ossz) k = 'p:' + sz.id;
@@ -59,7 +59,7 @@ function pzPtAdat(hok){
         x.db++; x.o += elo; x.kat.set(t.k || '', (x.kat.get(t.k || '') || 0) + 1); m.set(k, x);
     }
     const l = [...m.values()].map(x => ({ ...x, k1: [...x.kat].sort((a, b) => b[1] - a[1])[0]?.[0] || '' }));
-    return { l, osszDb, nevesDb, bev, ki };
+    return { l, osszDb, nevesDb, bev, ki, nincsO };
 }
 const PZP_ZOLD = ['#16a34a', '#22c55e', '#4ade80', '#86efac'], PZP_PIROS = ['#ef4444', '#f87171', '#dc2626', '#fca5a5'];
 function pzPtKor(top, ossz){
@@ -84,7 +84,7 @@ async function renderPzPartner(){
     await Promise.all([pzLoadTorzs(), pzLoadKat()]).catch(() => null);
     const hok = pzPtHok();
     pzpHokToltese(hok, () => { if(pzView === 'partner') renderPzPartner(); });
-    const { l, osszDb, nevesDb, bev, ki } = pzPtAdat(hok);
+    const { l, osszDb, nevesDb, bev, ki, nincsO } = pzPtAdat(hok);
     const netto = bev + ki, tarcak = pzTorzsGet().penztarca || [];
     const q = pzNorm(pzPtQ.trim());
     let lista = q ? l.filter(x => pzNorm(x.n + ' ' + pzNevRovid(x.n) + ' ' + x.k1).includes(q)) : l.slice();
@@ -120,6 +120,7 @@ async function renderPzPartner(){
         <section class="pu-k pzp-tabla">
             <div class="pzp-sor pzp-th"><span></span><span class="n">Partner <em>${lista.length}</em></span><span class="db">Tételek</span><span class="kat">Kategória</span><span class="o">Összeg</span></div>
             ${lista.length ? lista.slice(0, pzPtLap).map(sorHtml).join('') : `<p class="pu-ures">${q ? 'Nincs találat.' : toltes ? 'Tételek betöltése…' : 'Ebben az időszakban nincs partnerhez kötött tétel.'}</p>`}
+            ${!q && osszDb > nevesDb ? `<div class="pzp-sor pzp-nincs"><span></span><span class="n"><b>Partner nélküli tételek</b><small>${osszDb - nevesDb} tétel · nincs megjegyzés / partnernév</small></span><span class="db">${osszDb - nevesDb}</span><span class="kat">—</span><b class="o${nincsO > 0 ? ' bev' : ''}">${pzpFt(nincsO)}</b></div>` : ''}
             ${lista.length > pzPtLap ? `<button type="button" class="pu-l pzp-tobb" data-pzpttobb>További ${Math.min(60, lista.length - pzPtLap)} partner (még ${lista.length - pzPtLap})</button>` : ''}
         </section></div>`;
 }
