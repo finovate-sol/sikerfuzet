@@ -695,13 +695,14 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
         naptar: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 13h3M8 17h6"/>',
         ikon: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/>',
         import: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+        ovbimp: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
         stat: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
         stattart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
         linkek: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>'
     };
     // [cím, pontok, melyik részhez tartozik ('ovb' / 'priv' / üres = közös), csak adminnak]
     const BL_SZEK = [
-        ['Közös', [['megj', 'Megjelenés és ikonok', '#6366f1'], ['kapcs', 'Kapcsolatok', '#0ea5e9']]],
+        ['Közös', [['megj', 'Megjelenés és ikonok', '#6366f1'], ['kapcs', 'Kapcsolatok', '#0ea5e9'], ['ovbimp', 'Ügyfelek importja (OVB Portál)', '#0f766e']]],
         ['Sikerfüzet', [['fh', 'Felhasználók és hozzáférés', '#2563eb'], ['maganhozz', 'Magán rész – hozzáférés', '#2f55a4'], ['rang', 'Rangok', '#ef4444'],
             ['info', 'INFO és szeminárium', '#14b8a6'], ['fontos', 'Fontos infók', '#64748b'], ['naptar', 'Naptár', '#0f2a52'], ['linkek', 'Linkek', '#0ea5e9'], ['import', 'Import (Notion)', '#0f2a52']], 'ovb', 1],
         // a vezetők (és a fejlesztő) statisztikája: ki mennyit használja az appot, hol tartanak az elemzések;
@@ -791,6 +792,8 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
                 <h4 class="bl-ejt-h">Nem OVB-s időpontok <small>(„Egyéb” típusként mennek át)</small></h4>
                 <div class="bl-ejt-l">${['Munka', 'Sport', 'Egyéb'].map(n => sor(n, '<span class="bl-ejt-fix">Egyéb</span>', n === 'Egyéb' ? 'minden más' : '')).join('')}</div>
                 <div class="bl-ej-g"><button type="button" class="btn" data-blejtalap>Alapértelmezés</button><span class="bl-ej-uzi" id="blEjtUzi" role="status"></span></div></section>`);
+        } else if(k === 'ovbimp'){
+            if(typeof window.sfOvbImportPanel === 'function') await window.sfOvbImportPanel(host);
         } else if(k === 'maganhozz'){
             if(window.sfIsAdmin) await szemHozzKezelo(host);
         } else if(k === 'kuka'){

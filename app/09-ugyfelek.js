@@ -5787,3 +5787,123 @@ document.addEventListener('click', async e => {
     catch(err){ alert('Nem sikerült visszaállítani: ' + ((err && err.message) || err)); return; }
     renderRegistry(); if(typeof renderKetorasList === 'function') renderKetorasList();
 });
+
+// ===== ÜGYFELEK ÁTHOZATALA AZ OVB PORTÁLRÓL (Beállítások → Ügyfelek importja) =====
+// A Portál „Exportálás” gombja Excel-XML-t (SpreadsheetML) ad. Csak azt hozzuk át, amit a Sikerfüzet
+// is tárol: név, telefonszám, település, életkor, családi állapot, gyerekek, megjegyzés – a többi
+// (e-mail, születésnap, ügyfélszám, termékek, akciók…) szándékosan kimarad.
+function ovbXmlSorok(szoveg){
+    const doc = new DOMParser().parseFromString(szoveg, 'application/xml');
+    if(doc.getElementsByTagName('parsererror').length) throw new Error('A fájl nem olvasható XML.');
+    const NS = 'urn:schemas-microsoft-com:office:spreadsheet';
+    const sorok = [...doc.getElementsByTagNameNS(NS, 'Row')].map(row => {
+        const out = [];
+        for(const c of row.getElementsByTagNameNS(NS, 'Cell')){
+            const idx = +(c.getAttributeNS(NS, 'Index') || 0); while(idx && out.length < idx - 1) out.push('');
+            const d = c.getElementsByTagNameNS(NS, 'Data')[0]; out.push(d ? (d.textContent || '').trim() : '');
+        }
+        return out;
+    });
+    if(sorok.length < 2) throw new Error('A fájlban nincs ügyfél.');
+    const fej = sorok[0].map(h => h.trim());
+    if(!fej.includes('Név')) throw new Error('Ez nem az OVB Portál ügyféllistája (hiányzik a „Név” oszlop).');
+    return sorok.slice(1).map(s => Object.fromEntries(fej.map((h, i) => [h, s[i] || '']))).filter(o => o['Név']);
+}
+function ovbTelefon(v){
+    const d = String(v || '').replace(/\D/g, '');
+    const n = d.startsWith('36') ? d.slice(2) : d.startsWith('06') ? d.slice(2) : d;
+    if(n.length === 9){ const k = n.startsWith('1') ? 1 : 2; return `+36 ${n.slice(0, k)} ${n.slice(k, k + 3)} ${n.slice(k + 3)}`; }
+    if(n.length === 8 && n.startsWith('1')) return `+36 1 ${n.slice(1, 4)} ${n.slice(4)}`;
+    return String(v || '').trim();
+}
+function ovbTelepules(o){
+    const m = /^\s*\d{4}\s+([^,]+?)\s*,/.exec(o['Partner cím'] || '');
+    if(m) return m[1].trim();
+    const m2 = /^\s*\d{4}\s+([A-ZÁÉÍÓÖŐÚÜŰ][^\s,]+)/.exec(o['OVB Cím'] || '');
+    return m2 ? m2[1].trim() : '';
+}
+function ovbUgyfel(o){
+    const alap = regPdfEmber({ nev: '', tel: '', lakas: o['Családi áll.'], gyerek: o['Gyerekek'], megj: o['Megjegyzés ügyfél'] });
+    const details = { ...alap.details };
+    const kor = String(o['Kor'] || '').trim(); if(/^\d{1,3}$/.test(kor) && +kor < 120) details.eletkor = kor;
+    return { name: String(o['Név'] || '').trim().replace(/\s+/g, ' '), phone: ovbTelefon(o['Telefonszám']), lakhely: ovbTelepules(o), details };
+}
+window.sfOvbImportPanel = async function(host){
+    const owner = (typeof window.sfCurrentUser === 'object' && window.sfCurrentUser) || {};
+    host.innerHTML = `<section class="card bl-k ovbi"><h3>Ügyfelek áthozatala az OVB Portálról</h3>
+        <p class="bl-megj">A Portálon az ügyféllistánál nyomd meg az <b>Exportálás</b> gombot, és az így kapott XML-fájlt válaszd ki itt. Csak azt hozom át, amit a Sikerfüzet is tárol:
+        <b>név, telefonszám, település, életkor, családi állapot, gyerekek, megjegyzés</b>. Az e-mail, a születésnap, az ügyfélszám, a termékek és az akciók nem kerülnek át.</p>
+        <div class="bl-ej-g"><label class="btn primary ovbi-fajl">XML-fájl kiválasztása<input type="file" accept=".xml,text/xml,application/xml" hidden data-ovbifajl></label><span class="bl-ej-uzi" data-ovbiuzi role="status"></span></div>
+        <div data-ovbilista></div></section>`;
+    const uzi = t => { const u = host.querySelector('[data-ovbiuzi]'); if(u) u.textContent = t; };
+    const telKulcs = v => String(v || '').replace(/\D/g, '').replace(/^36/, '').replace(/^06/, '');
+    const nevKulcs = v => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    let sorok = [];
+    const rajz = () => {
+        const l = host.querySelector('[data-ovbilista]'), uj = sorok.filter(s => !s.dup).length;
+        l.innerHTML = `<div class="ovbi-beall">
+              <label>Státusz az új ügyfeleknek<select data-ovbistat>${REG_STATUS.filter(([c]) => c !== 'Archív').flatMap(([, x]) => x).map(s => `<option${s === 'Lezárt – Ügyfél' ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select></label>
+              <label class="ovbi-pipa"><input type="checkbox" data-ovbiportal checked> „Portálon fent” jelölés</label></div>
+            <p class="bl-megj">${sorok.length} ügyfél a fájlban · <b>${uj}</b> új${sorok.length - uj ? ` · ${sorok.length - uj} már szerepel a füzetedben (ezeknél bepipálva csak az üres mezőket töltöm ki)` : ''}. Pipáld ki, akit nem kérsz.</p>
+            <div class="ovbi-fej"><label class="ovbi-pipa"><input type="checkbox" data-ovbimind${sorok.every(s => s.be) ? ' checked' : ''}> Mind</label><span>Név</span><span>Telefon</span><span>Település</span><span>Egyéb</span></div>
+            <div class="ovbi-l">${sorok.map((s, i) => `<label class="ovbi-s${s.dup ? ' dup' : ''}"><input type="checkbox" data-ovbis="${i}"${s.be ? ' checked' : ''}>
+                <b>${esc(s.u.name)}${s.dup ? ' <em>már szerepel</em>' : ''}</b><span>${esc(s.u.phone || '—')}</span><span>${esc(s.u.lakhely || '—')}</span>
+                <small>${esc([s.u.details.eletkor ? s.u.details.eletkor + ' éves' : '', s.u.details.lakas, s.u.details.gyerekek, s.u.details.megjegyzes ? 'megjegyzés' : ''].filter(Boolean).join(' · '))}</small></label>`).join('')}</div>
+            <div class="bl-ej-g"><button type="button" class="btn primary" data-ovbiment></button><button type="button" class="btn" data-ovbimegse>Mégse</button></div>`;
+        szamol();
+    };
+    const szamol = () => { const b = host.querySelector('[data-ovbiment]'); if(!b) return; const n = sorok.filter(s => s.be), u = n.filter(s => !s.dup).length, k = n.length - u;
+        b.disabled = !n.length; b.textContent = !n.length ? 'Nincs kiválasztva' : [u ? `${u} új ügyfél felvétele` : '', k ? `${k} kiegészítése` : ''].filter(Boolean).join(' + '); };
+    host.addEventListener('change', async e => {
+        if(e.target.matches('[data-ovbifajl]')){
+            const f = e.target.files && e.target.files[0]; e.target.value = ''; if(!f) return;
+            try {
+                const lista = ovbXmlSorok(await f.text()).map(ovbUgyfel).filter(u => u.name);
+                const sajat = registry.filter(r => !r.ownerUid || !owner.uid || r.ownerUid === owner.uid);
+                sorok = lista.map(u => { const m = sajat.find(r => nevKulcs(r.name) === nevKulcs(u.name) && (!telKulcs(u.phone) || !telKulcs(r.phone) || telKulcs(r.phone) === telKulcs(u.phone)));
+                    return { u, dup: m || null, be: !m }; });
+                uzi(`${f.name} · ${sorok.length} ügyfél beolvasva`); rajz();
+            } catch(err){ uzi(''); alert('Nem sikerült beolvasni: ' + (err && err.message || err)); }
+            return;
+        }
+        const s = e.target.closest('[data-ovbis]'); if(s){ sorok[+s.dataset.ovbis].be = s.checked; szamol(); return; }
+        if(e.target.matches('[data-ovbimind]')){ sorok.forEach(x => { x.be = e.target.checked; }); host.querySelectorAll('[data-ovbis]').forEach(x => { x.checked = e.target.checked; }); szamol(); }
+    });
+    host.addEventListener('click', e => {
+        if(e.target.closest('[data-ovbimegse]')){ sorok = []; host.querySelector('[data-ovbilista]').innerHTML = ''; uzi(''); return; }
+        if(!e.target.closest('[data-ovbiment]')) return;
+        const status = host.querySelector('[data-ovbistat]').value, portal = host.querySelector('[data-ovbiportal]').checked;
+        let uj = 0, kieg = 0;
+        sorok.forEach((s, n) => {
+            if(!s.be) return;
+            if(s.dup){   // meglévő ügyfél: csak az üres mezők
+                const r = s.dup; let valt = false;
+                for(const k of ['phone', 'lakhely']) if(!String(r[k] || '').trim() && s.u[k]){ r[k] = s.u[k]; valt = true; }
+                r.details = r.details || {};
+                for(const [k, v] of Object.entries(s.u.details)) if(v && !String(r.details[k] || '').trim()){ r.details[k] = v; valt = true; }
+                if(portal && !r.portal){ r.portal = true; valt = true; }
+                if(valt){ kieg++; const i = registry.indexOf(r); if(i >= 0) persistReg(i); }
+                return;
+            }
+            const localKey = '_lk_' + Date.now() + '_' + Math.random().toString(36).slice(2);
+            // a státusz csak beállítódik: nem kerül a lezárás-naplóba, így a havi teljesítményt nem torzítja
+            const r = { name: s.u.name, munkatars: owner.name || '', ajanlo: '', phone: s.u.phone, lakhely: s.u.lakhely, status, tp: false, mt: false,
+                        elemzes: false, portal, tanacsadas: false, ajanlasok: '', details: { ...s.u.details }, celok: {},
+                        ownerUid: owner.uid || '', ownerEmail: owner.email || '', ownerName: owner.name || '',
+                        created: new Date(Date.now() - n).toISOString(), _localKey: localKey };
+            registry.push(r); uj++;
+            if(typeof window.sfAddClient === 'function'){
+                window.sfAddClient(regClientPayload(r)).then(id => {
+                    if(!id) return;
+                    const rec = registry.find(x => x._localKey === localKey);
+                    if(rec){ rec.id = id; delete rec._localKey; store.save('sf_registry', registry); persistReg(registry.indexOf(rec)); }
+                }).catch(err => console.warn('Ügyfél mentése sikertelen:', err));
+            }
+        });
+        store.save('sf_registry', registry);
+        try { renderRegistry(); refreshMoneyCareer(); } catch(_){}
+        sorok = []; host.querySelector('[data-ovbilista]').innerHTML = '';
+        uzi(`Kész ✓ – ${uj} új ügyfél felvéve${kieg ? `, ${kieg} meglévő kiegészítve` : ''}.`);
+        if(typeof sfToast === 'function') sfToast(`${uj} ügyfél áthozva az OVB Portálról.`);
+    });
+};
