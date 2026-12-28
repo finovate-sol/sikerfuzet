@@ -22,7 +22,7 @@ function pzpHokToltese(hok, ujra){
 }
 
 // ---------- Partnerek ----------
-let pzPtIdo = 'ho', pzPtHo = '', pzPtEv = 0, pzPtTip = 'mind', pzPtTarca = '', pzPtQ = '', pzPtRend = 'ossz', pzPtLap = 60;
+let pzPtIdo = 'ho', pzPtHo = '', pzPtEv = 0, pzPtTip = 'mind', pzPtTarca = '', pzPtKat = '', pzPtQ = '', pzPtRend = 'ossz', pzPtLap = 60;
 function pzPtHok(){
     const ma = pzMaHo();
     if(!pzPtHo) pzPtHo = pzTHo || ma;
@@ -45,6 +45,7 @@ function pzPtAdat(hok){
         // kötött átutalás is (az a forrás tárcából kimenő pénz); a partner nélküli átutalás a saját tárcák közti mozgás
         if(!t || (t.t === 'atu' && !t.m)) continue;
         if(pzPtTarca && t.p !== pzPtTarca && t.p2 !== pzPtTarca) continue;
+        if(pzPtKat && (t.t === 'atu' ? 'Átutalás' : t.k || 'Nincs kategória') !== pzPtKat) continue;
         const elo = t.t === 'bev' || (t.t === 'atu' && pzPtTarca && t.p2 === pzPtTarca) ? (t.o || 0) : -(t.o || 0);
         if(pzPtTip === 'ki' && elo > 0) continue;
         if(pzPtTip === 'bev' && elo < 0) continue;
@@ -71,6 +72,12 @@ function pzPtKor(top, ossz){
     const pc = v => Math.round(v / (ossz || 1) * 100);
     return { svg: `<svg viewBox="0 0 42 42" class="pzp-kor" role="img" aria-label="Megoszlás partnerenként"><g fill="none" stroke-width="6.5" transform="rotate(-90 21 21)">${iv.join('')}</g></svg>`,
         jel: elemek.map(e => `<span><i style="background:${e.c}"></i>${esc(pzNevRovid(e.n))}<b>${pc(e.v)}%</b></span>`).join('') };
+}
+// az időszak tételeiben előforduló kategóriák (a választott mindig benne marad)
+function pzPtKatok(hok){
+    const m = new Map(); for(const h of hok) for(const t of (pzTranz[h] || [])){ if(!t || (t.t === 'atu' && !t.m)) continue; const k = t.t === 'atu' ? 'Átutalás' : t.k || 'Nincs kategória'; m.set(k, (m.get(k) || 0) + 1); }
+    if(pzPtKat && !m.has(pzPtKat)) m.set(pzPtKat, 0);
+    return [...m.keys()].sort((a, b) => a.localeCompare(b, 'hu'));
 }
 async function renderPzPartner(){
     const host = document.getElementById('pzPartner'); if(!host) return;
@@ -106,6 +113,7 @@ async function renderPzPartner(){
         <div class="pzp-szuro">
             <input type="search" class="pzp-q" id="pzPtQ" placeholder="Keresés partner vagy kategória szerint…" value="${esc(pzPtQ)}" aria-label="Partner keresése">
             ${seg('pzpttip', [['mind', 'Összes'], ['ki', 'Kiadás'], ['bev', 'Bevétel']], pzPtTip)}
+            <select class="pzp-sel" id="pzPtKat" aria-label="Kategória"><option value="">Minden kategória</option>${pzPtKatok(hok).map(k => `<option${pzPtKat === k ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select>
             ${tarcak.length ? `<select class="pzp-sel" id="pzPtTarca" aria-label="Tárca"><option value="">Minden tárca</option>${tarcak.map(w => `<option value="${esc(w.id)}"${pzPtTarca === w.id ? ' selected' : ''}>${esc(w.n || '—')}</option>`).join('')}</select>` : ''}
             <select class="pzp-sel" id="pzPtRend" aria-label="Rendezés"><option value="ossz"${pzPtRend === 'ossz' ? ' selected' : ''}>Legnagyobb összeg</option><option value="db"${pzPtRend === 'db' ? ' selected' : ''}>Legtöbb tétel</option><option value="nev"${pzPtRend === 'nev' ? ' selected' : ''}>Név szerint</option></select>
         </div>
@@ -129,6 +137,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => {
     if(e.target.id === 'pzPtTarca'){ pzPtTarca = e.target.value; renderPzPartner(); }
+    else if(e.target.id === 'pzPtKat'){ pzPtKat = e.target.value; pzPtLap = 60; renderPzPartner(); }
     else if(e.target.id === 'pzPtRend'){ pzPtRend = e.target.value; renderPzPartner(); }
 });
 let pzPtQIdo = 0;
