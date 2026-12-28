@@ -1525,6 +1525,7 @@ document.addEventListener('keydown', e => {
     }
 });
 function pzTetelModal(letezo, elotolt){
+    if(letezo && !(elotolt && elotolt._regi)) return pzTetelLap(letezo);
     // Stoa: új tételhez az egyszerű alsó lap; a „Részletes űrlap” (és a szerkesztés) a régi ablak.
     if(!letezo && !(elotolt && elotolt._regi) && window.stoaAktiv && window.stoaAktiv()) return pzStLap(elotolt || {});
     if(elotolt && elotolt._regi){ elotolt = { ...elotolt }; delete elotolt._regi; }
@@ -5246,6 +5247,7 @@ function pzRAtuTarca(wid){
 }
 // Csak az oldalsó panelt rajzolja újra (sorra kattintáskor ne az egész lista).
 function pzReszletFrissit(){
+    if(pzRModalNyitva()) return pzRModalFrissit();
     if(pzView === 'honap'){ if(document.querySelector('#pzHonap .pz-ko-tet')){ renderPzKeretOldal(); return true; } return false; }
     const el = document.querySelector('#pzNaplo .pz-reszlet:not(.pz-tp)'); if(!el) return false;
     const tmp = document.createElement('div'); tmp.innerHTML = pzReszletHtml(); const uj = tmp.firstElementChild;
@@ -5375,6 +5377,7 @@ function pzReszletTorol(){
     const ids = [...document.querySelectorAll('#pzNaplo .pz-fk [data-pztid]')].map(x => x.dataset.pztid), i = ids.indexOf(t.id);
     pzTranz[ho] = (pzTranz[ho] || []).filter(x => x.id !== t.id);
     pzSaveTranz(ho); pzSyncTervezo(ho);
+    if(pzRModalNyitva()){ if(pzRModal.dataset.elozo === t.id) pzRModal.dataset.elozo = ''; pzRModalZar(); pzFrissit(); return; }
     pzReszletId = ids[i + 1] || ids[i - 1] || ''; renderPzNaplo();
 }
 async function pzReszletSzamla(fajlok){
@@ -5392,7 +5395,7 @@ async function pzReszletSzamla(fajlok){
     }
 }
 document.addEventListener('change', e => {
-    if(!e.target.closest || !e.target.closest('#pzNaplo .pz-reszlet, #pzHonap .pz-ko-tet')) return;
+    if(!e.target.closest || !e.target.closest('#pzNaplo .pz-reszlet, #pzHonap .pz-ko-tet, .pz-rmodal')) return;
     const el = e.target.closest('[data-pzr]'); if(el){ pzReszletMent(el.dataset.pzr, el.value.trim()); return; }
     if(e.target.matches('[data-pzratw]')){ const v = e.target.value, w = pzTarcaOf(v); if(v && confirm(`Átutalássá alakítod (${w ? w.n : 'tárca'})?`)) pzRAtuTarca(v); else e.target.value = ''; return; }
     if(e.target.matches('[data-pzrkh]')){ pzReszletMent('kh', e.target.checked); return; }
@@ -5404,9 +5407,77 @@ document.addEventListener('keydown', e => {
     if(pzView !== 'naplo' || window.innerWidth <= 760 || !pzReszletId || document.querySelector('.modal-overlay')) return;
     if(e.target.closest && e.target.closest('input, textarea, select')){ if(e.key === 'Enter' && e.target.matches('[data-pzr]')) e.target.blur(); return; }
     if(e.key === 'Escape'){ pzReszletNyit(''); return; }
-    if(e.key === 'Enter'){ const t = pzReszletTalal(); if(t){ pzTHo = String(t.d).slice(0, 7); pzTetelModal(t); } return; }
+    if(e.key === 'Enter'){ document.querySelector('#pzNaplo .pz-reszlet [data-pzr="m"]')?.focus(); return; }
     if(e.key === 'ArrowDown' || e.key === 'ArrowUp'){ e.preventDefault(); pzReszletLep(e.key === 'ArrowDown' ? 1 : -1); }
 });
+// A részletpanel gombjai – a Tranzakciók oldalsó paneljén, a Havi keretekben és a tétel-ablakban is ugyanez.
+function pzReszletKatt(e){
+        const tgo = e.target.closest('[data-pztgossz]'); if(tgo){ pzCimkeOsszesito(tgo.dataset.pztgossz || ''); return true; }
+        const lep = e.target.closest('[data-pzrlep]'); if(lep){ pzReszletLep(+lep.dataset.pzrlep); return true; }
+        if(e.target.closest('[data-pzrszab]')){ const t = pzReszletTalal(); if(t){ pzRSzab = pzRSzab === t.id ? '' : t.id; pzReszletFrissit(); if(pzRSzab) document.getElementById('pzRSzM')?.focus(); } return true; }
+        if(e.target.closest('[data-pzrszabdel]')){ const id = e.target.closest('[data-pzrszabdel]').dataset.pzrszabdel, l = pzSzabalyok(), i = l.findIndex(r => (r.id || '') === id);
+            if(i >= 0){ l.splice(i, 1); pzSaveTorzs(); } pzReszletFrissit(); return true; }
+        if(e.target.closest('[data-pzrszabok]')){ const t = pzReszletTalal(); if(!t) return true;
+            const m = (document.getElementById('pzRSzM')?.value || '').trim(), reg = document.getElementById('pzRSzA')?.checked;
+            if(pzNorm(m).length < 2){ document.getElementById('pzRSzM')?.focus(); return true; }
+            pzSzabalyMent(t.t === 'bev' ? 'bev' : 'ki', m, t.k || 'Egyéb', t.a || ''); pzRSzab = '';
+            if(!reg){ pzReszletFrissit(); if(typeof stoaToast === 'function') stoaToast(`Szabály mentve: „${m}” → ${pzKatSzo(t.k || 'Egyéb', t.a)}`); return true; }
+            pzSzabalyAlkalmaz().then(n => { renderPzNaplo(); if(typeof stoaToast === 'function') stoaToast(`Szabály mentve${n ? ` · ${n} korábbi tétel átsorolva` : ''}`); });
+            return true; }
+        if(e.target.closest('[data-pzrszerk]')){ const t = pzReszletTalal(); if(t){ pzTHo = String(t.d).slice(0, 7); pzTetelModal(t, { _regi:true }); } return true; }
+        if(e.target.closest('[data-pzrtorol]')){ pzReszletTorol(); return true; }
+        const rtg = e.target.closest('[data-pzrtgdel]'); if(rtg){ pzReszletMent('tg-', rtg.dataset.pzrtgdel); return true; }
+        const rtip = e.target.closest('[data-pzrtip]');
+        if(rtip){ const t = pzReszletTalal(); if(!t) return true;
+            if(rtip.dataset.pzrtip === 'atu'){ if(t.t === 'atu') return true; if(pzRAtu === t.id){ pzRAtu = ''; pzReszletFrissit(); } else pzRAtuNyit(t); return true; }
+            if(t.t === 'atu' && !confirm('Visszaalakítod sima ' + (rtip.dataset.pzrtip === 'ki' ? 'kiadássá' : 'bevétellé') + '? Utána kiadásnak / bevételnek számít a kimutatásokban.')) return true;
+            pzRAtu = ''; pzReszletMent('t', rtip.dataset.pzrtip); return true; }
+        const rap = e.target.closest('[data-pzrapar]'); if(rap){ pzRAtuPar(rap.dataset.pzrapar); return true; }
+        if(e.target.closest('[data-pzramegse]')){ pzRAtu = ''; pzReszletFrissit(); return true; }
+        if(e.target.closest('[data-pzrlogo]')){ const t = pzReszletTalal(); if(t) pzSzolgKepValaszt().then(d => { if(!d) return true; const x = pzSzolgOf(t.m) || pzSzolgFelvesz(t.m, false); if(x){ x.kep = d; pzSaveTorzs(); renderPzNaplo(); } }); return true; }
+        const rsn = e.target.closest('[data-pzrsznez]'); if(rsn){ const t = pzReszletTalal(); if(t && t.sz) pzSzamlaNez(t.sz[+rsn.dataset.pzrsznez]); return true; }
+        const rsd = e.target.closest('[data-pzrszdel]'); if(rsd){ const t = pzReszletTalal(); if(t && t.sz && confirm('Leveszed ezt a csatolt számlát?')){ const x = t.sz.splice(+rsd.dataset.pzrszdel, 1)[0]; if(!t.sz.length) delete t.sz; if(x && window.sfPzSzamla) window.sfPzSzamla.del(x.id); pzSaveTranz(String(t.d).slice(0, 7)); renderPzNaplo(); } return true; }
+    return false;
+}
+// Meglévő tétel szerkesztése: ugyanaz a részletpanel, mint a Tranzakcióknál –
+// gépen középen nyíló ablakban, telefonon alsó lapon. A ⋯ gomb a régi, teljes űrlap.
+let pzRModal = null;
+const pzRModalNyitva = () => !!(pzRModal && pzRModal.isConnected);
+function pzRModalFrissit(){
+    if(!pzRModalNyitva()) return false;
+    if(!pzReszletTalal()){ pzRModalZar(); return true; }
+    const d = pzRModal.querySelector('.pz-rm-d'), sc = d.querySelector('.pz-reszlet')?.scrollTop || 0;
+    d.innerHTML = pzReszletHtml().replace('class="card pz-reszlet"', 'class="card pz-reszlet pz-rm"');
+    const r = d.querySelector('.pz-reszlet'); if(r && sc) r.scrollTop = sc;
+    return true;
+}
+function pzRModalZar(){
+    const ov = pzRModal; if(!ov) return; pzRModal = null;
+    document.removeEventListener('keydown', pzRModalEsc, true);
+    ov.remove(); pzReszletId = ov.dataset.elozo || ''; pzRAtu = ''; pzRSzab = '';
+    if(pzView === 'naplo') pzReszletFrissit();
+}
+function pzRModalEsc(e){
+    if(e.key !== 'Escape' || !pzRModalNyitva()) return;
+    const ovs = [...document.querySelectorAll('.modal-overlay')]; if(ovs[ovs.length - 1] !== pzRModal) return;
+    e.stopPropagation(); e.preventDefault(); pzRModalZar();
+}
+function pzTetelLap(t){
+    if(pzRModalNyitva()) pzRModalZar();
+    const elozo = pzReszletId;
+    pzTHo = String(t.d).slice(0, 7); pzReszletId = t.id; pzRAtu = ''; pzRSzab = '';
+    const ov = document.createElement('div'); ov.className = 'modal-overlay pz-rmodal'; ov.dataset.elozo = elozo || '';
+    ov.innerHTML = `<div class="pz-rm-d" role="dialog" aria-modal="true" aria-label="Tétel szerkesztése"></div>`;
+    document.body.appendChild(ov); pzRModal = ov; pzRModalFrissit();
+    ov.addEventListener('click', e => {
+        if(e.target === ov || e.target.closest('[data-pzrzar]')){ pzRModalZar(); return; }
+        if(e.target.closest('[data-pzrszerk]')){ const x = pzReszletTalal(); pzRModalZar(); if(x){ pzTHo = String(x.d).slice(0, 7); pzTetelModal(x, { _regi:true }); } return; }
+        pzReszletKatt(e);
+    });
+    document.addEventListener('keydown', pzRModalEsc, true);
+    const hok = pzReszletHonapok().filter(h => !pzTranz[h]);
+    if(hok.length) Promise.all(hok.map(h => pzLoadTranz(h).catch(() => null))).then(() => { if(pzRModal === ov) pzRModalFrissit(); });
+}
 function pzReszletLep(d){
     const ids = [...document.querySelectorAll('#pzNaplo .pz-fk [data-pztid]')].map(x => x.dataset.pztid);
     const i = ids.indexOf(pzReszletId), j = Math.max(0, Math.min(ids.length - 1, (i < 0 ? 0 : i + d)));
@@ -5491,6 +5562,7 @@ document.addEventListener('click', e => {
     if(e.target.closest('[data-pzstkatmind]')){ pzSz.kat = []; pzSz.al = []; renderPzNaplo(); }
 });
 async function renderPzNaplo(){
+    if(pzRModalNyitva()){ pzRModalFrissit(); if(pzView !== 'naplo') return pzFrissit(); if(typeof prvLap === 'function' && prvLap('privma')) renderPrivMa(); }
     if(pzView === 'honap' && document.querySelector('#pzHonap .pz-ko-tet')) return renderPzKeretOldal();   // a Havi keretekben nyitott tétel mentése után
     const host = document.getElementById('pzNaplo'); if(!host) return;
     if(!host.innerHTML) host.innerHTML = sfVaz();
@@ -6625,33 +6697,10 @@ window.sfShowPenzugyek = function(){
             pzTomegFrissit(); return;
         }
         if(e.target.closest('[data-pzrzar]')){ puReszletZart = true; pzReszletNyit(''); return; }
-        const lep = e.target.closest('[data-pzrlep]'); if(lep){ pzReszletLep(+lep.dataset.pzrlep); return; }
-        if(e.target.closest('[data-pzrszab]')){ const t = pzReszletTalal(); if(t){ pzRSzab = pzRSzab === t.id ? '' : t.id; pzReszletFrissit(); if(pzRSzab) document.getElementById('pzRSzM')?.focus(); } return; }
-        if(e.target.closest('[data-pzrszabdel]')){ const id = e.target.closest('[data-pzrszabdel]').dataset.pzrszabdel, l = pzSzabalyok(), i = l.findIndex(r => (r.id || '') === id);
-            if(i >= 0){ l.splice(i, 1); pzSaveTorzs(); } pzReszletFrissit(); return; }
-        if(e.target.closest('[data-pzrszabok]')){ const t = pzReszletTalal(); if(!t) return;
-            const m = (document.getElementById('pzRSzM')?.value || '').trim(), reg = document.getElementById('pzRSzA')?.checked;
-            if(pzNorm(m).length < 2){ document.getElementById('pzRSzM')?.focus(); return; }
-            pzSzabalyMent(t.t === 'bev' ? 'bev' : 'ki', m, t.k || 'Egyéb', t.a || ''); pzRSzab = '';
-            if(!reg){ pzReszletFrissit(); if(typeof stoaToast === 'function') stoaToast(`Szabály mentve: „${m}” → ${pzKatSzo(t.k || 'Egyéb', t.a)}`); return; }
-            pzSzabalyAlkalmaz().then(n => { renderPzNaplo(); if(typeof stoaToast === 'function') stoaToast(`Szabály mentve${n ? ` · ${n} korábbi tétel átsorolva` : ''}`); });
-            return; }
-        if(e.target.closest('[data-pzrszerk]')){ const t = pzReszletTalal(); if(t){ pzTHo = String(t.d).slice(0, 7); pzTetelModal(t); } return; }
-        if(e.target.closest('[data-pzrtorol]')){ pzReszletTorol(); return; }
-        const rtg = e.target.closest('[data-pzrtgdel]'); if(rtg){ pzReszletMent('tg-', rtg.dataset.pzrtgdel); return; }
-        const rtip = e.target.closest('[data-pzrtip]');
-        if(rtip){ const t = pzReszletTalal(); if(!t) return;
-            if(rtip.dataset.pzrtip === 'atu'){ if(t.t === 'atu') return; if(pzRAtu === t.id){ pzRAtu = ''; pzReszletFrissit(); } else pzRAtuNyit(t); return; }
-            if(t.t === 'atu' && !confirm('Visszaalakítod sima ' + (rtip.dataset.pzrtip === 'ki' ? 'kiadássá' : 'bevétellé') + '? Utána kiadásnak / bevételnek számít a kimutatásokban.')) return;
-            pzRAtu = ''; pzReszletMent('t', rtip.dataset.pzrtip); return; }
-        const rap = e.target.closest('[data-pzrapar]'); if(rap){ pzRAtuPar(rap.dataset.pzrapar); return; }
-        if(e.target.closest('[data-pzramegse]')){ pzRAtu = ''; pzReszletFrissit(); return; }
-        if(e.target.closest('[data-pzrlogo]')){ const t = pzReszletTalal(); if(t) pzSzolgKepValaszt().then(d => { if(!d) return; const x = pzSzolgOf(t.m) || pzSzolgFelvesz(t.m, false); if(x){ x.kep = d; pzSaveTorzs(); renderPzNaplo(); } }); return; }
-        const rsn = e.target.closest('[data-pzrsznez]'); if(rsn){ const t = pzReszletTalal(); if(t && t.sz) pzSzamlaNez(t.sz[+rsn.dataset.pzrsznez]); return; }
-        const rsd = e.target.closest('[data-pzrszdel]'); if(rsd){ const t = pzReszletTalal(); if(t && t.sz && confirm('Leveszed ezt a csatolt számlát?')){ const x = t.sz.splice(+rsd.dataset.pzrszdel, 1)[0]; if(!t.sz.length) delete t.sz; if(x && window.sfPzSzamla) window.sfPzSzamla.del(x.id); pzSaveTranz(String(t.d).slice(0, 7)); renderPzNaplo(); } return; }
+        if(pzReszletKatt(e)) return;
         const fks = e.target.closest('#pzNaplo .pz-fk [data-pztid]');
         if(fks && window.innerWidth > 760){ pzReszletNyit(pzReszletId === fks.dataset.pztid && e.detail > 1 ? fks.dataset.pztid : fks.dataset.pztid);
-            if(e.detail > 1){ const t = pzReszletTalal(); if(t){ pzTHo = String(t.d).slice(0, 7); pzTetelModal(t); } } return; }
+            return; }
         const sor = e.target.closest('[data-pztid]');
         if(sor){
             // Az éves keresés találata más hónapban is lehet: a tételablak a
