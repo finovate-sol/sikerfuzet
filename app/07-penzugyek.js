@@ -7780,16 +7780,16 @@ function pzOpenTranzImport(){
     });
 }
 
-// ===== Képernyőhöz igazítás (gépen) =====
-// Ha egy Pénzügyek-oldal tartalma magasabb a képernyőnél, arányosan kicsinyítjük (CSS zoom), hogy görgetés nélkül kiférjen.
-// 80% alá nem megyünk: ennél hosszabb tartalomnál inkább görgetődik. Nyitott Részletes táblázatnál és az Áttekintés
-// szerkesztésekor nem kicsinyítünk.
+// ===== Képernyőhöz igazítás – kikapcsolva =====
+// Korábban a túl magas oldalt arányosan kicsinyítettük (CSS zoom), de ettől oldalanként más lett a betűméret, és
+// megnyitáskor „ugrott” a képernyő (előbb nagy, aztán összement). Most minden oldal ugyanazzal a betűmérettel jelenik
+// meg; ami nem fér ki, az görgethető. A függvény csak a korábban rátett zoomot takarítja le.
 const PZ_KIFER = ['pzAttek', 'pzTerv', 'pzTorzs'];   // a Havi keretek nem: ott a lista maga görget, a jobb doboz a Tranzakciókéval azonos méretű marad
 let pzKiferT = 0;
 function pzKifer(){
     clearTimeout(pzKiferT);
     pzKiferT = setTimeout(() => {
-        let jo = false; try { jo = matchMedia('(min-width:1001px) and (min-height:560px)').matches; } catch(_){}
+        const jo = false;   // nincs kicsinyítés: egységes betűméret
         for(const id of PZ_KIFER){
             const e = document.getElementById(id); if(!e) continue;
             if(!jo || e.hidden || !e.offsetParent || e.querySelector('.pu-reszl[open], .pz-a-racs.szerk')){ if(e.style.zoom) e.style.zoom = ''; continue; }
