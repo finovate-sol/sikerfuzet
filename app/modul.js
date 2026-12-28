@@ -1621,10 +1621,10 @@
 
         const colPct = 100 / n;
         const INDENT = calStyle === "apple" ? 10 : 14;   // behúzás átfedésenként (px)
-        const GST = calStyle === "solid";        // Google-stílus: 12px betű, 16px sor
-        const TITLE_LINE_H = GST ? 16 : 14;      // a cím egy sorának magassága (11px × 1.25)
-        const LOC_LINE_H = GST ? 16 : 13;        // a helyszín-sor magassága (10px × 1.2 + margó)
-        const TIME_LINE_H = GST ? 16 : 13;
+        const GST = calStyle === "solid";        // Google-stílus: egységesen 11px betű, 13px sor – így 1 órás eseményen a helyszín is kifér
+        const TITLE_LINE_H = GST ? 13 : 14;      // a cím egy sorának magassága (11px × 1.25)
+        const LOC_LINE_H = GST ? 13 : 13;        // a helyszín-sor magassága (10px × 1.2 + margó)
+        const TIME_LINE_H = GST ? 13 : 13;
         const LOC_MIN_W = 54;                    // ennél keskenyebb blokkon a helyszín olvashatatlanul csonkolódna
         timed.forEach(t => {
             const indent = t.depth * INDENT;
@@ -1701,11 +1701,7 @@
             const durMin = Math.round((t.e - t.s) / 60000);
             // ...és akkor sem, ha a blokk magassága nem enged meg egy cím- és egy
             // idő-sort – félbevágott időpont helyett inkább ne látszódjon.
-            // Google-stílusban az 1 óra körüli, helyszínes eseménynél kisebb betű (11px / 13px sor),
-            // hogy a cím és az idő mellett a helyszín is kiférjen.
-            const kis = GST && !!String(t.ev.location || "").trim() && durMin >= 45 && (t.height - 4) < 3 * TITLE_LINE_H && (t.height - 4) >= 3 * 13;
-            const TL = kis ? 13 : TITLE_LINE_H, IL = kis ? 13 : TIME_LINE_H, LL = kis ? 13 : LOC_LINE_H;
-            if (kis) div.classList.add("wk-kis");
+            const TL = TITLE_LINE_H, IL = TIME_LINE_H, LL = LOC_LINE_H;
             const showTime = durMin >= 30 && (t.height - (GST ? 4 : 8)) >= TL + IL;
 
             // A cím annyi sorban jelenik meg, amennyi a blokk magasságából kifér;
