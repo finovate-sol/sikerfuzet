@@ -1701,25 +1701,30 @@
             const durMin = Math.round((t.e - t.s) / 60000);
             // ...és akkor sem, ha a blokk magassága nem enged meg egy cím- és egy
             // idő-sort – félbevágott időpont helyett inkább ne látszódjon.
-            const showTime = durMin >= 30 && (t.height - (GST ? 4 : 8)) >= TITLE_LINE_H + TIME_LINE_H;
+            // Google-stílusban az 1 óra körüli, helyszínes eseménynél kisebb betű (11px / 13px sor),
+            // hogy a cím és az idő mellett a helyszín is kiférjen.
+            const kis = GST && !!String(t.ev.location || "").trim() && durMin >= 45 && (t.height - 4) < 3 * TITLE_LINE_H && (t.height - 4) >= 3 * 13;
+            const TL = kis ? 13 : TITLE_LINE_H, IL = kis ? 13 : TIME_LINE_H, LL = kis ? 13 : LOC_LINE_H;
+            if (kis) div.classList.add("wk-kis");
+            const showTime = durMin >= 30 && (t.height - (GST ? 4 : 8)) >= TL + IL;
 
             // A cím annyi sorban jelenik meg, amennyi a blokk magasságából kifér;
             // ami nem fér ki, az "…"-tal záródik (nem lóg ki, nem vágódik félbe).
             // Nagyon alacsony blokknál a függőleges belső margó elvenné a cím helyét.
             const padY = GST ? (t.height < 22 ? 0 : 2) : (t.height < 26 ? 1 : 4);
             if (GST) div.style.padding = padY + "px 8px"; else if (padY !== 4) div.style.padding = padY + "px 7px";
-            const availAll = t.height - 2*padY - (showTime ? TIME_LINE_H : 0);
+            const availAll = t.height - 2*padY - (showTime ? IL : 0);
             // A helyszín csak akkor kerül ki, ha a cím egy sora (és az időpont)
             // mellett még egy teljes sor elfér – félbevágott szöveg helyett
             // inkább ne látszódjon. A tooltip továbbra is megmutatja.
             const locText = String(t.ev.location || "").trim();
             // Az időpont előbbre való a helyszínnél: ha az nem látszik, ez sem.
-            const showLoc = !!locText && showTime && (availAll - TITLE_LINE_H) >= LOC_LINE_H;
-            const avail = availAll - (showLoc ? LOC_LINE_H : 0);
-            const lines = Math.max(1, Math.floor(avail / TITLE_LINE_H));
+            const showLoc = !!locText && showTime && (availAll - TL) >= LL;
+            const avail = availAll - (showLoc ? LL : 0);
+            const lines = Math.max(1, Math.floor(avail / TL));
             // Ha a helyszín a blokk szélessége miatt mégis kimarad, a cím
             // visszakapja az érte feláldozott sort (lásd a lentebbi ellenőrzést).
-            if (showLoc) div.dataset.noLocLines = String(Math.max(1, Math.floor(availAll / TITLE_LINE_H)));
+            if (showLoc) div.dataset.noLocLines = String(Math.max(1, Math.floor(availAll / TL)));
             // Feladatnál a ✅/❌ helyett a cím elé rajzolt karika mutatja az állapotot.
             const dot = isTask
                 ? `<span class="wk-task-dot${t.status === "yes" ? " done" : t.status === "no" ? " no" : ""}" style="--c:${t.hex}"></span>`
