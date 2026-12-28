@@ -4109,7 +4109,7 @@ function pzSzPopHtml(){
         ${blokk('Típus', [['mind', 'Mind'], ['ki', 'Kiadás'], ['bev', 'Bevétel'], ['atu', 'Átutalás']].map(([v, n]) => ch('tip', v, n, pzKerTip === v)).join(''))}
         ${tarcak.length ? blokk('Tárca', [ch('tarca', '', 'Összes', !pzNTarca), ...tarcak.map(w => ch('tarca', w.id, w.n || '—', pzNTarca === w.id))].join('')) : ''}
         ${katok.length ? blokk('Kategória', [ch('kat', '', 'Mind', !pzSz.kat.length), ...katok.map(k => ch('kat', k, k, pzSz.kat.includes(k), katSzin(k)))].join('')) : ''}
-        ${alok.length ? blokk('Alkategória', [ch('al', '', 'Mind', !pzSz.al.length), ...alok.map(a => ch('al', pzSz.kat[0] + '|' + a, a, pzSz.al.includes(pzSz.kat[0] + '|' + a)))].join('')) : ''}
+        ${blokk('Alkategória', [ch('al', '', 'Mind', !pzSz.al.length && !pzSz.nincsAl), ch('nincsal', '1', 'Nincs alkategória', !!pzSz.nincsAl), ...alok.map(a => ch('al', pzSz.kat[0] + '|' + a, a, pzSz.al.includes(pzSz.kat[0] + '|' + a)))].join(''))}
         ${tagek.length ? blokk('Címke', [ch('tg', '', 'Mind', !(pzSz.tg || []).length), ...tagek.map(t => ch('tg', t, '#' + t, (pzSz.tg || []).includes(t)))].join('')) : ''}
         <div class="sf-szb"><b>Összeg (Ft)</b><div class="sf-szket"><input type="text" inputmode="numeric" data-pzpop="min" value="${pzSz.min != null ? esc(pzFt(pzSz.min)) : ''}" placeholder="legalább">
             <input type="text" inputmode="numeric" data-pzpop="max" value="${pzSz.max != null ? esc(pzFt(pzSz.max)) : ''}" placeholder="legfeljebb"></div></div>
@@ -4140,7 +4140,8 @@ document.addEventListener('click', e => {
         if(k === 'hat'){ pzKerHat = v; if(v === 'idoszak' && !pzKerTol){ pzKerTol = pzTHo + '-01'; pzKerIg = pzMaStr(); } if(v === 'idoszak') pzStNaptar = false; renderPzFej(); }
         else if(k === 'tip') pzKerTip = v; else if(k === 'tarca') pzNTarca = v;
         else if(k === 'kat'){ pzSz.kat = valt(pzSz.kat, v); pzSz.al = []; }
-        else if(k === 'al') pzSz.al = valt(pzSz.al, v);
+        else if(k === 'al'){ pzSz.al = valt(pzSz.al, v); if(!v || pzSz.al.length) pzSz.nincsAl = false; }
+        else if(k === 'nincsal'){ pzSz.nincsAl = !pzSz.nincsAl; if(pzSz.nincsAl) pzSz.al = []; }
         else if(k === 'tg') pzSz.tg = valt(pzSz.tg || [], v);
         else if(k === 'ism') pzSz.ism = !!v;
         else if(k === 'rf') pzSz.rf = v || '';
@@ -5220,7 +5221,7 @@ let pzHuzhato = false;   // a Napló tételei húzással rendezhetők (lásd PZ 
 // A Napló nézete: lista (kártyás két sor) | tabla. A választás megmarad.
 let pzNezet = 'lista';
 try { const v = localStorage.getItem('sf_pz_nezet'); if(['lista','tabla'].includes(v)) pzNezet = v; /* a régi „kompakt” nézet megszűnt: helyette lista */ } catch(e){}
-const pzSzAktivDb = () => pzSz.kat.length + pzSz.al.length + (pzSz.tg || []).length + (pzSz.min != null || pzSz.max != null ? 1 : 0) + (pzSz.ism ? 1 : 0) + (pzSz.rf ? 1 : 0);
+const pzSzAktivDb = () => pzSz.kat.length + pzSz.al.length + (pzSz.nincsAl ? 1 : 0) + (pzSz.tg || []).length + (pzSz.min != null || pzSz.max != null ? 1 : 0) + (pzSz.ism ? 1 : 0) + (pzSz.rf ? 1 : 0);
 const pzIsmetlodo = t => !!(t.elo || String(t.id || '').startsWith('fix_'));
 // Melyik rendszeres csoportba tartozik a tétel: 'fix', 'elofiz' vagy '' (a jelölt előfizetés-tétel fajtája; törlesztő → fix).
 function pzRendFajta(t){
@@ -5733,6 +5734,7 @@ async function renderPzNaplo(){
         .filter(t => !pzStNap || t.d === pzStNap)
         .filter(t => !pzSz.kat.length || pzSz.kat.includes(t.k))
         .filter(t => !alSzuro.size || alSzuro.has(t.k + '|' + (t.a || '')))
+        .filter(t => !pzSz.nincsAl || (t.t !== 'atu' && !t.a))
         .filter(t => !(pzSz.tg || []).length || pzTg(t).some(n => pzSz.tg.includes(n)))
         .filter(t => (pzSz.min == null || (t.o || 0) >= pzSz.min) && (pzSz.max == null || (t.o || 0) <= pzSz.max))
         .filter(t => !pzSz.ism || pzIsmetlodo(t))
@@ -5980,8 +5982,8 @@ async function renderPzNaplo(){
                     <div class="pz-sz-sor"><span class="pz-sz-cim">Kategória</span><div class="pz-sz-chipek">${[...katDb.entries()].sort((a,b) => b[1] - a[1]).map(([k, db]) => { const ik = pzIkon(k);
                         return `<button type="button" class="pz-chip pz-sz-kat${pzSz.kat.includes(k) ? ' on' : ''}" data-pzszkat="${esc(k)}">${pzIk(ik.i, ik.c)}${esc(k)}<em>${db}</em></button>`; }).join('')
                         || '<span class="pz-halvany">Ebben az időszakban nincs kategorizált tétel.</span>'}</div></div>
-                    ${pzSz.kat.length && alDb.size ? `<div class="pz-sz-sor"><span class="pz-sz-cim">Alkategória</span><div class="pz-sz-chipek">${[...alDb.entries()].sort((a,b) => b[1] - a[1]).map(([k, db]) =>
-                        `<button type="button" class="pz-chip${alSzuro.has(k) ? ' on' : ''}" data-pzszal="${esc(k)}">${pzSz.kat.length > 1 ? `<span class="pz-halvany">${esc(k.split('|')[0])} ›</span> ` : ''}${esc(k.split('|')[1])}<em>${db}</em></button>`).join('')}</div></div>` : ''}
+                    <div class="pz-sz-sor"><span class="pz-sz-cim">Alkategória</span><div class="pz-sz-chipek"><button type="button" class="pz-chip${pzSz.nincsAl ? ' on' : ''}" data-pzsznincsal="t">Nincs alkategória</button>${pzSz.kat.length ? [...alDb.entries()].sort((a,b) => b[1] - a[1]).map(([k, db]) =>
+                        `<button type="button" class="pz-chip${alSzuro.has(k) ? ' on' : ''}" data-pzszal="${esc(k)}">${pzSz.kat.length > 1 ? `<span class="pz-halvany">${esc(k.split('|')[0])} ›</span> ` : ''}${esc(k.split('|')[1])}<em>${db}</em></button>`).join('') : ''}</div></div>
                     ${tgDb.size ? `<div class="pz-sz-sor"><span class="pz-sz-cim">Címke</span><div class="pz-sz-chipek">${[...tgDb.entries()].sort((a,b) => b[1] - a[1]).map(([k, db]) =>
                         `<button type="button" class="pz-chip pz-tg-chip${pzSz.tg.includes(k) ? ' on' : ''}" data-pzsztg="${esc(k)}">#${esc(k)}<em>${db}</em></button>`).join('')}
                         <button type="button" class="pz-chip" data-pztgossz="">Összesítő ›</button></div></div>` : ''}
@@ -5996,7 +5998,7 @@ async function renderPzNaplo(){
                     <div class="pz-sz-sor"><span class="pz-sz-cim">Rendezés</span><div class="pz-seg2">${[['uj','Legújabb'],['regi','Legrégebbi'],['nagy','Legnagyobb'],['kicsi','Legkisebb']].map(([v,l]) =>
                         `<button type="button" data-pzszrend="${v}"${pzSz.rend===v?' class="on"':''}>${l}</button>`).join('')}</div></div>
                 </div>` : ''}
-                ${szDb ? `<div class="pz-sz-aktiv">${pzKerHat !== 'ho' ? `<button type="button" class="pz-sz-cimke" data-pzkerhat="ho" title="Vissza a hónapra">${pzKerHat === 'ev' ? `${ev} egész éve` : 'Tól–ig'} ×</button>` : ''}${pzSz.kat.map(k => `<button type="button" class="pz-sz-cimke" data-pzszkat="${esc(k)}" title="Szűrő törlése">${esc(k)} ×</button>`).join('')}${pzSz.al.map(k => `<button type="button" class="pz-sz-cimke" data-pzszal="${esc(k)}" title="Szűrő törlése">${esc(k.split('|')[1] || k)} ×</button>`).join('')}${(pzSz.tg || []).map(k => `<button type="button" class="pz-sz-cimke" data-pzsztg="${esc(k)}" title="Szűrő törlése">#${esc(k)} ×</button>`).join('')}${pzSz.min != null || pzSz.max != null ? `<button type="button" class="pz-sz-cimke" id="pzSzOsszTorol">${pzSz.min != null ? pzFt(pzSz.min) : '0'} – ${pzSz.max != null ? pzFt(pzSz.max) : '∞'} Ft ×</button>` : ''}${pzSz.ism ? `<button type="button" class="pz-sz-cimke" id="pzSzIsm2">Csak ismétlődő ×</button>` : ''}${pzSzAktivDb() ? '<button type="button" class="link pz-sz-mind" id="pzSzMind">Összes szűrő törlése</button>' : ''}</div>` : ''}
+                ${szDb ? `<div class="pz-sz-aktiv">${pzKerHat !== 'ho' ? `<button type="button" class="pz-sz-cimke" data-pzkerhat="ho" title="Vissza a hónapra">${pzKerHat === 'ev' ? `${ev} egész éve` : 'Tól–ig'} ×</button>` : ''}${pzSz.kat.map(k => `<button type="button" class="pz-sz-cimke" data-pzszkat="${esc(k)}" title="Szűrő törlése">${esc(k)} ×</button>`).join('')}${pzSz.al.map(k => `<button type="button" class="pz-sz-cimke" data-pzszal="${esc(k)}" title="Szűrő törlése">${esc(k.split('|')[1] || k)} ×</button>`).join('')}${pzSz.nincsAl ? '<button type="button" class="pz-sz-cimke" data-pzsznincsal title="Szűrő törlése">Nincs alkategória ×</button>' : ''}${(pzSz.tg || []).map(k => `<button type="button" class="pz-sz-cimke" data-pzsztg="${esc(k)}" title="Szűrő törlése">#${esc(k)} ×</button>`).join('')}${pzSz.min != null || pzSz.max != null ? `<button type="button" class="pz-sz-cimke" id="pzSzOsszTorol">${pzSz.min != null ? pzFt(pzSz.min) : '0'} – ${pzSz.max != null ? pzFt(pzSz.max) : '∞'} Ft ×</button>` : ''}${pzSz.ism ? `<button type="button" class="pz-sz-cimke" id="pzSzIsm2">Csak ismétlődő ×</button>` : ''}${pzSzAktivDb() ? '<button type="button" class="link pz-sz-mind" id="pzSzMind">Összes szűrő törlése</button>' : ''}</div>` : ''}
                 ${keres || pzKerEv ? `<div class="pz-ker-info"><b>${lista.length}</b> találat · ${esc(hatokor)}${szuro ? ' · ' + esc(szuro) : ''}
                     ${lista.length ? ` · kiadás <b class="pz-down">−${pzFt(ki)} Ft</b> · bevétel <b class="pz-up">+${pzFt(be)} Ft</b>` : ''}</div>` : ''}
             </div>
@@ -6782,7 +6784,9 @@ window.sfShowPenzugyek = function(){
             if(i >= 0){ pzSz.kat.splice(i, 1); pzSz.al = pzSz.al.filter(a => !a.startsWith(k + '|')); } else pzSz.kat.push(k);
             renderPzNaplo(); return; }
         const sa = e.target.closest('[data-pzszal]');
-        if(sa){ const k = sa.dataset.pzszal, i = pzSz.al.indexOf(k); if(i >= 0) pzSz.al.splice(i, 1); else pzSz.al.push(k); renderPzNaplo(); return; }
+        if(sa){ const k = sa.dataset.pzszal, i = pzSz.al.indexOf(k); if(i >= 0) pzSz.al.splice(i, 1); else pzSz.al.push(k); if(pzSz.al.length) pzSz.nincsAl = false; renderPzNaplo(); return; }
+        const na = e.target.closest('[data-pzsznincsal]');
+        if(na){ pzSz.nincsAl = na.dataset.pzsznincsal === 't' ? !pzSz.nincsAl : false; if(pzSz.nincsAl) pzSz.al = []; renderPzNaplo(); return; }
         const sr = e.target.closest('[data-pzszrend]');
         if(sr){ pzSz.rend = sr.dataset.pzszrend; renderPzNaplo(); return; }
         const srf = e.target.closest('[data-pzszrf]');
