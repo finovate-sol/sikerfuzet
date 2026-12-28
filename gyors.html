@@ -1501,9 +1501,9 @@ async function naploSzinkBe(){
         if(d.d !== MA || !Array.isArray(d.l)) return;
         let valt = false;
         d.l.forEach(x => { if(!x || !x.id) return; const b = naplo.find(y => y.id === x.id);
-            if(!b){ naplo.push({ ...x, tav: 1 }); valt = true; }
+            if(!b){ const u = { ...x, tav: 1 }; naplo.push(u); if(x.op === 'feladat' && x.all === 'ok' && x.vissza) fqIndit(u, x.vissza); valt = true; }
             else if(NL_LEZART.includes(x.all) && (b.all === 'ok' || b.all === 'kerdes')){ b.all = x.all; if(x.all === 'vissza') b.vissza = null; valt = true; }
-            else if(b.tav && b.all === 'ok' && !b.vissza && x.op && x.vissza){ b.op = x.op; b.vissza = x.vissza; valt = true; } });
+            else if(b.tav && b.all === 'ok' && !b.vissza && x.op && x.vissza){ b.op = x.op; b.vissza = x.vissza; if(x.op === 'feladat' && !b.fq) fqIndit(b, x.vissza); valt = true; } });
         if(valt){ naplo.sort((a, c) => String(a.ido || '').localeCompare(String(c.ido || ''))); ls.set(K_NAPLO, naplo.slice(-120)); rajzNaplo(); allapot(); }
         naploSzinkKi();   // ami csak itt van (pl. egy korábbi kérdés), az is menjen át
     } catch(e){ console.warn('Quick: napló szinkron be', e); }
@@ -3055,7 +3055,7 @@ nagyAll(); addEventListener('resize', nagyAll);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261228-5';
+const QUICK_VER = '20261228-6';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
