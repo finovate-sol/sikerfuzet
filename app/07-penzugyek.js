@@ -1387,6 +1387,7 @@ let pzSt = null;
 const PZ_ST_TIP = [['ki', 'Kiadás'], ['bev', 'Bevétel'], ['atu', 'Átutalás']];
 async function pzStLap(elo = {}){
     // új egységes, lépésenkénti rögzítő panel (az átutalás marad a régi lapon)
+    if(elo.t !== 'atu') return pzUjLap(elo);
     if(elo.t !== 'atu' && typeof stRogNyit === 'function') return stRogNyit(elo.t === 'bev' ? 'bevetel' : 'koltes', { ...(elo.p ? { p: elo.p } : {}), ...(elo.o ? { o: elo.o } : {}), ...(elo.k ? { k: elo.k } : {}), ...(elo.m ? { m: elo.m } : {}) });
     await Promise.all([pzLoadKat(), pzLoadTorzs(), pzLoadTranz(pzMaHo()), pzLoadTranz(pzHoLep(pzMaHo(), -1))]).catch(() => null);
     const w = pzTorzsGet().penztarca;
@@ -5199,6 +5200,7 @@ let pzReszletId = '', puReszletZart = false, pzRAtu = '', pzRSzab = '';   // pzR
    // pzRAtu: ennél a tételnél nyitva az átutalás-párosító   // zárt: a felhasználó ×-szel bezárta, ne nyissuk ki magától
 function pzReszletTalal(){
     if(!pzReszletId) return null;
+    if(pzRUjT && pzRUjT.id === pzReszletId) return pzRUjT;   // új tétel piszkozata (még nincs a listában)
     for(const l of Object.values(pzTranz)){ const t = (l || []).find(x => x.id === pzReszletId); if(t) return t; }
     return null;
 }
@@ -5333,6 +5335,7 @@ function pzReszletNyit(id){
 let pzReszletFeltolt = 0;
 function pzReszletMent(mezo, ertek){
     const t = pzReszletTalal(); if(!t) return;
+    if(t === pzRUjT) return pzRUjMezo(mezo, ertek);
     const regi = { p:t.p, p2:t.p2, t:t.t, o:t.o }, ho = String(t.d).slice(0, 7);
     const hatValt = () => { let v = pzTarcaHat(regi, -1); v = pzTarcaHat(t, 1) || v; if(v) pzSaveTorzs(); };
     if(mezo === 'k'){ t.k = ertek; t.a = ''; }
@@ -5449,10 +5452,11 @@ function pzRModalFrissit(){
     const d = pzRModal.querySelector('.pz-rm-d'), sc = d.querySelector('.pz-reszlet')?.scrollTop || 0;
     d.innerHTML = pzReszletHtml().replace('class="card pz-reszlet"', 'class="card pz-reszlet pz-rm"');
     const r = d.querySelector('.pz-reszlet'); if(r && sc) r.scrollTop = sc;
+    if(r && pzRUjT && pzReszletId === pzRUjT.id) pzRUjDisz(r);
     return true;
 }
 function pzRModalZar(){
-    const ov = pzRModal; if(!ov) return; pzRModal = null;
+    const ov = pzRModal; if(!ov) return; pzRModal = null; pzRUjT = null;
     document.removeEventListener('keydown', pzRModalEsc, true);
     ov.remove(); pzReszletId = ov.dataset.elozo || ''; pzRAtu = ''; pzRSzab = '';
     if(pzView === 'naplo') pzReszletFrissit();
@@ -5462,19 +5466,90 @@ function pzRModalEsc(e){
     const ovs = [...document.querySelectorAll('.modal-overlay')]; if(ovs[ovs.length - 1] !== pzRModal) return;
     e.stopPropagation(); e.preventDefault(); pzRModalZar();
 }
-function pzTetelLap(t){
+// Új tétel: ugyanaz a panel, egy még el nem mentett piszkozattal; a „Hozzáadás” teszi a listába.
+let pzRUjT = null;
+const pzRUjAlapKat = tip => tip === 'bev' ? ((pzLista('bev')[0] || {}).n || '') : (pzKatOf('ki', 'Egyéb') ? 'Egyéb' : ((pzLista('ki')[0] || {}).n || ''));
+async function pzUjLap(elo = {}){
+    await Promise.all([pzLoadKat(), pzLoadTorzs(), pzLoadTranz(pzMaHo())]).catch(() => null);
+    const tip = elo.t === 'bev' ? 'bev' : 'ki', p = elo.p || pzAktTarca() || '';
+    const t = { id: 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t: tip, d: elo.d || pzMaStr(), ido: elo.ido || pzMostIdo(),
+                k: elo.k || pzRUjAlapKat(tip), a: elo.k ? (elo.a || '') : '', m: elo.m || '', o: +elo.o || 0, ...(p ? { p } : {}) };
+    if(elo.k) t._kKezi = true;
+    pzTetelLap(t, true);
+    setTimeout(() => pzRModal?.querySelector('[data-pzr="o"]')?.focus(), 60);
+}
+function pzRUjDisz(r){
+    const t = pzRUjT; r.classList.add('pz-rm-uj');
+    const b = r.querySelector('.pz-r-cim b'); if(b && !t.m) b.textContent = t.t === 'bev' ? 'Új bevétel' : 'Új kiadás';
+    const oi = r.querySelector('[data-pzr="o"]'); if(oi && !t.o){ oi.value = ''; oi.placeholder = '0'; }
+    r.querySelector('.pz-r-tort')?.remove();
+    if(!t.m){ const ln = r.querySelector('.pz-r-mnev'); if(ln){ ln.previousElementSibling?.remove(); ln.remove(); } }   // név nélkül nincs mit logóként mutatni
+    const g = r.querySelector('.pz-r-gombok');
+    if(g) g.innerHTML = `<button type="button" class="pz-chip" data-pzrujmegse>Mégse</button><button type="button" class="pz-chip pz-r-tobb" data-pzrszerk title="A teljes űrlap" aria-label="A teljes űrlap">⋯</button><span style="flex:1"></span><button type="button" class="pz-chip pz-r-ujment" data-pzrujment>Hozzáadás</button>`;
+}
+function pzRUjMezo(mezo, ertek){
+    const t = pzRUjT; let rajz = true;
+    if(mezo === 'o'){ const o = pzNum(ertek); t.o = o != null && o > 0 ? o : 0; rajz = false; }
+    else if(mezo === 'k'){ t.k = ertek; t.a = ''; t._kKezi = true; }
+    else if(mezo === 'a'){ t.a = ertek; t._kKezi = true; rajz = false; }
+    else if(mezo === 't'){ if(ertek === 'atu' || ertek === t.t) return; t.t = ertek; t.a = ''; delete t._kKezi; if(ertek !== 'ki') delete t.elo;
+        const r = t.m && pzSzabalyKeres(ertek, t.m); t.k = r ? r.k : pzRUjAlapKat(ertek); if(r) t.a = r.a || ''; }
+    else if(mezo === 'p'){ if(ertek) t.p = ertek; else delete t.p; rajz = false; }
+    else if(mezo === 'd'){ if(/^\d{4}-\d{2}-\d{2}$/.test(ertek)) t.d = ertek; }
+    else if(mezo === 'ido'){ if(/^\d{2}:\d{2}$/.test(ertek)) t.ido = ertek; else delete t.ido; rajz = false; }
+    else if(mezo === 'kh'){ if(ertek) t.kh = true; else delete t.kh; rajz = false; }
+    else if(mezo === 'elo'){ if(ertek) t.elo = true; else delete t.elo; rajz = false; }
+    else if(mezo === 'tg+' || mezo === 'tg-'){ const n = mezo === 'tg+' ? pzCimkeNev(ertek) : ertek; if(!n) return;
+        const l = pzTg(t).filter(x => pzNorm(x) !== pzNorm(n)); if(mezo === 'tg+') l.push(n); if(l.length) t.tg = l; else delete t.tg; }
+    else if(mezo === 'm'){ t.m = ertek; rajz = false;
+        const b = pzRModal?.querySelector('.pz-r-cim b'); if(b) b.textContent = pzNevRovid(ertek) || (t.t === 'bev' ? 'Új bevétel' : 'Új kiadás');
+        if(!t._kKezi){ const r = pzSzabalyKeres(t.t, ertek); if(r && (r.k !== t.k || (r.a || '') !== (t.a || ''))){ t.k = r.k; t.a = r.a || ''; rajz = true; } } }
+    else t[mezo] = ertek;
+    if(rajz){ const f = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.pzr : '';
+        pzRModalFrissit(); if(f) pzRModal?.querySelector(`[data-pzr="${f}"]`)?.focus(); }
+}
+async function pzRUjMent(){
+    const t = pzRUjT; if(!t || !pzRModal) return;
+    const oi = pzRModal.querySelector('[data-pzr="o"]');
+    if(oi && oi.value.trim()){ const o = pzNum(oi.value); t.o = o != null && o > 0 ? o : 0; }
+    if(!(t.o > 0)){ if(oi){ oi.focus(); oi.closest('.pz-r-o')?.classList.add('hiba'); } return; }
+    const mi = pzRModal.querySelector('[data-pzr="m"]'); if(mi) t.m = mi.value.trim();
+    const ho = t.d.slice(0, 7); await pzLoadTranz(ho);
+    const kezi = t._kKezi, elo = t.elo === true, uj = { ...t }; delete uj._kKezi; delete uj.elo;
+    if(!uj.k) uj.k = pzRUjAlapKat(uj.t) || 'Egyéb'; if(!uj.a) uj.a = '';
+    pzTranz[ho] = pzTranz[ho] || []; pzTranz[ho].push(uj); pzSaveTranz(ho);
+    let tz = pzTarcaHat(uj, 1); if(uj.m){ try { if(pzSzolgFelvesz(uj.m)) tz = true; } catch(_){} }
+    if(uj.tg) pzCimkeJegyez([uj]);
+    if(elo && uj.t === 'ki' && pzEloKot(uj)) tz = true;
+    if(tz) pzSaveTorzs(); pzSyncTervezo(ho);
+    if(kezi) try { pzSzabalyTanul(uj, true); } catch(_){}
+    if(uj.p){ pzGyTarca = uj.p; try { localStorage.setItem('sf_pz_tarca_' + pzUid(), uj.p); } catch(_){} }
+    if(uj.t === 'ki' && typeof stRIsmMent === 'function') try { stRIsmMent({ tip:'koltes', cim:`${uj.m || uj.k} · ${pzFt(uj.o)} Ft`, t:{ k:uj.k, a:uj.a, m:uj.m, o:uj.o, p:uj.p } }); } catch(_){}
+    pzRModalZar();
+    if(typeof stRUtan === 'function') stRUtan(); else pzFrissit();
+    if(typeof stoaToast === 'function') stoaToast(`${uj.t === 'bev' ? 'Bevétel' : 'Kiadás'} mentve · ${uj.t === 'bev' ? '+' : ''}${pzFt(uj.o)} Ft`);
+}
+function pzTetelLap(t, uj){
     if(pzRModalNyitva()) pzRModalZar();
-    const elozo = pzReszletId;
+    const elozo = pzReszletId; pzRUjT = uj ? t : null;
     pzTHo = String(t.d).slice(0, 7); pzReszletId = t.id; pzRAtu = ''; pzRSzab = '';
     const ov = document.createElement('div'); ov.className = 'modal-overlay pz-rmodal'; ov.dataset.elozo = elozo || '';
     ov.innerHTML = `<div class="pz-rm-d" role="dialog" aria-modal="true" aria-label="Tétel szerkesztése"></div>`;
     document.body.appendChild(ov); pzRModal = ov; pzRModalFrissit();
     ov.addEventListener('click', e => {
-        if(e.target === ov || e.target.closest('[data-pzrzar]')){ pzRModalZar(); return; }
+        if(e.target === ov || e.target.closest('[data-pzrzar], [data-pzrujmegse]')){ pzRModalZar(); return; }
+        if(pzRUjT){
+            if(e.target.closest('[data-pzrujment]')){ pzRUjMent(); return; }
+            if(e.target.closest('[data-pzrtip="atu"]')){ const x = pzRUjT; pzRModalZar(); pzStLap({ t:'atu', ...(x.o ? { o:x.o } : {}), ...(x.p ? { p:x.p } : {}) }); return; }
+            if(e.target.closest('[data-pzrszerk]')){ const x = pzRUjT; pzRModalZar(); pzTHo = x.d.slice(0, 7);
+                pzTetelModal(null, { _regi:true, _teljes:true, t:x.t, o:x.o || null, d:x.d, ido:x.ido, k:x.k, a:x.a, m:x.m, ...(x.p ? { p:x.p } : {}), ...(x.tg ? { tg:x.tg } : {}) }); return; }
+        }
         if(e.target.closest('[data-pzrszerk]')){ const x = pzReszletTalal(); pzRModalZar(); if(x){ pzTHo = String(x.d).slice(0, 7); pzTetelModal(x, { _regi:true }); } return; }
         pzReszletKatt(e);
     });
     document.addEventListener('keydown', pzRModalEsc, true);
+    ov.addEventListener('keydown', e => { if(e.key !== 'Enter' || !e.target.matches('input[data-pzr]')) return; e.preventDefault();
+        const uj = pzRUjT && e.target.dataset.pzr === 'o'; e.target.blur(); if(uj) setTimeout(() => pzRModal?.querySelector('[data-pzr="m"]')?.focus(), 0); });
     const hok = pzReszletHonapok().filter(h => !pzTranz[h]);
     if(hok.length) Promise.all(hok.map(h => pzLoadTranz(h).catch(() => null))).then(() => { if(pzRModal === ov) pzRModalFrissit(); });
 }

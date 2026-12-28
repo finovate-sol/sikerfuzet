@@ -3125,6 +3125,8 @@ document.addEventListener('click', async e => { const b = e.target.closest('[dat
     const fn = t && t._v; if(t) t.remove(); if(fn){ try { await fn(); } catch(_){} stoaToast && stoaToast('Visszavonva'); } });
 
 async function stRogNyit(tip, elo){
+    // költés / bevétel: ugyanaz a tételpanel, mint a szerkesztésnél
+    if((tip === 'koltes' || tip === 'bevetel') && typeof pzUjLap === 'function'){ stRZar(true); return pzUjLap({ ...(elo || {}), t: tip === 'bevetel' ? 'bev' : 'ki' }); }
     stRZar(true); document.getElementById('stRToast')?.remove();
     const ov = document.createElement('div'); ov.id = 'stRog'; ov.className = 'st-rog-h';
     ov.innerHTML = '<div class="st-rog" role="dialog" aria-modal="true"></div>';
