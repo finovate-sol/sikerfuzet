@@ -812,7 +812,7 @@ function pzFavImgStilus(inf){
 }
 function pzFavAlkalmaz(av, img, inf){
     if(!av || !img || !inf) return;
-    av.classList.toggle('tele', !!inf.szin); av.classList.add('igaz'); av.style.background = inf.szin || '';
+    av.classList.toggle('tele', !!inf.szin); av.classList.remove('kitolt'); av.classList.add('igaz'); av.style.background = inf.szin || '';
     img.setAttribute('style', pzFavImgStilus(inf));
 }
 function pzFavElemez(img){
@@ -855,10 +855,11 @@ function pzFavElemez(img){
     };
     i.src = forrasok.shift();
 }
+const pzFavKitoltHatter = src => `background:url("${String(src).replace(/"/g, '%22')}") 7% 7% / 6000% 6000% no-repeat, #fff`;
 function pzFavKitolt(av, src){
     if(!av || !src) return;
-    av.classList.add('tele', 'kitolt');
-    av.style.background = `url("${String(src).replace(/"/g, '%22')}") 0% 50% / 4000% auto no-repeat, #fff`;
+    av.classList.add('kitolt');
+    av.style.background = pzFavKitoltHatter(src).slice(11);
 }
 function pzSzolgAutoWeb(m){
     const sz = pzIkonSzabOf(m); if(sz && sz.web) return sz.web;
@@ -916,8 +917,10 @@ function pzSzolgAv(nev, cls){
     // A kör kitöltése a logó szélének színével úgy is, ha a kép pixelei nem olvashatók (idegen
     // szerver): háttérként maga a logó, 40-szeresre nagyítva, a bal szélének közepére igazítva –
     // így a körben csak a logó széle látszik. (A saját, feltöltött képnél a szín kiolvasható.)
-    const kit = false;   // a logó szélével kitöltött kör kikapcsolva: átlátszó hátterű logót is kiszínezett
-    const hatter = kit ? `background:url("${String(kep).replace(/"/g, '%22')}") 0% 50% / 4000% auto no-repeat, #fff` : szin ? 'background:' + szin : '';   // csak a kiolvasott, egyszínű szél színe; különben fehér kör
+    // Ha a logó pixelei nem olvashatók (a Google ikonjai), a kört maga a logó tölti ki, nagyon felnagyítva,
+    // a bal felső sarka közelére igazítva: átlátszó sarkú logónál így fehér marad, színes hátterűnél a sarok színét kapja.
+    const kit = fav && !sajat && !inf && !szin;
+    const hatter = kit ? pzFavKitoltHatter(kep) : szin ? 'background:' + szin : '';   // csak a kiolvasott, egyszínű szél színe; különben fehér kör
     return `<i class="pz-szolg-av${kep ? ' kep' : ''}${fav ? ' fav' : ''}${szin ? ' tele' : ''}${inf ? ' igaz' : ''}${kit ? ' kitolt' : ''} ${cls || ''}" style="--c:${PZ_SZOLG_SZIN[h % PZ_SZOLG_SZIN.length]}${hatter ? ';' + esc(hatter) : ''}"><span class="pz-av-b">${esc(bet)}</span>${kep
         ? `<img src="${esc(kep)}" alt="" loading="lazy" draggable="false" referrerpolicy="no-referrer"${inf ? ` style="${pzFavImgStilus(inf)}"` : ''}${fav ? `${sajat ? '' : ` data-elso="${esc(elso)}" data-alt="${esc(alt.join(' '))}"`} onload="pzFavBetolt(this)"` : ''} onerror="pzFavKov(this)">` : ''}</i>`;
 }
