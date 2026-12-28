@@ -767,13 +767,18 @@ const pzSzolgWebCache = new Map();
 // nem fehérek, ez lesz a kör háttere, és a kép kitölti a kört. Eredmény URL-enként
 // a böngészőben megjegyezve ('' = marad a fehér kör). Ha a kép pixelei nem
 // olvashatók (a szerver nem engedi), szintén marad a fehér kör.
-const pzFavInfo = (() => { try { return new Map(Object.entries(store.load('sf_pz_fav', {}) || {})); } catch(e){ return new Map(); } })();
+const pzFavInfo = (() => { try { return new Map(Object.entries(store.load('sf_pz_fav2', {}) || {})); } catch(e){ return new Map(); } })();
 // A feltöltött kép (data: URL) hosszú – a megjegyzéshez rövid kulcsot képzünk belőle.
 const pzFavKulcs = u => { u = String(u || ''); if(!u.startsWith('data:')) return u; let h = 0; for(let i = 0; i < u.length; i += 7) h = (h * 31 + u.charCodeAt(i)) >>> 0; return 'd' + u.length + '_' + h.toString(36); };
 function pzFavElemez(img){
     const src = img.getAttribute('src'), u = pzFavKulcs(src); if(!src || pzFavInfo.has(u)) return;
     pzFavInfo.set(u, '');
     const i = new Image(); i.crossOrigin = 'anonymous';
+    // Ha a kép pixelei nem olvashatók (az idegen szerver nem engedi), 'x' a jel: ilyenkor a kört
+    // maga a logó tölti ki, nagyra nagyítva, a bal szélének közepére igazítva (pzFavKitolt).
+    const olvashatatlan = () => { pzFavInfo.set(u, 'x'); try { store.save('sf_pz_fav2', Object.fromEntries(pzFavInfo)); } catch(e){}
+        document.querySelectorAll('.pz-szolg-av.fav img').forEach(im => { if(pzFavKulcs(im.getAttribute('src')) === u) pzFavKitolt(im.parentNode, im.getAttribute('src')); }); };
+    i.onerror = olvashatatlan;
     i.onload = () => {
         let szin = '';
         try {
@@ -787,14 +792,19 @@ function pzFavElemez(img){
                 const szoras = Math.sqrt(tele.reduce((a, p) => a + [0, 1, 2].reduce((b, j) => b + (p[j] - atl[j]) ** 2, 0), 0) / tele.length / 3);
                 if(szoras < 24 && !atl.every(v => v > 230)) szin = '#' + atl.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
             }
-        } catch(e){ szin = ''; }
+        } catch(e){ return olvashatatlan(); }
         pzFavInfo.set(u, szin);
-        try { store.save('sf_pz_fav', Object.fromEntries(pzFavInfo)); } catch(e){}
+        try { store.save('sf_pz_fav2', Object.fromEntries(pzFavInfo)); } catch(e){}
         if(szin) document.querySelectorAll('.pz-szolg-av.fav img').forEach(im => {
             if(pzFavKulcs(im.getAttribute('src')) === u){ const av = im.parentNode; av.classList.add('tele'); av.style.background = szin; }
         });
     };
     i.src = src;
+}
+function pzFavKitolt(av, src){
+    if(!av || !src) return;
+    av.classList.add('tele', 'kitolt');
+    av.style.background = `url("${String(src).replace(/"/g, '%22')}") 0% 50% / 4000% auto no-repeat, #fff`;
 }
 function pzSzolgAutoWeb(m){
     const sz = pzIkonSzabOf(m); if(sz && sz.web) return sz.web;
@@ -822,7 +832,7 @@ function pzFavKov(img, kicsi){
     if(kicsi) img.dataset.kicsi = '1';
     if(l.length){ img.dataset.alt = l.slice(1).join(' '); img.src = l[0]; return; }
     if(img.dataset.elso && img.dataset.kicsi){ pzFavJo.set(img.dataset.elso, ''); pzFavJoMent(); }
-    if(av){ av.classList.remove('kep', 'fav', 'tele'); av.style.background = ''; }
+    if(av){ av.classList.remove('kep', 'fav', 'tele', 'kitolt'); av.style.background = ''; }
     img.remove();
 }
 function pzFavBetolt(img){
@@ -852,8 +862,9 @@ function pzSzolgAv(nev, cls){
     // A kör kitöltése a logó szélének színével úgy is, ha a kép pixelei nem olvashatók (idegen
     // szerver): háttérként maga a logó, 40-szeresre nagyítva, a bal szélének közepére igazítva –
     // így a körben csak a logó széle látszik. (A saját, feltöltött képnél a szín kiolvasható.)
-    const hatter = szin ? 'background:' + szin : '';   // csak a kiolvasott, egyszínű szél színe; különben fehér kör
-    return `<i class="pz-szolg-av${kep ? ' kep' : ''}${fav ? ' fav' : ''}${szin ? ' tele' : ''} ${cls || ''}" style="--c:${PZ_SZOLG_SZIN[h % PZ_SZOLG_SZIN.length]}${hatter ? ';' + esc(hatter) : ''}"><span class="pz-av-b">${esc(bet)}</span>${kep
+    const kit = szin === 'x' && kep && !sajat;
+    const hatter = kit ? `background:url("${String(kep).replace(/"/g, '%22')}") 0% 50% / 4000% auto no-repeat, #fff` : szin ? 'background:' + szin : '';   // csak a kiolvasott, egyszínű szél színe; különben fehér kör
+    return `<i class="pz-szolg-av${kep ? ' kep' : ''}${fav ? ' fav' : ''}${szin ? ' tele' : ''}${kit ? ' kitolt' : ''} ${cls || ''}" style="--c:${PZ_SZOLG_SZIN[h % PZ_SZOLG_SZIN.length]}${hatter ? ';' + esc(hatter) : ''}"><span class="pz-av-b">${esc(bet)}</span>${kep
         ? `<img src="${esc(kep)}" alt="" loading="lazy" draggable="false" referrerpolicy="no-referrer"${fav ? `${sajat ? '' : ` data-elso="${esc(elso)}" data-alt="${esc(alt.join(' '))}"`} onload="pzFavBetolt(this)"` : ''} onerror="pzFavKov(this)">` : ''}</i>`;
 }
 // Átutalás ikonja: a két tárca egymásra csúsztatva – nagyban a forrás (pl. Revolut),
