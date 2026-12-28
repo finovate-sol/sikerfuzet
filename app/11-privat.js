@@ -3009,7 +3009,7 @@ async function renderEgeszseg(){
     const ma = ezMa();
     await Promise.all([ezBetolt('torzs'), nlBeall(), nlEv(+ma.slice(0, 4)), nlEv(+ezPlusz(ma, -29).slice(0, 4))]).catch(() => null);
     if(!prvLap('egeszseg')) return;
-    host.innerHTML = `${egFulHtml()}<button type="button" data-eguj hidden>Új egészségadat</button><div class="sf-hos eg-hos" data-eghos>${egHosHtml()}</div>
+    host.innerHTML = `${egFulHtml()}<button type="button" data-eguj hidden>Új adat</button><div class="sf-hos eg-hos" data-eghos>${egHosHtml()}</div>
         <div class="eg-dobozok" data-egdobozok>${egDobozokHtml()}</div>
         <div class="eg-also"><div class="eg-also-b">${egTortHtml()}</div>
             <div class="eg-also-j"><h3 class="eg-al-cim">${sfIkon('merleg')} Testsúly</h3>${ezMeresHtml('', true)}</div></div>`;
