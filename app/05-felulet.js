@@ -1020,7 +1020,10 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
     }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'], attributeOldValue: true });
 })();
 
-// ===== Telefonon az ablakok alsó lapként: koppintás a lap fölé vagy lehúzás = bezárás =====
+// ===== Telefonon az ablakok alsó lapként =====
+// Lehúzással nem zárul be (SF_LAP_GESZTUS = false), csak az X-szel vagy egy valódi koppintással a lap fölötti sötét részre –
+// húzás (ujj elmozdulása) nem számít koppintásnak.
+const SF_LAP_GESZTUS = false;
 (function(){
     const OVS = '.modal-overlay, .org-modal-ov, .tt-modal, .ct-modal';
     const mobil = () => matchMedia('(max-width:760px)').matches;
@@ -1035,17 +1038,19 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
     window.sfModalZar = zar;
     // koppintás a sötét háttérre (a lap fölötti részre)
     let lent = null;
-    document.addEventListener('pointerdown', e => { lent = mobil() && e.target.matches && e.target.matches(OVS) ? e.target : null; }, true);
+    let lentXY = null;
+    document.addEventListener('pointerdown', e => { lent = mobil() && e.target.matches && e.target.matches(OVS) ? e.target : null; lentXY = [e.clientX, e.clientY, Date.now()]; }, true);
     document.addEventListener('click', e => {
         const ov = lent; lent = null;
         if(!ov || e.target !== ov || !nyitva(ov)) return;
+        if(!lentXY || Math.hypot(e.clientX - lentXY[0], e.clientY - lentXY[1]) > 10 || Date.now() - lentXY[2] > 600) return;   // húzás vagy hosszú nyomás: nem koppintás
         setTimeout(() => { if(nyitva(ov)) zar(ov); }, 0);   // ha az ablak magától bezárult a kattintásra, nem csinálunk semmit
     });
     // lehúzás: a fogantyúnál / fejlécnél bárhol, a tartalomnál csak ha az már a tetején van
     let h = null;
     const gorgetheto = (el, lap) => { for(let x = el; x && x !== lap.parentNode; x = x.parentElement){ if(x.scrollTop > 0) return true; if(x === lap) break; } return false; };
     document.addEventListener('touchstart', e => {
-        h = null; if(!mobil() || e.touches.length !== 1) return;
+        h = null; if(!SF_LAP_GESZTUS || !mobil() || e.touches.length !== 1) return;
         const ov = e.target.closest && e.target.closest(OVS + ', .nlw-ov, .gk-ov'); if(!ov) return;
         // a teljes képernyős napló-rögzítő és kereső csak a felső sávjánál fogva húzható le
         if(ov.matches('.nlw-ov, .gk-ov') && !e.target.closest('.nlw-fej, .nlw-test.l1 > h3, .gk-in, .gk-legut')) return;
