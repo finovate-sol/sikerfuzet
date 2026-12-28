@@ -471,7 +471,7 @@ const pzTranzHiba = new Set();            // hónapok, amelyeket nem sikerült a
 // Az Áttekintés a nyitólap. A Hónap (havi keretek) azt mondja meg, mit tehetsz
 // még ebben a hónapban; a Tranzakciók (belül: napló) a tárcák és a tételek. Mindkettő tetején gyors rögzítés.
 const PZ_TABS = [
-    ['attek','Áttekintés'], ['honap','Havi keretek'], ['naplo','Tranzakciók'], ['partner','Partnerek'], ['nyilv','Nyilvántartások'], ['terv','Tervező'],
+    ['attek','Áttekintés'], ['honap','Havi keretek'], ['naplo','Tranzakciók'], ['kimut','Kimutatás'], ['partner','Partnerek'], ['nyilv','Nyilvántartások'], ['terv','Tervező'],
 ];
 const PZ_NYILV = [ ['tarca','Pénztárcák'], ['elofiz','Előfizetések'], ['vagyon','Vagyon'], ['hitel','Hitelek'], ['kint','Kintlévőségek'], ['cel','Megtakarítási célok'], ['kivan','Kívánságlista'] ];
 // Amelyik nyilvántartásban van adat, az saját fület kap – ne bújjon el a
@@ -3893,7 +3893,7 @@ function renderPzFej(){
         // Stoa: a terv fülsora – a célok és a kívánságok az Áttekintésről nyílnak.
         const fo = [['vagyon', 'Vagyon'], ['tarca', 'Pénztárcák'], ['elofiz', 'Előfizetések']];
         fulek.length = 0;
-        fulek.push(['attek', 'Áttekintés', pzView === 'attek' || (pzView === 'nyilv' && PU_CEL_OLDAL.includes(pzNyilv))], ['naplo', 'Tranzakciók', pzView === 'naplo'], ['partner', 'Partnerek', pzView === 'partner'], ['honap', 'Havi keretek', pzView === 'honap'],
+        fulek.push(['attek', 'Áttekintés', pzView === 'attek' || (pzView === 'nyilv' && PU_CEL_OLDAL.includes(pzNyilv))], ['naplo', 'Tranzakciók', pzView === 'naplo'], ['kimut', 'Kimutatás', pzView === 'kimut'], ['partner', 'Partnerek', pzView === 'partner'], ['honap', 'Havi keretek', pzView === 'honap'],
             ...fo.map(([k, c]) => [k, c, nyOn(k) || (k === 'vagyon' && pzView === 'nyilv' && pzNyilv !== 'tarca' && PZ_VAGYON_OLDAL.includes(pzNyilv))]),
             ['beall', 'Beállítások', pzView === 'beall']);
     }
@@ -3959,6 +3959,7 @@ function pzEvGrafHtml(){
 let pzSbFo = false;            // a Vissza gombbal ideiglenesen a főmenü látszik
 const PZ_SB_SVG = {
     attek: '<path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/>', naplo: '<path d="M4 7h13M13 3l4 4-4 4M20 17H7M11 13l-4 4 4 4"/>',
+    kimut: '<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>',
     partner: '<path d="M3 21V9l9-6 9 6v12M9 21v-7h6v7M3 9h18"/>',
     honap: '<path d="M3 5h18v16H3zM3 9h18M8 3v4M16 3v4"/>', tarca: '<path d="M3 7h18v12H3zM3 11h18M16 15h2"/>',
     elofiz: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', vagyon: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
@@ -3983,7 +3984,7 @@ function pzSbRajz(){
     const elofDb = pzTorzsData ? (pzTorzsGet().elofiz || []).length : 0;
     const ossz = tarcak.reduce((x, w) => x + (w.o || 0), 0);
     const pont = (k, c, db) => `<button type="button" class="pz-sb-p${on(k) ? ' on' : ''}" data-pzsb="${k}">${pzSbIk(k)}<span>${c}</span>${db ? `<em>${db}</em>` : ''}</button>`;
-    m.innerHTML = `<nav class="pz-sb-l"><span class="pu-csop">Ez a hónap</span>${pont('attek', 'Áttekintés')}${pont('naplo', 'Tranzakciók')}${pont('partner', 'Partnerek')}${pont('honap', 'Havi keretek')}
+    m.innerHTML = `<nav class="pz-sb-l"><span class="pu-csop">Ez a hónap</span>${pont('attek', 'Áttekintés')}${pont('naplo', 'Tranzakciók')}${pont('kimut', 'Kimutatás')}${pont('partner', 'Partnerek')}${pont('honap', 'Havi keretek')}
             <span class="pu-csop">Vagyon és tervek</span>${pont('vagyon', 'Vagyon')}${pont('tarca', 'Pénztárcák')}${pont('elofiz', 'Előfizetések', elofDb)}${pont('terv', 'Tervező')}</nav>
         ${tarcak.length ? `<div class="pz-sb-v"><div class="pu-sbo"><span>Tárcákban összesen</span><b>${pzFt(ossz)} Ft</b></div>
             ${tarcak.map(w => `<button type="button" class="pz-sb-t${pzView === 'naplo' && pzNTarca === w.id ? ' on' : ''}" data-pzsbtarca="${esc(w.id)}" title="${esc(w.n || '')} – tranzakciói">
@@ -4016,7 +4017,7 @@ addEventListener('resize', () => pzSbRajz());
 // figyelnek, így ott is működnek); a sima gombokból „helyettes” gomb lesz, ami az eredetit nyomja meg.
 // a főmenü (bal oldalsáv) alja és a képernyő alja közti rés: az almenü, a lista és a részletek doboza is eddig ér
 const pzAlja = () => { const sb = document.getElementById('sidebar'); const b = sb && sb.getBoundingClientRect().bottom; return b && b > 200 && b <= innerHeight ? Math.round(innerHeight - b) : 12; };
-const PZ_PANEL = { honap:'pzHonap', naplo:'pzNaplo', attek:'pzAttek', terv:'pzTerv', nyilv:'pzTorzs', beall:'pzBeall', partner:'pzPartner' };
+const PZ_PANEL = { honap:'pzHonap', naplo:'pzNaplo', attek:'pzAttek', terv:'pzTerv', nyilv:'pzTorzs', beall:'pzBeall', partner:'pzPartner', kimut:'pzKimut' };
 let pzFv = [], pzFvFut = false, pzFvMo = null;
 function pzFvValasz(){                 // a jelenlegi aloldal vezérlői: [elem, 'mozgat' | 'helyettes']
     const pan = document.getElementById(PZ_PANEL[pzView]); if(!pan || pan.hidden) return [];
@@ -4035,6 +4036,7 @@ function pzFvAlcim(){
     if(pzView === 'honap') return ho.toLowerCase() + ' · kategóriánkénti keretek szerkesztése';
     if(pzView === 'terv') return 'Éves terv és tény, hónapról hónapra';
     if(pzView === 'beall') return 'Elrendezés, keretek, kategóriák és importálás';
+    if(pzView === 'kimut') return 'Mire mennyit költöttél – kategóriák, szolgáltatók, havi alakulás';
     if(pzView === 'partner') return 'Kinél hány tételed volt, és mennyi pénz ment ki vagy jött be';
     if(pzView === 'nyilv' && pzNyilv === 'tarca') return 'Bankszámlák, készpénz: egyenleg és változás';
     if(pzView === 'nyilv' && PZ_VAGYON_OLDAL.includes(pzNyilv)) return 'Amid van, amivel neked tartoznak, és amivel te tartozol';
@@ -6481,7 +6483,7 @@ function pzTervSyncEv(ev){
     });
 }
 function renderPzView(){
-    const panel = { honap:'pzHonap', naplo:'pzNaplo', attek:'pzAttek', terv:'pzTerv', nyilv:'pzTorzs', beall:'pzBeall', partner:'pzPartner' };
+    const panel = { honap:'pzHonap', naplo:'pzNaplo', attek:'pzAttek', terv:'pzTerv', nyilv:'pzTorzs', beall:'pzBeall', partner:'pzPartner', kimut:'pzKimut' };
     if(!panel[pzView]) pzView = 'attek';
     if(pzView !== 'terv') pzTervSyncKulcs = '';   // a Tervező minden megnyitásakor újraszámolunk
     const aktiv = panel[pzView];
@@ -6502,6 +6504,7 @@ function renderPzView(){
     else if(pzView === 'attek') renderPzAttek().catch(hiba);
     else if(pzView === 'beall') renderPzBeall().catch(hiba);
     else if(pzView === 'partner') renderPzPartner().catch(hiba);
+    else if(pzView === 'kimut') renderPzKimut().catch(hiba);
     // A keretek összege a tervező költség-terve is – ehhez kell a katalógus.
     else if(pzView === 'terv') pzLoadKat().then(renderPenzugyek).catch(hiba);
     else Promise.all([pzLoadTorzs(), pzLoadKat()]).then(pzNyilv === 'tarca' ? renderPzTarcak : pzNyilv === 'kivan' ? renderPzKivan : pzNyilv === 'kint' ? renderPzKint : renderPzTorzs).catch(hiba);
