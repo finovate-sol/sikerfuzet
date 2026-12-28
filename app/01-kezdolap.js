@@ -1398,7 +1398,7 @@ window.addEventListener('popstate', e => {
             const sb = document.getElementById('sidebar');
             if(sb && window.innerWidth > 1000){
                 const collapsed = sb.classList.toggle('collapsed');
-                if(!sb.dataset.almenu) store.save('sf_sidebar_collapsed', collapsed);
+                store.save('sf_sidebar_collapsed_ovb', collapsed);
             }
             return;
         }

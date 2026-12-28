@@ -1172,21 +1172,16 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
     const sb = document.getElementById('sidebar');
     const btn = document.getElementById('sidebarCollapseBtn');
     if(!sb || !btn) return;
+    // egyszeri visszaállítás: eddig a magán részben magától csukódott – mostantól alapból nyitva
+    if(!store.load('sf_side_nyitva1', false)){ store.save('sf_side_nyitva1', true); store.save('sf_sidebar_collapsed_ovb', false); }
     if(store.load('sf_sidebar_collapsed_ovb', false)) sb.classList.add('collapsed');
     btn.addEventListener('click', () => {
         const collapsed = sb.classList.toggle('collapsed');
-        if(!sb.dataset.almenu) store.save('sf_sidebar_collapsed_ovb', collapsed);
+        store.save('sf_sidebar_collapsed_ovb', collapsed);
     });
-    // Almenüs oldalon (pl. Pénzügyek) a főmenü magától keskeny (csak ikonok); az oldalról
-    // kilépve visszaáll a felhasználó saját beállítására. Az almenüs oldalon a gombbal kinyitva
-    // csak arra a látogatásra nyílik ki, a mentett beállítás nem változik.
-    const privat = () => document.body.classList.contains('sf-privat') && innerWidth > 1000;
-    window.sfAlmenuFomenu = aktiv => {
-        if(aktiv && innerWidth > 1000){ if(!sb.dataset.almenu){ sb.dataset.almenu = '1'; sb.classList.add('collapsed'); } }
-        else if(sb.dataset.almenu){ delete sb.dataset.almenu; sb.classList.toggle('collapsed', privat() || !!store.load('sf_sidebar_collapsed_ovb', false)); }
-    };
-    // A magán részben a menü mindig csukott ikonsáv (a nevét ráhúzáskor buborék mutatja); a Sikerfüzet részben marad a saját beállítás.
-    const terIgazit = () => { if(privat()) sb.classList.add('collapsed'); else if(!sb.dataset.almenu) sb.classList.toggle('collapsed', !!store.load('sf_sidebar_collapsed_ovb', false)); };
+    // A menü sosem csukódik magától (magán rész, almenüs oldalak, pl. Pénzügyek): mindig a felhasználó saját beállítása érvényes.
+    window.sfAlmenuFomenu = () => {};
+    const terIgazit = () => sb.classList.toggle('collapsed', !!store.load('sf_sidebar_collapsed_ovb', false));
     window.addEventListener('sf-ter', terIgazit); window.addEventListener('resize', terIgazit); terIgazit();
     // buborék a csukott menü elemeihez
     let tipp = null, tippEl = null;
