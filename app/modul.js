@@ -4278,9 +4278,13 @@
                 </label>`;
             };
             // a magán feladatok (privát oldal, Google Tasks) külön kapcsolóval – csak ha már vannak magán listák
-            const maganSor = gtMaganListak.length ? `<label class="cal-ly-sor cal-ly-magan"><span class="cal-ly-pont" style="background:#9b59d0"></span>
+            const maganSor = (gtMaganListak.length ? `<label class="cal-ly-sor cal-ly-magan"><span class="cal-ly-pont" style="background:#9b59d0"></span>
                 <span class="cal-ly-nev"><b>Magán feladatok</b><small>a privát oldal feladatai</small></span>
-                <span class="ev-switch"><input type="checkbox" data-lymagan${calMaganBe() ? " checked" : ""}><span></span></span></label>` : "";
+                <span class="ev-switch"><input type="checkbox" data-lymagan${calMaganBe() ? " checked" : ""}><span></span></span></label>` : "")
+                // a többi (céges) feladat is kikapcsolható a naptárból
+                + `<label class="cal-ly-sor cal-ly-magan cal-ly-tobbi"><span class="cal-ly-pont" style="background:#3b6fd8"></span>
+                <span class="cal-ly-nev"><b>Többi feladat</b><small>céges listák, PG Modul</small></span>
+                <span class="ev-switch"><input type="checkbox" data-lytobbi${calTobbiBe() ? " checked" : ""}><span></span></span></label>`;
             const mind = calLista.slice().sort((a, b) => foE(b) - foE(a)), lista = mind.filter(c => calCsopOf(c) === lyFul);
             const db = k => mind.filter(c => calCsopOf(c) === k).length;
             // széles képernyőn a két oldal egymás mellett – egyből látszik mindkettő, a naptár a másik oszlopba húzható
@@ -4330,6 +4334,7 @@
         });
         overlay.addEventListener("change", e => {
             if (e.target.matches("[data-lymagan]")){ store.save("sf_cal_magan", e.target.checked); valtozott = true; return; }
+            if (e.target.matches("[data-lytobbi]")){ store.save("sf_cal_tobbi", e.target.checked); valtozott = true; return; }
             const i = e.target.closest("[data-lyid]"); if (!i) return;
             calLathato[i.dataset.lyid] = i.checked; calLathatoMent(); valtozott = true;
             overlay.querySelectorAll("[data-lydb]").forEach(d => { const l = [...overlay.querySelectorAll(`[data-lyosz="${d.dataset.lydb}"] [data-lyid]`)]; d.textContent = `Bekapcsolva: ${l.filter(x => x.checked).length} / ${l.length}`; });
@@ -4528,7 +4533,7 @@
             // Gyorsítótár: a hét körüli tágabb ablak (±1 hét) eseményei megmaradnak, így lapozáskor, napos görgetéskor,
             // mentés után azonnal a meglévő adatból rajzolunk, és a Google-ből csak a háttérben frissítünk.
             const ab = calAblak(rangeStart, rangeEnd);
-            const kulcs = [activeCalendarId(), foRejtve ? 1 : 0, ownCal ? 1 : 0, calMaganBe() ? "m" : "", ...atfedok.map(c => c.id)].join("|");
+            const kulcs = [activeCalendarId(), foRejtve ? 1 : 0, ownCal ? 1 : 0, calMaganBe() ? "m" : "", calTobbiBe() ? "t" : "", ...atfedok.map(c => c.id)].join("|");
             const atfoz = (ev) => { const a = ev.start || {}, b = ev.end || a;
                 const sD = new Date(a.dateTime || (a.date + "T00:00:00")), eD = new Date(b.dateTime || (b.date + "T00:00:00"));
                 return eD > rangeStart && sD < rangeEnd || (+sD === +eD && sD >= rangeStart && sD < rangeEnd); };
@@ -5109,11 +5114,12 @@
             if(!gtLoadedAt || Date.now() - gtLoadedAt > 60000) await loadAllTasks(false);
             await loadTaskMeta();
             sfJelvenyFrissit();
-            return calMaganBe() ? gtTasks.concat(gtMaganTasks) : gtTasks;
+            return (calTobbiBe() ? gtTasks : []).concat(calMaganBe() ? gtMaganTasks : []);
         } catch(e){ return []; }
     }
     // a naptárban a magán feladatok ki-be kapcsolhatók (alapból látszanak)
     function calMaganBe(){ return store.load("sf_cal_magan", true) !== false; }
+    function calTobbiBe(){ return store.load("sf_cal_tobbi", true) !== false; }
 
     const PG_PRIO_CLASS = { 'Alacsony': 'low', 'Közepes': 'mid', 'Magas': 'high' };
     const PG_PRIOS = ['Alacsony','Közepes','Magas'];
