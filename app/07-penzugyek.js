@@ -908,8 +908,9 @@ const pzTarcaLogo = (w, cls) => w ? pzNevLogo(w.n, cls) : null;
 const pzAtuAvHtml = (t, cls) => { const a = pzTarcaOf(t.p), b = pzTarcaOf(t.p2);
     return a || b ? `<span class="pz-atu-av ${cls || ''}" title="${esc((a ? a.n : '?') + ' → ' + (b ? b.n : '?'))}"><span class="a">${pzTarcaAv(a)}</span><span class="b">${pzTarcaAv(b)}</span></span>` : null; };
 // Tételsor ikonja: a szolgáltató logója, ha van; különben a kategória ikonja.
+// A tétel ikonja ugyanaz, mint a Logó mezőben: a szolgáltató logója, ha nincs, a név monogramja (pl. „TB”).
 const pzTetelIkHtml = (t, ik, cls) => { if(!t || t.t === 'atu' || !t.m) return null; const x = pzSzolgOf(t.m);
-    return (x && pzSzolgKep(x)) || pzSzolgSajatKep(t.m) || pzSzolgAutoWeb(t.m) ? pzSzolgAv(x ? x.n : t.m, cls) : null; };
+    return pzSzolgAv(x ? x.n : t.m, cls); };
 // Javaslatok: a mentett szolgáltatók, a betöltött hónapok tételeiből számolt gyakoriság szerint.
 function pzSzolgJavas(szuro, tipus){
     const db = new Map(), utolso = new Map();
@@ -5348,8 +5349,8 @@ function pzReszletHtml(){
             <div class="pz-r-hok">${hok.map(h => `<span>${(PZ_MONTHS[+h.slice(5,7) - 1] || '').slice(0, 3).toLowerCase()}</span>`).join('')}</div>
             <div class="pz-r-tipp">Összesen <b>${pzFt(osszes)} Ft</b>${db ? ` · ${db} hónapban · átlag <b>${pzFt(Math.round(osszes / db))} Ft/hó</b>` : ''}</div></div>`}
         ${pzRSzab === t.id && !atu ? pzRSzabHtml(t) : ''}
-        <div class="pz-r-gombok"><button type="button" class="pz-chip pz-r-torol" data-pzrtorol>Törlés</button>${atu ? '' : `${(t.o || 0) >= 2 ? `<button type="button" class="pz-chip" data-pzstfeloszt="${esc(t.id)}" title="A tétel több kategóriára bontása (pl. Lidl: étel + háztartás)">Felosztás</button>` : ''}<button type="button" class="pz-chip${pzRSzab === t.id ? ' on' : ''}" data-pzrszab title="Ami ugyanettől a szolgáltatótól jön, mindig ebbe a kategóriába kerüljön">Szabály</button>`}<button type="button" class="pz-chip pz-r-tobb" data-pzrszerk title="A teljes szerkesztő ablak" aria-label="A teljes szerkesztő ablak">⋯</button><span style="flex:1"></span>
-            <button type="button" class="pz-chip" data-pzrlep="-1" title="Előző (↑)">↑</button><button type="button" class="pz-chip" data-pzrlep="1" title="Következő (↓)">↓</button></div>
+        <div class="pz-r-gombok"><button type="button" class="pz-chip pz-r-torol" data-pzrtorol>Törlés</button>${atu ? '' : `${(t.o || 0) >= 2 ? `<button type="button" class="pz-chip" data-pzstfeloszt="${esc(t.id)}" title="A tétel több kategóriára bontása (pl. Lidl: étel + háztartás)">Felosztás</button>` : ''}<button type="button" class="pz-chip${pzRSzab === t.id ? ' on' : ''}" data-pzrszab title="Ami ugyanettől a szolgáltatótól jön, mindig ebbe a kategóriába kerüljön">Szabály</button>`}<span style="flex:1"></span>
+            <span class="pz-r-lepo"><button type="button" class="pz-chip" data-pzrlep="-1" title="Előző (↑)">↑</button><button type="button" class="pz-chip" data-pzrlep="1" title="Következő (↓)">↓</button></span></div>
     </aside>`;
 }
 // Szabály a részletpanelből: „ami Wigo, az mindig Közlekedés › Car sharing”. A kulcsszó a név első értelmes szava, átírható.
