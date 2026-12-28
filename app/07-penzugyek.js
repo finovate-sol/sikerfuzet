@@ -1061,7 +1061,7 @@ async function pzIkonGyujt(csakBetoltott){
     if(!csakBetoltott) await Promise.all(hok.map(h => pzLoadTranz(h).catch(() => null)));
     const m = new Map();
     for(const h of hok) for(const t of (pzTranz[h] || [])){
-        if(!t || !t.m || !pzSzolgNevOk(t.m)) continue;     // a partnerhez kötött átutalás is számít (mint a Partnerek oldalon)
+        if(!t || !t.m || t.t === 'atu') continue;     // a hosszú (banki) név is számít – mint a Partnerek oldalon, hogy össze lehessen vonni; az átutalás nem
         let k = pzSzolgKulcs(t.m); if(!k) continue;
         const sz = pzSzolgOf(t.m), ossz = sz && sz.id;   // egy profilhoz tartozó nevek egy sorban
         if(ossz) k = 'p:' + sz.id;
@@ -1127,7 +1127,9 @@ async function pzIkonModal(host, mod){
     // több szolgáltató összevonása: az első (legtöbb tételes) profil marad, a többi neve hozzá csatolódik
     const osszevon = () => {
         const nevek = l.filter(x => jel.has(x.n)).map(x => x.n); if(nevek.length < 2) return;
-        const alap = nevek.map(n => pzSzolgOf(n) || pzSzolgFelvesz(n, false)).filter(Boolean); if(alap.length < 2) return;
+        // a hosszú banki szövegnek nincs saját profilja: az ilyen név csak hozzácsatolódik az első profilhoz
+        const prof = nevek.map(n => pzSzolgOf(n) || pzSzolgFelvesz(n, false)), alap = prof.filter(Boolean);
+        if(!alap.length){ const L0 = pzTorzsGet().szolg, uj = { id: 'sz' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), n: pzNevRovid(nevek[0]).replace(/ – .*$/, '').slice(0, 40) }; L0.push(uj); alap.push(uj); }
         const fo = alap[0], javas = pzNevRovid(nevek[0]).replace(/ – .*$/, '');
         const nev = prompt(`Összevonás egy szolgáltatóvá:\n${nevek.map(n => '• ' + pzNevRovid(n)).join('\n')}\n\nMi legyen a neve?`, fo.nev || javas); if(nev === null) return;
         const L = pzTorzsGet().szolg, al = new Set(fo.al || []);
@@ -6553,7 +6555,7 @@ async function pzSzolgProfil(host, n){
     await Promise.all(hokT.map(h => pzLoadTranz(h).catch(() => null)));
     const kulcs = pzSzolgKulcs(n);
     const kulcsok = () => { const x = pzSzolgOf(n); return new Set([kulcs, ...(x && x.al ? x.al : []), ...(x ? [pzSzolgKulcs(x.n)] : [])]); };
-    const tetelek = () => { const K = kulcsok(), P = pzSzolgOf(n); return hokT.flatMap(h => (pzTranz[h] || []).filter(t => t && t.m && (K.has(pzSzolgKulcs(t.m)) || (P && pzSzolgOf(t.m) === P))))   /* a partnerhez kötött átutalás is (mint a Partnerek oldalon) */.sort((a, b) => String(b.d).localeCompare(String(a.d))); };
+    const tetelek = () => { const K = kulcsok(), P = pzSzolgOf(n); return hokT.flatMap(h => (pzTranz[h] || []).filter(t => t && t.m && t.t !== 'atu' && (K.has(pzSzolgKulcs(t.m)) || (P && pzSzolgOf(t.m) === P))))   /* átutalás nélkül, mint a Partnerek oldalon */.sort((a, b) => String(b.d).localeCompare(String(a.d))); };
     const sz = () => pzSzolgOf(n) || pzSzolgFelvesz(n, false);
     let mindT = false, logoNyit = false;
     const rajz = () => {

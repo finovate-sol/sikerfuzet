@@ -41,12 +41,11 @@ function pzPtIdoCim(){
 function pzPtAdat(hok){
     const m = new Map(); let osszDb = 0, nevesDb = 0, bev = 0, ki = 0, nincsO = 0;
     for(const h of hok) for(const t of (pzTranz[h] || [])){
-        // minden tétel számít, aminek partnere van – a kimutatásból kihagyott (pl. megtakarítás) és a partnerhez
-        // kötött átutalás is (az a forrás tárcából kimenő pénz); a partner nélküli átutalás a saját tárcák közti mozgás
-        if(!t || (t.t === 'atu' && !t.m)) continue;
-        if(pzPtTarca && t.p !== pzPtTarca && t.p2 !== pzPtTarca) continue;
-        if(pzPtKat && (t.t === 'atu' ? 'Átutalás' : t.k || 'Nincs kategória') !== pzPtKat) continue;
-        const elo = t.t === 'bev' || (t.t === 'atu' && pzPtTarca && t.p2 === pzPtTarca) ? (t.o || 0) : -(t.o || 0);
+        // a kimutatásból kihagyott tétel (pl. megtakarítás) is számít; az átutalás nem (az a saját tárcák közti mozgás)
+        if(!t || t.t === 'atu') continue;
+        if(pzPtTarca && t.p !== pzPtTarca) continue;
+        if(pzPtKat && (t.k || 'Nincs kategória') !== pzPtKat) continue;
+        const elo = t.t === 'bev' ? (t.o || 0) : -(t.o || 0);
         if(pzPtTip === 'ki' && elo > 0) continue;
         if(pzPtTip === 'bev' && elo < 0) continue;
         osszDb++; if(elo > 0) bev += elo; else ki += elo;
@@ -75,7 +74,7 @@ function pzPtKor(top, ossz){
 }
 // az időszak tételeiben előforduló kategóriák (a választott mindig benne marad)
 function pzPtKatok(hok){
-    const m = new Map(); for(const h of hok) for(const t of (pzTranz[h] || [])){ if(!t || (t.t === 'atu' && !t.m)) continue; const k = t.t === 'atu' ? 'Átutalás' : t.k || 'Nincs kategória'; m.set(k, (m.get(k) || 0) + 1); }
+    const m = new Map(); for(const h of hok) for(const t of (pzTranz[h] || [])){ if(!t || t.t === 'atu') continue; const k = t.k || 'Nincs kategória'; m.set(k, (m.get(k) || 0) + 1); }
     if(pzPtKat && !m.has(pzPtKat)) m.set(pzPtKat, 0);
     return [...m.keys()].sort((a, b) => a.localeCompare(b, 'hu'));
 }
