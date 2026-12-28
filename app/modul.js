@@ -4407,12 +4407,112 @@
         osszekot: async () => { const t = await reconnectCalendar(true); silentState = null; if(t) initCalendar(); return !!t; },
         levalaszt: async () => { await disconnectCalendar(); silentState = false; calLista = null; initCalendar(); }
     };
+    // ===== Naptárak összevonása a fő naptárba =====
+    // A Google „move” művelete nem másol, hanem ugyanazt az eseményt teszi át (meghívottak, válaszok, Meet,
+    // ismétlődés, emlékeztetők megmaradnak). A típust a régi naptár adja – kivéve, ha a címből / a mentett
+    // típusból már kiderül. Amit nem lehet áthelyezni (pl. más által szervezett meghívó másolata), az marad.
+    async function calApi(ut, opt){
+        const fut = tok => fetch("https://www.googleapis.com/calendar/v3" + ut, { ...(opt || {}), headers: { Authorization: "Bearer " + tok, ...(opt && opt.body ? { "Content-Type": "application/json" } : {}) } });
+        let res = await fut(getCalendarToken());
+        if (res.status === 401){ const t = await reconnectCalendar(); res = await fut(t); }
+        if (!res.ok){ let u = ""; try { const j = await res.json(); u = (j.error && j.error.message) || ""; } catch(_){} const e = new Error(u || ("HTTP " + res.status)); e.status = res.status; throw e; }
+        return res.status === 204 ? null : res.json();
+    }
+    function ossztipTipp(nev){
+        const n = String(nev || "").toLowerCase();
+        return /sport|edzés|futás/.test(n) ? "Sport" : /egyéb|magán|család/.test(n) ? "Egyéb" : "Munka";
+    }
+    async function openCalOsszevon(){
+        if (!calLista) return alert("A naptárlista még nem töltődött be – nyisd meg újra a Naptárak ablakot.");
+        const aktiv = calOwnId || "", foE = c => aktiv ? c.id === aktiv : c.primary;
+        const fo = calLista.find(foE), cel = aktiv || "primary";
+        const forras = calLista.filter(c => !foE(c) && c.iras && calCsopOf(c) === "sajat");
+        const overlay = document.createElement("div"); overlay.className = "modal-overlay";
+        overlay.innerHTML = `<div class="modal cal-ossz-modal"><div class="modal-head">Összevonás a fő naptárba</div><div class="modal-body" id="calOsszBody"></div>
+            <div class="modal-foot" id="calOsszFoot"></div></div>`;
+        document.body.appendChild(overlay);
+        const body = overlay.querySelector("#calOsszBody"), foot = overlay.querySelector("#calOsszFoot");
+        let fut = false, kesz = false;
+        const bezar = () => { if (fut) return; overlay.remove(); if (kesz){ calLista = null; initCalendar(); } };
+        overlay.addEventListener("click", e => { if (e.target === overlay || e.target.closest("[data-oszzar]")) bezar(); });
+        const tipusOpc = v => EVENT_TYPES.map(t => `<option value="${escM(t.label)}"${t.label === v ? " selected" : ""}>${escM(t.label)}</option>`).join("");
+        // 1. lépés: mely naptárak, milyen típussal
+        const valaszt = () => {
+            body.innerHTML = !forras.length ? `<p class="cal-ly-ures">Nincs más saját, szerkeszthető naptárad – nincs mit összevonni.</p>`
+                : `<p class="cal-ossz-sub">Az események ugyanazok maradnak (meghívottak, válaszok, Meet-link, ismétlődés), csak átkerülnek ide: <b>${escM(fo ? fo.nev : "fő naptár")}</b>.
+                    A típust a régi naptár adja – ha az esemény típusa a címéből már látszik (pl. „(E)”, „PG”), az marad.</p>
+                   ${forras.map(c => `<label class="cal-ossz-sor"><input type="checkbox" data-oszcal="${escM(c.id)}" checked><span class="cal-ly-pont" style="background:${escM(c.szin)}"></span>
+                        <b>${escM(c.nev)}</b><span class="cal-ossz-nyil">→</span><select data-osztip="${escM(c.id)}" aria-label="Típus">${tipusOpc(ossztipTipp(c.nev))}</select></label>`).join("")}`;
+            foot.innerHTML = `<button class="btn" data-oszzar style="margin-right:auto">Mégse</button>${forras.length ? `<button class="btn primary" data-oszszamol>Tovább: számolás</button>` : ""}`;
+        };
+        let terv = [];
+        // 2. lépés: események összeszámolása (ismétlődőnél a sorozat egy tétel)
+        const szamol = async () => {
+            const val = forras.filter(c => (body.querySelector(`[data-oszcal="${CSS.escape(c.id)}"]`) || {}).checked)
+                .map(c => ({ c, tip: body.querySelector(`[data-osztip="${CSS.escape(c.id)}"]`).value }));
+            if (!val.length) return;
+            fut = true; body.innerHTML = `<p class="cal-ly-ures">Események összeszámolása…</p>`; foot.innerHTML = "";
+            terv = [];
+            try {
+                for (const v of val){
+                    let tok = "", l = [];
+                    do { const d = await calApi(`/calendars/${encodeURIComponent(v.c.id)}/events?singleEvents=false&showDeleted=false&maxResults=2500${tok ? "&pageToken=" + encodeURIComponent(tok) : ""}`);
+                        l = l.concat(d.items || []); tok = d.nextPageToken || ""; } while (tok);
+                    const mehet = l.filter(e => e.status !== "cancelled" && !e.recurringEventId && (!e.eventType || e.eventType === "default") && (!e.organizer || e.organizer.self));
+                    terv.push({ ...v, mehet, marad: l.filter(e => e.status !== "cancelled" && !e.recurringEventId).length - mehet.length });
+                }
+            } catch (err){ fut = false; body.innerHTML = `<p class="cal-ly-ures">Nem sikerült beolvasni: ${escM(err.message || err)}</p>`; foot.innerHTML = `<button class="btn" data-oszzar>Bezárás</button>`; return; }
+            fut = false;
+            const ossz = terv.reduce((n, t) => n + t.mehet.length, 0);
+            body.innerHTML = `<p class="cal-ossz-sub">Ennyi eseményt helyeznék át ide: <b>${escM(fo ? fo.nev : "fő naptár")}</b> (az ismétlődő sorozat egynek számít):</p>
+                <ul class="cal-ossz-lista">${terv.map(t => `<li><span class="cal-ly-pont" style="background:${escM(t.c.szin)}"></span><b>${escM(t.c.nev)}</b><span>${t.mehet.length} esemény → ${escM(t.tip)}</span>${t.marad ? `<small>${t.marad} nem helyezhető át (más szervezte), marad</small>` : ""}</li>`).join("")}</ul>
+                <p class="cal-ossz-sub">Utána a régi naptárak üresen maradnak – a Google Naptárban törölheted őket.</p>`;
+            foot.innerHTML = `<button class="btn" data-oszzar style="margin-right:auto">Mégse</button>${ossz ? `<button class="btn primary" data-oszindit>Áthelyezés (${ossz} esemény)</button>` : ""}`;
+        };
+        // 3. lépés: áthelyezés + típus
+        const indit = async () => {
+            const ossz = terv.reduce((n, t) => n + t.mehet.length, 0); let db = 0, ok = 0; const hiba = [];
+            fut = true; foot.innerHTML = "";
+            const allapot = () => { body.innerHTML = `<p class="cal-ossz-sub">Áthelyezés… ${db} / ${ossz}</p><div class="cal-ossz-sav"><i style="width:${ossz ? Math.round(db / ossz * 100) : 100}%"></i></div><p class="cal-ly-ures">Ne zárd be az ablakot, amíg fut.</p>`; };
+            allapot();
+            for (const t of terv){
+                const tipus = EVENT_TYPES.find(x => x.label === t.tip);
+                for (const e of t.mehet){
+                    try {
+                        const uj = await calApi(`/calendars/${encodeURIComponent(t.c.id)}/events/${encodeURIComponent(e.id)}/move?destination=${encodeURIComponent(cel)}`, { method: "POST" });
+                        // típus: ha a cím / a mentett típus már megmondja, marad; különben a régi naptárból
+                        const clean = parseValidation(e.summary || "").clean;
+                        const mentett = evSfTipus(e), sp = splitEventTitle(clean).type;
+                        const lett = (mentett && EVENT_TYPES.find(x => x.label === mentett)) || sp || tipus;
+                        // a régi naptár színe a fő naptárban nem jön át: a típus színe kell az eseményre (a Google-ben is így látszik)
+                        const patch = {};
+                        if (lett && e.colorId !== lett.colorId) patch.colorId = lett.colorId;
+                        if (!mentett && !sp && tipus) patch.extendedProperties = { private: { sfTipus: tipus.label } };
+                        if (Object.keys(patch).length) await calApi(`/calendars/${encodeURIComponent(cel)}/events/${encodeURIComponent((uj && uj.id) || e.id)}`,
+                            { method: "PATCH", body: JSON.stringify(patch) });
+                        ok++;
+                    } catch (err){ hiba.push(`${t.c.nev}: ${parseValidation(e.summary || "").clean || "(névtelen)"} – ${err.message || err}`); }
+                    db++; if (db % 3 === 0 || db === ossz) allapot();
+                }
+            }
+            fut = false; kesz = true;
+            body.innerHTML = `<p class="cal-ossz-sub"><b>Kész:</b> ${ok} esemény átkerült ide: ${escM(fo ? fo.nev : "fő naptár")}.${hiba.length ? ` ${hiba.length} nem sikerült – ezek a régi helyükön maradtak:` : ""}</p>
+                ${hiba.length ? `<ul class="cal-ossz-hiba">${hiba.slice(0, 30).map(h => `<li>${escM(h)}</li>`).join("")}${hiba.length > 30 ? `<li>… és még ${hiba.length - 30}</li>` : ""}</ul>` : ""}
+                <p class="cal-ossz-sub">Most már törölheted a régi naptárakat a Google Naptárban (Beállítások → a naptár neve → Naptár törlése). Előtte nézd meg, hogy tényleg üresek-e.</p>`;
+            foot.innerHTML = `<button class="btn primary" data-oszzar>Bezárás</button>`;
+        };
+        overlay.addEventListener("click", e => {
+            if (e.target.closest("[data-oszszamol]")) szamol();
+            if (e.target.closest("[data-oszindit]")) indit();
+        });
+        valaszt();
+    }
     async function openCalLayers(){
         const overlay = document.createElement("div");
         overlay.className = "modal-overlay";
         overlay.innerHTML = `<div class="modal cal-ly-modal"><div class="modal-head">Naptárak</div>
             <div class="modal-body" id="calLyBody"><div class="cal-ly-ures">Betöltés…</div></div>
-            <div class="modal-foot"><button class="btn" data-lyle style="margin-right:auto">Google Naptár leválasztása</button><button class="btn primary" data-lyok>Kész</button></div></div>`;
+            <div class="modal-foot"><button class="btn" data-lyle style="margin-right:auto">Google Naptár leválasztása</button><button class="btn" data-lyossz>Összevonás a fő naptárba…</button><button class="btn primary" data-lyok>Kész</button></div></div>`;
         document.body.appendChild(overlay);
         let valtozott = false, lyFul = calNezet === "mind" ? "sajat" : calNezet;
         const bezar = () => { overlay.remove(); if (valtozott){ renderCalLayersBtn(); initCalendar(); } };
@@ -4481,6 +4581,7 @@
             const tf = e.target.closest("button[data-lyful]"); if (tf){ lyFul = tf.dataset.lyful; rajzol(); return; }
             if (e.target.closest("[data-lyfog]")){ e.preventDefault(); return; }
             if (e.target === overlay || e.target.closest("[data-lyok]")) return bezar();
+            if (e.target.closest("[data-lyossz]")){ overlay.remove(); return openCalOsszevon(); }
             if (e.target.closest("[data-lyle]")){
                 if (!confirm("Leválasztod a Google Naptárat? A tárolt kapcsolat a szerverről és a Google-fiókodból is törlődik; újra a „Naptár összekötése” gombbal kötheted össze.")) return;
                 try { await disconnectCalendar(); } catch(err){ alert("A leválasztás nem sikerült: " + (err.message || err)); return; }
