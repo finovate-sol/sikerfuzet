@@ -6555,7 +6555,7 @@ async function pzSzolgProfil(host, n){
     await Promise.all(hokT.map(h => pzLoadTranz(h).catch(() => null)));
     const kulcs = pzSzolgKulcs(n);
     const kulcsok = () => { const x = pzSzolgOf(n); return new Set([kulcs, ...(x && x.al ? x.al : []), ...(x ? [pzSzolgKulcs(x.n)] : [])]); };
-    const tetelek = () => { const K = kulcsok(), P = pzSzolgOf(n); return hokT.flatMap(h => (pzTranz[h] || []).filter(t => t && t.m && t.t !== 'atu' && (K.has(pzSzolgKulcs(t.m)) || (P && pzSzolgOf(t.m) === P))))   /* átutalás nélkül, mint a Partnerek oldalon */.sort((a, b) => String(b.d).localeCompare(String(a.d))); };
+    const tetelek = () => { const K = kulcsok(), P = pzSzolgOf(n); return hokT.flatMap(h => (pzTranz[h] || []).filter(t => t && t.m && t.t !== 'atu' && !t.kh && (K.has(pzSzolgKulcs(t.m)) || (P && pzSzolgOf(t.m) === P))))   /* átutalás nélkül, mint a Partnerek oldalon */.sort((a, b) => String(b.d).localeCompare(String(a.d))); };
     const sz = () => pzSzolgOf(n) || pzSzolgFelvesz(n, false);
     let mindT = false, logoNyit = false;
     const rajz = () => {
