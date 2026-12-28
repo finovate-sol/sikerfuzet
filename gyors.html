@@ -270,6 +270,8 @@ html.nagy:not(.felsav) .gy{grid-template-columns:minmax(0,1fr) minmax(320px,400p
 .nr-eg .pr-e{display:flex;align-items:center;gap:7px;border-radius:10px;padding:5px 10px 5px 6px;font-size:12.5px;font-weight:800;background:#f3f5f9;color:inherit;text-decoration:none}
 .nr-in{position:relative;margin:8px 10px 10px 0}
 .nr-o{position:absolute;left:52px;right:0;border-top:1px solid #eef1f6}.nr-o span{position:absolute;left:-48px;top:-8px;width:40px;text-align:right;font-size:11px;font-weight:700;color:#9aa5bb}
+.nr-b.huz{opacity:.45}
+.nr-b[draggable=true]{cursor:grab}
 .nr-b{position:absolute;border-radius:11px;padding:6px 10px 6px 8px;display:flex;gap:8px;align-items:flex-start;overflow:hidden;color:inherit;text-decoration:none;box-sizing:border-box;background:#eef3fc;border-left:4px solid var(--kek)}
 .nr-b:hover{filter:brightness(.98)}
 .nr-b .pr-pip{width:20px;height:20px;background:#fff;margin-top:1px}.nr-b .pr-pip.yes{background:#15803d}.nr-b .pr-pip.no{background:#c4123a}
@@ -1215,7 +1217,7 @@ function napirendHtml(egesz, idos, most){
         const st = /^✅/.test(e.c) ? 'yes' : /^❌/.test(e.c) ? 'no' : '', cim = String(e.c).replace(/^[✅❌]\s*/, ''), m = new Date(e.v || e.k).getTime() <= most;
         const top = y(e._k) + 1, h = Math.max(22, y(e._v) - y(e._k) - 3), bal = `calc(58px + (100% - 62px) * ${e._sav / e._n})`, sz = `calc((100% - 62px) / ${e._n} - 4px)`;
         const al = [`${hhmm(e.k)}–${hhmm(e.v)}`, e.h ? '📍 ' + e.h : '', e.r ? `👥 ${e.r}` : ''].filter(Boolean).join(' · ');
-        return `<a class="nr-b sz${h < 36 ? ' kis' : ''}${e.f ? ' f' : ''}${m ? ' mult' : ''}${st ? ' st-' + st : ''}" href="${esc(e.u || '#')}" target="_blank" rel="noopener" style="top:${top}px;height:${h}px;left:${bal};width:${sz};background:${blokkSzin(e)}">`
+        return `<a class="nr-b sz${h < 36 ? ' kis' : ''}${e.f ? ' f' : ''}${m ? ' mult' : ''}${st ? ' st-' + st : ''}" href="${esc(e.u || '#')}" target="_blank" rel="noopener"${e._hiba ? '' : ` draggable="true" data-ehuz="${esc(e.id)}"`} style="top:${top}px;height:${h}px;left:${bal};width:${sz};background:${blokkSzin(e)}">`
             + `<span class="pr-pip ${st}" role="button" tabindex="0" data-ppip="${esc(e.id)}" aria-label="Esemény állapota">${st === 'yes' ? '✓' : st === 'no' ? '✕' : ''}</span>`
             + `<div><b>${esc(cim)}</b>${e._hiba ? `<span class="pr-hiba">${esc(e._hiba)}</span>` : ''}${h >= 36 ? `<small>${esc(al)}</small>` : ''}${h >= 70 && e.l ? `<span class="leir">${esc(e.l)}</span>` : ''}</div>`
             + `${e.m && h >= 36 ? `<span class="pr-meet" role="button" tabindex="0" data-meet="${esc(e.m)}">Csatlakozás</span>` : ''}</a>`;
@@ -1282,6 +1284,8 @@ document.addEventListener('click', async e => {
 });
 // ---- feladat időpontra: naptáresemény a fő naptárban + a feladat határideje mára
 async function felUtemez(t, kezd, perc = 60){
+    // egy feladat csak egyszer lehet a napirendben: ha már be van osztva, az időpontját helyezzük át
+    const mar = napBeosztas(t.id); if(mar) return esemenyAthelyez(mar, kezd);
     const k = new Date(kezd), v = new Date(k.getTime() + perc * 60000), iso = d => { const z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}:00`; };
     const ideig = { id: 'uj_' + Date.now(), c: t.c, k: iso(k), v: iso(v), ci: 'primary', f: t.id, u: '', _hiba: 'mentés…' };
     if(NAP.d !== MA) NAP = { d: MA, e: [], ido: 0 }; NAP.e.push(ideig); naptarRajz(); feladatRajz();
@@ -1292,27 +1296,53 @@ async function felUtemez(t, kezd, perc = 60){
         if(t.l && t.d !== MA){ t.d = MA; ls.set('sf_gyors_fel', FEL); feladatRajz(); gFetch(`/lists/${t.l}/tasks/${t.id}`, { method: 'PATCH', body: JSON.stringify({ due: MA + 'T00:00:00.000Z' }) }).catch(() => null); }
     } catch(e){ NAP.e = NAP.e.filter(x => x !== ideig); naptarRajz(); feladatRajz(); const ts = $('gyToast'); ts.hidden = false; ts.className = 'tst'; ts.innerHTML = `<span>Nem sikerült időpontra tenni: ${esc(e.message || e)}</span>`; setTimeout(toastRajz, 4500); }
 }
-// gépen: húzd a feladatot a napirendbe
-var huzId = '';
+// napirend-esemény áthelyezése: a hossza marad, a Google Naptárban is átíródik
+async function esemenyAthelyez(ev, kezd){
+    const iso = d => { const z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}:00`; };
+    const hossz = Math.max(15 * 60000, new Date(ev.v || ev.k).getTime() - new Date(ev.k).getTime()), k = new Date(kezd), v = new Date(k.getTime() + hossz);
+    const regi = [ev.k, ev.v]; if(iso(k) === String(ev.k).slice(0, 19)) return;
+    ev.k = iso(k); ev.v = iso(v); ls.set('sf_gyors_nap', NAP); naptarRajz(); feladatRajz();
+    try {
+        await gFetch(`/calendars/${encodeURIComponent(ev.ci || 'primary')}/events/${encodeURIComponent(ev.id)}`, { method: 'PATCH', body: JSON.stringify({ start: { dateTime: iso(k), timeZone: 'Europe/Budapest' }, end: { dateTime: iso(v), timeZone: 'Europe/Budapest' } }) }, CAL_API);
+        const ts = $('gyToast'); ts.hidden = false; ts.className = 'tst'; ts.innerHTML = `<span>Áthelyezve: ${esc(String(ev.c).replace(/^[✅❌]\s*/, ''))} · ${hhmm(ev.k)}–${hhmm(ev.v)}</span>`; setTimeout(toastRajz, 3000);
+    } catch(err){
+        [ev.k, ev.v] = regi; ev._hiba = err.status === 403 || err.status === 404 ? 'Ezt az eseményt nem helyezheted át.' : 'Nem sikerült áthelyezni – próbáld újra.';
+        ls.set('sf_gyors_nap', NAP); naptarRajz(); setTimeout(() => { delete ev._hiba; naptarRajz(); }, 4000);
+    }
+}
+// gépen: húzd a feladatot (vagy egy napirend-eseményt) a napirendbe
+var huzId = '', huzEv = null, huzEltol = 0;
+document.addEventListener('dragstart', e => { const b = e.target.closest && e.target.closest('[data-ehuz]'); if(!b) return;
+    huzEv = (NAP.e || []).find(x => x.id === b.dataset.ehuz) || null; if(!huzEv) return;
+    huzEltol = e.clientY - b.getBoundingClientRect().top;   // ahol megfogtad a blokkot, ott maradjon a kurzor alatt
+    b.classList.add('huz'); try { e.dataTransfer.setData('text/plain', huzEv.id); e.dataTransfer.effectAllowed = 'move'; } catch(_){} });
+document.addEventListener('dragend', () => { document.querySelectorAll('.nr-b.huz').forEach(x => x.classList.remove('huz')); huzEv = null; });
 document.addEventListener('dragstart', e => { const f = e.target.closest && e.target.closest('[data-fhuz]'); if(!f) return; huzId = f.dataset.fhuz; f.classList.add('huz'); try { e.dataTransfer.setData('text/plain', huzId); e.dataTransfer.effectAllowed = 'move'; } catch(_){} });
 document.addEventListener('dragend', e => { document.querySelectorAll('.fs.huz').forEach(x => x.classList.remove('huz')); huzId = ''; const d = document.querySelector('.nr-drop'); if(d) d.remove(); });
 const nrIdo = ev => { const inn = $('gyNrIn'); if(!inn) return null; const r = inn.getBoundingClientRect(); const h = nrH0 + Math.max(0, ev.clientY - r.top) / NR_HP(); return Math.round(h * 4) / 4; };
 const hm = h => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
-document.addEventListener('dragover', e => { if(!huzId) return; const inn = e.target.closest && e.target.closest('#gyNap'); if(!inn) return; e.preventDefault();
-    const h = nrIdo(e); if(h == null) return; let d = document.querySelector('.nr-drop'); if(!d){ d = document.createElement('div'); d.className = 'nr-drop'; $('gyNrIn').appendChild(d); }
-    const t = FEL.t.find(x => x.id === huzId); d.style.top = Math.round((h - nrH0) * NR_HP()) + 'px'; d.style.height = (NR_HP() - 3) + 'px'; d.textContent = `⤓ ${hm(h)}–${hm(h + 1)} · ${t ? t.c : ''}`; });
+const evHossz = ev => Math.max(.25, (new Date(ev.v || ev.k).getTime() - new Date(ev.k).getTime()) / 3600000);
+const nrIdoEv = ev => { const inn = $('gyNrIn'); if(!inn) return null; const r = inn.getBoundingClientRect(); return Math.round((nrH0 + Math.max(0, ev.clientY - huzEltol - r.top) / NR_HP()) * 4) / 4; };
+document.addEventListener('dragover', e => { if(!huzId && !huzEv) return; const inn = e.target.closest && e.target.closest('#gyNap'); if(!inn) return; e.preventDefault();
+    const h = huzEv ? nrIdoEv(e) : nrIdo(e); if(h == null) return; let d = document.querySelector('.nr-drop'); if(!d){ d = document.createElement('div'); d.className = 'nr-drop'; $('gyNrIn').appendChild(d); }
+    const t = huzId ? FEL.t.find(x => x.id === huzId) : null, mar = t && napBeosztas(t.id);
+    const ho = huzEv ? evHossz(huzEv) : mar ? evHossz(mar) : 1, cim = huzEv ? String(huzEv.c).replace(/^[✅❌]\s*/, '') : t ? t.c : '';
+    d.style.top = Math.round((h - nrH0) * NR_HP()) + 'px'; d.style.height = (Math.round(ho * NR_HP()) - 3) + 'px'; d.textContent = `${huzEv || mar ? '↕ áthelyezés' : '⤓'} ${hm(h)}–${hm(h + ho)} · ${cim}`; });
 document.addEventListener('dragleave', e => { if(e.target && e.target.id === 'gyNap' && !e.relatedTarget?.closest?.('#gyNap')){ const d = document.querySelector('.nr-drop'); if(d) d.remove(); } });
+document.addEventListener('drop', e => { if(!huzEv || !(e.target.closest && e.target.closest('#gyNap'))) return; e.preventDefault();
+    const h = nrIdoEv(e), ev = huzEv; const d = document.querySelector('.nr-drop'); if(d) d.remove(); huzEv = null; if(h == null) return;
+    const k = new Date(); k.setHours(Math.floor(h), Math.round((h % 1) * 60), 0, 0); esemenyAthelyez(ev, k); });
 document.addEventListener('drop', e => { if(!huzId || !(e.target.closest && e.target.closest('#gyNap'))) return; e.preventDefault();
     const h = nrIdo(e), t = FEL.t.find(x => x.id === huzId); const d = document.querySelector('.nr-drop'); if(d) d.remove(); if(h == null || !t) return;
     const k = new Date(); k.setHours(Math.floor(h), Math.round((h % 1) * 60), 0, 0); felUtemez(t, k); });
 // telefonon (és gépen is): „+ Feladat időpontra” – választás egy listából
 function utemezLap(){
-    const l = FEL.t.filter(t => !felKesz.has(t.id) && !napBeosztas(t.id)).sort(felRend);
+    const l = FEL.t.filter(t => !felKesz.has(t.id)).sort((a, b) => (napBeosztas(a.id) ? 1 : 0) - (napBeosztas(b.id) ? 1 : 0) || felRend(a, b));
     if(!l.length){ lapNyit('<h2>Feladat időpontra</h2><p class="mf">Nincs nyitott feladat, amit beosztanál.</p>'); return; }
     const d = new Date(Date.now() + 15 * 60000), p = Math.ceil(d.getMinutes() / 15) * 15; d.setMinutes(p, 0, 0);
     let val = l[0].id;
     const rajz = () => `<h2>Feladat időpontra</h2><p class="mf">Egy órás blokk kerül a Google Naptáradba, a feladat határideje mára áll.</p>
-        <div class="nlv">${l.map(t => `<button type="button" class="${t.id === val ? 'a' : ''}" data-uval="${esc(t.id)}"><span class="nch">${t.id === val ? '✓' : ''}</span>${esc(t.c)}<small>${t.d ? esc(felDat(t.d)) : ''}</small></button>`).join('')}</div>
+        <div class="nlv">${l.map(t => `<button type="button" class="${t.id === val ? 'a' : ''}" data-uval="${esc(t.id)}"><span class="nch">${t.id === val ? '✓' : ''}</span>${esc(t.c)}<small>${napBeosztas(t.id) ? `már bent: ${hhmm(napBeosztas(t.id).k)} · áthelyezés` : t.d ? esc(felDat(t.d)) : ''}</small></button>`).join('')}</div>
         <div class="nlido">Kezdés <input type="time" id="uIdo" value="${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}" step="900"> Hossz <select id="uHossz"><option value="30">30 perc</option><option value="60" selected>1 óra</option><option value="90">1,5 óra</option><option value="120">2 óra</option></select></div>
         <div class="gombsor"><button type="button" class="gs2" data-lapzar>Mégse</button><button type="button" class="gs1" data-uok>Beütemezés</button></div>`;
     lapNyit(rajz());
@@ -1364,7 +1394,7 @@ function topLap(){
     let val = napiTop().map(x => x.id);
     const l = FEL.t.filter(t => !felKesz.has(t.id)).sort((a, b) => ((a.d && a.d <= MA) ? 0 : 1) - ((b.d && b.d <= MA) ? 0 : 1) || felRend(a, b));
     const rajz = () => `<h2>A mai 3 legfontosabb</h2><p class="mf">Válassz legfeljebb hármat – egész nap legfelül maradnak. (${val.length}/3)</p>
-        <div class="nlv">${l.map(t => `<button type="button" class="${val.includes(t.id) ? 'a' : ''}" data-tval="${esc(t.id)}"><span class="nch">${val.includes(t.id) ? val.indexOf(t.id) + 1 : ''}</span>${esc(t.c)}<small>${t.d ? esc(felDat(t.d)) : ''}</small></button>`).join('') || '<p class="mf">Nincs nyitott feladat.</p>'}</div>
+        <div class="nlv">${l.map(t => `<button type="button" class="${val.includes(t.id) ? 'a' : ''}" data-tval="${esc(t.id)}"><span class="nch">${val.includes(t.id) ? val.indexOf(t.id) + 1 : ''}</span>${esc(t.c)}<small>${napBeosztas(t.id) ? `már bent: ${hhmm(napBeosztas(t.id).k)}` : t.d ? esc(felDat(t.d)) : ''}</small></button>`).join('') || '<p class="mf">Nincs nyitott feladat.</p>'}</div>
         <div class="gombsor"><button type="button" class="gs2" data-lapzar>Mégse</button><button type="button" class="gs1" data-tok>Kész</button></div>`;
     lapNyit(rajz());
     $('lapB').onclick = e => {
