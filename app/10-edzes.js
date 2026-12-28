@@ -14,23 +14,25 @@ const EZ_ST_SZIN = { fut:'var(--oc-ac2)', ero:'var(--oc-ac)', bri:'var(--oc-ac7)
 const ezStSzin = sp => EZ_ST_SZIN[sp] || '#6b7f88';
 // Az edzés neve alapján pontosabb ikon (foci, túra, tenisz, snowboard…); ha nincs találat, a sportág ikonja.
 const EZ_NEV_IK = [
-    [/foci|futball|labdarúg|football|soccer/, 'M12 3a9 9 0 1 0 .01 0M12 7.5l3.8 2.8-1.4 4.4H9.6L8.2 10.3zM12 7.5V3.2M15.8 10.3l4.3-1.4M14.4 14.7l2.6 3.7M9.6 14.7 7 18.4M8.2 10.3 3.9 8.9'],
-    [/kosár|basket|röplabda|volley|kézilabda|handball/, 'M12 3a9 9 0 1 0 .01 0M3 12h18M12 3v18M5.6 5.6c3 3 3 9.8 0 12.8M18.4 5.6c-3 3-3 9.8 0 12.8'],
-    [/tenisz|padel|squash|tollas|badminton|ping.?pong|asztalitenisz/, 'M14.5 3.5a5.5 5.5 0 1 0 .01 0M10.6 13.4 4 20M3 19l2 2M12 6.5l5 5M10.5 9l5 5'],
-    [/snowboard|síel|sielés|(^|[\s–-])sí($|[\s–-])|\bski|korcsoly|szánkó/, 'M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 3.5l3 2 3-2M9 20.5l3-2 3 2M4 10.5l3.2-.8-.8-3.2M20 13.5l-3.2.8.8 3.2M4 13.5l3.2.8-.8 3.2M20 10.5l-3.2-.8.8-3.2'],
-    [/túr[aá]|hegy|hike|hiking|trekking|nordic/, 'M2 20 9 8l4 6.5 2.5-3.5L22 20zM9 8l1.8 3'],
-    [/séta|gyalog|walk/, 'M13 2.5a1.6 1.6 0 1 0 .01 0M9.5 21l2.2-6.5M14 21l-1.5-4.5-1-3 1-4.5M12.5 9 9 10.5 7.5 14M12.5 9l2.5 3 3 1'],
-    [/evez|rowing|kajak|kenu|sup\b/, 'M2 17c3.3 2 6.7 2 10 0s6.7-2 10 0M4.5 14 19.5 4M7.5 12l-2 4.5M16 6.3l2.3 3.2'],
-    [/ellipt|taposó|stepper|lépcső/, 'M5 21h14M8.5 21 12 10l3.5 11M12 10V5M8 3.5h8M6.5 8.5 12 10l5.5-1.5'],
-    [/tánc|zumba|dance|aerobic/, 'M9 18V5.5l11-2v12.5M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0M20 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0M9 9.5l11-2'],
-    [/jóga|yoga|pilates|nyújt|stretch/, 'M12 3.5a1.8 1.8 0 1 0 .01 0M12 7.5v6M5 10l7 1.5 7-1.5M8 21l4-7.5 4 7.5M5 21h14'],
-    [/box|ökölv|küzd|harcm|judo|karate|thai|mma/, 'M7 10V7a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3v6a5 5 0 0 1-5 5h-1a4 4 0 0 1-4-4zM7 10h6M10 18v3h4v-3'],
-    [/mász|bouldering|climb/, 'M7 21l3-6-2-4 3-5 4 1M15 7l3 3-2 5 2 6M11 6a1.5 1.5 0 1 0 .01 0M5 3l2 2M19 14l2-1'],
-    [/golf/, 'M12 18V3l7 3.5-7 3.5M8 18.5c0 1.4 1.8 2.5 4 2.5s4-1.1 4-2.5S14.2 16 12 16s-4 1.1-4 2.5'],
-    [/interval|gyorsít|sprint|fartlek|800 ?m|400 ?m/, 'M13 2 4.5 13.5H11L10 22l8.5-11.5H12z'],
-    [/tempó|küszöb|threshold/, 'M4.5 18a8.5 8.5 0 1 1 15 0M12 14l4-5M12 14a1.3 1.3 0 1 0 .01 0'],
-    [/hosszú|long run|félmaraton|maraton/, 'M5 21c0-6 6-5 6-10S6 6 6 3M19 21c0-6-6-5-6-10s5-5 5-8M12 19v1M12 14v1M12 9v1'],
+    [/foci|futball|labdarúg|football|soccer/, 'M12 3a9 9 0 1 0 .01 0M12 7.5l3.8 2.8-1.4 4.4H9.6L8.2 10.3zM12 7.5V3.2M15.8 10.3l4.3-1.4M14.4 14.7l2.6 3.7M9.6 14.7 7 18.4M8.2 10.3 3.9 8.9', 'Foci'],
+    [/kosár|basket|röplabda|volley|kézilabda|handball/, 'M12 3a9 9 0 1 0 .01 0M3 12h18M12 3v18M5.6 5.6c3 3 3 9.8 0 12.8M18.4 5.6c-3 3-3 9.8 0 12.8', 'Labdajáték'],
+    [/tenisz|padel|squash|tollas|badminton|ping.?pong|asztalitenisz/, 'M14.5 3.5a5.5 5.5 0 1 0 .01 0M10.6 13.4 4 20M3 19l2 2M12 6.5l5 5M10.5 9l5 5', 'Tenisz / ütős'],
+    [/snowboard|síel|sielés|(^|[\s–-])sí($|[\s–-])|\bski|korcsoly|szánkó/, 'M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 3.5l3 2 3-2M9 20.5l3-2 3 2M4 10.5l3.2-.8-.8-3.2M20 13.5l-3.2.8.8 3.2M4 13.5l3.2.8-.8 3.2M20 10.5l-3.2-.8.8-3.2', 'Snowboard / sí'],
+    [/túr[aá]|hegy|hike|hiking|trekking|nordic/, 'M2 20 9 8l4 6.5 2.5-3.5L22 20zM9 8l1.8 3', 'Túrázás'],
+    [/séta|gyalog|walk/, 'M13 2.5a1.6 1.6 0 1 0 .01 0M9.5 21l2.2-6.5M14 21l-1.5-4.5-1-3 1-4.5M12.5 9 9 10.5 7.5 14M12.5 9l2.5 3 3 1', 'Séta'],
+    [/evez|rowing|kajak|kenu|sup\b/, 'M2 17c3.3 2 6.7 2 10 0s6.7-2 10 0M4.5 14 19.5 4M7.5 12l-2 4.5M16 6.3l2.3 3.2', 'Evezés'],
+    [/ellipt|taposó|stepper|lépcső/, 'M5 21h14M8.5 21 12 10l3.5 11M12 10V5M8 3.5h8M6.5 8.5 12 10l5.5-1.5', 'Elliptikus'],
+    [/tánc|zumba|dance|aerobic/, 'M9 18V5.5l11-2v12.5M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0M20 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0M9 9.5l11-2', 'Tánc'],
+    [/jóga|yoga|pilates|nyújt|stretch/, 'M12 3.5a1.8 1.8 0 1 0 .01 0M12 7.5v6M5 10l7 1.5 7-1.5M8 21l4-7.5 4 7.5M5 21h14', 'Jóga / nyújtás'],
+    [/box|ökölv|küzd|harcm|judo|karate|thai|mma/, 'M7 10V7a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3v6a5 5 0 0 1-5 5h-1a4 4 0 0 1-4-4zM7 10h6M10 18v3h4v-3', 'Küzdősport'],
+    [/mász|bouldering|climb/, 'M7 21l3-6-2-4 3-5 4 1M15 7l3 3-2 5 2 6M11 6a1.5 1.5 0 1 0 .01 0M5 3l2 2M19 14l2-1', 'Mászás'],
+    [/golf/, 'M12 18V3l7 3.5-7 3.5M8 18.5c0 1.4 1.8 2.5 4 2.5s4-1.1 4-2.5S14.2 16 12 16s-4 1.1-4 2.5', 'Golf'],
+    [/interval|gyorsít|sprint|fartlek|800 ?m|400 ?m/, 'M13 2 4.5 13.5H11L10 22l8.5-11.5H12z', 'Intervallum'],
+    [/tempó|küszöb|threshold/, 'M4.5 18a8.5 8.5 0 1 1 15 0M12 14l4-5M12 14a1.3 1.3 0 1 0 .01 0', 'Tempófutás'],
+    [/hosszú|long run|félmaraton|maraton/, 'M5 21c0-6 6-5 6-10S6 6 6 3M19 21c0-6-6-5-6-10s5-5 5-8M12 19v1M12 14v1M12 9v1', 'Hosszú futás'],
 ];
+// az „Egyéb” sportágon belül mi volt: a név szerinti címke, ennek híján a név eleje
+const ezEgyCimke = n => { const k = String(n || '').toLowerCase(); for(const [re, , c] of EZ_NEV_IK) if(re.test(k)) return c; const t = String(n || '').split(/\s+[–—-]\s+|[,(]/)[0].trim(); return t ? t[0].toUpperCase() + t.slice(1) : 'Egyéb'; };
 const ezIkP = (sp, n) => { if(n){ const k = String(n).toLowerCase(); for(const [re, d] of EZ_NEV_IK) if(re.test(k)) return d; } return ezSp(sp)[2]; };
 const ezStIk = (sp, cls, n) => `<i class="st-ez-ik ${cls || ''}" style="--sz:${ezStSzin(sp)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ezIkP(sp, n)}"/></svg></i>`;
 const EZ_ST_ALL = { ok:'Teljesítve', resz:'Részben', ki:'Kihagyva', jel:'Nincs jelölve', terv:'Tervezett', var:'Strava-ra vár', pih:'Pihenő' };
@@ -3108,7 +3110,9 @@ const prvTer = k => PRV_TER.find(t => t.k === k) || PRV_TER.find(t => t.k === 's
 // A régi fülnevek is működnek: attek/sablon → Terv, csucs/verseny → Haladás.
 // ===================================================================
 const ezIdoR = p => ezIdoSzo(Math.round(p || 0));
-let ezNlSp = '', ezNlIdo = '90', ezNlKiv = null;
+let ezNlSp = '', ezNlIdo = '90', ezNlKiv = null, ezNlHo = '', ezNlTol = '', ezNlIg = '';
+// sportág-szűrő kulcsa: az „Egyéb” a név szerinti címkével bontva (pl. egy|Foci)
+const ezNlSpK = x => x.sport === 'egy' ? 'egy|' + ezEgyCimke(x.n) : x.sport;
 const EZ_FUL_CSOP = { ma:'ma', terv:'terv', attek:'terv', sablon:'terv', naplo:'naplo', halad:'halad', csucs:'halad', verseny:'halad' };
 const ezFulCsop = () => EZ_FUL_CSOP[ezTab] || 'ma';
 function ezStFulHtml(){
@@ -3365,11 +3369,16 @@ function ezNlCsv(){
 function ezStNaploHtml(){
     const ma = ezMa(), napok = { '30': 30, '90': 90, '365': 365 }[ezNlIdo];
     const sv = ezAdat.strava || {}, elso = sv.elso || sv.tortenet || ezPlusz(ma, -730);
-    const tol = napok ? ezPlusz(ma, -napok + 1) : (elso < ezPlusz(ma, -3650) ? ezPlusz(ma, -3650) : elso);
-    const mind = ezIdoszakTelj(tol, ma);
-    const sportok = [...new Set(mind.map(x => x.sport))];
+    if(ezNlIdo === 'ho' && !ezNlHo) ezNlHo = ma.slice(0, 7);
+    if(ezNlIdo === 'int' && !ezNlTol){ ezNlTol = ezPlusz(ma, -29); ezNlIg = ma; }
+    const hoV = ezNlIdo === 'ho' ? (() => { const [y, m] = ezNlHo.split('-').map(Number); return `${ezNlHo}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`; })() : '';
+    let tol = ezNlIdo === 'ho' ? `${ezNlHo}-01` : ezNlIdo === 'int' ? ezNlTol : napok ? ezPlusz(ma, -napok + 1) : (elso < ezPlusz(ma, -3650) ? ezPlusz(ma, -3650) : elso);
+    let ig = ezNlIdo === 'ho' ? (hoV < ma ? hoV : ma) : ezNlIdo === 'int' ? (ezNlIg && ezNlIg < ma ? ezNlIg : ma) : ma;
+    if(tol > ig) [tol, ig] = [ig, tol];
+    const mind = ezIdoszakTelj(tol, ig);
+    const sportok = [...new Set(mind.map(ezNlSpK))].sort((a, b) => (a.startsWith('egy') ? 1 : 0) - (b.startsWith('egy') ? 1 : 0));
     if(ezNlSp && !sportok.includes(ezNlSp)) ezNlSp = '';
-    let l = mind.filter(x => !ezNlSp || x.sport === ezNlSp);
+    let l = mind.filter(x => !ezNlSp || ezNlSpK(x) === ezNlSp);
     // kiemelkedő edzések: sportáganként a leghosszabb idő és a leghosszabb táv az időszakban
     const rekT = {}, rekI = {};
     l.forEach(x => { if(x.km > (rekT[x.sport] ? rekT[x.sport].km : 0)) rekT[x.sport] = x; if(x.perc > (rekI[x.sport] ? rekI[x.sport].perc : 0)) rekI[x.sport] = x; });
@@ -3378,11 +3387,16 @@ function ezStNaploHtml(){
     if(ezNlRend === 'tav') l = l.slice().sort((a, b) => b.km - a.km || b.perc - a.perc);
     ezNlLista = l; ezNlSorrend = l.map(ezNlKulcs);
     const o = ezOsszeg(l);
-    const ido = `<div class="st-nl-ido">${[['30', '30 nap'], ['90', '90 nap'], ['365', '1 év'], ['mind', 'Mind']].map(([k, n]) => `<button type="button" data-eznlido="${k}" class="${ezNlIdo === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
-    const chip = (k, n, db) => `<button type="button" class="${ezNlSp === k ? 'on' : ''}" data-eznlsp="${k}"><i style="--sc:${k ? ezStSzin(k) : 'currentColor'}"></i>${esc(n)} <span>${db}</span></button>`;
+    // hónapválasztó: az első edzéstől máig, legújabb elöl (legfeljebb 5 év)
+    const hok = []; for(let h = ma.slice(0, 7), i = 0; h >= elso.slice(0, 7) && i < 60; h = pzHoLep(h, -1), i++) hok.push(h);
+    const hoSel = `<label class="st-nl-hosel${ezNlIdo === 'ho' ? ' on' : ''}"><select data-eznlho aria-label="Hónap">${ezNlIdo === 'ho' ? '' : '<option value="">Hónap…</option>'}${hok.map(h => `<option value="${h}"${ezNlIdo === 'ho' && ezNlHo === h ? ' selected' : ''}>${h.slice(0, 4)}. ${EZ_HO[+h.slice(5) - 1]}</option>`).join('')}</select></label>`;
+    const ido = `<div class="st-nl-idok"><div class="st-nl-ido">${[['30', '30 nap'], ['90', '90 nap'], ['365', '1 év'], ['mind', 'Mind']].map(([k, n]) => `<button type="button" data-eznlido="${k}" class="${ezNlIdo === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+        ${hoSel}<button type="button" class="st-nl-intb${ezNlIdo === 'int' ? ' on' : ''}" data-eznlido="int">Tól–ig</button></div>
+        ${ezNlIdo === 'int' ? `<div class="st-nl-int"><label>Tól<input type="date" data-eznltol value="${ezNlTol}" max="${ma}"></label><label>Ig<input type="date" data-eznlig value="${ezNlIg}" max="${ma}"></label></div>` : ''}`;
+    const chip = (k, n, db) => `<button type="button" class="${ezNlSp === k ? 'on' : ''}" data-eznlsp="${esc(k)}"><i style="--sc:${k ? ezStSzin(k.split('|')[0]) : 'currentColor'}"></i>${esc(n)} <span>${db}</span></button>`;
     const rend = `<label class="st-nl-rend"><span>Rendezés</span><select data-eznlrend>${[['uj', 'Legújabb elöl'], ['ido', 'Leghosszabb idő'], ['tav', 'Leghosszabb táv']].map(([k, n]) => `<option value="${k}"${ezNlRend === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
     const szuro = `<div class="st-nl-sz"><label class="st-nl-ker"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" data-eznlker placeholder="Keresés név vagy sportág szerint" autocomplete="off"></label>${ido}</div>
-        <div class="st-nl-sz2"><div class="st-sab-chip st-nl-chip">${chip('', 'Mind', mind.length)}${sportok.map(k => chip(k, ezSp(k)[0], mind.filter(x => x.sport === k).length)).join('')}</div>
+        <div class="st-nl-sz2"><div class="st-sab-chip st-nl-chip">${chip('', 'Mind', mind.length)}${sportok.map(k => chip(k, k.split('|')[1] || ezSp(k)[0], mind.filter(x => ezNlSpK(x) === k).length)).join('')}</div>
             ${rend}<button type="button" class="st-nl-csv" data-eznlcsv${l.length ? '' : ' disabled'} title="A szűrt lista letöltése táblázatként">⤓ CSV</button></div>`;
     let lista;
     if(!l.length) lista = `<div class="st-nl-ures">${window.stoaIllu ? window.stoaIllu('calendar', { size: 84, seed: 3, tone: 'a2' }) : ''}<b>Még nincs elvégzett edzés ebben az időszakban</b><span>Ha egy edzést késznek jelölsz, vagy a Strava szinkronizál, itt jelenik meg.</span></div>`;
@@ -3427,14 +3441,14 @@ function ezStNaploHtml(){
             <div class="st-nl-gb">${kiv.e ? `<button type="button" class="p" data-ezszerk data-ezd="${kiv.s}" data-ezid="${esc(kiv.e.id)}">Megnyitás</button>` : ''}${kiv.akt.map(x => `<button type="button"${kiv.e ? '' : ' class="p"'} data-ezakt="${kiv.s}|${esc(x.id)}">${kiv.e ? 'Strava-részletek' : 'Megnyitás'}</button>`).join('')}</div>
             ${hasHtml}</div>`;
     } else {
-        pc = 'Összesítő'; pa = napok ? `Utolsó ${napok === 365 ? '1 év' : napok + ' nap'}` : 'Minden edzés';
-        const sp = {}; l.forEach(x => { const q = sp[x.sport] = sp[x.sport] || { db: 0, perc: 0, km: 0 }; q.db++; q.perc += x.perc; q.km += x.km; });
+        pc = 'Összesítő'; pa = ezNlIdo === 'ho' ? `${ezNlHo.slice(0, 4)}. ${EZ_HO[+ezNlHo.slice(5) - 1]}` : ezNlIdo === 'int' ? `${ezRovidD(tol)} – ${ezRovidD(ig)}` : napok ? `Utolsó ${napok === 365 ? '1 év' : napok + ' nap'}` : 'Minden edzés';
+        const sp = {}; l.forEach(x => { const kk = x.sport === 'egy' ? 'egy|' + ezEgyCimke(x.n) : x.sport, q = sp[kk] = sp[kk] || { db: 0, perc: 0, km: 0, n: x.n }; q.db++; q.perc += x.perc; q.km += x.km; });
         const spL = Object.entries(sp).sort((a, b) => b[1].perc - a[1].perc || b[1].db - a[1].db), max = Math.max(1, ...spL.map(([, x]) => x.perc || x.db));
-        const hetek = Math.max(1, ((ezD(ma) - ezD(tol)) / 864e5 + 1) / 7);
+        const hetek = Math.max(1, ((ezD(ig) - ezD(tol)) / 864e5 + 1) / 7);
         const napHet = [0, 0, 0, 0, 0, 0, 0]; l.forEach(x => napHet[ezNapIdx(x.s)]++); const nmax = Math.max(1, ...napHet);
         const kedv = l.length ? EZ_NAP[napHet.indexOf(Math.max(...napHet))] : '';
         panel = `<div class="st-nl-stat">${[['Edzés', String(o.db)], ['Edzésidő', ezIdoR(o.perc)], ['Táv', ezKm(Math.round(o.km)) + ' km'], ['Heti átlag', `${(o.db / hetek).toFixed(1).replace('.', ',')} edzés`]].map(([n, v]) => `<div><em>${n}</em><b>${esc(v)}</b></div>`).join('')}</div>
-            ${spL.length ? `<h4 class="st-ez-p-c">Sportágak</h4><div class="st-nl-spl">${spL.map(([k, x]) => `<div><div class="t">${ezStIk(k, 'kicsi')}<span>${esc(ezSp(k)[0])}</span><em>${x.db}× · ${ezIdoR(x.perc)}${x.km ? ' · ' + ezKm(Math.round(x.km)) + ' km' : ''}</em></div><i><b style="width:${Math.round((x.perc || x.db) / max * 100)}%;background:${ezStSzin(k)}"></b></i></div>`).join('')}</div>` : ''}
+            ${spL.length ? `<h4 class="st-ez-p-c">Sportágak</h4><div class="st-nl-spl">${spL.map(([k, x]) => `<div><div class="t">${ezStIk(k.split('|')[0], 'kicsi', x.n)}<span>${esc(k.split('|')[1] || ezSp(k)[0])}</span><em>${x.db}× · ${ezIdoR(x.perc)}${x.km ? ' · ' + ezKm(Math.round(x.km)) + ' km' : ''}</em></div><i><b style="width:${Math.round((x.perc || x.db) / max * 100)}%;background:${ezStSzin(k.split('|')[0])}"></b></i></div>`).join('')}</div>` : ''}
             ${l.length ? `<h4 class="st-ez-p-c">Melyik napokon edzel?</h4><div class="st-nl-napok">${napHet.map((n, i) => `<div title="${EZ_NAP[i]}: ${n} edzés"><i style="height:${Math.round(n / nmax * 100)}%"></i><span>${EZ_NAP_R[i]}</span></div>`).join('')}</div><p class="st-nl-tipp" style="text-align:left;margin:0">Leggyakrabban: <b>${esc(kedv.toLowerCase())}</b></p>` : ''}
             <p class="st-nl-tipp">Kattints egy edzésre a részletekért.</p>`;
     }
@@ -3446,7 +3460,9 @@ document.addEventListener('click', async e => {
     const lp = e.target.closest('[data-eznllep]'); if(lp){ ezNlLep(+lp.dataset.eznllep); return; }
     const ug = e.target.closest('[data-eznlugr]'); if(ug){ const k = ug.dataset.eznlugr; if(!ezNlSorrend.includes(k)){ ezNlIdo = 'mind'; ezNlSp = ''; } ezNlKiv = k; await renderEdz(); document.querySelector('.st-ez-naplo .ez-nls.on')?.scrollIntoView({ block: 'nearest' }); return; }
 });
-document.addEventListener('change', e => { if(e.target.matches('[data-eznlrend]')){ ezNlRend = e.target.value; store.save('sf_ez_nlrend', ezNlRend); renderEdz(); } });
+document.addEventListener('change', e => { if(e.target.matches('[data-eznlrend]')){ ezNlRend = e.target.value; store.save('sf_ez_nlrend', ezNlRend); renderEdz(); }
+    if(e.target.matches('[data-eznlho]') && e.target.value){ ezNlIdo = 'ho'; ezNlHo = e.target.value; ezNlKiv = null; renderEdz(); }
+    if(e.target.matches('[data-eznltol], [data-eznlig]') && e.target.value){ if(e.target.matches('[data-eznltol]')) ezNlTol = e.target.value; else ezNlIg = e.target.value; ezNlKiv = null; renderEdz(); } });
 async function ezNlLep(d){
     const i = ezNlSorrend.indexOf(ezNlKiv), j = Math.max(0, Math.min(ezNlSorrend.length - 1, (i < 0 ? -1 : i) + d)); if(j === i || !ezNlSorrend.length) return;
     ezNlKiv = ezNlSorrend[j]; await renderEdz(); document.querySelector('.st-ez-naplo .ez-nls.on')?.scrollIntoView({ block: 'nearest' });
@@ -3565,11 +3581,11 @@ function ezStHaladasHtml(){
         : `<p class="ez-hc-ures">${ezStravaKapcs() ? 'Az elmúlt 4 hétben nincs pulzusadatos Strava-edzés.' : 'Kösd össze a Stravát – a pulzuszónákból megmutatjuk, mennyi volt a könnyű, közepes és kemény edzés.'}</p>`}</section>`;
     // sportágak 90 napra
     const l365 = ezIdoszakTelj(ezPlusz(ma, -364), ma), l90 = l365.filter(x => x.s >= ezPlusz(ma, -89)), sp = {};
-    l90.forEach(x => { const q = sp[x.sport] = sp[x.sport] || { db: 0, perc: 0, km: 0 }; q.db++; q.perc += x.perc; q.km += x.km; });
+    l90.forEach(x => { const kk = x.sport === 'egy' ? 'egy|' + ezEgyCimke(x.n) : x.sport, q = sp[kk] = sp[kk] || { db: 0, perc: 0, km: 0, n: x.n }; q.db++; q.perc += x.perc; q.km += x.km; });
     const spL = Object.entries(sp).sort((a, b) => b[1].perc - a[1].perc), spO = spL.reduce((a, [, x]) => a + (x.perc || 0), 0) || 1;
     const spk = `<section class="st-pz-kartya pad ez-spm"><div class="st-pz-fej"><h4>Sportágak</h4><span class="ez-kesz-m">utolsó 90 nap</span></div>
-        ${spL.length ? `<div class="ez-int-sav">${spL.map(([k, x]) => `<i style="flex:${x.perc || 0.0001};background:${ezStSzin(k)}"></i>`).join('')}</div>
-        <div class="st-nl-spl">${spL.map(([k, x]) => `<div><div class="t">${ezStIk(k, 'kicsi')}<span>${esc(ezSp(k)[0])}</span><em>${Math.round((x.perc || 0) / spO * 100)}% · ${x.db}× · ${ezIdoR(x.perc)}${x.km ? ' · ' + ezKm(Math.round(x.km)) + ' km' : ''}</em></div></div>`).join('')}</div>` : '<p class="ez-hc-ures">Az elmúlt 90 napban nincs elvégzett edzés.</p>'}</section>`;
+        ${spL.length ? `<div class="ez-int-sav">${spL.map(([k, x]) => `<i style="flex:${x.perc || 0.0001};background:${ezStSzin(k.split('|')[0])}"></i>`).join('')}</div>
+        <div class="st-nl-spl">${spL.map(([k, x]) => `<div><div class="t">${ezStIk(k.split('|')[0], 'kicsi', x.n)}<span>${esc(k.split('|')[1] || ezSp(k)[0])}</span><em>${Math.round((x.perc || 0) / spO * 100)}% · ${x.db}× · ${ezIdoR(x.perc)}${x.km ? ' · ' + ezKm(Math.round(x.km)) + ' km' : ''}</em></div></div>`).join('')}</div>` : '<p class="ez-hc-ures">Az elmúlt 90 napban nincs elvégzett edzés.</p>'}</section>`;
     // rekordok (1 év)
     const h0 = ezHetfo(ma); let legjobbHet = null, legtobbHet = null;
     for(let i = 0; i < 52; i++){ const h = ezPlusz(h0, -7 * i), t = szum(all, h, ezPlusz(h, 6)); if(!legjobbHet || t.perc > legjobbHet.perc) legjobbHet = { h, ...t }; if(!legtobbHet || t.db > legtobbHet.db) legtobbHet = { h, ...t }; }

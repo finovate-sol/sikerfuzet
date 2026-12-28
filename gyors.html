@@ -1800,7 +1800,7 @@ async function sorFeldolgoz(){
             const bej = naplo.find(b => b.id === x.id);
             try {
                 const e = await OP[x.op](x.a);
-                if(bej){ bej.all = 'ok'; bej.sz = e.sz; bej.vissza = e.vissza || null; if(x.op === 'tranz' && e.tr) kpIndit(bej, e.tr, x.a); }
+                if(bej){ bej.all = 'ok'; bej.sz = e.sz; bej.vissza = e.vissza || null; if(x.op === 'tranz' && e.tr) kpIndit(bej, e.tr, x.a); if(x.op === 'feladat') fqIndit(bej, e.vissza, x.a); }
                 sor.shift(); sorMent(); naploMent(); rajzNaplo();
             } catch(err){
                 const halo = !navigator.onLine || /unavailable|network|offline|deadline|failed-precondition|internal/i.test(String(err && (err.code || err.message)));
@@ -2108,6 +2108,84 @@ document.addEventListener('submit', e => {
     const bolt = String(b.tr.m || '').replace(/\s+[–—-]\s.*$/, '').trim();
     kpValt(b, { m: bolt ? `${bolt} – ${t}` : t });
 });
+// ===================== feladat pontosítása a csevegésben =====================
+// A feladat azonnal felkerül az alapértelmezett listára, utána a csevegés rákérdez: magán vagy céges,
+// melyik lista, milyen prioritás, és ha kell, határidő és megjegyzés. Minden válasz azonnal javítja a feladatot.
+const fqListak = m => ((FEL && FEL.lk) || []).filter(l => l.n !== PG_LISTA && (m === undefined || l.m === m));
+function fqKov(b, utan){
+    const sor = ['tipus', 'lista', 'prio', 'tobb'], q = b.fq;
+    for(let i = utan ? sor.indexOf(utan) + 1 : 0; i < sor.length; i++){
+        const l = sor[i];
+        if(l === 'tipus' && (!fqListak(1).length || !fqListak(0).length)) continue;
+        if(l === 'lista' && fqListak(q.m).length < 2) continue;
+        return l;
+    }
+    return null;
+}
+function fqIndit(b, v, a){
+    if(!v || !v.id) return;
+    const l = ((FEL && FEL.lk) || []).find(x => x.id === v.l);
+    b.fq = { m: l ? l.m : undefined, p: '', due: (a && a.due) || '', n: '' };
+    const kezd = () => { const l2 = ((FEL && FEL.lk) || []).find(x => x.id === b.vissza.l); if(b.fq.m === undefined && l2) b.fq.m = l2.m; b.fql = fqKov(b); naploMent(); rajzNaplo(); };
+    if(!fqListak().length) feladatFrissit(true).then(kezd).catch(kezd); else kezd();
+}
+function fqHtml(b){
+    const q = b.fq, l = b.fql; if(!q || !l || b.all !== 'ok' || !b.vissza) return '';
+    const ch = (v, n, on) => `<button type="button" class="ch${on ? ' uj' : ''}" data-fq="${esc(b.id)}|${l}|${esc(v)}">${esc(n)}</button>`;
+    const tovabb = `<button type="button" class="ch kp-x" data-fq="${esc(b.id)}|${l}|__tovabb">${l === 'tobb' ? '✓ Kész' : 'Kihagyom'}</button>`;
+    const utolso = ls.get('sf_gyors_fqlista', {}) || {};
+    let k = '', g = '';
+    if(l === 'tipus'){ k = '🗂️ Magán vagy céges feladat?'; g = ch('1', '🏠 Magán', q.m === 1) + ch('0', '💼 Céges', q.m === 0); }
+    else if(l === 'lista'){ const lista = fqListak(q.m), el = utolso[q.m] ? [...lista.filter(x => x.id === utolso[q.m]), ...lista.filter(x => x.id !== utolso[q.m])] : lista;
+        k = `📋 Melyik ${q.m === 1 ? 'magán' : q.m === 0 ? 'céges' : ''} listára?`; g = el.map(x => ch(x.id, x.n, x.id === b.vissza.l)).join(''); }
+    else if(l === 'prio'){ k = '⚑ Milyen prioritás?'; g = ['Magas', 'Közepes', 'Alacsony'].map(p => ch(p, p, q.p === p)).join(''); }
+    else if(l === 'tobb'){ k = 'Még valami?';
+        const d = n => { const x = new Date(); x.setDate(x.getDate() + n); return napStr(x); }, het = (() => { const x = new Date(); x.setDate(x.getDate() + ((8 - x.getDay()) % 7 || 7)); return napStr(x); })();
+        g = ch(MA, '📅 Ma', q.due === MA) + ch(d(1), 'Holnap', q.due === d(1)) + ch(het, 'Jövő hét', q.due === het) + (q.due ? ch('', 'Nincs határidő', false) : '') + ch('__megj', '✏️ Megjegyzés', false);
+        if(b.fqMj) g += `<form class="kp-mj" data-fqmj="${esc(b.id)}"><input type="text" maxlength="200" placeholder="pl. hívd fel előtte" value="${esc(q.n || '')}" autocomplete="off"><button type="submit">Mentés</button></form>`; }
+    return `<div class="nl-k nl-kp"${b.fqHiba ? ' data-hiba' : ''}><span>${k}</span><div class="cs">${g}${tovabb}</div>${b.fqHiba ? `<small class="kp-hiba">${esc(b.fqHiba)}</small>` : ''}</div>`;
+}
+const fqSzo = b => { const q = b.fq, l = ((FEL && FEL.lk) || []).find(x => x.id === b.vissza.l);
+    const dSz = q.due ? (() => { const [y, m, d] = q.due.split('-').map(Number); return `${HONAP_NEV[m - 1]} ${d}.`; })() : '';
+    return [`Feladat · ${String(b.sz || '').replace(/^Feladat · /, '').split(' · ')[0]}`, dSz, l ? l.n : '', q.p ? q.p + ' prioritás' : ''].filter(Boolean).join(' · '); };
+async function fqValt(b, mit, kov){
+    const v = b.vissza; if(!v || !v.id) return;
+    b.fqHiba = ''; const regiQ = { ...b.fq }, regiV = { ...v };
+    try {
+        if(mit.lista && mit.lista !== v.l){
+            const r = await gFetch(`/lists/${v.l}/tasks/${v.id}/move?destinationTasklist=${encodeURIComponent(mit.lista)}`, { method: 'POST' });
+            b.vissza = { l: mit.lista, id: (r && r.id) || v.id };
+            const u = ls.get('sf_gyors_fqlista', {}) || {}; const l = fqListak().find(x => x.id === mit.lista); if(l){ u[l.m] = l.id; ls.set('sf_gyors_fqlista', u); }
+            if(b.fq.p){ await fbBetolt(); if(belepve) await F.fs.setDoc(F.fs.doc(F.db, 'task_meta', uid), { [b.vissza.id]: { p: b.fq.p } }, { merge: true }); }
+        }
+        if('p' in mit){ b.fq.p = mit.p; await fbBetolt(); if(belepve) await F.fs.setDoc(F.fs.doc(F.db, 'task_meta', uid), { [b.vissza.id]: { p: mit.p } }, { merge: true }); }
+        if('due' in mit || 'n' in mit){
+            const body = {}; if('due' in mit){ b.fq.due = mit.due; body.due = mit.due ? mit.due + 'T00:00:00.000Z' : null; } if('n' in mit){ b.fq.n = mit.n; body.notes = mit.n; }
+            await gFetch(`/lists/${b.vissza.l}/tasks/${b.vissza.id}`, { method: 'PATCH', body: JSON.stringify(body) });
+        }
+        if(kov !== undefined) b.fql = kov;
+        b.sz = fqSzo(b); naploMent(); rajzNaplo(); setTimeout(() => feladatFrissit(true), 800);
+    } catch(err){ b.fq = regiQ; b.vissza = regiV; b.fqHiba = 'Nem sikerült menteni: ' + String(err && err.message || err).slice(0, 80); naploMent(); rajzNaplo(); }
+}
+document.addEventListener('click', e => {
+    const c = e.target.closest('[data-fq]'); if(!c) return;
+    const [id, l, v] = c.dataset.fq.split('|'), b = naplo.find(x => x.id === id); if(!b || !b.fq) return;
+    if(v === '__tovabb'){ b.fql = l === 'tobb' ? null : fqKov(b, l); b.fqMj = false; naploMent(); rajzNaplo(); return; }
+    if(l === 'tipus'){ b.fq.m = +v; const lista = fqListak(+v), u = (ls.get('sf_gyors_fqlista', {}) || {})[v];
+        // ha a típusban csak egy lista van (vagy a mostani nem ilyen), rögtön oda tesszük – a választás a következő lépésben módosítható
+        const cel = lista.some(x => x.id === b.vissza.l) ? null : (lista.find(x => x.id === u) || lista[0]);
+        if(cel) return fqValt(b, { lista: cel.id }, fqKov(b, 'tipus'));
+        b.fql = fqKov(b, 'tipus'); naploMent(); rajzNaplo(); return; }
+    if(l === 'lista') return fqValt(b, { lista: v }, fqKov(b, 'lista'));
+    if(l === 'prio') return fqValt(b, { p: v }, fqKov(b, 'prio'));
+    if(l === 'tobb' && v === '__megj'){ b.fqMj = !b.fqMj; rajzNaplo(); setTimeout(() => { const i = document.querySelector(`[data-fqmj="${CSS.escape(id)}"] input`); if(i) i.focus(); }, 30); return; }
+    if(l === 'tobb') return fqValt(b, { due: v });
+});
+document.addEventListener('submit', e => {
+    const f = e.target.closest('[data-fqmj]'); if(!f) return; e.preventDefault();
+    const b = naplo.find(x => x.id === f.dataset.fqmj); if(!b || !b.fq) return;
+    b.fqMj = false; fqValt(b, { n: f.querySelector('input').value.trim() });
+});
 // ===================== kérdezz a Quicktől: válasz a helyi adatokból =====================
 function kerdesE(v){ return /\?\s*$/.test(v) || /^(mennyit|mennyi|hány|hany|hol tartok|mi van még|mi maradt)\b/i.test(v); }
 function valaszol(v){
@@ -2148,7 +2226,7 @@ function rajzNaplo(){
             const uj = b.all === 'kerdes' && b.nyers ? (() => { try { const r = felismer(b.nyers); return r && r.tip !== 'kerdes' && r.cim ? r : null; } catch(_){ return null; } })() : null;
             h += `<div class="nl-k"><span>🤔 ${esc(b.kerdes)}</span>${b.all !== 'kesz' && b.all !== 'torolt' ? `<div class="cs">${uj ? `<button type="button" class="ch uj" data-kujra="${esc(b.id)}">✓ ${esc(uj.cim)}</button>` : ''}${(b.opc || []).map(o => `<button type="button" class="ch" data-kenyszer="${o}" data-nid="${esc(b.id)}">${esc(T[o].n)}</button>`).join('')}<button type="button" class="ch x" data-kelvet="${esc(b.id)}" title="Törlés a csevegésből">✕ Törlés</button></div>` : ''}</div>`;
         } else if(b.sz){
-            h += nlKartya(b, `${b.all === 'ok' && b.vissza && utolsoVisszavonhato.has(b.id) ? `<button type="button" data-vissza="${esc(b.id)}">Visszavonás</button>` : ''}${b.all === 'var' ? `<button type="button" data-megse="${esc(b.id)}">Mégse</button>` : ''}${b.all === 'vissza' ? '<span class="mf" style="color:var(--hal);font-weight:600">visszavonva</span>' : ''}`) + kpHtml(b);
+            h += nlKartya(b, `${b.all === 'ok' && b.vissza && utolsoVisszavonhato.has(b.id) ? `<button type="button" data-vissza="${esc(b.id)}">Visszavonás</button>` : ''}${b.all === 'var' ? `<button type="button" data-megse="${esc(b.id)}">Mégse</button>` : ''}${b.all === 'vissza' ? '<span class="mf" style="color:var(--hal);font-weight:600">visszavonva</span>' : ''}`) + kpHtml(b) + fqHtml(b);
         }
         return h;
     }).join('');
@@ -2977,7 +3055,7 @@ nagyAll(); addEventListener('resize', nagyAll);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261228-4';
+const QUICK_VER = '20261228-5';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
