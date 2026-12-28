@@ -3848,7 +3848,8 @@
             ${meet ? `<a class="pk-meet" href="${escM(meet)}" target="_blank" rel="noopener">${pkSvg(PK_IK.video)}Csatlakozás a Google Meet-híváshoz</a>` : ""}
             ${helyR ? sor("hely", `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(helyR)}" target="_blank" rel="noopener"><b>${escM(helyF)}</b></a>${helyA ? `<small>${escM(helyA)}</small>` : ""}`) : ""}
             ${travel ? sor("auto", `Utazási idő: ${travel} perc`) : ""}
-            ${vendeg.length ? sor("emb", `<b>${vendeg.length} meghívott</b>${tud ? `<small>${escM(tud)}</small>` : ""}<ul class="pk-vl">${vendeg.slice(0, 8).map(a => `<li><span class="pk-av">${escM(monogram(a))}${allJel(a)}</span>${escM(a.displayName || String(a.email || "").split("@")[0])}${a.organizer ? " <em>szervező</em>" : ""}</li>`).join("")}${vendeg.length > 8 ? `<li class="pk-tobb">+${vendeg.length - 8} további</li>` : ""}</ul>`) : ""}
+            ${vendeg.length ? sor("emb", `<b>${vendeg.length} meghívott</b>${tud ? `<small>${escM(tud)}</small>` : ""}<ul class="pk-vl">${vendeg.slice(0, 24).map(a => { const nv = a.displayName || String(a.email || "").split("@")[0], vsz = { accepted: "elfogadta", declined: "nem megy", tentative: "talán" }[a.responseStatus] || "válaszra vár", fel = `${nv}${a.organizer ? " (szervező)" : ""} – ${vsz}`;
+                return `<li><button type="button" class="pk-av" data-pkav="${escM(fel)}" title="${escM(fel)}" aria-label="${escM(fel)}">${escM(monogram(a))}${allJel(a)}</button></li>`; }).join("")}${vendeg.length > 24 ? `<li class="pk-tobb">+${vendeg.length - 24}</li>` : ""}</ul><small class="pk-avnev" hidden></small>`) : ""}
             ${ev.description ? sor("szov", `<div class="pk-le">${pkLeiras(ev.description)}</div>`) : ""}
             ${eml.length ? sor("csengo", escM(eml.join(", "))) : ""}
             ${naptar ? sor("naptar", `${escM(naptar)}${ev.creator && ev.creator.displayName && !ev.creator.self ? `<small>Létrehozta: ${escM(ev.creator.displayName)}</small>` : ""}`) : ""}
@@ -3874,6 +3875,10 @@
                 try { await updateCalendarEvent(id, { summary: statusTitle(clean, uj).replace(/^\(névtelen\)$/, "") }); pkBezar(); initCalendar(); }
                 catch (err){ alert("Nem sikerült menteni: " + (err.message || err)); }
                 return; }
+            const av = e.target.closest("[data-pkav]");
+            if (av){ const c = o.querySelector(".pk-avnev"), uj = c.hidden || c.textContent !== av.dataset.pkav;
+                o.querySelectorAll("[data-pkav]").forEach(x => x.classList.toggle("on", uj && x === av));
+                c.textContent = av.dataset.pkav; c.hidden = !uj; return; }
             const rv = e.target.closest("[data-pkrsvp]");
             if (rv){ const v = rv.dataset.pkrsvp; if (en && en.responseStatus === v) return;
                 const gombok = o.querySelectorAll("[data-pkrsvp]"); gombok.forEach(x => { x.disabled = true; x.classList.toggle("on", x === rv); });
