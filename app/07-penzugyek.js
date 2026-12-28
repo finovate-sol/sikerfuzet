@@ -4444,10 +4444,13 @@ async function renderPzKeretOldal(){
     const most = katok.map(k => tenyOf(ho, k.n)), mult = katok.map(k => tenyOf(elozo, k.n)), atl = katok.map(k => Math.round(hok.reduce((x, h) => x + tenyOf(h, k.n), 0) / 3));
     const napok = new Date(+ho.slice(0, 4), +ho.slice(5, 7), 0).getDate(), eltelt = ho < ma ? 1 : ho > ma ? 0 : new Date().getDate() / napok;
     const hoN = PZ_MONTHS[+ho.slice(5, 7) - 1].toLowerCase(), elN = PZ_MONTHS[+elozo.slice(5, 7) - 1].toLowerCase();
+    const koGep = matchMedia('(min-width:1001px)').matches;
+    if(koGep && !katok.some(k => k.n === pzKoNyit)){ const i = most.reduce((bi, v, j) => v > (most[bi] || 0) ? j : bi, 0); pzKoNyit = katok[i] ? katok[i].n : ''; }
     const sor = (k, i) => { const v = k.k || 0, m = most[i], p = v ? m / v : 0, tul = v && m > v, figy = v && !tul && p > eltelt + .1;
         const max = Math.max(50000, Math.ceil(Math.max(v * 2, mult[i] * 1.5, atl[i] * 2, m * 1.3) / 10000) * 10000);
-        const nyit = pzKoNyit === k.n;
-        return `<div class="pz-ko-s${v ? '' : ' nincs'}${tul ? ' tul' : figy ? ' figy' : ''}${nyit ? ' nyit' : ''}" data-i="${i}" title="${nyit ? '' : 'Koppints a tételek megnézéséhez'}">${nyit ? '<div class="pz-ko-xb">' : ''}
+        // gépen a részletek a jobb oldali dobozba kerülnek (mint a Tranzakcióknál), telefonon a kártya alatt nyílnak le
+        const nyit = !koGep && pzKoNyit === k.n, sel = koGep && pzKoNyit === k.n;
+        return `<div class="pz-ko-s${v ? '' : ' nincs'}${tul ? ' tul' : figy ? ' figy' : ''}${nyit ? ' nyit' : ''}${sel ? ' sel' : ''}" data-i="${i}" title="${nyit || sel ? '' : 'Koppints a részletekhez'}">${nyit ? '<div class="pz-ko-xb">' : ''}
             <div class="f">${pzIk(k.i, k.c)}<b>${esc(k.n)}</b>
                 <label class="pz-ko-in"><input type="text" inputmode="numeric" data-pzko="${i}" value="${v ? esc(pzFt(v)) : ''}" placeholder="nincs keret" aria-label="${esc(k.n)} havi kerete"><span>Ft</span></label></div>
             <div class="sav" title="${hoN}: ${pzFt(m)} Ft${v ? ' / ' + pzFt(v) + ' Ft' : ''}"><i style="width:${v ? Math.min(100, Math.round(p * 100)) : 0}%"></i>${v && eltelt > 0 && eltelt < 1 ? `<u style="left:${Math.round(eltelt * 100)}%"></u>` : ''}</div>
@@ -4486,10 +4489,14 @@ async function renderPzKeretOldal(){
             <div class="pz-ko-h"><span class="c">${hoN.charAt(0).toUpperCase() + hoN.slice(1)}ban elköltve</span><b>${pzFt(MI)} Ft</b><span class="s">ebből keretes kategóriákban ${pzFt(M)} Ft</span></div>
             <div class="pz-ko-h"><span class="c">Még elkölthető</span><b class="${K - M < 0 ? 'neg' : ''}">${K - M < 0 ? '−' : ''}${pzFt(Math.abs(K - M))} Ft</b><span class="s">${eltelt > 0 && eltelt < 1 ? `a hónap ${Math.round(eltelt * 100)}%-a telt el` : ho < ma ? 'lezárt hónap' : 'a hónap még nem kezdődött el'}</span></div>
             <div class="pz-ko-h"><span class="c">${elN.charAt(0).toUpperCase() + elN.slice(1)}ban</span><b>${pzFt(mult.reduce((a, b) => a + b, 0))} Ft</b><span class="s">3 havi átlag ${pzFt(atl.reduce((a, b) => a + b, 0))} Ft</span></div>`; };
-    host.innerHTML = `<div class="pz-ko">
+    const koPanel = () => { const i = katok.findIndex(k => k.n === pzKoNyit), k = katok[i];
+        if(!k) return '<aside class="pz-ko-p"><p class="pu-ures">Válassz egy keretet a részletekhez.</p></aside>';
+        const v = k.k || 0, m = most[i];
+        return `<aside class="pz-ko-p"><div class="pz-ko-pf">${pzIk(k.i, k.c)}<span><b>${esc(k.n)}</b><em>${hoN}ban ${pzFt(m)} Ft${v ? ` / ${pzFt(v)} Ft keret` : ' · nincs keret'}</em></span></div>${koBal(k)}${koJobb(k)}</aside>`; };
+    host.innerHTML = `<div class="pz-ko${koGep ? ' ket' : ''}"><div class="pz-ko-b">
         <section class="pz-ko-fej">${ossz()}<div class="pz-ko-gb"><button type="button" data-pzkoatlmind>Átlagok az üresekbe</button><button type="button" data-pzkovissza>‹ Áttekintés</button></div></section>
         <section class="pz-ko-l">${katok.length ? katok.map(sor).join('') : '<p class="pu-ures">Még nincs kiadási kategória. A Tranzakciók → Kategóriák alatt veheted fel őket.</p>'}</section>
-        <p class="pz-ko-tipp">A változás azonnal mentődik. A függőleges jel a hónap mai napját mutatja: ha a sáv túl van rajta, gyorsabban fogy a keret, mint ahogy telik a hónap. A keretek összege lesz a Tervező havi költség-terve is, ahol nem írtál be mást.</p></div>`;
+        <p class="pz-ko-tipp">A változás azonnal mentődik. A függőleges jel a hónap mai napját mutatja: ha a sáv túl van rajta, gyorsabban fogy a keret, mint ahogy telik a hónap. A keretek összege lesz a Tervező havi költség-terve is, ahol nem írtál be mást.</p></div>${koGep ? koPanel() : ''}</div>`;
     const ment = () => { clearTimeout(pzKoMentId); pzKoMentId = setTimeout(() => { pzSaveKat(); if(typeof stoaToast === 'function') stoaToast('Havi keretek elmentve'); }, 700); };
     const allit = (i, v, rajz) => { const k = pzKatOf('ki', katok[i].n) || katok[i]; if(v > 0) { k.k = Math.round(v); katok[i].k = k.k; } else { delete k.k; delete katok[i].k; }
         const d = host.querySelector(`.pz-ko-s[data-i="${i}"]`), t = document.createElement('div'); t.innerHTML = sor(katok[i], i);
@@ -4502,12 +4509,13 @@ async function renderPzKeretOldal(){
     };
     const koTetel = el => { const id = el.closest('[data-pzkot]').dataset.pzkot; return (pzTranz[ho] || []).find(t => t.id === id); };
     const koMent = () => { pzSaveTranz(ho); pzSyncTervezo(ho); const sc = host.querySelector('.pz-ko-l')?.scrollTop || 0; renderPzKeretOldal().then(() => { const l = host.querySelector('.pz-ko-l'); if(l) l.scrollTop = sc; }); };
-    const koRajz = () => { const i = katok.findIndex(k => k.n === pzKoNyit); const d = i >= 0 && host.querySelector(`.pz-ko-s[data-i="${i}"]`); if(d){ const t = document.createElement('div'); t.innerHTML = sor(katok[i], i); d.replaceWith(t.firstElementChild); } };
+    const koRajz = () => { if(koGep){ const p = host.querySelector('.pz-ko-p'); if(p) p.outerHTML = koPanel(); return; }
+        const i = katok.findIndex(k => k.n === pzKoNyit); const d = i >= 0 && host.querySelector(`.pz-ko-s[data-i="${i}"]`); if(d){ const t = document.createElement('div'); t.innerHTML = sor(katok[i], i); d.replaceWith(t.firstElementChild); } };
     host.onchange = e => { const t = e.target.closest('[data-pzko]'); if(t){ const v = pzNum(t.value) || 0; t.value = v ? pzFt(v) : ''; return; }
         if(e.target.matches('[data-pzkoa]')){ const x = koTetel(e.target); if(x){ x.a = e.target.value; pzSzabalyTanul(x); koMent(); } return; }
         if(e.target.matches('[data-pzkok]')){ const x = koTetel(e.target); if(x){ const uj = e.target.value; if(!(pzAlkat('ki', uj) || []).includes(x.a)) x.a = ''; x.k = uj; pzKoJel.delete(x.id); pzSzabalyTanul(x); koMent(); } return; }
         if(e.target.matches('[data-pzkoj]')){ const id = e.target.closest('[data-pzkot]').dataset.pzkot; if(e.target.checked) pzKoJel.add(id); else pzKoJel.delete(id); koRajz(); return; }
-        if(e.target.matches('[data-pzkojmind]')){ const ids = [...host.querySelectorAll('.pz-ko-s.nyit [data-pzkot]')].map(r => r.dataset.pzkot); ids.forEach(id => e.target.checked ? pzKoJel.add(id) : pzKoJel.delete(id)); koRajz(); return; }
+        if(e.target.matches('[data-pzkojmind]')){ const ids = [...host.querySelectorAll('.pz-ko-s.nyit [data-pzkot], .pz-ko-p [data-pzkot]')].map(r => r.dataset.pzkot); ids.forEach(id => e.target.checked ? pzKoJel.add(id) : pzKoJel.delete(id)); koRajz(); return; }
     };
     host.onclick = e => {
         const a = e.target.closest('[data-pzkoatl]'); if(a){ const i = +a.dataset.pzkoatl; allit(i, Math.round(atl[i] / 1000) * 1000, true); return; }
@@ -4524,7 +4532,7 @@ async function renderPzKeretOldal(){
         // a kártyára koppintás kinyitja / becsukja (a mezők, gombok és a táblázat kivételével)
         const kar = e.target.closest('.pz-ko-s');
         if(kar && !e.target.closest('input, select, button, label, .pz-ko-xj')){
-            const n = katok[+kar.dataset.i].n; pzKoNyit = pzKoNyit === n ? '' : n; pzKoAl = ''; pzKoJel.clear();
+            const n = katok[+kar.dataset.i].n; pzKoNyit = koGep ? n : pzKoNyit === n ? '' : n; pzKoAl = ''; pzKoJel.clear();
             renderPzKeretOldal().then(() => { const d = host.querySelector('.pz-ko-s.nyit'); if(d) d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
             const hi = hat.filter(h => !pzTranz[h]); if(pzKoNyit && hi.length) Promise.all(hi.map(h => pzLoadTranz(h).catch(() => null))).then(() => { if(pzView === 'honap' && pzKoNyit === n) koRajz(); });
         }
