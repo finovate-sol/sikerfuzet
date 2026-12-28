@@ -1525,7 +1525,7 @@ async function gyorsvarFrissit(){
         if(szov.length){
             const ids = szov.map(x => x.id), kesz = ls.get('sf_gyors_szov_kesz', []) || [];
             await modosit('privat', 'gyorsvar', d => { d.szov = (d.szov || []).filter(x => !ids.includes(x.id)); return true; });
-            szov.filter(x => !kesz.includes(x.id) && x.sz).forEach(x => { if(kerdesE(x.sz)) return valaszol(x.sz); const tb = tobb(x.sz); if(tb) toastMutat(tb.map(y => rogzit(y.sz, '', false, null, y.r))); else rogzit(x.sz); });
+            szov.filter(x => !kesz.includes(x.id) && x.sz).forEach(x => { if(kerdesE(x.sz)) return valaszol(x.sz); const tb = tobb(x.sz); csevegRogzit(x.sz, () => { if(tb) toastMutat(tb.map(y => rogzit(y.sz, '', false, null, y.r))); else rogzit(x.sz); }); });
             ls.set('sf_gyors_szov_kesz', [...kesz, ...ids].slice(-100));
         }
     } catch(e){ console.warn('Quick: gyorsvar', e); }
@@ -2006,6 +2006,37 @@ function nlKartya(b, gombok){
     return `<div class="nl-v nl-kar ${b.all}"><div class="r1">${ikHtml(b.tip)}<div class="kt"><b>${esc(cim)}${b.mi ? '<i class="nl-mi" title="Az MI értelmezte a bemondást">✨ MI</i>' : ''}</b>${al ? `<small>${esc(al)}</small>` : ''}</div>${ertek ? `<span class="nagy">${esc(ertek)}</span>` : ''}</div>${gombok ? `<div class="akt">${gombok}</div>` : ''}</div>`;
 }
 
+
+// ===================== MI-értelmezés a csevegésben is =====================
+// A beírt / Action gombbal küldött szöveget is az MI (beszedErtelmez) bontja és ellenőrzi, ha nem triviális:
+// több szó, kötőszó, vagy a helyi felismerő bizonytalan. Közben „gondolkodom” buborék; ha az MI nem érhető el,
+// marad a helyi felismerés. Az MI által értelmezett tételek mellett „✨ MI” jel látszik.
+async function miBont(t){
+    await fbBetolt(); if(!belepve) throw new Error('nincs belépve');
+    const fn = await import(FBV + 'firebase-functions.js');
+    const boltok = [...new Set(((tud && tud.gyak) || []).map(x => x && x.m).filter(Boolean))].slice(0, 20);
+    const r = (await fn.httpsCallable(fn.getFunctions(F.app, 'europe-west1'), 'beszedErtelmez', { timeout: 20000 })({
+        szoveg: t, ma: napStr(new Date()), szokasok: ((MAI && MAI.szok) || (tud.szok || [])).map(x => x.n), boltok })).data;
+    return ((r && r.tetelek) || []).map(x => {
+        const sz = x.szoveg; let q = x.tip === 'bizonytalan' ? felismer(x.nyers || sz) : felismer(sz, x.tip);
+        if(!q || (q.tip === 'kerdes' && x.tip !== 'bizonytalan')) q = felismer(x.nyers || sz) || q;
+        return q ? { sz, r: Object.assign(q, { _mi: 1 }) } : null; }).filter(Boolean);
+}
+const miKell = (v, r) => !kerdesE(v) && (v.trim().split(/\s+/).length > 3 || /\s(és|meg|illetve|valamint|továbbá|tovabba|aztán|majd|plusz)\s|[,;]/i.test(v) || !r || r.tip === 'kerdes');
+async function csevegRogzit(v, helyiFn){
+    const r0 = felismer(v);
+    if(!miKell(v, r0) || !navigator.onLine){ return helyiFn(); }
+    const gond = { id: ujId('g'), u: v, ido: mostIdo(), tip: 'valasz', all: 'gond', _gond: Date.now() + 25000 };
+    naplo.push(gond); rajzNaplo();
+    let l = null;
+    try { l = await miBont(v); } catch(e){ console.warn('Quick: MI a csevegésben', e); }
+    naplo = naplo.filter(x => x !== gond);
+    if(!l || !l.length) return helyiFn();
+    const ids = l.map((x, i) => rogzit(x.sz, '', i > 0, null, x.r));
+    // a beírt szöveg egyszer látszik, az első tétel fölött
+    const elso = naplo.find(b => b.id === ids[0]); if(elso){ elso.u = v; naploMent(); rajzNaplo(); }
+    toastMutat(ids.filter(Boolean));
+}
 // ===================== költés pontosítása a csevegésben =====================
 // A költés azonnal rögzül (a legjobb tippel), utána a csevegés rákérdez arra, amit nem tudunk biztosan:
 // melyik számláról ment (ha nem a Parancsokból jött ismert kártyával), a kategóriára és az alkategóriára,
@@ -2415,7 +2446,8 @@ inp.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey && !e
 $('gyForm').addEventListener('submit', e => { e.preventDefault(); autoMegse(); const v = inp.value.trim(); if(!v) return;
     if(kerdesE(v)){ inp.value = ''; kTip = ''; kKat = null; tippFrissit(); valaszol(v); inp.blur(); return; }
     const t = kTip, k = kKat, tb = !k && tobb(v, t); inp.value = ''; kTip = ''; kKat = null; inp.placeholder = 'Írd vagy mondd… pl. spar 2100'; tippFrissit();
-    if(tb) toastMutat(tb.map(x => rogzit(x.sz, '', false, null, x.r))); else rogzit(v, t, false, k);
+    const helyi = () => { if(tb) toastMutat(tb.map(x => rogzit(x.sz, '', false, null, x.r))); else rogzit(v, t, false, k); };
+    if(t || k) helyi(); else csevegRogzit(v, helyi);
     inp.blur(); setTimeout(irZar, 60); });
 // diktálás után: ha egyértelmű, 1,6 mp múlva magától rögzít (gépelés vagy koppintás leállítja)
 let autoT = 0;
