@@ -5564,7 +5564,7 @@ async function pzUjLap(elo = {}){
 function pzRUjDisz(r){
     const t = pzRUjT; r.classList.add('pz-rm-uj');
     const b = r.querySelector('.pz-r-cim b'); if(b && !t.m) b.textContent = t.t === 'bev' ? 'Új bevétel' : 'Új kiadás';
-    const oi = r.querySelector('[data-pzr="o"]'); if(oi && !t.o){ oi.value = ''; oi.placeholder = '0'; }
+    const oi = r.querySelector('[data-pzr="o"]'); if(oi && !t.o){ oi.value = ''; oi.placeholder = ''; }
     r.querySelector('.pz-r-tort')?.remove();
     if(!t.m){ const ln = r.querySelector('.pz-r-mnev'); if(ln){ ln.previousElementSibling?.remove(); ln.remove(); } }   // név nélkül nincs mit logóként mutatni
     const g = r.querySelector('.pz-r-gombok');
