@@ -988,10 +988,15 @@ async function pzSzolgKepFajlbol(f){
         return d;
     } finally { URL.revokeObjectURL(url); }
 }
+// A fájlválasztó az oldalhoz csatolva (iPhone-on a lebegő, csatolatlan mező első alkalommal nem jelez vissza).
 const pzSzolgKepValaszt = () => new Promise(ok => {
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
-    inp.onchange = async () => { const f = inp.files && inp.files[0]; if(!f) return ok(null);
-        try { ok(await pzSzolgKepFajlbol(f)); } catch(e){ alert(e.message || e); ok(null); } };
+    inp.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0';
+    document.body.appendChild(inp);
+    const vege = v => { inp.remove(); ok(v); };
+    inp.onchange = async () => { const f = inp.files && inp.files[0]; if(!f) return vege(null);
+        try { vege(await pzSzolgKepFajlbol(f)); } catch(e){ alert(e.message || e); vege(null); } };
+    inp.addEventListener('cancel', () => vege(null));
     inp.click();
 });
 // Szolgáltatók kezelése: név, logó (kép vagy weboldal), törlés.
@@ -1024,7 +1029,8 @@ function pzSzolgModal(utana){
     ov.addEventListener('click', async e => {
         if(e.target === ov || e.target.closest('[data-pzx]')) return zar();
         if(e.target.closest('#pzSzlUjG')){ const i = ov.querySelector('#pzSzlUj'); if(pzSzolgFelvesz(i.value)){ i.value = ''; rajz(); } else alert('Adj meg egy 2–40 karakteres nevet.'); return; }
-        if(e.target.closest('[data-szlkep]')){ const x = xOf(e.target), d = await pzSzolgKepValaszt(); if(d && x){ x.kep = d; pzSaveTorzs(); rajz(); } return; }
+        if(e.target.closest('[data-szlkep]')){ const el = e.target.closest('[data-szid]'), id = el && el.dataset.szid, d = await pzSzolgKepValaszt();
+            const x = d && pzTorzsGet().szolg.find(y => y.id === id); if(x){ x.kep = d; pzSaveTorzs(); rajz(); } return; }
         if(e.target.closest('[data-szlkepx]')){ const x = xOf(e.target); if(x){ delete x.kep; pzSaveTorzs(); rajz(); } return; }
         if(e.target.closest('[data-szlx]')){ const x = xOf(e.target); if(x && confirm(`Törlöd: ${x.n}? A tételeid megmaradnak.`)){ const l = pzTorzsGet().szolg; l.splice(l.indexOf(x), 1); pzSaveTorzs(); rajz(); } return; }
     });
@@ -1144,7 +1150,8 @@ async function pzIkonModal(host, mod){
         if(e.target.closest('[data-ikszuj]')){ pzTorzsGet().ikonSzab.push({ id: 'ik' + Date.now().toString(36), q: '' }); szRajz();
             const i = ov.querySelectorAll('[data-ikszq]'); if(i.length) i[i.length - 1].focus(); return; }
         if(e.target.closest('[data-ikszx]')){ const r = szOf(e.target), sz = pzTorzsGet().ikonSzab; if(r){ sz.splice(sz.indexOf(r), 1); kesz(); } return; }
-        if(e.target.closest('[data-ikszkep]')){ const r = szOf(e.target), d = await pzSzolgKepValaszt(); if(d && r){ r.kep = d; delete r.web; kesz(); } return; }
+        if(e.target.closest('[data-ikszkep]')){ const id = e.target.closest('[data-ikszid]').dataset.ikszid, d = await pzSzolgKepValaszt();
+            const r = d && pzTorzsGet().ikonSzab.find(y => y.id === id); if(r){ r.kep = d; delete r.web; kesz(); } return; }
         if(e.target.closest('[data-ikszkepx]')){ const r = szOf(e.target); if(r){ delete r.kep; kesz(); } return; }
         if(e.target.closest('[data-pzikmind]')){ mind = !mind; lap = 60; rajz(); return; }
         if(e.target.closest('[data-pziktobb]')){ lap += 60; rajz(); return; }
@@ -1154,7 +1161,7 @@ async function pzIkonModal(host, mod){
         const md = e.target.closest('[data-ikmod]'); if(md){ nyit.add(md.closest('[data-ikn]').dataset.ikn); rajz(); return; }
         const w = e.target.closest('[data-ikweb]');
         if(w){ const x = szolgOf(w); if(x){ x.web = w.dataset.ikweb; kesz(); } return; }
-        if(e.target.closest('[data-ikkep]')){ const x = szolgOf(e.target), d = await pzSzolgKepValaszt(); if(d && x){ x.kep = d; kesz(); } return; }
+        if(e.target.closest('[data-ikkep]')){ const n = e.target.closest('[data-ikn]').dataset.ikn, d = await pzSzolgKepValaszt(); const x = d && (pzSzolgOf(n) || pzSzolgFelvesz(n, false)); if(x){ x.kep = d; kesz(); } return; }
         if(e.target.closest('[data-ikvissza]')){ const x = pzSzolgOf(e.target.closest('[data-ikn]').dataset.ikn); if(x){ delete x.kep; delete x.web; kesz(); } return; }
     });
     // keresés: rövid késleltetéssel, hogy gépelés közben ne rajzolja újra minden betűnél
@@ -6578,7 +6585,7 @@ async function pzSzolgProfil(host, n){
         const x = sz(); let b;
         if(e.target.closest('[data-szplogo]')){ logoNyit = !logoNyit; return rajz(); }
         if((b = e.target.closest('[data-szpweb]')) && x){ x.web = b.dataset.szpweb; delete x.kep; logoNyit = false; ment(); return rajz(); }
-        if(e.target.closest('[data-szpkep]') && x){ const d = await pzSzolgKepValaszt(); if(d){ x.kep = d; logoNyit = false; ment(); rajz(); } return; }
+        if(e.target.closest('[data-szpkep]') && x){ const d = await pzSzolgKepValaszt(); const y = d && sz(); if(y){ y.kep = d; logoNyit = false; ment(); rajz(); } return; }
         if(e.target.closest('[data-szpvissza]') && x){ delete x.kep; delete x.web; ment(); return rajz(); }
         if(e.target.closest('[data-szpmind]')){ mindT = !mindT; return rajz(); }
         if((b = e.target.closest('[data-szpalx]')) && x && x.al){ x.al.splice(+b.dataset.szpalx, 1); if(!x.al.length) delete x.al; ment(); return rajz(); }
