@@ -115,7 +115,7 @@ async function renderPzKimut(){
         </section></div>`;
 }
 document.addEventListener('click', e => {
-    if(!e.target.closest('#pzKimut')) return;
+    if(!e.target.closest('#pzKimut, [data-pzkmido], [data-pzkmlep], [data-pzkmtip]')) return;   // a fejlécbe áthelyezett vezérlők is
     let b;
     if((b = e.target.closest('[data-pzkmido]'))){ pzKmIdo = b.dataset.pzkmido; pzKmLap = 40; renderPzKimut(); return; }
     if((b = e.target.closest('[data-pzkmtip]'))){ pzKmTip = b.dataset.pzkmtip; renderPzKimut(); return; }

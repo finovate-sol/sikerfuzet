@@ -114,7 +114,7 @@ async function renderPzPartner(){
         </section></div>`;
 }
 document.addEventListener('click', e => {
-    if(!e.target.closest('#pzPartner')) return;
+    if(!e.target.closest('#pzPartner, [data-pzptido], [data-pzptlep]')) return;   // a fejlécbe áthelyezett vezérlők is
     let b;
     if((b = e.target.closest('[data-pzptido]'))){ pzPtIdo = b.dataset.pzptido; pzPtLap = 60; renderPzPartner(); return; }
     if((b = e.target.closest('[data-pzpttip]'))){ pzPtTip = b.dataset.pzpttip; pzPtLap = 60; renderPzPartner(); return; }

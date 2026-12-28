@@ -3749,6 +3749,7 @@ async function renderPzAttek(csak){
         if(uj && regi){ regi.replaceWith(uj); if(csak === 'kat') puSzink(); return; }
     }
     host.innerHTML = html;
+    if(stoa && typeof pzAkHtml === 'function'){ try { host.insertAdjacentHTML('afterbegin', pzAkHtml(ho)); } catch(e){ console.error(e); } }
     { const zb = pzZarasBanner() + pzFigyHtml(); if(zb) host.insertAdjacentHTML('afterbegin', zb); }
     pzMobHokGorget('pzAMhok');
     pzAramIgazit();
@@ -4025,6 +4026,7 @@ function pzFvValasz(){                 // a jelenlegi aloldal vezérlői: [elem,
     if(pzView === 'naplo') return [...q('.pz-ker-fo .pz-ker-mezo'), ...q('.pz-kereso .st-hovalto'), ...q('.pz-kereso .st-nezet'), ...q('#pzSzGomb'), ...q('#pzJelolBtn')].map(e => [e, 'mozgat']);
     if(pzView === 'attek' || pzView === 'honap') return q('.st-hovalto').slice(0, 1).map(e => [e, 'mozgat']);
     if(pzView === 'terv') return [...q('#pzYearSeg'), ...q('#pzKezdoWrap')].map(e => [e, 'mozgat']);
+    if(pzView === 'partner' || pzView === 'kimut') return q('.pzp-fej > *').map(e => [e, 'mozgat']);
     if(pzView === 'nyilv') return [...q('.pz-kbar-jobb > button'), ...q('.st-nyfej .g > button')].map(e => [e, 'helyettes']);
     return [];
 }
