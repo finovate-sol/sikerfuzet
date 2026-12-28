@@ -5832,7 +5832,10 @@ async function renderPzNaplo(){
         ? `<div class="pz-tovabb" id="pzTovabb">Előző hónap betöltése…</div>` : `<div class="pz-tovabb">Nincs korábbi tétel.</div>`;
     // ===== Gépen: „Főkönyv” – tömör táblázat napsorokkal (A terv) =====
     const pzAszt = window.innerWidth > 760;
-    if(pzAszt && puStoa() && !pzJelol && !puReszletZart && !lista.some(t => t.id === pzReszletId)) pzReszletId = lista.length ? lista[0].id : '';
+    // Ha a kijelölt tétel kiesett a listából (pl. átutalássá vonva, így a szűrő már nem mutatja), az első tétel
+    // kerül a részletekbe – de ettől a lista NE ugorjon a tetejére.
+    let pzRAuto = false;
+    if(pzAszt && puStoa() && !pzJelol && !puReszletZart && !lista.some(t => t.id === pzReszletId)){ pzRAuto = !!pzReszletId; pzReszletId = lista.length ? lista[0].id : ''; }
     const fkHtml = () => {
         const N = (pzJelol ? 1 : 0) + 4;
         const ism = `<i class="pz-ism" title="Ismétlődő">${pzSvg('ismetles')}</i>`;
@@ -6029,7 +6032,7 @@ async function renderPzNaplo(){
     pzTovabbFigyel();
     pzHoAkt = '';
     document.getElementById('pzFeedLista')?.addEventListener('scroll', pzHoKovet, { passive:true });
-    if(pzReszletId) document.querySelector('#pzNaplo .pz-fk .sel')?.scrollIntoView({ block:'nearest' });
+    if(pzReszletId && !(pzRAuto && gMarad)) document.querySelector('#pzNaplo .pz-fk .sel')?.scrollIntoView({ block:'nearest' });
     requestAnimationFrame(pzHoKovet);
 }
 // Telefonon a teljes fejléc a lappal együtt elgörög; helyette egy egysoros sáv áll fent
