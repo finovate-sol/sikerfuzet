@@ -1,6 +1,7 @@
 // ===== Pénzügyek · Kimutatás: mire mennyit költöttem =====
 // Felül összesítő kártyák, kategória-kör, top szolgáltatók, legnagyobb tételek és havi oszlopok (kategóriák szerint);
 // alatta szűrhető táblázat kategóriánként vagy partnerenként. Átutalás és kimutatásból kihagyott tétel nem számít.
+let pzKmNyit = new Set();   // a táblázatban lenyitott kategóriák
 let pzKmIdo = 'ho', pzKmVeg = '', pzKmTip = 'ki', pzKmTarca = '', pzKmNez = 'kat', pzKmQ = '', pzKmRend = 'ossz', pzKmLap = 40;
 const PZ_KM_IDO = [['ho', 'Hónap'], ['negyed', 'Negyedév'], ['ev', 'Év'], ['12', '12 hónap']];
 const PZ_KM_SZIN = ['#3566cc', '#16a34a', '#f59e0b', '#db2777', '#0891b2', '#7c3aed'], PZ_KM_SZURKE = '#cbd5e1';
@@ -42,7 +43,9 @@ async function renderPzKimut(){
     const honapDb = Math.max(1, hokMost.length), atlag = ossz / honapDb, atlagE = osszE / Math.max(1, elozo.filter(h => h <= pzMaHo()).length);
     const toltes = [...hokMost, ...elozo.filter(h => h <= pzMaHo())].some(h => !pzTranz[h]);
     // kategóriák
-    const kat = new Map(); for(const t of l){ const k = pzKmKat(t), x = kat.get(k) || { n: k, o: 0, db: 0, al: new Set() }; x.o += t.o || 0; x.db++; if(t.a) x.al.add(t.a); kat.set(k, x); }
+    const kat = new Map(); for(const t of l){ const k = pzKmKat(t), x = kat.get(k) || { n: k, o: 0, db: 0, al: new Set(), alM: new Map() }; x.o += t.o || 0; x.db++; if(t.a) x.al.add(t.a);
+        const an = t.a || 'Nincs alkategória', y = x.alM.get(an) || { n: an, o: 0, db: 0 }; y.o += t.o || 0; y.db++; x.alM.set(an, y); kat.set(k, x); }
+    const alE = new Map(); for(const t of lE){ const kk = pzKmKat(t) + '|' + (t.a || 'Nincs alkategória'); alE.set(kk, (alE.get(kk) || 0) + (t.o || 0)); }
     const katL = [...kat.values()].sort((a, b) => b.o - a.o), szinOf = new Map(katL.slice(0, 6).map((x, i) => [x.n, PZ_KM_SZIN[i]]));
     const katSzin = k => szinOf.get(k) || PZ_KM_SZURKE;
     const katE = new Map(); for(const t of lE){ const k = pzKmKat(t); katE.set(k, (katE.get(k) || 0) + (t.o || 0)); }
@@ -69,7 +72,7 @@ async function renderPzKimut(){
     // táblázat (D)
     const q = pzNorm(pzKmQ.trim());
     let sorok = pzKmNez === 'par' ? parL.map(x => ({ tip: 'par', n: x.n, nev: pzNevRovid(x.n), db: x.db, o: x.o, al: x.k1, ik: pzSzolgAv(x.n, 'pz-ikon') }))
-        : katL.map(x => { const ik = pzIkon(x.n === 'Nincs kategória' ? '' : x.n); return { tip: 'kat', n: x.n, nev: x.n, db: x.db, o: x.o, al: x.al.size ? `${x.al.size} alkategória` : '', ik: pzIk(ik.i, ik.c), e: katE.get(x.n) }; });
+        : katL.map(x => { const ik = pzIkon(x.n === 'Nincs kategória' ? '' : x.n); return { tip: 'kat', n: x.n, nev: x.n, db: x.db, o: x.o, al: x.al.size ? `${x.al.size} alkategória` : '', ik: pzIk(ik.i, ik.c), e: katE.get(x.n), alL: [...x.alM.values()].sort((a, b) => b.o - a.o) }; });
     if(q) sorok = sorok.filter(x => pzNorm(x.nev + ' ' + x.al).includes(q));
     sorok.sort(pzKmRend === 'db' ? (a, b) => b.db - a.db || b.o - a.o : pzKmRend === 'nev' ? (a, b) => a.nev.localeCompare(b.nev, 'hu') : (a, b) => b.o - a.o);
     const sMax = Math.max(1, ...sorok.map(x => x.o)), tarcak = pzTorzsGet().penztarca || [];
@@ -105,12 +108,23 @@ async function renderPzKimut(){
             <select class="pzp-sel" id="pzKmRend" aria-label="Rendezés"><option value="ossz"${pzKmRend === 'ossz' ? ' selected' : ''}>Legnagyobb összeg</option><option value="db"${pzKmRend === 'db' ? ' selected' : ''}>Legtöbb tétel</option><option value="nev"${pzKmRend === 'nev' ? ' selected' : ''}>Név szerint</option></select>
         </div>
         <section class="pu-k pzp-tabla pzk-tabla">
-            <div class="pzk-sor pzp-th"><span></span><span class="n">${pzKmNez === 'par' ? 'Partner' : 'Kategória'} <em>${sorok.length}</em></span><span class="db">Tételek</span><span class="ar">Arány</span><span class="vl">${pzKmNez === 'kat' ? 'Előzőhöz' : 'Kategória'}</span><span class="o">Összeg</span></div>
+            <div class="pzk-sor pzp-th"><span></span><span class="n">${pzKmNez === 'par' ? 'Partner' : 'Kategória'} <em>${sorok.length}</em></span><span class="db">Tételek</span><span class="ar">Arány</span><span class="vl">${pzKmNez === 'kat' ? 'Előzőhöz' : 'Kategória'}</span><span class="o">Összeg</span><span></span></div>
             ${sorok.slice(0, pzKmLap).map(x => { const p = pct(x.o, x.e), rossz = pzKmTip === 'bev' ? p < 0 : p > 0;
-                return `<button type="button" class="pzk-sor" ${x.tip === 'par' ? `data-pzptprof="${esc(x.n)}"` : `data-pzkmkat="${esc(x.n)}"`}>${x.ik}<span class="n"><b>${esc(x.nev)}</b><small>${x.db} tétel${x.al ? ' · ' + esc(x.al) : ''}</small></span>
-                <span class="db">${x.db}</span><span class="ar"><i class="sav"><i style="width:${Math.max(2, x.o / sMax * 100).toFixed(1)}%;background:${x.tip === 'kat' ? katSzin(x.n) : '#3566cc'}"></i></i><em>${pc(x.o)}%</em></span>
-                <span class="vl ${x.tip === 'kat' && p ? (rossz ? 'pzk-rossz' : 'pzk-jo') : ''}">${x.tip === 'kat' ? (p == null ? 'új' : `${p > 0 ? '▲' : p < 0 ? '▼' : '='} ${Math.abs(p)}%`) : esc(x.al || '—')}</span>
-                <b class="o">${pzFt(Math.round(x.o))} Ft</b></button>`; }).join('') || `<p class="pu-ures">${q ? 'Nincs találat.' : 'Nincs adat.'}</p>`}
+                const valt = (pp, ros) => pp == null ? 'új' : `${pp > 0 ? '▲' : pp < 0 ? '▼' : '='} ${Math.abs(pp)}%`;
+                const kozep = `<span class="db">${x.db}</span><span class="ar"><i class="sav"><i style="width:${Math.max(2, x.o / sMax * 100).toFixed(1)}%;background:${x.tip === 'kat' ? katSzin(x.n) : '#3566cc'}"></i></i><em>${pc(x.o)}%</em></span>
+                <span class="vl ${x.tip === 'kat' && p ? (rossz ? 'pzk-rossz' : 'pzk-jo') : ''}">${x.tip === 'kat' ? valt(p) : esc(x.al || '—')}</span>
+                <b class="o">${pzFt(Math.round(x.o))} Ft</b>`;
+                if(x.tip === 'par') return `<button type="button" class="pzk-sor" data-pzptprof="${esc(x.n)}">${x.ik}<span class="n"><b>${esc(x.nev)}</b><small>${x.db} tétel${x.al ? ' · ' + esc(x.al) : ''}</small></span>${kozep}<span class="pzk-tov" aria-hidden="true">›</span></button>`;
+                // kategória: a sorra koppintva lenyílik (alkategóriák), a jobb oldali nyíl a Tranzakciókba visz
+                const nyit = pzKmNyit.has(x.n), alMax = Math.max(1, ...x.alL.map(a => a.o));
+                return `<div class="pzk-sor pzk-kat${nyit ? ' nyit' : ''}" role="button" tabindex="0" aria-expanded="${nyit}" data-pzkmnyit="${esc(x.n)}">${x.ik}<span class="n"><b><i class="pzk-csuk">${nyit ? '▾' : '▸'}</i>${esc(x.nev)}</b><small>${x.db} tétel${x.al ? ' · ' + esc(x.al) : ''}</small></span>${kozep}
+                    <button type="button" class="pzk-tov" data-pzkmkat="${esc(x.n)}" title="${esc(x.nev)} – tételek" aria-label="${esc(x.nev)} tételei">›</button></div>`
+                    + (nyit ? x.alL.map(a => { const pa = pct(a.o, alE.get(x.n + '|' + a.n)), ra = pzKmTip === 'bev' ? pa < 0 : pa > 0;
+                        return `<div class="pzk-sor pzk-al"><span></span><span class="n"><b>${esc(a.n)}</b><small>${a.db} tétel · ${Math.round(a.o / (x.o || 1) * 100)}%</small></span><span class="db">${a.db}</span>
+                        <span class="ar"><i class="sav"><i style="width:${Math.max(2, a.o / alMax * 100).toFixed(1)}%;background:${katSzin(x.n)};opacity:.6"></i></i><em>${Math.round(a.o / (x.o || 1) * 100)}%</em></span>
+                        <span class="vl ${pa ? (ra ? 'pzk-rossz' : 'pzk-jo') : ''}">${valt(pa)}</span><b class="o">${pzFt(Math.round(a.o))} Ft</b>
+                        <button type="button" class="pzk-tov" data-pzkmkat="${esc(x.n)}" data-al="${esc(a.n)}" title="${esc(a.n)} – tételek" aria-label="${esc(a.n)} tételei">›</button></div>`; }).join('') : '');
+            }).join('') || `<p class="pu-ures">${q ? 'Nincs találat.' : 'Nincs adat.'}</p>`}
             ${sorok.length > pzKmLap ? `<button type="button" class="pu-l pzp-tobb" data-pzkmtobb>További ${Math.min(40, sorok.length - pzKmLap)} (még ${sorok.length - pzKmLap})</button>` : ''}
         </section></div>`;
 }
@@ -130,10 +144,13 @@ document.addEventListener('click', e => {
         // a Tranzakciók listája erre a kategóriára és erre az időszakra szűrve
         const { hok } = pzKmHok(), k = b.dataset.pzkmkat, ig = hok[hok.length - 1];
         const [e2, m2] = ig.split('-').map(Number), utolso = new Date(e2, m2, 0).getDate();
-        pzSz.kat = k === 'Nincs kategória' ? [] : [k]; pzSz.al = []; pzSz.nincsAl = false;
+        const al = b.dataset.al || '';
+        pzSz.kat = k === 'Nincs kategória' ? [] : [k]; pzSz.al = al && al !== 'Nincs alkategória' && pzSz.kat.length ? [k + '|' + al] : []; pzSz.nincsAl = al === 'Nincs alkategória';
         pzKerHat = 'idoszak'; pzKerTol = hok[0] + '-01'; pzKerIg = `${ig}-${String(utolso).padStart(2, '0')}`; pzTHo = ig <= pzMaHo() ? ig : pzMaHo();
-        pzNTarca = pzKmTarca || ''; pzView = 'naplo'; renderPzView(); }
+        pzNTarca = pzKmTarca || ''; pzView = 'naplo'; renderPzView(); return; }
+    if((b = e.target.closest('[data-pzkmnyit]'))){ const k = b.dataset.pzkmnyit; if(pzKmNyit.has(k)) pzKmNyit.delete(k); else pzKmNyit.add(k); renderPzKimut(); }
 });
+document.addEventListener('keydown', e => { const b = (e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('#pzKimut [data-pzkmnyit]') ? e.target : null; if(b){ e.preventDefault(); b.click(); } });
 document.addEventListener('change', e => {
     if(e.target.id === 'pzKmTarca'){ pzKmTarca = e.target.value; renderPzKimut(); }
     else if(e.target.id === 'pzKmRend'){ pzKmRend = e.target.value; renderPzKimut(); }
