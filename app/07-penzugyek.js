@@ -3197,8 +3197,20 @@ function pzFank(szeletek, kozep, opt = {}){
 // ===== Stoa: „mennyi költhető még” – az Összkép és a Hónap közös száma =====
 // Megvan-e már a fix kifizetés tétele a hónapban? A bejelölt (elo / fix_) tételen túl a kézzel rögzített,
 // azonos nevű, illetve azonos kategóriájú és összegű kiadás is annak számít – különben kétszer vonnánk le.
-const pzFixMegvan = (x, ho) => !!pzFixTetel(x, ho) || (pzTranz[ho] || []).some(t => pzKi(t) && !t.elo
-    && (pzSlug(pzNevTiszta(t.m || '')) === pzSlug(x.n) || (!!x.k && t.k === x.k && t.o === x.o)));
+// Egy tétel ehhez az előfizetéshez / fix kiadáshoz tartozik-e. Az összeg ritkán pontosan ugyanaz (átváltás, tranzakciós díj),
+// ezért kis eltérést megengedünk; a név lehet hosszabb is (pl. „Apple.com/bill” ↔ „Apple”).
+const pzFixOsszegKozel = (a, b) => !!b && Math.abs((a || 0) - b) <= Math.max(300, b * .06);
+function pzFixNevEgyezik(t, x){
+    const tn = pzSlug(pzNevTiszta(t.m || '')), xn = pzSlug(x.n || '');
+    return !!(tn && xn && (tn === xn || (xn.length >= 4 && tn.includes(xn)) || (tn.length >= 4 && xn.includes(tn))));
+}
+function pzFixEgyezik(t, x){
+    if(pzFixNevEgyezik(t, x)) return true;
+    // csak összeg + kategória alapján akkor, ha a tétel neve nem egy MÁSIK előfizetésé / fix kiadásé
+    if(!(x.k && t.k === x.k && pzFixOsszegKozel(t.o, x.o))) return false;
+    return !pzFixek().some(y => y !== x && y.n !== x.n && pzFixNevEgyezik(t, y));
+}
+const pzFixMegvan = (x, ho) => !!pzFixTetel(x, ho) || (pzTranz[ho] || []).some(t => pzKi(t) && !t.elo && pzFixEgyezik(t, x));
 // Egyszeri havi (fix jellegű) kiadás-e: bejelölt ismétlődő; egy előfizetés / törlesztő párja; vagy a hónapban és az előzőben is
 // pontosan egyszer szerepel, közel azonos összeggel (pl. lakbér). Ezeket az előrejelzés nem szorozza tovább napi tempóval.
 function pzFixSzeru(ho){
@@ -3206,7 +3218,7 @@ function pzFixSzeru(ho){
     const db = m => m.reduce((a, t) => { const k = pzKereskKulcs(t); (a[k] = a[k] || []).push(t); return a; }, {});
     const most = db(l), elozo = db(e);
     return t => { if(pzIsmetlodo(t)) return true;
-        if(fix.some(x => pzSlug(pzNevTiszta(t.m || '')) === pzSlug(x.n) || (!!x.k && t.k === x.k && t.o === x.o))) return true;
+        if(fix.some(x => pzFixEgyezik(t, x))) return true;
         const k = pzKereskKulcs(t), a = most[k] || [], b = elozo[k] || [];
         return a.length === 1 && b.length === 1 && Math.abs((a[0].o || 0) - (b[0].o || 0)) <= (b[0].o || 0) * .1; };
 }
