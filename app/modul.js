@@ -4710,8 +4710,13 @@
                 if (i >= 0){ megvan = true; const regi = l[i]; l[i] = Object.assign({}, regi, ev, { _kulso: regi._kulso, _szin: regi._szin, _iras: regi._iras, _naptar: regi._naptar }); } });
             if (!megvan && !opt.uj) c.ido = 0;   // pl. sorozat-módosítás: a példányok a következő rajzkor frissülnek
             if (!megvan && opt.uj){
-                const ki = opt.calId ? c.atf.indexOf(opt.calId) : -1;
-                (ki >= 0 ? c.kulsok[ki] : c.main).push(ev);
+                // másik naptárba mentett új esemény: azzal a naptárral jelölve kerül be (különben a sajátnak látszana,
+                // és a szerkesztés is a saját naptárban keresné); ha az a naptár nincs a nézetben, újratöltés
+                if (opt.calId && (!calOwnId || opt.calId !== calOwnId)){
+                    const ki = c.atf.indexOf(opt.calId), cal = (calLista || []).find(x => x.id === opt.calId);
+                    if (ki >= 0) c.kulsok[ki].push(Object.assign({}, ev, { _kulso: opt.calId, _szin: cal && cal.szin, _iras: cal ? cal.iras : true, _naptar: cal && cal.nev }));
+                    else c.ido = 0;
+                } else c.main.push(ev);
             }
         });
     }
