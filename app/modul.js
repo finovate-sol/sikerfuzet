@@ -3829,6 +3829,7 @@
         const allJel = a => a.responseStatus === "accepted" ? '<i class="pk-v ok">✓</i>' : a.responseStatus === "declined" ? '<i class="pk-v nem">✕</i>' : a.responseStatus === "tentative" ? '<i class="pk-v talan">?</i>' : "";
         const tud = [igen && `${igen} igen`, nem && `${nem} nem`, talan && `${talan} talán`, (vendeg.length - igen - nem - talan) && `${vendeg.length - igen - nem - talan} válaszra vár`].filter(Boolean).join(", ");
         const ism = isRecurring(ev) ? (pkIsmSzo(ev.recurrence, kezd) || "Ismétlődő esemény") : "";
+        const en = evMeghivo(ev);   // más szervezte, és meghívtak: a saját válaszom
         const o = document.createElement("div"); o.id = "evPeek"; o.className = "pk-ov";
         o.innerHTML = `<div class="pk" role="dialog" aria-label="${escM(clean || "Esemény")}">
             <div class="pk-fej">
@@ -3851,6 +3852,8 @@
             ${ev.description ? sor("szov", `<div class="pk-le">${pkLeiras(ev.description)}</div>`) : ""}
             ${eml.length ? sor("csengo", escM(eml.join(", "))) : ""}
             ${naptar ? sor("naptar", `${escM(naptar)}${ev.creator && ev.creator.displayName && !ev.creator.self ? `<small>Létrehozta: ${escM(ev.creator.displayName)}</small>` : ""}`) : ""}
+            ${en && !masNezet ? `<div class="pk-rsvp${en.responseStatus === "needsAction" || !en.responseStatus ? " var" : ""}"><span>${en.responseStatus === "needsAction" || !en.responseStatus ? "Részt veszel? <small>Válaszra vár</small>" : "Részt veszel?"}</span>
+                <div role="group" aria-label="Válasz a meghívásra">${[["accepted", "Igen"], ["tentative", "Talán"], ["declined", "Nem"]].map(([v, n]) => `<button type="button" data-pkrsvp="${v}" class="${en.responseStatus === v ? "on" : ""}">${n}</button>`).join("")}</div></div>` : ""}
         </div>`;
         document.body.appendChild(o);
         const k = o.querySelector(".pk");
@@ -3870,6 +3873,16 @@
                 o.querySelectorAll("[data-pkst]").forEach(b => b.classList.toggle("on", b === st));
                 try { await updateCalendarEvent(id, { summary: statusTitle(clean, uj).replace(/^\(névtelen\)$/, "") }); pkBezar(); initCalendar(); }
                 catch (err){ alert("Nem sikerült menteni: " + (err.message || err)); }
+                return; }
+            const rv = e.target.closest("[data-pkrsvp]");
+            if (rv){ const v = rv.dataset.pkrsvp; if (en && en.responseStatus === v) return;
+                const gombok = o.querySelectorAll("[data-pkrsvp]"); gombok.forEach(x => { x.disabled = true; x.classList.toggle("on", x === rv); });
+                try {
+                    const att = (ev.attendees || []).map(a => a.self ? Object.assign({}, a, { responseStatus: v }) : a);
+                    await updateCalendarEvent(id, { attendees: att }); ev.attendees = att;
+                    if (typeof sfToast === "function") sfToast(v === "accepted" ? "Meghívás elfogadva." : v === "declined" ? "Meghívás elutasítva." : "Válasz: talán.");
+                    pkBezar(); initCalendar();
+                } catch (err){ alert("A válasz nem ment el: " + (err.message || err)); gombok.forEach(x => { x.disabled = false; x.classList.toggle("on", en && x.dataset.pkrsvp === en.responseStatus); }); }
                 return; }
             const b = e.target.closest("[data-pk]"); if (!b) return;
             const m = o.querySelector(".pk-menu");
