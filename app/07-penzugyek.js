@@ -191,15 +191,39 @@ function renderPuTerv(rows, curIdx){
     const tabla = `<section class="pu-k pu-terv-havi"><div class="pu-fej"><h3>Havi bontás</h3></div><div class="pu-tw"><table class="pu-tab"><thead><tr><th scope="col">Hónap</th><th scope="col">Bevétel</th><th scope="col">Költség</th><th scope="col">Megmaradt</th><th scope="col" class="v">Félretett</th><th scope="col" class="v">Vagyon</th></tr></thead>
         <tbody>${rows.map(y => sor(`<button type="button" data-putervho="${y.i}">${PZ_MONTHS[y.i]}</button>`, y, `data-putervho="${y.i}" class="${y.i === puTervHo ? 'on' : ''}"`)).join('')}</tbody>
         <tfoot>${sor('Összesen', { bev, bevT, kolt, koltT, megmaradt: megm, fel: pzSum(rows, 'fel'), felT: pzSum(rows, 'felT'), vagyon: rows[11].vagyon })}</tfoot></table></div></section>`;
-    const most = new Date().getFullYear(), evek = [-1, 0, 1, 2, 3].map(d => most + d);
-    const ot = `<section class="pu-k pu-terv-ot"><div class="pu-fej"><h3>Öt év <span>a havi sorokból</span></h3></div><div class="pu-tw"><table class="pu-tab"><thead><tr><th scope="col">Év</th><th scope="col" class="v">Tervezett bevétel</th><th scope="col">Félretenni</th><th scope="col">Félretéve</th><th scope="col">Év végi vagyon</th></tr></thead><tbody>${evek.map(y => { const q = pzRows(y), a = pzSum(q, 'bevT'), b = pzSum(q, 'felT'), c = pzSum(q, 'fel'), ures = a == null && b == null && c == null;
-        return `<tr class="${y === pzYear ? 'on' : ''}"><th scope="row">${y}</th><td class="v"><b>${pzFt(a)}</b></td><td><b>${pzFt(b)}</b></td><td><b>${pzFt(c)}</b></td><td><b>${ures ? '—' : pzFt(q[11].vagyon)}</b></td></tr>`; }).join('')}</tbody></table></div></section>`;
+    // Öt éves terv (mint a Notionben): évente tervezett bevétel és költés → megtakarítás → halmozott vagyon,
+    // mindegyik mellett a tény a havi sorokból (zöld, ha elérte a tervet; a költésnél a kevesebb a jó).
+    // Ha egy évre nincs külön beírva, a havi tervek összege a terv (szaggatott kerettel).
+    const most = new Date().getFullYear(), evek = [-1, 0, 1, 2, 3, 4].map(d => most + d);
+    const otAdat = y => (pzData.ot || {})[String(y)] || {};
+    let vT = null, vE = null; const oss = { bT:0, b:0, kT:0, k:0, mT:0, m:0 };
+    const ftE = v => v == null ? '—' : (v < 0 ? '−' + pzFt(-v) : pzFt(v));
+    const otSor = y => { const q = pzRows(y), o = otAdat(y);
+        const hb = pzSum(q, 'bevT'), hk = pzSum(q, 'koltT'), b = pzSum(q, 'bev'), k = pzSum(q, 'kolt');
+        const bT = o.bevT != null ? o.bevT : hb, kT = o.koltT != null ? o.koltT : hk;
+        const mT = bT != null || kT != null ? (bT || 0) - (kT || 0) : null, m = b != null || k != null ? (b || 0) - (k || 0) : null;
+        if(vT == null){ vT = pzKezdo(y); vE = pzKezdo(y); }
+        vT += mT || 0; const eddig = y <= most; if(eddig) vE = q[11].vagyon;
+        oss.bT += bT || 0; oss.b += b || 0; oss.kT += kT || 0; oss.k += k || 0; oss.mT += mT || 0; oss.m += m || 0;
+        const mezo = (f, v, havi) => `<input type="text" inputmode="numeric" class="pu-ot-in${o[f] != null ? '' : ' havi'}" data-pzot="${y}|${f}" value="${v != null ? esc(pzFt(v)) : ''}" placeholder="—" aria-label="${y} – ${f === 'bevT' ? 'tervezett bevétel' : 'tervezett költés'}"${o[f] == null && havi != null ? ' title="A havi tervek összege. Írj be számot, ha erre az évre mást tervezel."' : ''}>`;
+        const teny = (t, p, kev) => eddig ? `<small><i>tény </i><b${hitO(t, p, kev)}>${ftE(t)}</b></small>` : '';
+        return `<tr class="${y === pzYear ? 'on' : ''}"><th scope="row">${y}</th>
+            <td>${mezo('bevT', bT, hb)}${teny(b, bT)}</td>
+            <td>${mezo('koltT', kT, hk)}${teny(k, kT, true)}</td>
+            <td><b class="${(mT || 0) < 0 ? 'pu-rossz' : ''}">${ftE(mT)}</b>${teny(m, mT)}</td>
+            <td><b>${pzFt(vT)}</b>${eddig ? `<small><i>tény </i><b${hitO(vE, vT)}>${pzFt(vE)}</b></small>` : ''}</td></tr>`; };
+    const otBody = evek.map(otSor).join('');
+    const ot = `<section class="pu-k pu-terv-ot"><div class="pu-fej"><h3>Felépített vagyon – 5 éves terv <span>évente tervezett bevétel és költés, alatta a tény</span></h3></div><div class="pu-tw"><table class="pu-tab pu-tab-ot"><thead><tr><th scope="col">Év</th><th scope="col">Tervezett bevétel</th><th scope="col">Tervezett költés</th><th scope="col">Megtakarítás</th><th scope="col">Vagyon (év vége)</th></tr></thead><tbody>${otBody}</tbody>
+        <tfoot><tr><th scope="row">Összesen</th><td><b>${pzFt(oss.bT)}</b></td><td><b>${pzFt(oss.kT)}</b></td><td><b>${ftE(oss.mT)}</b></td><td></td></tr></tfoot></table></div>
+        <p class="pu-ot-megj">A megtakarítás a bevétel és a költés különbsége, a vagyon ebből halmozódik az évnyitó vagyonra. A tény az eddigi évek havi soraiból jön.</p></section>`;
     const fa = host.contains(document.activeElement) ? document.activeElement : null, fk = fa && fa.dataset.pz ? [fa.dataset.pz, fa.dataset.pzm, fa.value] : null;
+    const fot = fa && fa.dataset.pzot ? fa.dataset.pzot : null;
     // A részletes táblázat alapból nyitva (egyszer nyitjuk ki; ha bezárod, zárva marad, amíg újra nem töltöd az oldalt).
     const rd = document.querySelector('#pzTerv .pu-reszl'); if(rd && !rd.dataset.nyitva){ rd.dataset.nyitva = '1'; rd.open = true; }
     host.innerHTML = `<div class="pu">${hos}<div class="pu-ket pu-terv-ket">${abra}${honap}</div>${tabla}${ot}</div>`;
     const ujF = fk && host.querySelector(`.pu-terv-ho [data-pz="${fk[0]}"][data-pzm="${fk[1]}"]`);
     if(ujF){ ujF.value = fk[2]; ujF.focus({ preventScroll:true }); }
+    const ujO = fot && host.querySelector(`[data-pzot="${fot}"]`); if(ujO){ ujO.focus({ preventScroll:true }); try { ujO.select(); } catch(_){} }
 }
 document.addEventListener('click', e => {
     const h = e.target.closest('#puTerv [data-putervho]'), g = e.target.closest('#puTerv [data-putervg]');
@@ -6561,14 +6585,14 @@ function pzAdatToltes(){
     const uid = pzUid();
     pzAdatUid = uid;
     pzData = store.load(pzKey(), { kezdo:{}, months:{} });
-    pzData.kezdo = pzData.kezdo || {}; pzData.months = pzData.months || {};
+    pzData.kezdo = pzData.kezdo || {}; pzData.months = pzData.months || {}; pzData.ot = pzData.ot || {};
     const olvas = window.sfGetPenzugyekStrict || window.sfGetPenzugyek;
     if(!uid || typeof olvas !== 'function'){ pzAdatAllapot = 'ok'; return (pzAdatIgeret = Promise.resolve()); }
     pzAdatAllapot = 'tolt';
     return (pzAdatIgeret = olvas(uid).then(remote => {
         if(pzUid() !== uid) return;          // közben másik munkatársra váltottak
         if(remote){
-            pzData = { kezdo: remote.kezdo || {}, months: remote.months || {} };
+            pzData = { kezdo: remote.kezdo || {}, months: remote.months || {}, ot: remote.ot || {} };
             store.save(pzKey(), pzData);
         }
         pzAdatAllapot = 'ok';
@@ -6596,6 +6620,13 @@ window.sfShowPenzugyek = function(){
             // Csak a származtatott részek frissülnek – a mező ne veszítse el a fókuszt.
             const rows = pzRows(pzYear); renderPzKpis(rows); renderPzChart(rows); renderPzFive();
             return;
+        }
+        if(t.dataset.pzot){   // Öt éves terv: évente tervezett bevétel / félretétel
+            const [y, f] = t.dataset.pzot.split('|'), v = pzNum(t.value);
+            pzData.ot = pzData.ot || {}; const o = pzData.ot[y] = pzData.ot[y] || {};
+            if(v == null) delete o[f]; else o[f] = v;
+            if(!Object.keys(o).length) delete pzData.ot[y];
+            savePenzugyekData(); return;
         }
         if(t.dataset.pz === undefined) return;
         const m = pzMonths(pzYear)[+t.dataset.pzm];
