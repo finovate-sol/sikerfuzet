@@ -529,6 +529,7 @@ html:not(.nagy) #gyNapW .nr-tart{flex:1;min-height:0}html:not(.nagy) #gyNapW .nr
 .fsp button.a{background:var(--kek);color:#fff}.fsp button.a.p3{background:#dc2626}.fsp button.a.p2{background:#d97706}.fsp button.a.p1{background:#0284c7}
 .fszk select:disabled{opacity:.6}
 
+.nl-ver{font-size:11px;font-weight:600;color:#94a3b8;margin-left:6px}
 .nl-mi-x{display:inline-block;align-self:flex-start;width:auto;background:#fef3c7 !important;color:#b45309 !important;margin:0 4px 0 0 !important}
 .nl-mi{font-style:normal;font-size:10.5px;font-weight:900;margin-left:6px;padding:1px 6px;border-radius:99px;background:linear-gradient(135deg,#ede9fe,#fae8ff);color:#7c3aed;white-space:nowrap;vertical-align:1px}
 .nl-k .ch.x{color:#c4123a;border-color:#fecdd3}
@@ -618,7 +619,7 @@ html:not(.nagy) #gyNapW .nr-tart{flex:1;min-height:0}html:not(.nagy) #gyNapW .nr
     <button type="button" class="kgb" id="gyLista" aria-label="Csevegés · mai rögzítések"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z"/></svg></button>
   </div>
 </main>
-<div class="nlap" id="nlap" hidden><div class="nlap-fej"><h2>Mai rögzítések</h2><button type="button" class="kgb" data-nlapzar aria-label="Bezárás"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+<div class="nlap" id="nlap" hidden><div class="nlap-fej"><h2>Mai rögzítések <small class="nl-ver" id="nlVer"></small></h2><button type="button" class="kgb" data-nlapzar aria-label="Bezárás"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <section class="nl" id="nl" aria-label="Rögzítések"></section></div>
 <div class="nlap" id="klap" hidden><div class="nlap-fej"><h2>Kapcsolatok</h2><button type="button" class="kgb" data-klapzar aria-label="Bezárás"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="flista" id="kLista"></div></div>
@@ -2221,10 +2222,15 @@ function helyiFrissit(r, szoveg){
 const SZABAD = ['feladat', 'jegyzet', 'naplo', 'esemeny', 'kiszemelt', 'link'];
 function tobb(v, kenyszer){
     if(kenyszer) return null;
-    const egesz = felismer(v); if(egesz && SZABAD.includes(egesz.tip)) return null;
+    const egesz = felismer(v); if(egesz && SZABAD.includes(egesz.tip) && !/\s(illetve|valamint|továbbá|tovabba)\s|[;\n]/i.test(v)) return null;
     const d = v.split(/\s*[;\n]\s*|,\s+|\s+(?:és|meg|plusz|valamint|illetve|továbbá|tovabba|aztán|aztan|utána|utana|majd)\s+/i).map(x => x.trim().replace(/^(?:(?:aztán|aztan|utána|utana|majd|először|eloszor|elsőnek|végül|vegul|még|pedig)\s+)+/i, '')).filter(Boolean);
+    // „víz bevettem a vitaminokat” – az elején álló víz külön tétel, ha a maradék is felismerhető
+    for(let i = 0; i < d.length; i++){ const m = d[i].match(/^((?:\+?\d+\s*)?(?:pohár\s+)?víz|vizet ittam|ittam egy (?:pohár )?vizet)\s+(.{4,})$/i);
+        if(m){ const q = felismer(m[2]); if(q && q.tip !== 'kerdes' && q.tip !== 'viz') d.splice(i, 1, m[1], m[2]); } }
     if(d.length < 2) return null;
     const r = d.map(x => felismer(x));
+    // erős elválasztó (illetve, valamint, továbbá, ;, új sor) után a feladat / jegyzet is külön tétel lehet
+    if(/\s(illetve|valamint|továbbá|tovabba)\s|[;\n]/i.test(v) && r.every(x => x && x.tip !== 'kerdes')) return d.map((x, i) => ({ sz: x, r: r[i] }));
     // a felismert részek rögzülnek, a bizonytalan részre (legfeljebb annyira, ahány felismert van) külön rákérdezünk
     const ker = r.filter(x => x && x.tip === 'kerdes').length;
     if(r.some(x => !x || SZABAD.includes(x.tip) || (x.tip === 'edzes' && x.mod === 'valid')) || ker > r.length - ker) return null;
@@ -2971,7 +2977,8 @@ nagyAll(); addEventListener('resize', nagyAll);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261228-3';
+const QUICK_VER = '20261228-4';
+if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
     try {
