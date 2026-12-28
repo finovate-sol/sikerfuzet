@@ -1044,7 +1044,7 @@ function pzSzolgModal(utana){
     ov.querySelector('#pzSzlUj').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); ov.querySelector('#pzSzlUjG').click(); } });
     rajz();
 }
-// Ikonok az elmúlt 6 hónap tételeihez: kigyűjti a szolgáltatókat (kinél költöttél), megmutatja,
+// Ikonok az elmúlt 12 hónap tételeihez: kigyűjti a szolgáltatókat (kinél költöttél), megmutatja,
 // melyiknek nincs még logója, és a nevéből kitalált weboldalak ikonjait felkínálja – egy koppintás
 // és onnantól minden tételénél az a logó látszik. Saját kép is feltölthető, vagy beírható a weboldal.
 const PZ_IKON_ALT = new Set(['kft','zrt','nyrt','bt','kkt','ev','hu','com','eu','net','budapest','bp','magyarorszag','hungary','kereskedelmi','szolgaltato','es','the','and','www','shop','store','online','sub','payment','fizetes','vasarlas','kartya','card','pos']);
@@ -1057,7 +1057,7 @@ function pzIkonJeloltek(nev){
 }
 async function pzIkonGyujt(csakBetoltott){
     const ma = pzMaHo(), hok = [];
-    for(let i = 0; i < 6; i++) hok.push(pzHoLep(ma, -i));
+    for(let i = 0; i < 12; i++) hok.push(pzHoLep(ma, -i));
     if(!csakBetoltott) await Promise.all(hok.map(h => pzLoadTranz(h).catch(() => null)));
     const m = new Map();
     for(const h of hok) for(const t of (pzTranz[h] || [])){
@@ -1080,7 +1080,7 @@ async function pzIkonModal(host, mod){
             <div class="pz-szl-lista pz-iksz-lista" id="pzIkSz"></div>
             <button type="button" class="pz-szl-g pz-iksz-uj" data-ikszuj>+ Új szabály</button>`;
     const listaR = `
-            <h4 class="pz-ik-cim">Szolgáltatók az elmúlt 6 hónapban</h4>
+            <h4 class="pz-ik-cim">Szolgáltatók az elmúlt 12 hónapban</h4>
             <p class="pz-sec-note" style="margin:0 0 10px;">Egyenként, szolgáltatónként. Ahol nincs még logó, koppints a felkínált ikonok egyikére – onnantól minden ilyen tételnél az látszik. A <b>Kép</b> gombbal sajátot tölthetsz fel, vagy írd be a weboldalukat.</p>
             <div class="pz-ik-fej" id="pzIkFej">Tételek betöltése…</div>
             <input type="search" class="pz-ik-q" id="pzIkQ" placeholder="Keresés szolgáltató vagy kategória szerint…" aria-label="Szolgáltató keresése">
@@ -1121,7 +1121,7 @@ async function pzIkonModal(host, mod){
               : `${van ? `<span class="pz-ik-szerk">Új logó:</span>` : ''}<span class="pz-ik-jel">${pzIkonJeloltek(x.n).map(d => `<button type="button" class="pz-ik-j" data-ikweb="${esc(d)}" title="${esc(d)}" hidden><img src="${esc(pzFavicon(d))}" alt="" referrerpolicy="no-referrer" onload="this.naturalWidth>16?this.parentNode.hidden=false:0"></button>`).join('')}</span>
                 <input type="text" class="pz-szl-web" data-ikwebi placeholder="weboldal (pl. parkl.hu)" maxlength="80" aria-label="Weboldal">
                 <button type="button" class="pz-szl-g" data-ikkep>Kép</button>${sz && (sz.kep || sz.web) ? '<button type="button" class="pz-szl-g" data-ikvissza>Visszaállítás</button>' : ''}`}</div>`; }).join('')
-            : `<div class="pz-ures">${q ? 'Nincs találat.' : l.length ? (szuro === 'van' ? 'Még egyik szolgáltatónak sincs logója.' : 'Minden szolgáltatónak van logója.') : 'Az elmúlt 6 hónapban nincs megjegyzéssel (szolgáltatóval) rögzített tétel.'}</div>`;
+            : `<div class="pz-ures">${q ? 'Nincs találat.' : l.length ? (szuro === 'van' ? 'Még egyik szolgáltatónak sincs logója.' : 'Minden szolgáltatónak van logója.') : 'Az elmúlt 12 hónapban nincs megjegyzéssel (szolgáltatóval) rögzített tétel.'}</div>`;
         if(latM.length > lap) ov.querySelector('#pzIkLista').insertAdjacentHTML('beforeend', `<button type="button" class="pz-szl-g pz-ik-tobb" data-pziktobb>További ${Math.min(60, latM.length - lap)} mutatása (még ${latM.length - lap})</button>`);
     };
     // több szolgáltató összevonása: az első (legtöbb tételes) profil marad, a többi neve hozzá csatolódik
@@ -6535,11 +6535,11 @@ function pzSzolgProfilNyit(n){ pzBeallAl = 'prof'; pzBeallSzolg = n; pzView = 'b
 // alapkategória (kategória-szabály), megjegyzés; mellette az elmúlt 6 hónap költése, a kötött előfizetések és a tételek.
 async function pzSzolgProfil(host, n){
     await Promise.all([pzLoadKat(), pzLoadTorzs()]).catch(() => null);
-    const ma = pzMaHo(), hok = [5, 4, 3, 2, 1, 0].map(i => pzHoLep(ma, -i));
-    await Promise.all(hok.map(h => pzLoadTranz(h).catch(() => null)));
+    const ma = pzMaHo(), hok = [5, 4, 3, 2, 1, 0].map(i => pzHoLep(ma, -i)), hokT = Array.from({ length: 12 }, (_, i) => pzHoLep(ma, -i));   // grafikon: 6 hónap, tételek: 12 hónap
+    await Promise.all(hokT.map(h => pzLoadTranz(h).catch(() => null)));
     const kulcs = pzSzolgKulcs(n);
     const kulcsok = () => { const x = pzSzolgOf(n); return new Set([kulcs, ...(x && x.al ? x.al : []), ...(x ? [pzSzolgKulcs(x.n)] : [])]); };
-    const tetelek = () => { const K = kulcsok(); return hok.flatMap(h => (pzTranz[h] || []).filter(t => t && t.m && t.t !== 'atu' && K.has(pzSzolgKulcs(t.m)))).sort((a, b) => String(b.d).localeCompare(String(a.d))); };
+    const tetelek = () => { const K = kulcsok(); return hokT.flatMap(h => (pzTranz[h] || []).filter(t => t && t.m && t.t !== 'atu' && K.has(pzSzolgKulcs(t.m)))).sort((a, b) => String(b.d).localeCompare(String(a.d))); };
     const sz = () => pzSzolgOf(n) || pzSzolgFelvesz(n, false);
     let mindT = false, logoNyit = false;
     const rajz = () => {
@@ -6554,7 +6554,7 @@ async function pzSzolgProfil(host, n){
         const lat = mindT ? l : l.slice(0, 8);
         host.innerHTML = `<div class="pz-szp">
           <section class="card pz-szp-fej">${pzSzolgAv(n)}<div class="n"><input type="text" class="pz-szp-nev" data-szpnev value="${esc(x.nev || pzNevRovid(n))}" maxlength="40" aria-label="Megjelenő név"><small>Eredeti név a tételekben: ${esc(n)}</small></div>
-            <div class="pz-szp-kpi"><div><span>6 hónap</span><b>${pzFt(ossz)} Ft</b></div><div><span>Tételek</span><b>${l.length}</b></div><div><span>Átlag / hó</span><b>${honap ? pzFt(Math.round(ossz / honap)) : 0} Ft</b></div></div></section>
+            <div class="pz-szp-kpi"><div><span>12 hónap</span><b>${pzFt(ossz)} Ft</b></div><div><span>Tételek</span><b>${l.length}</b></div><div><span>Átlag / hó</span><b>${honap ? pzFt(Math.round(ossz / honap)) : 0} Ft</b></div></div></section>
           <div class="pz-szp-racs">
             <section class="card pz-szp-k"><h4>Logó</h4>
               <div class="pz-szp-logo">${pzSzolgAv(n)}<span>${x.kep ? 'Saját kép' : x.web ? esc(x.web) : pzVanLogo(n) ? 'Automatikus' : 'Nincs logó'}</span>
