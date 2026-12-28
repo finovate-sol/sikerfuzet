@@ -2869,7 +2869,7 @@ function egDobozokHtml(){
         <div class="eg-d-lab"><span>7 nap átlag <b>${aL.length ? nlOraSzo(nlAtlag(aL)) : '—'}</b></span><span>${hA.filter(h => h.v >= 420).length}/7 napon 7+ óra</span></div>
     </section>
     <section class="card eg-d eg-min">
-        <div class="eg-d-fej"><i style="color:#4361ee">${sfIkon('csillogas')}</i><b>${x.alvMAuto ? 'Alvási pontszám' : 'Alvásminőség'}</b><em>${x.alvMAuto ? 'Apple Egészség' : 'ma éjjel'}</em></div>
+        <div class="eg-d-fej"><i style="color:#4361ee">${sfIkon('csillogas')}</i><b>${x.alvMAuto ? 'Alvási pontszám' : 'Alvásminőség'}</b><em${x.alvPB ? ' title="Az Apple pontszáma nem olvasható ki, ezért az alvásfázisokból számoljuk az Apple módszerével (1–2 pont eltérés lehet)."' : ''}>${x.alvMAuto ? (x.alvPB ? 'becsült · Apple-módszer' : 'Apple Egészség') : 'ma éjjel'}</em></div>
         <div class="eg-q" data-maalv role="button" tabindex="0" aria-label="Alvás részletei">
             <svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="${r}" class="h"/>${q != null ? `<circle cx="40" cy="40" r="${r}" class="e" style="stroke:${EG_Q_SZIN[qo]}" stroke-dasharray="${(ker * q / 100).toFixed(1)} ${ker.toFixed(1)}"/>` : ''}</svg>
             <span><b data-egqert style="${q != null ? `color:${EG_Q_SZIN[qo]}` : ''}">${q != null ? q + (x.alvMAuto ? '' : '%') : '—'}</b><em data-egqszo>${q != null ? (x.alvMAuto ? egApplePontSzo(q) : nlAlvMSzo(q)) : 'még nincs megadva'}</em></span></div>
@@ -2908,7 +2908,7 @@ function egQMent(v){
     const ma = ezMa(), y = ma.slice(0, 4), doc = PRV[nlEvKulcs(y)]; if(!doc) return;
     const eg = doc.eg || (doc.eg = {}), x = eg[ma] || (eg[ma] = {});
     if(v == null) delete x.alvM; else x.alvM = Math.max(0, Math.min(100, Math.round(v)));
-    delete x.alvMAuto; delete x.alvP;   // kézzel állítottad: ez már nem az Apple pontszáma
+    delete x.alvMAuto; delete x.alvP; delete x.alvPB;   // kézzel állítottad: ez már nem az Apple pontszáma
     if(!Object.keys(x).length) delete eg[ma];
     prvMent(nlEvKulcs(y)); egFrissit();
     document.querySelectorAll('[data-maeghost]').forEach(h => { h.innerHTML = maEgHtml(); }); edzEgFrissit();

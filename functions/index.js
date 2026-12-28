@@ -739,9 +739,29 @@ function gyFazisok(fazis, kezd, veg){
     // megszakítás: ébrenlét az első elalvás és az utolsó ébredés között (az alvásban lévő rések is)
     const ebrBent = gyUnio(sz.ebr.map(([a, b]) => [Math.max(a, t0), Math.min(b, t1)]).filter(([a, b]) => b > a));
     const resek = u.slice(1).map((x, i) => [u[i][1], x[0]]).filter(([a, b]) => b - a >= 60000);
-    const meg = gyUnio([...ebrBent, ...resek]);
+    const meg = gyUnio([...ebrBent, ...resek]).filter(([a, b]) => b - a >= 54000);   // ~1 perces ébredéstől számít (mint az Apple-nél)
     return { alv: gyPercOsszeg(alvo), mely: gyPercOsszeg(sz.mely), rem: gyPercOsszeg(sz.rem), kor: gyPercOsszeg(sz.kor),
         ebr: Math.round(meg.reduce((s, [a, b]) => s + (b - a), 0) / 60000), meg: meg.length, le: bpOraPerc(t0), fel: bpOraPerc(t1) };
+}
+// Az Apple alvási pontszáma nem olvasható ki (se HealthKit, se Parancsok), ezért a fázisokból becsüljük.
+// Közelítés az Apple leírt felépítésére (időtartam 50, lefekvés 30, megszakítások 20), egy nyilvános,
+// Apple-mérésekre illesztett képlet alapján – nem az Apple saját számítása, 1–2 pont eltérés lehet.
+//  · időtartam: 50 − 3,1 × (8,3 − alvott óra)², 0 és 50 között
+//  · lefekvés: az elalvás eltérése az előző (legfeljebb) 13 éjszaka átlagától; később: 17 perc türelmi idő,
+//    utána percenként 0,225 pont; korábban: 40 perc türelmi idő, utána 0,4 × √(perc)
+//  · megszakítások: 20 − 1,2 × (ébredések − 3) − 0,08 × (ébren töltött perc − 16), a kezdő 3 ébredés és 16 perc ingyen
+const gyDelPerc = hm => { const m = String(hm || '').match(/^(\d{1,2}):(\d{2})/); if(!m) return null; return ((+m[1] * 60 + +m[2]) - 720 + 1440) % 1440; };   // percek délutántól, hogy az éjfél ne törje az átlagot
+function gyPontBecsles(fz, elozoLe){
+    const ora = fz.alv / 60;
+    const d = Math.min(50, Math.max(0, 50 - 3.1 * Math.max(0, 8.3 - ora) ** 2));
+    const ma = gyDelPerc(fz.le), l = elozoLe.map(gyDelPerc).filter(v => v != null);
+    let bb = 30, elt = null;
+    if(ma != null && l.length){
+        elt = ma - l.reduce((s, v) => s + v, 0) / l.length;
+        bb = elt > 0 ? Math.max(0, 30 - 0.225 * Math.max(0, elt - 17)) : Math.max(0, 30 - 0.4 * Math.sqrt(Math.max(0, -elt - 40)));
+    }
+    const i = Math.max(0, 20 - 1.2 * Math.max(0, fz.meg - 3) - 0.08 * Math.max(0, fz.ebr - 16));
+    return { p: Math.round(d + bb + i), i: Math.round(d), l: Math.round(bb), m: Math.round(i), elt: elt == null ? null : Math.round(elt), nap: l.length };
 }
 // pontszám (0–100) és összetevői: „42/50”, „42”, 42
 const gyPont = (v, max) => { const n = gySzam(String(v == null ? '' : v).split('/')[0]); return n >= 0 && n <= max ? Math.round(n) : null; };
@@ -822,8 +842,18 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
                 if((!x.le || x.alvAuto) && (x.le !== fz.le || x.fel !== fz.fel)){ x.le = fz.le; x.fel = fz.fel; nlIr = true; }
                 if(mit.alv) tortent[tortent.length - 1] += ` (${fz.le}–${fz.fel}, mély ${fz.mely} p, REM ${fz.rem} p)`;
             }
+            // nincs Apple-pontszám, de vannak fázisok: becsüljük (az előző 13 éjszaka automatikus lefekvéséből)
+            if(pont == null && !vanPr && fz && jo.alv && (x.alvM == null || x.alvMAuto)){
+                const eg = nd.eg || {}, elozo = Object.keys(eg).filter(dd => dd < nap && eg[dd].le).sort().slice(-13).map(dd => eg[dd].le);
+                const bs = gyPontBecsles(fz, elozo), p = { i: bs.i, l: bs.l, m: bs.m };
+                if(x.alvM !== bs.p || JSON.stringify(x.alvP) !== JSON.stringify(p)){
+                    x.alvM = bs.p; x.alvMAuto = true; x.alvP = p; x.alvPB = 1; nlIr = true; mit.alv = 1;
+                    tortent.push(`becsült alvási pontszám ${bs.p} (időtartam ${bs.i}/50, lefekvés ${bs.l}/30, megszakítások ${bs.m}/20)`);
+                }
+                if(bs.nap < 3) miert.push(`a lefekvés pontja még csak ${bs.nap} korábbi éjszakán alapul, pár nap után pontosabb`);
+            }
             // Apple alvási pontszám → Alvásminőség %, ha nem kézzel adtad meg
-            if(pont != null && (x.alvM == null || x.alvMAuto) && x.alvM !== pont){ x.alvM = pont; x.alvMAuto = true; nlIr = true; mit.alv = 1; tortent.push(`alvási pontszám ${pont}`); }
+            if(pont != null && (x.alvM == null || x.alvMAuto) && x.alvM !== pont){ x.alvM = pont; x.alvMAuto = true; delete x.alvPB; nlIr = true; mit.alv = 1; tortent.push(`alvási pontszám ${pont}`); }
             else if(pont != null && x.alvM !== pont && !x.alvMAuto) miert.push('az alvásminőséget ma kézzel adtad meg, azt nem írom felül');
             if(vanPr){ const p = {}; for(const [kk, vv] of Object.entries(pr)) if(vv != null) p[kk] = vv;
                 if(JSON.stringify(x.alvP) !== JSON.stringify(p)){ x.alvP = p; nlIr = true; if(pont == null){ mit.alv = 1; tortent.push('alvási pontszám részletei'); } } }
