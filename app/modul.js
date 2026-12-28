@@ -2251,7 +2251,7 @@
                     scope = await askRecurringScope(host.dataset.title || "", "törlés");
                     if (!scope) return;
                 } else if (!confirm("Törlöd ezt az eseményt a naptárból?\n\n" + (host.dataset.title || ""))) return;
-                try { await deleteCalendarEvent(scope === "all" ? seriesIdOf(evObj) : id); initCalendar(); }
+                try { await deleteRecurringScope(evObj, id, scope); initCalendar(); }
                 catch (err) { alert("Nem sikerült törölni: " + (err.message || err)); }
                 return;
             }
@@ -2857,6 +2857,28 @@
     // Ismétlődő eseménynél – a Google Naptárhoz hasonlóan – megkérdezzük, mire
     // vonatkozzon a művelet: csak erre az alkalomra vagy az egész sorozatra.
     function askRecurringScope(title, actionLabel){
+        // törlésnél a Google Naptár három választása: ez · ez és az összes ezt követő · az összes
+        if (actionLabel === "törlés") return new Promise(resolve => {
+            const overlay = document.createElement("div");
+            overlay.className = "modal-overlay";
+            const opt = (v, n, on) => `<label class="rec-radio"><input type="radio" name="recDel" value="${v}"${on ? " checked" : ""}><span>${n}</span></label>`;
+            overlay.innerHTML = `
+                <div class="modal rec-modal rec-del">
+                    <div class="modal-head">Ismétlődő esemény eltávolítása</div>
+                    <div class="modal-body">
+                        ${title ? `<p class="rec-txt">${escM(title)}</p>` : ""}
+                        ${opt("single", "Ezt az eseményt", true)}${opt("following", "Ezt és az összes ezt követő eseményt")}${opt("all", "Az összes eseményt")}
+                    </div>
+                    <div class="modal-foot"><button type="button" class="btn" data-recdel="">Mégse</button><button type="button" class="btn primary" data-recdel="ok">OK</button></div>
+                </div>`;
+            document.body.appendChild(overlay);
+            const done = v => { overlay.remove(); resolve(v || null); };
+            overlay.addEventListener("click", e => {
+                if (e.target === overlay) return done(null);
+                const b = e.target.closest("[data-recdel]"); if (!b) return;
+                done(b.dataset.recdel ? (overlay.querySelector("input[name=recDel]:checked") || {}).value : null);
+            });
+        });
         return new Promise(resolve => {
             const overlay = document.createElement("div");
             overlay.className = "modal-overlay";
@@ -2955,6 +2977,25 @@
         return res.json();
     }
 
+    // Ismétlődő esemény törlése a hatókör szerint: egy alkalom, ez és a későbbiek (a sorozat
+    // ennél az alkalomnál véget ér – RRULE UNTIL), vagy a teljes sorozat.
+    async function deleteRecurringScope(ev, id, scope){
+        if (scope === "all") return deleteCalendarEvent(seriesIdOf(ev));
+        if (scope !== "following") return deleteCalendarEvent(id);
+        const mester = await getCalendarEvent(seriesIdOf(ev));
+        const kezd = ev && ev.originalStartTime ? (ev.originalStartTime.dateTime || ev.originalStartTime.date) : ev && ev.start && (ev.start.dateTime || ev.start.date);
+        const mKezd = mester.start && (mester.start.dateTime || mester.start.date);
+        // az első alkalomtól: az egész sorozat megy
+        if (!kezd || !mKezd || new Date(kezd) <= new Date(mKezd)) return deleteCalendarEvent(seriesIdOf(ev));
+        const egesz = !!(mester.start && mester.start.date && !mester.start.dateTime);
+        const vege = new Date(new Date(kezd).getTime() - (egesz ? 86400000 : 1000));
+        const z = n => String(n).padStart(2, "0");
+        const until = egesz ? `${vege.getFullYear()}${z(vege.getMonth() + 1)}${z(vege.getDate())}`
+            : `${vege.getUTCFullYear()}${z(vege.getUTCMonth() + 1)}${z(vege.getUTCDate())}T${z(vege.getUTCHours())}${z(vege.getUTCMinutes())}${z(vege.getUTCSeconds())}Z`;
+        const rec = (mester.recurrence || []).map(r => /^RRULE:/i.test(r)
+            ? r.replace(/;(UNTIL|COUNT)=[^;]*/gi, "") + ";UNTIL=" + until : r);
+        await updateCalendarEvent(mester.id, { recurrence: rec });
+    }
     async function deleteCalendarEvent(id){
         let token = getCalendarToken();
         const doDel = tok => fetch(
@@ -3689,7 +3730,7 @@
             if (isRecurring(ev)){ scope = await askRecurringScope(cleanCim, "törlés"); if (!scope) return; }
             else if (!confirm("Törlöd ezt az eseményt a naptárból?\n\n" + (cleanCim || ""))) return;
             busy(true);
-            try { await deleteCalendarEvent(scope === "all" ? seriesIdOf(ev) : id); close(); initCalendar(); }
+            try { await deleteRecurringScope(ev, id, scope); close(); initCalendar(); }
             catch (err){ alert("Nem sikerült törölni: " + (err.message || err)); busy(false); }
         });
         overlay.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
