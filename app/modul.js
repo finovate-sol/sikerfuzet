@@ -4102,8 +4102,14 @@
     }
     // A naptár → app irányhoz: a Sport naptár MINDEN eseménye az ablakban (a kézzel
     // felvettek is). { gid, kulcs (a mi jelölőnk, ha a miénk), datum, ido, perc, cim, egesz, frissitve (ms) }
+    // Ha az edzések a FŐ naptárba mennek (nincs külön Sport naptár), onnan csak a Sport típusú események jönnek át –
+    // a többi időpont (elemzés, PG…) nem edzés.
+    const edzFoNaptar = calId => { const c = (calLista || []).find(x => x.id === calId); return calId === "primary" || (c && c.primary) || (!!calOwnId && calId === calOwnId); };
+    const edzSportTipus = () => EVENT_TYPES.find(t => t.label === "Sport");
     window.sfEdzesNaptarOlvas = async (calId, tol, ig) => {
         const { alap, hiv } = await edzNaptarHivo(calId);
+        if (!calLista && calId !== "primary") try { await calListaBetolt(getCalendarToken()); } catch(_){}
+        const csakSport = edzFoNaptar(calId);
         const p2 = n => String(n).padStart(2, "0");
         const ki = [];
         let pt = "";
@@ -4114,6 +4120,8 @@
             for (const ev of d.items || []){
                 if (ev.status === "cancelled" || !ev.start) continue;
                 const pr = (ev.extendedProperties || {}).private || {};
+                if (csakSport && !pr.sfEdzes && (esemTipusa(ev, parseValidation(ev.summary || "").clean) || {}).label !== "Sport") continue;
+                if (csakSport && !pr.sfEdzes && ev.organizer && !ev.organizer.self) continue;
                 const base = { gid: ev.id, kulcs: pr.sfEdzes ? (pr.sfKulcs || "") : "", cim: ev.summary || "", frissitve: Date.parse(ev.updated || "") || 0 };
                 if (ev.start.date) ki.push({ ...base, datum: ev.start.date, ido: "", perc: 0, egesz: true });
                 else {
@@ -4159,11 +4167,14 @@
             const idoJel = (t.ido || "") + "|" + (t.perc || 60);
             const body = { summary: t.cim, description: t.leiras,
                 start: { dateTime: helyi(kezd), timeZone: "Europe/Budapest" }, end: { dateTime: helyi(vege), timeZone: "Europe/Budapest" },
-                transparency: "opaque", extendedProperties: { private: { sfEdzes: "1", sfKulcs: t.kulcs, sfIdo: idoJel } } };
+                transparency: "opaque", extendedProperties: { private: { sfEdzes: "1", sfKulcs: t.kulcs, sfIdo: idoJel, sfTipus: "Sport" } } };
+            // Sport típus és szín: a fő naptárban így látszik és szűrhető (külön Sport naptárban sem árt)
+            const spT = edzSportTipus(); if (spT && spT.colorId) body.colorId = spT.colorId;
             const m = meglevo[kId(t.kulcs)]; delete meglevo[kId(t.kulcs)];
             if (!m) feladat.push(() => hiv(alap, { method: "POST", body: JSON.stringify(body) }).then(() => er.uj++));
             // a régi (egész napos) eseményt is lecseréli – a teljes cserét a PUT végzi (a PATCH a start.date-et megtartaná)
             else if (m.summary !== body.summary || (m.description || "") !== body.description || (m.start || {}).date
+                     || (body.colorId && m.colorId !== body.colorId) || ((m.extendedProperties || {}).private || {}).sfTipus !== "Sport"
                      || ((m.extendedProperties || {}).private || {}).sfIdo !== idoJel
                      || ((m.extendedProperties || {}).private || {}).sfKulcs !== t.kulcs
                      || ((m.start || {}).dateTime && new Date(m.start.dateTime).getTime() !== kezd.getTime()))

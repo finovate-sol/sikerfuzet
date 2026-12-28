@@ -4961,7 +4961,22 @@ async function ezGcAuto(){
     let l = null; try { l = await window.sfCalLista(); } catch(e){}
     const jo = l ? l.filter(c => c.iras && !c.primary) : [];
     const t = jo.find(c => EZ_GC_NEV_RE[0].test(c.nev)) || jo.find(c => EZ_GC_NEV_RE[1].test(c.nev));
-    if(t && !ezGcNaptar()){ ezAdat.torzs.naptar = { id: t.id, nev: t.nev }; ezMent('torzs'); }
+    // nincs külön Sport naptár: a fő naptárba, Sport típusú eseményként
+    const fo = l && l.find(c => c.primary);
+    if(!ezGcNaptar() && (t || fo)){ ezAdat.torzs.naptar = t ? { id: t.id, nev: t.nev } : { id: 'primary', nev: fo.nev }; ezMent('torzs'); }
+}
+// A beállított Sport naptár megszűnt (pl. összevonás után törölve): a fő naptárra váltunk. Munkamenetenként egyszer nézzük.
+let ezGcNaptarNezve = false;
+async function ezGcNaptarEllenor(){
+    const n = ezGcNaptar(); if(ezGcNaptarNezve || !n || !n.id || n.id === 'primary' || typeof window.sfCalLista !== 'function') return;
+    let l = null; try { l = await window.sfCalLista(); } catch(e){ return; }
+    if(!l || !l.length) return;
+    ezGcNaptarNezve = true;
+    if(l.some(c => c.id === n.id && c.iras)) return;
+    const fo = l.find(c => c.primary);
+    ezAdat.torzs.naptar = { id: 'primary', nev: fo ? fo.nev : 'Saját naptár', ido: n.ido };
+    ezAdat.torzs.gcSz = {};   // az új naptárban még nincs semmi tőlünk – minden edzés újra kiíródik
+    ezMent('torzs');
 }
 // Ami egy edzésből a naptárba kerül (cím, nap, időpont, hossz, leírás).
 function ezGcTetel(d, e, n){
@@ -5047,7 +5062,7 @@ async function ezGcSzinkron(kezi){
     if(ezGcFut){ ezGcUjra = true; return ezGcFut; }
     ezGcFut = (async () => {
         await ezBetolt('torzs');
-        if(!ezGcNaptar()) await ezGcAuto();
+        if(!ezGcNaptar()) await ezGcAuto(); else await ezGcNaptarEllenor();
         const n = ezGcNaptar(); if(!n || !n.id) return;
         const ma = ezMa(), tol = ezPlusz(ma, -EZ_GC_VISSZA), ig = ezPlusz(ma, EZ_GC_ELORE);
         await ezEvekBetolt(tol, ig);
@@ -5111,9 +5126,9 @@ async function ezGcValaszt(){
             return;
         }
         const ir = l.filter(c => c.iras);
-        const akt = (ezGcNaptar() || {}).id;
+        const akt0 = (ezGcNaptar() || {}).id, akt = akt0 === 'primary' ? ((ir.find(c => c.primary) || {}).id) : akt0;
         host.innerHTML = `<p class="ez-gc-sz">Válaszd ki, melyik naptárba kerüljenek az edzések. Ha még nincs „Sport” naptárad, a Google Naptárban hozd létre (Egyéb naptárak → +), majd nyisd meg újra ezt az ablakot.</p>
-            <div class="ez-valaszto">${ir.map(c => `<button type="button" class="ez-vs${c.id === akt ? ' on' : ''}" data-ezgcid="${esc(c.id)}" data-ezgcnev="${esc(c.nev)}">
+            <div class="ez-valaszto">${ir.map(c => `<button type="button" class="ez-vs${c.id === akt ? ' on' : ''}" data-ezgcid="${esc(c.primary ? 'primary' : c.id)}" data-ezgcnev="${esc(c.nev)}">
                 <i class="ez-gc-pont" style="background:${esc(c.szin)}"></i><span><b>${esc(c.nev)}</b><em>${c.primary ? 'Saját naptár' : ezGcJavasolt(c.nev) ? 'Javasolt' : 'Szerkeszthető'}</em></span></button>`).join('')}</div>`;
     };
     ov.addEventListener('click', async e => {
