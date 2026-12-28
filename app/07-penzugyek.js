@@ -4024,7 +4024,12 @@ function pzPopNyit(gomb, osztaly, rajz){
 }
 function pzPopRajz(){
     const el = pzPopEl; if(!el) return;
+    // újrarajzoláskor a panel görgetése és a fókuszban lévő mező maradjon a helyén (ne ugorjon a tetejére)
+    const b0 = el.querySelector('.sf-szp-b'), st = b0 ? b0.scrollTop : 0, st2 = el.scrollTop, fa = el.contains(document.activeElement) ? document.activeElement : null;
+    const fk = fa && fa.dataset && fa.dataset.pzpop ? [fa.dataset.pzpop, fa.selectionStart, fa.selectionEnd] : null;
     el.innerHTML = el._rajz();
+    const b1 = el.querySelector('.sf-szp-b'); if(b1) b1.scrollTop = st; el.scrollTop = st2;
+    if(fk){ const f = el.querySelector(`[data-pzpop="${fk[0]}"]`); if(f){ f.focus({ preventScroll:true }); try { f.setSelectionRange(fk[1], fk[2]); } catch(_){} } }
     const g = document.querySelector('#pzFej ' + (el._o === 'pz-pop-ho' ? '[data-pzhovalaszt]' : '#pzSzGomb')) || el._gomb;
     if(g && g.isConnected) el._gomb = g;
     const r = el._gomb.getBoundingClientRect(), w = el.offsetWidth;
@@ -4059,6 +4064,7 @@ function pzSzPopHtml(){
     const katSzin = k => { const x = pzKatOf('ki', k) || pzKatOf('bev', k); return x ? (PZ_SZIN_EROS[x.c] || '') : ''; };
     return `<div class="sf-szp-f"><b>Szűrő</b>${db ? '<button type="button" class="sf-szp-tor" data-pzpoptor>Szűrők törlése</button>' : ''}<button type="button" class="sf-szp-x" data-pzpopzar aria-label="Bezárás">×</button></div>
         <div class="sf-szp-b">
+        ${blokk('Nézet', [['lista', 'Lista'], ['tabla', 'Táblázat']].map(([v, n]) => ch('nezet', v, n, pzNezet === v)).join(''))}
         ${blokk('Időszak', [['ho', 'Kiválasztott hónap'], ['ev', `${pzTHo.slice(0, 4)} egész éve`], ['idoszak', 'Tól–ig']].map(([v, n]) => ch('hat', v, n, pzKerHat === v)).join(''))}
         ${pzKerHat === 'idoszak' ? `<div class="sf-szket"><input type="date" data-pzpop="tol" value="${esc(pzKerTol)}" aria-label="Ettől"><input type="date" data-pzpop="ig" value="${esc(pzKerIg)}" aria-label="Eddig"></div>` : ''}
         ${blokk('Típus', [['mind', 'Mind'], ['ki', 'Kiadás'], ['bev', 'Bevétel'], ['atu', 'Átutalás']].map(([v, n]) => ch('tip', v, n, pzKerTip === v)).join(''))}
@@ -4070,7 +4076,6 @@ function pzSzPopHtml(){
             <input type="text" inputmode="numeric" data-pzpop="max" value="${pzSz.max != null ? esc(pzFt(pzSz.max)) : ''}" placeholder="legfeljebb"></div></div>
         ${blokk('Egyéb', ch('ism', pzSz.ism ? '' : '1', 'Csak ismétlődő tételek', pzSz.ism) + ch('rf', pzSz.rf === 'fix' ? '' : 'fix', 'Fix kiadás', pzSz.rf === 'fix') + ch('rf', pzSz.rf === 'elofiz' ? '' : 'elofiz', 'Előfizetés', pzSz.rf === 'elofiz'))}
         ${blokk('Rendezés', [['uj', 'Legújabb elöl'], ['regi', 'Legrégebbi elöl'], ['nagy', 'Legnagyobb összeg'], ['kicsi', 'Legkisebb összeg']].map(([v, n]) => ch('rend', v, n, pzSz.rend === v)).join(''))}
-        ${blokk('Nézet', [['lista', 'Lista'], ['kompakt', 'Kompakt'], ['tabla', 'Táblázat']].map(([v, n]) => ch('nezet', v, n, pzNezet === v)).join(''))}
         </div>
         <div class="sf-szp-l"><button type="button" class="btn primary" data-pzpopzar>${pzSzLatottDb} tétel mutatása</button></div>`;
 }
@@ -5173,9 +5178,9 @@ let pzSz = { kat:[], al:[], tg:[], min:null, max:null, ism:false, rf:'', rend:'u
 // Tömeges szerkesztés: kijelölő mód és a kijelölt tételek azonosítói.
 let pzJelol = false, pzJelolt = new Set(), pzLathatoIdk = [];
 let pzHuzhato = false;   // a Napló tételei húzással rendezhetők (lásd PZ HÚZÁS)
-// A Napló nézete: lista (kártyás két sor) | kompakt (egy sor) | tabla. A választás megmarad.
+// A Napló nézete: lista (kártyás két sor) | tabla. A választás megmarad.
 let pzNezet = 'lista';
-try { const v = localStorage.getItem('sf_pz_nezet'); if(['lista','kompakt','tabla'].includes(v)) pzNezet = v; } catch(e){}
+try { const v = localStorage.getItem('sf_pz_nezet'); if(['lista','tabla'].includes(v)) pzNezet = v; /* a régi „kompakt” nézet megszűnt: helyette lista */ } catch(e){}
 const pzSzAktivDb = () => pzSz.kat.length + pzSz.al.length + (pzSz.tg || []).length + (pzSz.min != null || pzSz.max != null ? 1 : 0) + (pzSz.ism ? 1 : 0) + (pzSz.rf ? 1 : 0);
 const pzIsmetlodo = t => !!(t.elo || String(t.id || '').startsWith('fix_'));
 // Melyik rendszeres csoportba tartozik a tétel: 'fix', 'elofiz' vagy '' (a jelölt előfizetés-tétel fajtája; törlesztő → fix).
@@ -5830,7 +5835,7 @@ async function renderPzNaplo(){
             kesz: !!pzFixTetel(x, pzTHo) }))
         .sort((a,b) => a.h - b.h).slice(0, 4);
 
-    const szDb = pzSzAktivDb() + (pzKerHat !== 'ho' ? 1 : 0);
+    const szDb = pzSzAktivDb() + (pzKerHat !== 'ho' ? 1 : 0) + (pzKerTip !== 'mind' ? 1 : 0) + (pzNTarca ? 1 : 0);   // mint a szűrőpanel: minden aktív szűrő
     // Telefonos fejléc: cash-flow összesítő és vízszintesen görgethető hónapválasztó.
     const maHo = pzMaHo();
     const mobCim = (pzKerHat === 'ho' ? (pzTHo === maHo ? 'Ez a hónap' : pzHoNevKis(pzTHo)) : hatokor)
@@ -5915,7 +5920,7 @@ async function renderPzNaplo(){
                         <button type="button" class="pz-chip" data-pztgossz="">${pzSvg('cimke')} Címkék</button></div></div>
                     <div class="pz-sz-sor"><span class="pz-sz-cim">Időszak</span><div class="pz-seg2">${[['ho','Hónap'],['ev',`Év (${ev})`],['idoszak','Tól–ig']].map(([v,l]) =>
                         `<button type="button" data-pzkerhat="${v}"${pzKerHat===v?' class="on"':''}>${l}</button>`).join('')}</div></div>
-                    <div class="pz-sz-sor"><span class="pz-sz-cim">Nézet</span><div class="pz-seg2 pz-nezetvalto" role="group" aria-label="Nézet">${[['lista','Lista','Kártyás lista, két sor tételenként'],['kompakt','Kompakt','Egy sor tételenként – több fér ki'],['tabla','Táblázat','Igazított oszlopok, összesítő sorral']].map(([v,l,c]) =>
+                    <div class="pz-sz-sor"><span class="pz-sz-cim">Nézet</span><div class="pz-seg2 pz-nezetvalto" role="group" aria-label="Nézet">${[['lista','Lista','Kártyás lista, két sor tételenként'],['tabla','Táblázat','Igazított oszlopok, összesítő sorral']].map(([v,l,c]) =>
                         `<button type="button" data-pznezet="${v}" title="${c}"${pzNezet===v?' class="on"':''} aria-pressed="${pzNezet===v}">${l}</button>`).join('')}</div></div>
                     <div class="pz-sz-sor"><span class="pz-sz-cim">Kategória</span><div class="pz-sz-chipek">${[...katDb.entries()].sort((a,b) => b[1] - a[1]).map(([k, db]) => { const ik = pzIkon(k);
                         return `<button type="button" class="pz-chip pz-sz-kat${pzSz.kat.includes(k) ? ' on' : ''}" data-pzszkat="${esc(k)}">${pzIk(ik.i, ik.c)}${esc(k)}<em>${db}</em></button>`; }).join('')
