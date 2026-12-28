@@ -3068,7 +3068,10 @@ function prvMent(k){
 const prvUjId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const prvLap = id => { const p = document.getElementById('page-' + id); return p && !p.hidden; };
 const prvMenj = (lap, utana) => {
+    // Edzés ↔ Egészség: egy oldal két füle – nincs beúszó animáció, a fejléc a helyén marad
+    const testver = ['edzes', 'egeszseg'].includes(lap) && ['edzes', 'egeszseg'].includes(document.querySelector('.page:not([hidden])')?.id.replace(/^page-/, ''));
     const a = document.querySelector(`.nav a[data-page="${lap}"]`); if(a) a.click();
+    if(testver){ const pg = document.getElementById('page-' + lap); if(pg){ pg.classList.remove('sf-lap-be', 'sf-lap-vissza'); clearTimeout(pg._sfLapBe); } }
     if(utana) setTimeout(utana, 0);
     window.scrollTo(0, 0);
 };

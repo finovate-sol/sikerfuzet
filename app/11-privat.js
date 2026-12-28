@@ -2813,7 +2813,8 @@ function egTortHtml(){
     const alv = napok.map(nlNapAlv), viz = napok.map(nlNapViz), min = napok.map(nlNapAlvM), av = alv.filter(Boolean), vv = viz.filter(Boolean), mv = min.filter(v => v != null);
     if(!av.length && !vv.length && !mv.length) return `<section class="card pv-kartya" data-egtort><h4 class="pv-cim">Alvás és víz</h4><p class="pv-megj">A fenti léptetőkkel rögzítsd naponta, az alvás minőségét és időpontját az óraszámra koppintva – itt látod majd az elmúlt 30 napot.</p></section>`;
     // alul két sáv: az alvás minősége (kis négyzetek) és a víz (pontok)
-    const W = 340, H = 148, B = 6, A = 38, maxA = Math.max(600, ...av), bw = (W - B * 2) / 30, gy = v => H - A - (H - A - 6) * v / maxA;
+    // gépen szélesebb arány, hogy a grafikon görgetés nélkül, egy nézetben elférjen
+    const W = matchMedia('(min-width:1061px)').matches ? 640 : 340, H = 148, B = 6, A = 38, maxA = Math.max(600, ...av), bw = (W - B * 2) / 30, gy = v => H - A - (H - A - 6) * v / maxA;
     const oszl = alv.map((v, i) => v ? `<rect x="${(B + i * bw + 1).toFixed(1)}" y="${gy(v).toFixed(1)}" width="${Math.max(2, bw - 2).toFixed(1)}" height="${(H - A - gy(v)).toFixed(1)}" rx="2" class="${v >= 420 ? 'ok' : 'keves'}"></rect>` : '').join('');
     const minS = min.map((v, i) => v != null ? `<rect x="${(B + i * bw + 1.5).toFixed(1)}" y="${H - 30}" width="${Math.max(2, bw - 3).toFixed(1)}" height="8" rx="2" class="q-${nlAlvMOszt(v)}"></rect>` : '').join('');
     const pont = viz.map((v, i) => v ? `<circle cx="${(B + i * bw + bw / 2).toFixed(1)}" cy="${H - 9}" r="${v >= NL_VIZ_CEL ? 3.2 : 2.2}" class="viz${v >= NL_VIZ_CEL ? ' meg' : ''}"></circle>` : '').join('');
@@ -3003,19 +3004,33 @@ async function renderEgeszseg(){
     const host = document.getElementById('egBody'); if(!host) return;
     { const a = document.querySelector('.nav a[data-page="edzes"]'); if(a) a.classList.add('active'); }   // az összevont menüpont világít
     if(ezMasNezet()){ host.innerHTML = `${egFulHtml()}<div class="card pv-ures">Az egészség-adatok privátak – ránézés módban nem látszanak.</div>`; return; }
-    if(!host.innerHTML) host.innerHTML = sfVaz();
+    // betöltés közben is a fülsor áll (a fejléc nem tűnik el az Edzés ↔ Egészség váltáskor)
+    if(!host.innerHTML) host.innerHTML = `${egFulHtml()}${sfVaz()}`;
     const ma = ezMa();
     await Promise.all([ezBetolt('torzs'), nlBeall(), nlEv(+ma.slice(0, 4)), nlEv(+ezPlusz(ma, -29).slice(0, 4))]).catch(() => null);
     if(!prvLap('egeszseg')) return;
-    host.innerHTML = `${egFulHtml()}<div class="sf-hos eg-hos" data-eghos>${egHosHtml()}</div>
+    host.innerHTML = `${egFulHtml()}<button type="button" data-eguj hidden>Új egészségadat</button><div class="sf-hos eg-hos" data-eghos>${egHosHtml()}</div>
         <div class="eg-dobozok" data-egdobozok>${egDobozokHtml()}</div>
         <div class="eg-also"><div class="eg-also-b">${egTortHtml()}</div>
             <div class="eg-also-j"><h3 class="eg-al-cim">${sfIkon('merleg')} Testsúly</h3>${ezMeresHtml('', true)}</div></div>`;
 }
 window.sfShowEgeszseg = function(){ renderEgeszseg(); };
+// „＋ Új egészségadat” (a fejléc sarkában): mit rögzítesz – alvás, víz vagy testsúly
+function egUjModal(){
+    const g = (k, ik, n, al) => `<button type="button" class="eg-uj-v" data-eguv="${k}"><i>${sfIkon(ik)}</i><span><b>${n}</b><em>${al}</em></span><u>›</u></button>`;
+    const ov = ezModal('Új egészségadat', `<div class="eg-uj-l">${g('alv', 'hold', 'Alvás', 'lefekvés, ébredés, minőség')}${g('viz', 'csepp', 'Víz', '+1 pohár a mai naphoz')}${g('suly', 'merleg', 'Testsúly', 'mai mérés rögzítése')}</div>`,
+        '<button type="button" class="btn" data-ezx>Mégse</button>');
+    ov.querySelector('.modal').style.maxWidth = '420px';
+    ov.addEventListener('click', e => { const b = e.target.closest('[data-eguv]'); if(!b) return; ov.remove();
+        const k = b.dataset.eguv;
+        if(k === 'alv') alvModal();
+        else if(k === 'viz') maEgValt('viz', 1);
+        else { const i = document.querySelector('#egBody [data-ezm]'); if(i){ i.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => i.focus(), 250); } } });
+}
 document.addEventListener('click', e => {
     if(!e.target.closest('#page-egeszseg')) return;
     const eg = e.target.closest('[data-maeg]'); if(eg){ const [m, i] = eg.dataset.maeg.split('|'); maEgValt(m, +i); return; }
+    if(e.target.closest('[data-eguj]')){ egUjModal(); return; }
     if(e.target.closest('[data-maalv]')){ alvModal(); return; }
     const an = e.target.closest('[data-alvnap]'); if(an){ alvModal(an.dataset.alvnap); return; }
     if(e.target.closest('[data-egqtor]')){ egQMent(null); return; }
@@ -4876,7 +4891,7 @@ function szMenj(lap){
 }
 function szAktLap(){ const p = document.querySelector('.page:not([hidden])'); return p ? p.id.replace(/^page-/, '') : ''; }
 // oldalanként az „új” gomb, amit a fejléc ＋ elindít
-const SZ_UJ = { feladatok: '[data-fdfab]', teendok: '[data-tdujfeladat]', penzugyek: '.pz-fej-uj, [data-pzuj]', szokasok: '[data-szuj]', edzes: '[data-ezuj]', celok: '[data-cluj], #clNew', enaplo: '[data-nluj]', konyvek: '[data-kvuj]',
+const SZ_UJ = { feladatok: '[data-fdfab]', teendok: '[data-tdujfeladat]', penzugyek: '.pz-fej-uj, [data-pzuj]', szokasok: '[data-szuj]', edzes: '[data-ezuj]', egeszseg: '[data-eguj]', celok: '[data-cluj], #clNew', enaplo: '[data-nluj]', konyvek: '[data-kvuj]',
     jegyzetek: '#jgNew, [data-jgalsouj]', emberek: '[data-emuj]', onismeret: '[data-oiuj], [data-szujnyit]',
     home: '#calAddEvent', ugyfelek: '#regAdd', ketoras: '#ketorasAdd', struktura: '#strAddBtn', prezik: '[data-pziuj]', pg: '#pgNewBtn' };
 async function szUjInditas(){
@@ -5027,7 +5042,7 @@ function stFejAdat(lap){
 // ===== Magán – egységes gépes fejléc (mint a Sikerfüzet Feladatoknál): bal oldalt cím + alcím, jobbra a gombok, alatta a tartalom =====
 // A lap saját középre zárt hős blokkjából (sf-hos) veszi az alcímet és a gombokat; gépen a hős blokk elrejtődik. Telefonon nincs.
 const PV_FEJ_LAPOK = ['szokasok', 'egeszseg', 'konyvek', 'kiszemelt', 'gardrob', 'emberek', 'mentesek', 'celok', 'onismeret', 'enaplo', 'edzes'];
-const PV_FEJ_UJ = { szokasok: 'Új szokás', edzes: 'Új edzés', celok: 'Új cél', enaplo: 'Új bejegyzés', konyvek: 'Új könyv', emberek: 'Új esemény' };
+const PV_FEJ_UJ = { szokasok: 'Új szokás', edzes: 'Új edzés', egeszseg: 'Új egészségadat', celok: 'Új cél', enaplo: 'Új bejegyzés', konyvek: 'Új könyv', emberek: 'Új esemény' };
 function pvFejFrissit(){
     const gep = !matchMedia('(max-width:760px)').matches, priv = szTer() === 'priv';
     document.querySelectorAll('.pv-fej').forEach(h => { const pg = h.closest('.page'); if(!gep || !priv || !pg || pg.hidden) { if(!gep || !priv) h.remove(); } });
