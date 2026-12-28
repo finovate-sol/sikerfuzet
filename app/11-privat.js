@@ -2835,6 +2835,23 @@ const egMini = (l, max, oszt, szo, nap) => `<div class="eg-mini">${l.map(x => { 
     return `<span class="eg-mini-o${x.s === ezMa() ? ' ma' : ''}"${nap ? ` data-alvnap="${x.s}" role="button"` : ''} title="${esc(prvDatumSzo(x.s))}: ${van ? esc(szo(x.v)) : '—'}">
         <span class="eg-mini-s"><i class="${van ? oszt(x.v) : 'ures'}" style="height:${van ? Math.max(8, Math.min(100, x.v / max * 100)).toFixed(0) : 0}%"></i></span><em>${x.r}</em></span>`; }).join('')}</div>`;
 const EG_Q_SZIN = { jo: '#059669', kozep: '#f59e0b', gyenge: '#e11d48' };
+// Apple Egészség alvási pontszáma (Parancsokból): a sávok az Apple szavaival
+const egApplePontSzo = p => p >= 96 ? 'Kiváló' : p >= 81 ? 'Magas' : p >= 61 ? 'Megfelelő' : p >= 41 ? 'Alacsony' : 'Nagyon alacsony';
+const EG_FAZIS = [['mely', 'Mély', '#3730a3'], ['rem', 'REM', '#38bdf8'], ['kor', 'Felületes', '#3b82f6'], ['ebr', 'Ébren', '#f0876a']];
+const egPm = m => m >= 60 ? `${Math.floor(m / 60)} ó ${m % 60} p` : `${m} p`;
+// alvásfázisok sávja: mély / REM / felületes / ébren aránya, alatta a percek
+function egFazisHtml(x){
+    const f = x && x.alvF; if(!f) return '';
+    const l = EG_FAZIS.filter(([k]) => f[k] > 0), ossz = l.reduce((s, [k]) => s + f[k], 0); if(!ossz) return '';
+    return `<div class="eg-faz"><span class="eg-faz-s">${l.map(([k, n, c]) => `<i style="width:${(f[k] / ossz * 100).toFixed(1)}%;background:${c}" title="${n}: ${egPm(f[k])}"></i>`).join('')}</span>
+        <span class="eg-faz-l">${l.map(([k, n, c]) => `<span><b style="background:${c}"></b>${n} <em>${egPm(f[k])}</em></span>`).join('')}${f.meg ? `<span class="m">${f.meg}× felébredtél</span>` : ''}</span></div>`;
+}
+// a pontszám összetevői (Időtartam /50, Lefekvés ideje /30, Megszakítások /20)
+function egPontReszHtml(x){
+    const p = x && x.alvP; if(!p) return '';
+    const l = [['i', 'Időtartam', 50, '#4361ee'], ['l', 'Lefekvés ideje', 30, '#5ec4b0'], ['m', 'Megszakítások', 20, '#f0876a']].filter(([k]) => p[k] != null);
+    return l.length ? `<div class="eg-pr">${l.map(([k, n, max, c]) => `<span><b style="background:${c}"></b>${n}<em>${p[k]}/${max}</em><i><u style="width:${(p[k] / max * 100).toFixed(0)}%;background:${c}"></u></i></span>`).join('')}</div>` : '';
+}
 function egDobozokHtml(){
     const ma = ezMa(), x = nlEg(ma), alv = nlNapAlv(ma), q = nlNapAlvM(ma), viz = nlNapViz(ma);
     const hA = egHet(nlNapAlv), hQ = egHet(nlNapAlvM), hV = egHet(nlNapViz);
@@ -2847,15 +2864,17 @@ function egDobozokHtml(){
             <b class="ma-alv-ert" data-maalv role="button" tabindex="0" aria-label="Alvás részletei">${alv ? nlSzam(alv / 60) : '—'}<small> óra</small></b>
             <button type="button" data-maeg="alv|1" aria-label="Több alvás">+</button></div>
         <button type="button" class="eg-ido" data-maalv>${x.le && x.fel ? `${sfIkon('hold')} ${esc(x.le)} → ${sfIkon('nap')} ${esc(x.fel)}` : '+ lefekvés és ébredés'}</button>
+        ${egFazisHtml(x)}
         ${egMini(hA, 600, v => v >= 420 ? 'ok' : 'keves', nlOraSzo, true)}
         <div class="eg-d-lab"><span>7 nap átlag <b>${aL.length ? nlOraSzo(nlAtlag(aL)) : '—'}</b></span><span>${hA.filter(h => h.v >= 420).length}/7 napon 7+ óra</span></div>
     </section>
     <section class="card eg-d eg-min">
-        <div class="eg-d-fej"><i style="color:#4361ee">${sfIkon('csillogas')}</i><b>Alvásminőség</b><em>ma éjjel</em></div>
+        <div class="eg-d-fej"><i style="color:#4361ee">${sfIkon('csillogas')}</i><b>${x.alvMAuto ? 'Alvási pontszám' : 'Alvásminőség'}</b><em>${x.alvMAuto ? 'Apple Egészség' : 'ma éjjel'}</em></div>
         <div class="eg-q" data-maalv role="button" tabindex="0" aria-label="Alvás részletei">
             <svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="${r}" class="h"/>${q != null ? `<circle cx="40" cy="40" r="${r}" class="e" style="stroke:${EG_Q_SZIN[qo]}" stroke-dasharray="${(ker * q / 100).toFixed(1)} ${ker.toFixed(1)}"/>` : ''}</svg>
-            <span><b data-egqert style="${q != null ? `color:${EG_Q_SZIN[qo]}` : ''}">${q != null ? q + '%' : '—'}</b><em data-egqszo>${q != null ? nlAlvMSzo(q) : 'még nincs megadva'}</em></span></div>
-        <div class="eg-q-cs"><input type="range" min="0" max="100" step="5" value="${q ?? 70}" data-egq class="${q == null ? 'ures' : ''}" aria-label="Alvás minősége (%)">
+            <span><b data-egqert style="${q != null ? `color:${EG_Q_SZIN[qo]}` : ''}">${q != null ? q + (x.alvMAuto ? '' : '%') : '—'}</b><em data-egqszo>${q != null ? (x.alvMAuto ? egApplePontSzo(q) : nlAlvMSzo(q)) : 'még nincs megadva'}</em></span></div>
+        ${egPontReszHtml(x)}
+        <div class="eg-q-cs"${x.alvP ? ' hidden' : ''}><input type="range" min="0" max="100" step="5" value="${q ?? 70}" data-egq class="${q == null ? 'ures' : ''}" aria-label="Alvás minősége (%)">
             <div class="eg-q-sk"><span>rossz</span><span>közepes</span><span>kiváló</span></div>
             ${q != null ? '<button type="button" class="ez-link eg-q-tor" data-egqtor>Törlés</button>' : ''}</div>
         ${egMini(hQ, 100, v => 'q-' + nlAlvMOszt(v), v => v + '%', true)}
@@ -2889,6 +2908,7 @@ function egQMent(v){
     const ma = ezMa(), y = ma.slice(0, 4), doc = PRV[nlEvKulcs(y)]; if(!doc) return;
     const eg = doc.eg || (doc.eg = {}), x = eg[ma] || (eg[ma] = {});
     if(v == null) delete x.alvM; else x.alvM = Math.max(0, Math.min(100, Math.round(v)));
+    delete x.alvMAuto; delete x.alvP;   // kézzel állítottad: ez már nem az Apple pontszáma
     if(!Object.keys(x).length) delete eg[ma];
     prvMent(nlEvKulcs(y)); egFrissit();
     document.querySelectorAll('[data-maeghost]').forEach(h => { h.innerHTML = maEgHtml(); }); edzEgFrissit();
