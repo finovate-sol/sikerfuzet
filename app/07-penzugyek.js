@@ -5310,7 +5310,7 @@ function pzRSzabHtml(t){
     const tip = t.t === 'bev' ? 'bev' : 'ki', van = pzSzabalyKeres(tip, t.m), kulcs = van ? van.m : pzSzabalyJavas(pzNevRovid(t.m) || t.m || '');
     const k = pzKatOf(tip, t.k) || {};
     return `<div class="pz-rsz">
-        ${van ? `<div class="pz-rsz-van">Már van szabály: <b>„${esc(van.m)}”</b> → ${esc(pzKatSzo(van.k, van.a))}<button type="button" data-pzrszabdel="${esc(van.id || '')}">Törlés</button></div>` : ''}
+        ${van ? `<div class="pz-rsz-van">Már van szabály: <b>„${esc(van.m)}”</b> → ${esc(pzKatSzo(van.k, van.a))}${van.szolg ? ' <em>(a szolgáltató alapkategóriája)</em>' : `<button type="button" data-pzrszabdel="${esc(van.id || '')}">Törlés</button>`}</div>` : ''}
         <label class="pz-rsz-l">Ha a név tartalmazza<input type="text" id="pzRSzM" value="${esc(kulcs)}" maxlength="40" placeholder="pl. wigo"></label>
         <div class="pz-rsz-cel">${pzIk(k.i || 'cimke', k.c || 'szurke')}<span>akkor mindig <b>${esc(pzKatSzo(t.k || 'Egyéb', t.a))}</b></span></div>
         <label class="pz-rsz-cb"><input type="checkbox" id="pzRSzA" checked> az idei korábbi tételekre is</label>
@@ -6432,7 +6432,7 @@ async function pzSzolgProfil(host, n){
         const l = tetelek(), x = sz() || {}, tip = (l[0] && l[0].t === 'bev') ? 'bev' : 'ki';
         const ossz = l.reduce((a, t) => a + (t.o || 0), 0), havi = hok.map(h => l.filter(t => String(t.d).slice(0, 7) === h).reduce((a, t) => a + (t.o || 0), 0)), mx = Math.max(1, ...havi);
         const honap = havi.filter(Boolean).length;
-        const szab = pzSzabalyKeres(tip, l[0] ? l[0].m : n), kat = szab ? szab.k + (szab.a ? '\u241E' + szab.a : '') : '';
+        const szab = pzSzabalyKeres(tip, l[0] ? l[0].m : n), kat = x.kat || (szab ? szab.k + (szab.a ? '\u241E' + szab.a : '') : '');
         const gyak = {}; for(const t of l) if(t.k) gyak[t.k + (t.a ? ' › ' + t.a : '')] = (gyak[t.k + (t.a ? ' › ' + t.a : '')] || 0) + 1;
         const fo = Object.entries(gyak).sort((a, b) => b[1] - a[1])[0];
         const elok = (pzTorzsGet().elofiz || []).filter(e => l.some(t => t.elo && t.elo === pzSlug(e.n)) || (e.al || []).some(a => pzSzolgKulcs(a) === kulcs));
@@ -6487,8 +6487,10 @@ async function pzSzolgProfil(host, n){
         if(e.target.matches('[data-szpmegj]') && x){ const v = e.target.value.trim(); if(v) x.megj = v; else delete x.megj; ment(); return; }
         if(e.target.matches('[data-szpwebi]') && x){ const v = e.target.value.trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '').toLowerCase(); if(v){ x.web = v; delete x.kep; } else delete x.web; logoNyit = false; ment(); return rajz(); }
         if(e.target.matches('[data-szpkat]')){ const l = tetelek(), tip = l[0] && l[0].t === 'bev' ? 'bev' : 'ki', r = pzSzabalyKeres(tip, l[0] ? l[0].m : n);
-            if(!e.target.value){ if(r){ const L = pzSzabalyok(); L.splice(L.indexOf(r), 1); pzSaveTorzs(); } return rajz(); }
-            const [k, a] = e.target.value.split('\u241E'); pzSzabalyMent(tip, r ? r.m : (pzSzabalyKulcs(n) || pzNevRovid(n)), k, a || ''); return rajz(); }
+            // a profilon tároljuk: így minden hozzá tartozó (összevont) névre és az új tételekre is érvényes
+            const xs = sz(); if(!xs) return;
+            if(!e.target.value){ delete xs.kat; const r2 = pzSzabalyKeres(tip, l[0] ? l[0].m : n); if(r2 && !r2.szolg){ const L = pzSzabalyok(), i = L.indexOf(r2); if(i >= 0) L.splice(i, 1); } pzSaveTorzs(); return rajz(); }
+            xs.kat = e.target.value; pzSaveTorzs(); return rajz(); }
     };
     rajz();
 }
@@ -7065,6 +7067,8 @@ const pzUjjlenyomat = t => [t.d, t.t, Math.round(t.o), pzNorm(t.m)].join('|');
 const pzSzabalyok = () => pzTorzsGet().szabalyok;
 function pzSzabalyKeres(t, m){
     const n = pzNorm(m); if(!n || (t !== 'ki' && t !== 'bev')) return null;
+    // a szolgáltatói profilon beállított alapkategória mindennél erősebb (az összevont nevekre is érvényes)
+    { const sz = pzSzolgOf(m); if(sz && sz.kat){ const [k, a] = String(sz.kat).split('\u241E'); if(pzKatOf(t, k)) return { id:'__szolg', m: pzNevRovid(sz.nev || sz.n || m), t, k, a: a || '', szolg: true }; } }
     // A hosszabb (pontosabb) kulcsszó nyer: "wolt market" előbb, mint "wolt".
     const szavak = ' ' + n.replace(/[^a-z0-9]+/g, ' ') + ' ', teljes = r => n.includes(pzNorm(r.m));
     const szoIll = r => { const e = pzNorm(r.m).split(' ')[0]; return r.auto && e.length >= 4 && szavak.includes(' ' + e + ' '); };   // tanult szabály: az első szó is elég
