@@ -632,6 +632,42 @@ html:not(.nagy) #gyNapW .nr-tart{flex:1;min-height:0}html:not(.nagy) #gyNapW .nr
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+
+// Diktálásnál a számok gyakran betűvel jönnek („kilencvennégy egész kettő”, „ötszáz forint”): ezeket számjegyre írjuk.
+// Csak ott, ahol egyértelműen számról van szó (tizedes, „és fél”, mögötte mértékegység, vagy az egész üzenet egy szám),
+// hogy a „hét” (nap) vagy a „hat” ne alakuljon át más szövegben.
+const SZN_E = { nulla: 0, egy: 1, ketto: 2, ket: 2, harom: 3, negy: 4, ot: 5, hat: 6, het: 7, nyolc: 8, kilenc: 9 },
+    SZN_T = { tizen: 10, tiz: 10, huszon: 20, husz: 20, harminc: 30, negyven: 40, otven: 50, hatvan: 60, hetven: 70, nyolcvan: 80, kilencven: 90 };
+const SZN_K = Object.keys(SZN_E).concat(Object.keys(SZN_T), ['szaz', 'ezer']).sort((a, b) => b.length - a.length);
+function szamSzo(w){
+    let t = norm(w).replace(/-/g, ''), i = 0, ossz = 0, cur = 0, volt = false;
+    while(i < t.length){
+        const k = SZN_K.find(x => t.startsWith(x, i)); if(!k) return null;
+        if(k === 'szaz') cur = (cur || 1) * 100; else if(k === 'ezer'){ ossz += (cur || 1) * 1000; cur = 0; }
+        else cur += k in SZN_E ? SZN_E[k] : SZN_T[k];
+        i += k.length; volt = true;
+    }
+    return volt ? ossz + cur : null;
+}
+function szamSzavak(s){
+    const re = /[a-záéíóöőúüű]+(?:-[a-záéíóöőúüű]+)*/gi, tok = []; let m;
+    while((m = re.exec(s))) tok.push({ w: m[0], i: m.index, v: szamSzo(m[0]), n: norm(m[0]) });
+    if(!tok.some(t => t.v != null)) return s;
+    const EGYS = /^(kg|kilo|kilos|kilogramm|ft|forint|lepes|pohar|perc|ora|liter|km|db|darab)/;
+    let ki = '', utolso = 0;
+    for(let j = 0; j < tok.length; j++){
+        if(tok[j].v == null) continue;
+        let k = j, ert = String(tok[j].v), tiz = false;
+        if(tok[k + 1] && tok[k + 1].n === 'egesz' && tok[k + 2] && tok[k + 2].v != null){ ert += ',' + tok[k + 2].v; k += 2; tiz = true; }
+        else if(tok[k + 1] && tok[k + 1].n === 'es' && tok[k + 2] && tok[k + 2].n === 'fel'){ ert += ',5'; k += 2; tiz = true; }
+        const vege = tok[k].i + tok[k].w.length, kov = tok[k + 1];
+        const elo = tok[j - 1], kulcs = elo && /^(suly|testsuly|merleg|alvas|aludtam|viz|lepes)$/.test(elo.n);
+        const egyseg = kov && EGYS.test(kov.n) || kulcs, egesz = !s.slice(0, tok[j].i).trim() && !s.slice(vege).replace(/[\s.,!?]/g, '');
+        if(!(tiz || egyseg || egesz)) continue;
+        ki += s.slice(utolso, tok[j].i) + ert; utolso = vege; j = k;
+    }
+    return ki + s.slice(utolso);
+}
 const ls = { get(k, d){ try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch(e){ return d; } },
              set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} } };
 const p2 = n => String(n).padStart(2, '0');
@@ -779,7 +815,7 @@ const URL_RE = /\bhttps?:\/\/[^\s<>"']+|\bwww\.[^\s<>"']+/i;
 
 // A szövegből: { tip, ...adat, cim (a válasz szövege) } – vagy { tip:'kerdes', opc:[…] }.
 function felismer(raw, kenyszer){
-    const s = String(raw || '').trim(), n = norm(s);
+    const s = szamSzavak(String(raw || '').trim()), n = norm(s);
     if(!s) return null;
     const ki = r => r;
     const vegso = kenyszer || '';
