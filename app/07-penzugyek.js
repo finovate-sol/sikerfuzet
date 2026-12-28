@@ -101,45 +101,45 @@ function renderPenzugyek(){
         return (kevesebbAJo ? teny <= terv : teny >= terv) ? 'hit' : 'miss';
     };
     const PZ_NAPLOS = ['bevFo','bevOvb','bevExtra','kolt'];
-    const cell = (r, f, plan, st) => {
-        const naplos = r.naplo && PZ_NAPLOS.includes(f);
-        const keretbol = f === 'koltT' && r.koltTKeret;
-        const cls = [plan ? 'pair' : '', st || '', naplos ? 'naplos' : ''].filter(Boolean).join(' ');
-        const inpCls = [plan ? 'plan' : '', keretbol ? 'keretbol' : ''].filter(Boolean).join(' ');
+    // Egy cellában a tény (felül, zöld/piros a tervhez mérten) és alatta kicsiben a terv – mindkettő szerkeszthető.
+    const inp = (r, f, cls = '') => {
+        const naplos = r.naplo && PZ_NAPLOS.includes(f), keretbol = f === 'koltT' && r.koltTKeret;
         const cim = naplos ? ' readonly title="A Tranzakciókból számolva – ott módosítsd a tételeket"'
                   : keretbol ? ' title="A havi keretek összege. Írj be számot, ha ebben a hónapban mást tervezel."' : '';
-        return `<td${cls?` class="${cls}"`:''}><input type="text" inputmode="numeric" class="${inpCls}" data-pz="${f}" data-pzm="${r.i}"${cim} value="${r[f]!=null?esc(pzFt(r[f])):''}" placeholder="—"></td>`;
+        const c = [cls, keretbol ? 'keretbol' : '', naplos ? 'naplos' : ''].filter(Boolean).join(' ');
+        return `<input type="text" inputmode="numeric"${c ? ` class="${c}"` : ''} data-pz="${f}" data-pzm="${r.i}"${cim} aria-label="${PZ_MONTHS[r.i]} – ${f.endsWith('T') ? 'terv' : 'tény'}" value="${r[f]!=null?esc(pzFt(r[f])):''}" placeholder="—">`;
     };
+    const par = (r, f, fT, st, cls = '') => `<td class="pz-2${st ? ' ' + st : ''}${cls ? ' ' + cls : ''}">${inp(r, f, 'teny')}<label class="pz-tv"><i>terv</i>${inp(r, fT, 'plan')}</label></td>`;
+    const calc2 = (t, p, st) => `<td class="pz-2 calc${st ? ' ' + st : ''}"><b${t == null ? ' class="empty"' : ''}>${pzFt(t)}</b><span class="pz-tv"><i>terv</i><b>${pzFt(p)}</b></span></td>`;
+    const ossz2 = (t, p, st) => `<td class="pz-2${st ? ' ' + st : ''}"><b>${pzFt(t)}</b><span class="pz-tv"><i>terv</i><b>${pzFt(p)}</b></span></td>`;
+    tab.classList.add('pz-tab2');
     tab.innerHTML = `<thead>
-        <tr class="g"><th></th><th colspan="2">Főállás bevétel</th><th colspan="2">Mellékállás bevétel</th><th title="Nem tervezett bevétel – csak tény oldala van">Extra bevétel</th><th colspan="2">Összes bevétel</th><th colspan="2">Költség</th><th></th><th colspan="2">Félretett</th><th></th></tr>
-        <tr><th class="l">Hónap</th><th>Terv</th><th>Tény</th><th>Terv</th><th>Tény</th><th>Tény</th><th>Terv</th><th>Tény</th><th>Terv</th><th>Tény</th><th>Megmaradt</th><th>Terv</th><th>Tény</th><th>Vagyon</th></tr>
+        <tr><th class="l">Hónap</th><th>Főállás</th><th>Mellékállás</th><th title="Nem tervezett bevétel – csak tény oldala van">Extra</th><th class="sep">Összes bevétel</th><th>Költség</th><th class="sep">Megmaradt</th><th>Félretett</th><th class="sep">Vagyon</th></tr>
     </thead><tbody>${rows.map(r => {
         const ar = (r.felT && r.fel != null) ? r.fel / r.felT : null;
         const pill = ar == null ? '' : ar >= 1 ? 'fel-ok' : ar >= 0.8 ? 'fel-warn' : 'fel-bad';
         return `<tr${r.i===curIdx?' class="now"':''}>
             <td class="l">${PZ_MONTHS[r.i]}</td>
-            ${cell(r,'bevFoT',true)}${cell(r,'bevFo',true,pzHit(r.bevFo,r.bevFoT))}
-            ${cell(r,'bevOvbT',true)}${cell(r,'bevOvb',true,pzHit(r.bevOvb,r.bevOvbT))}
-            ${cell(r,'bevExtra',true,'extra')}
-            <td class="pair calc${r.bevT==null?' empty':''}">${pzFt(r.bevT)}</td>
-            <td class="pair calc${r.bev==null?' empty':''} ${pzHit(r.bev,r.bevT)}">${pzFt(r.bev)}</td>
-            ${cell(r,'koltT')}${cell(r,'kolt',false,pzHit(r.kolt,r.koltT,true))}
-            <td class="pair calc${r.megmaradt==null?' empty':''}">${pzFt(r.megmaradt)}</td>
-            ${cell(r,'felT')}
-            <td class="felcell ${pill}"><div class="pz-felwrap">${r.tulkoltes?'<span class="pz-flag" title="Többet tettél félre, mint amennyi megmaradt – ellenőrizd a számokat.">!</span>':''}<input type="text" inputmode="numeric" data-pz="fel" data-pzm="${r.i}" value="${r.fel!=null?esc(pzFt(r.fel)):''}" placeholder="—"></div></td>
-            <td class="vagyon">${pzFt(r.vagyon)}</td>
+            ${par(r,'bevFo','bevFoT',pzHit(r.bevFo,r.bevFoT))}
+            ${par(r,'bevOvb','bevOvbT',pzHit(r.bevOvb,r.bevOvbT))}
+            <td class="pz-2 extra">${inp(r,'bevExtra','teny')}</td>
+            ${calc2(r.bev, r.bevT, pzHit(r.bev,r.bevT) + ' sep')}
+            ${par(r,'kolt','koltT',pzHit(r.kolt,r.koltT,true))}
+            <td class="calc sep${r.megmaradt==null?' empty':''}${(r.megmaradt||0)<0?' miss':''}">${pzFt(r.megmaradt)}</td>
+            <td class="pz-2 felcell ${pill}"><div class="pz-felwrap">${r.tulkoltes?'<span class="pz-flag" title="Többet tettél félre, mint amennyi megmaradt – ellenőrizd a számokat.">!</span>':''}${inp(r,'fel','teny')}</div><label class="pz-tv"><i>terv</i>${inp(r,'felT','plan')}</label></td>
+            <td class="vagyon sep">${pzFt(r.vagyon)}</td>
         </tr>`;
     }).join('')}</tbody>
     <tfoot><tr>
         <td class="l">Összesen</td>
-        <td class="pair">${pzFt(pzSum(rows,'bevFoT'))}</td><td class="pair ${pzHit(pzSum(rows,'bevFo'),pzSum(rows,'bevFoT'))}">${pzFt(pzSum(rows,'bevFo'))}</td>
-        <td class="pair">${pzFt(pzSum(rows,'bevOvbT'))}</td><td class="pair ${pzHit(pzSum(rows,'bevOvb'),pzSum(rows,'bevOvbT'))}">${pzFt(pzSum(rows,'bevOvb'))}</td>
-        <td class="pair extra">${pzFt(pzSum(rows,'bevExtra'))}</td>
-        <td class="pair">${pzFt(pzSum(rows,'bevT'))}</td><td class="pair ${pzHit(pzSum(rows,'bev'),pzSum(rows,'bevT'))}">${pzFt(pzSum(rows,'bev'))}</td>
-        <td>${pzFt(pzSum(rows,'koltT'))}</td><td class="${pzHit(pzSum(rows,'kolt'),pzSum(rows,'koltT'),true)}">${pzFt(pzSum(rows,'kolt'))}</td>
-        <td class="pair">${pzFt(pzSum(rows,'megmaradt'))}</td>
-        <td>${pzFt(pzSum(rows,'felT'))}</td><td class="${pzHit(pzSum(rows,'fel'),pzSum(rows,'felT'))}">${pzFt(pzSum(rows,'fel'))}</td>
-        <td class="vagyon">${pzFt(rows[11].vagyon)}</td>
+        ${ossz2(pzSum(rows,'bevFo'), pzSum(rows,'bevFoT'), pzHit(pzSum(rows,'bevFo'),pzSum(rows,'bevFoT')))}
+        ${ossz2(pzSum(rows,'bevOvb'), pzSum(rows,'bevOvbT'), pzHit(pzSum(rows,'bevOvb'),pzSum(rows,'bevOvbT')))}
+        <td class="pz-2 extra"><b>${pzFt(pzSum(rows,'bevExtra'))}</b></td>
+        ${ossz2(pzSum(rows,'bev'), pzSum(rows,'bevT'), pzHit(pzSum(rows,'bev'),pzSum(rows,'bevT')) + ' sep')}
+        ${ossz2(pzSum(rows,'kolt'), pzSum(rows,'koltT'), pzHit(pzSum(rows,'kolt'),pzSum(rows,'koltT'),true))}
+        <td class="sep">${pzFt(pzSum(rows,'megmaradt'))}</td>
+        ${ossz2(pzSum(rows,'fel'), pzSum(rows,'felT'), pzHit(pzSum(rows,'fel'),pzSum(rows,'felT')))}
+        <td class="vagyon sep">${pzFt(rows[11].vagyon)}</td>
     </tr></tfoot>`;
 
     renderPzKpis(rows);
@@ -184,8 +184,10 @@ function renderPuTerv(rows, curIdx){
         <div class="s ossz"><span>Bevétel</span><b>${pzFt(x.bev)}</b><b class="t">${pzFt(x.bevT)}</b></div>
         ${ms('Költség', 'kolt', 'koltT')}${ms('Félretett', 'fel', 'felT')}
         ${x.tulkoltes ? '<p class="pu-figy">Többet tettél félre, mint amennyi megmaradt. Ellenőrizd a számokat.</p>' : ''}${x.naplo ? '<p class="pu-ures">A bevétel és a költség ténye a Tranzakciókból jön.</p>' : ''}</section>`;
-    const c2 = (a, b) => `<td><b>${pzFt(a)}</b><small>${b == null ? '' : '<i>terv </i>' + pzFt(b)}</small></td>`;
-    const sor = (n, y, o = '') => `<tr ${o}><th scope="row">${n}</th>${c2(y.bev, y.bevT)}${c2(y.kolt, y.koltT)}<td><b class="${(y.megmaradt || 0) < 0 ? 'pu-rossz' : ''}">${y.megmaradt != null && y.megmaradt < 0 ? '−' + pzFt(-y.megmaradt) : pzFt(y.megmaradt)}</b></td>${c2(y.fel, y.felT).replace('<td>', '<td class="v">')}<td class="v"><b>${pzFt(y.vagyon)}</b></td></tr>`;
+    // a tény zöld, ha elérte a tervet, piros, ha nem (a költségnél a kevesebb a jó)
+    const hitO = (t, p, kev) => (p == null || p === 0 || t == null) ? '' : (kev ? t <= p : t >= p) ? ' class="pu-hit"' : ' class="pu-miss"';
+    const c2 = (a, b, kev) => `<td><b${hitO(a, b, kev)}>${pzFt(a)}</b><small>${b == null ? '' : '<i>terv </i>' + pzFt(b)}</small></td>`;
+    const sor = (n, y, o = '') => `<tr ${o}><th scope="row">${n}</th>${c2(y.bev, y.bevT)}${c2(y.kolt, y.koltT, true)}<td><b class="${(y.megmaradt || 0) < 0 ? 'pu-rossz' : ''}">${y.megmaradt != null && y.megmaradt < 0 ? '−' + pzFt(-y.megmaradt) : pzFt(y.megmaradt)}</b></td>${c2(y.fel, y.felT).replace('<td>', '<td class="v">')}<td class="v"><b>${pzFt(y.vagyon)}</b></td></tr>`;
     const tabla = `<section class="pu-k pu-terv-havi"><div class="pu-fej"><h3>Havi bontás</h3></div><div class="pu-tw"><table class="pu-tab"><thead><tr><th scope="col">Hónap</th><th scope="col">Bevétel</th><th scope="col">Költség</th><th scope="col">Megmaradt</th><th scope="col" class="v">Félretett</th><th scope="col" class="v">Vagyon</th></tr></thead>
         <tbody>${rows.map(y => sor(`<button type="button" data-putervho="${y.i}">${PZ_MONTHS[y.i]}</button>`, y, `data-putervho="${y.i}" class="${y.i === puTervHo ? 'on' : ''}"`)).join('')}</tbody>
         <tfoot>${sor('Összesen', { bev, bevT, kolt, koltT, megmaradt: megm, fel: pzSum(rows, 'fel'), felT: pzSum(rows, 'felT'), vagyon: rows[11].vagyon })}</tfoot></table></div></section>`;
