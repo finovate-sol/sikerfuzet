@@ -4517,7 +4517,7 @@ function puKeretKartya(ho){
 // ===== Havi keretek (Stoa): külön szerkesztő oldal =====
 // Az Áttekintés „Havi keretek” kártyájának szerkesztője: kategóriánként a hónap eddigi költése a kerethez mérve,
 // mellette a keret összege (beírható vagy csúszkával), a múlt havi és a 3 havi átlag. A változás azonnal mentődik.
-let pzKoZart = false, pzKoMentId = 0, pzKoNyit = '', pzKoAl = '', pzKoRend = 'uj', pzKoJel = new Set();   // a kinyitott keret (kategória) és tételtáblázatának állapota
+let pzKoTetel = '', pzKoZart = false, pzKoMentId = 0, pzKoNyit = '', pzKoAl = '', pzKoRend = 'uj', pzKoJel = new Set();   // a kinyitott keret (kategória) és tételtáblázatának állapota
 async function renderPzKeretOldal(){
     const host = document.getElementById('pzHonap'); if(!host) return;
     if(!host.innerHTML) host.innerHTML = sfVaz();
@@ -4601,7 +4601,10 @@ async function renderPzKeretOldal(){
             <div class="pz-r-tipp">Átlag <b>${van6 ? pzFt(Math.round(ossz6 / van6)) : 0} Ft/hó</b>${van6 ? ` · ${van6} hónap adataiból` : ''}</div></div>
     </aside>`; };
     // Gépen a jobb oldali doboz ugyanaz a részletpanel, mint a Tranzakcióknál (pz-reszlet): fejléc, nagy összeg, 6 havi grafikon, tételek
-    const koPanel = () => { const i = katok.findIndex(k => k.n === pzKoNyit), k = katok[i];
+    const koPanel = () => {
+        // gépen egy tételre kattintva ugyanaz a részletpanel nyílik meg itt, mint a Tranzakcióknál (az × visszavisz a kerethez)
+        if(koGep && pzKoTetel && pzReszletId === pzKoTetel && pzReszletTalal()) return pzReszletHtml().replace('class="card pz-reszlet"', 'class="card pz-reszlet pz-ko-p pz-ko-tet"');
+        const i = katok.findIndex(k => k.n === pzKoNyit), k = katok[i];
         if(!k) return koOsszkep();
         const v = k.k || 0, m = most[i], tul = v && m > v, l0 = koTetelek(k), db = {}, osszes = m || 1;
         for(const t of l0) db[t.a || ''] = (db[t.a || ''] || 0) + (t.o || 0);
@@ -4625,6 +4628,7 @@ async function renderPzKeretOldal(){
               : '<p class="pu-ures">Ebben a hónapban nincs ilyen tétel.</p>'}</div>
         <div class="pz-r-gombok">${atl[i] ? `<button type="button" class="pz-chip" data-pzkoatl="${i}" title="A 3 havi átlag (${pzFt(Math.round(atl[i] / 1000) * 1000)} Ft) beírása keretnek">Átlag beírása</button>` : ''}<button type="button" class="pz-chip" data-pzkonaplo>Megnyitás a Tranzakciókban</button></div>
     </aside>`; };
+    const koSc = host.querySelector('.pz-ko-l')?.scrollTop || 0, koPSc = host.querySelector('.pz-ko-p')?.scrollTop || 0;
     host.innerHTML = `<div class="pz-ko${koGep ? ' ket' : ''}"><div class="pz-ko-b">
         <section class="pz-ko-fej">${ossz()}<div class="pz-ko-gb"><button type="button" data-pzkoatlmind>Átlagok az üresekbe</button><button type="button" data-pzkovissza>‹ Áttekintés</button></div></section>
         <section class="pz-ko-l">${katok.length ? katok.map(sor).join('') : '<p class="pu-ures">Még nincs kiadási kategória. A Tranzakciók → Kategóriák alatt veheted fel őket.</p>'}</section>
@@ -4633,6 +4637,7 @@ async function renderPzKeretOldal(){
     const koIgazit = () => { if(!koGep) return; const pp = host.querySelector('.pz-ko-p'), ll = host.querySelector('.pz-ko-l');
         if(pp) pp.style.height = Math.max(320, innerHeight - pp.getBoundingClientRect().top - 12) + 'px';
         if(ll){ ll.style.maxHeight = 'none'; ll.style.height = Math.max(240, innerHeight - ll.getBoundingClientRect().top - 12) + 'px'; } };   // a középső lista is a képernyő aljáig ér
+    koIgazit(); { const l = host.querySelector('.pz-ko-l'), pp = host.querySelector('.pz-ko-p'); if(l && koSc) l.scrollTop = koSc; if(pp && koPSc) pp.scrollTop = koPSc; }
     requestAnimationFrame(koIgazit);
     const ment = () => { clearTimeout(pzKoMentId); pzKoMentId = setTimeout(() => { pzSaveKat(); if(typeof stoaToast === 'function') stoaToast('Havi keretek elmentve'); }, 700); };
     const allit = (i, v, rajz) => { const k = pzKatOf('ki', katok[i].n) || katok[i]; if(v > 0) { k.k = Math.round(v); katok[i].k = k.k; } else { delete k.k; delete katok[i].k; }
@@ -4664,7 +4669,10 @@ async function renderPzKeretOldal(){
         const osel = e.target.closest('[data-pzkosel]'); if(osel){ const i = +osel.dataset.pzkosel, k = katok[i]; if(k){ pzKoZart = false; pzKoNyit = k.n; pzKoAl = '';
             host.querySelectorAll('.pz-ko-s.sel').forEach(d => d.classList.remove('sel')); const d = host.querySelector(`.pz-ko-s[data-i="${i}"]`); if(d){ d.classList.add('sel'); d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } koRajz(); } return; }
         if(e.target.closest('[data-pzkozar]')){ pzKoNyit = ''; pzKoJel.clear(); renderPzKeretOldal(); return; }
-        if(e.target.closest('[data-pzkonyit]')){ const x = koTetel(e.target); if(x){ pzTetelModal(x); } return; }
+        if(e.target.closest('[data-pzkonyit]')){ const x = koTetel(e.target); if(!x) return;
+            if(koGep){ pzKoTetel = x.id; pzReszletId = x.id; pzRAtu = ''; pzRSzab = ''; koRajz(); return; }
+            pzTetelModal(x); return; }
+        if(pzKoTetel && e.target.closest('.pz-ko-tet [data-pzrzar]')){ e.stopPropagation(); pzKoTetel = ''; pzReszletId = ''; koRajz(); return; }
         if(e.target.closest('[data-pzkonaplo]')){ const n = pzKoNyit; pzSz = { ...pzSz, kat: [n], al: [] }; pzKerHat = 'ho'; pzView = 'naplo'; renderPzView(); return; }
         if(e.target.closest('[data-pzkotomegok]')){ const uj = host.querySelector('[data-pzkotomeg]')?.value; if(!uj) return;
             for(const t of pzTranz[ho] || []) if(pzKoJel.has(t.id)){ if(!(pzAlkat('ki', uj) || []).includes(t.a)) t.a = ''; t.k = uj; pzSzabalyTanul(t, true); }
@@ -5238,6 +5246,7 @@ function pzRAtuTarca(wid){
 }
 // Csak az oldalsó panelt rajzolja újra (sorra kattintáskor ne az egész lista).
 function pzReszletFrissit(){
+    if(pzView === 'honap'){ if(document.querySelector('#pzHonap .pz-ko-tet')){ renderPzKeretOldal(); return true; } return false; }
     const el = document.querySelector('#pzNaplo .pz-reszlet:not(.pz-tp)'); if(!el) return false;
     const tmp = document.createElement('div'); tmp.innerHTML = pzReszletHtml(); const uj = tmp.firstElementChild;
     const st = el.getAttribute('style'); if(st) uj.setAttribute('style', st);
@@ -5383,7 +5392,7 @@ async function pzReszletSzamla(fajlok){
     }
 }
 document.addEventListener('change', e => {
-    if(!e.target.closest || !e.target.closest('#pzNaplo .pz-reszlet')) return;
+    if(!e.target.closest || !e.target.closest('#pzNaplo .pz-reszlet, #pzHonap .pz-ko-tet')) return;
     const el = e.target.closest('[data-pzr]'); if(el){ pzReszletMent(el.dataset.pzr, el.value.trim()); return; }
     if(e.target.matches('[data-pzratw]')){ const v = e.target.value, w = pzTarcaOf(v); if(v && confirm(`Átutalássá alakítod (${w ? w.n : 'tárca'})?`)) pzRAtuTarca(v); else e.target.value = ''; return; }
     if(e.target.matches('[data-pzrkh]')){ pzReszletMent('kh', e.target.checked); return; }
@@ -5482,6 +5491,7 @@ document.addEventListener('click', e => {
     if(e.target.closest('[data-pzstkatmind]')){ pzSz.kat = []; pzSz.al = []; renderPzNaplo(); }
 });
 async function renderPzNaplo(){
+    if(pzView === 'honap' && document.querySelector('#pzHonap .pz-ko-tet')) return renderPzKeretOldal();   // a Havi keretekben nyitott tétel mentése után
     const host = document.getElementById('pzNaplo'); if(!host) return;
     if(!host.innerHTML) host.innerHTML = sfVaz();
     await pzNezetBetolt();
