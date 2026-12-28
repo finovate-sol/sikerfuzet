@@ -794,39 +794,64 @@ const pzSzolgWebCache = new Map();
 // nem fehérek, ez lesz a kör háttere, és a kép kitölti a kört. Eredmény URL-enként
 // a böngészőben megjegyezve ('' = marad a fehér kör). Ha a kép pixelei nem
 // olvashatók (a szerver nem engedi), szintén marad a fehér kör.
-const pzFavInfo = (() => { try { return new Map(Object.entries(store.load('sf_pz_fav3', {}) || {})); } catch(e){ return new Map(); } })();
+// Egy logó elemzése (a pixelekből, ha olvashatók): 'c=<szín>;b=x,y,w,h' – c a kör kitöltőszíne
+// (üres = átlátszó hátterű logó, fehér kör), b a logó tartalmának doboza (a kép arányában), az üres,
+// átlátszó szél levágásával. Régi formátum ('#szín' vagy '') is előfordulhat – azt nem igazítjuk.
+const pzFavInfo = (() => { try { return new Map(Object.entries(store.load('sf_pz_fav4', {}) || {})); } catch(e){ return new Map(); } })();
+const pzFavMent = () => { try { store.save('sf_pz_fav4', Object.fromEntries(pzFavInfo)); } catch(e){} };
 // A feltöltött kép (data: URL) hosszú – a megjegyzéshez rövid kulcsot képzünk belőle.
 const pzFavKulcs = u => { u = String(u || ''); if(!u.startsWith('data:')) return u; let h = 0; for(let i = 0; i < u.length; i += 7) h = (h * 31 + u.charCodeAt(i)) >>> 0; return 'd' + u.length + '_' + h.toString(36); };
+const pzFavBont = v => { const m = /^c=([^;]*);b=([\d.]+),([\d.]+),([\d.]+),([\d.]+)(?:;a=([\d.]+))?$/.exec(v || ''); return m ? { szin: m[1], b: [+m[2], +m[3], +m[4], +m[5]], a: +(m[6] || 1) } : null; };
+// A kép helye a körben: kitöltött körnél a logó tartalma a kör 80%-át tölti ki (a sarkai a kör
+// színébe olvadnak), átlátszó hátterűnél a körön belül (68%) ül, arányosan.
+function pzFavImgStilus(inf){
+    const [bx, by, bw, bh] = inf.b, t = inf.szin ? 0.8 : 0.68, a = (bw * inf.a) / bh;
+    const cw = a >= 1 ? t : t * a, ch = a >= 1 ? t / a : t, iw = cw / bw, ih = ch / bh;
+    const f = v => (v * 100).toFixed(2) + '%';
+    return `inset:auto;left:${f((1 - cw) / 2 - bx * iw)};top:${f((1 - ch) / 2 - by * ih)};width:${f(iw)};height:${f(ih)};object-fit:fill;max-width:none`;
+}
+function pzFavAlkalmaz(av, img, inf){
+    if(!av || !img || !inf) return;
+    av.classList.toggle('tele', !!inf.szin); av.classList.add('igaz'); av.style.background = inf.szin || '';
+    img.setAttribute('style', pzFavImgStilus(inf));
+}
 function pzFavElemez(img){
-    const src = img.getAttribute('src'), u = pzFavKulcs(src); if(!src || pzFavInfo.has(u)) return;
+    const src = img.getAttribute('src'), u = pzFavKulcs(src); if(!src) return;
+    if(pzFavInfo.has(u)){ const inf = pzFavBont(pzFavInfo.get(u)); if(inf) pzFavAlkalmaz(img.parentNode, img, inf); return; }
     pzFavInfo.set(u, '');
-    // A színt csak olvasható pixelekből vesszük. A Google ikonjait a gstatic címről kérjük le (az engedi
-    // a kiolvasást); ha egyik forrás sem olvasható, a kör fehér marad – átlátszó hátterű logót nem színezünk.
+    // Csak olvasható pixelekből dolgozunk. A Google ikonjait a gstatic címről kérjük le (az engedi
+    // a kiolvasást); ha egyik forrás sem olvasható, marad a fehér kör, a logó középen.
     const dom = (src.match(/[?&]domain=([^&]+)/) || src.match(/\/ip3\/([^/]+)\.ico/) || [])[1];
     const forrasok = [...(dom ? [`https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${encodeURIComponent('https://' + decodeURIComponent(dom))}&size=128`] : []), src];
     const i = new Image(); i.crossOrigin = 'anonymous';
-    const olvashatatlan = () => { if(forrasok.length){ i.src = forrasok.shift(); return; }
-        pzFavInfo.set(u, ''); try { store.save('sf_pz_fav3', Object.fromEntries(pzFavInfo)); } catch(e){} };
+    const olvashatatlan = () => { if(forrasok.length){ i.src = forrasok.shift(); return; } pzFavInfo.set(u, ''); pzFavMent(); };
     i.onerror = olvashatatlan;
     i.onload = () => {
-        let szin = '';
+        let ert = '';
         try {
-            const N = 32, c = document.createElement('canvas'); c.width = c.height = N;
+            const N = 64, c = document.createElement('canvas'); c.width = c.height = N;
             const g = c.getContext('2d'); g.drawImage(i, 0, 0, N, N);
-            const d = g.getImageData(0, 0, N, N).data, px = [];
-            for(let k = 8; k < 24; k++) for(const [x, y] of [[k, 2], [k, N - 3], [2, k], [N - 3, k]]){ const o = (y * N + x) * 4; px.push([d[o], d[o + 1], d[o + 2], d[o + 3]]); }
-            const tele = px.filter(p => p[3] > 200);
-            if(tele.length >= px.length * 0.9){
-                const atl = [0, 1, 2].map(j => tele.reduce((a, p) => a + p[j], 0) / tele.length);
-                const szoras = Math.sqrt(tele.reduce((a, p) => a + [0, 1, 2].reduce((b, j) => b + (p[j] - atl[j]) ** 2, 0), 0) / tele.length / 3);
-                if(szoras < 24 && !atl.every(v => v > 230)) szin = '#' + atl.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+            const d = g.getImageData(0, 0, N, N).data, px = (x, y) => { const o = (y * N + x) * 4; return [d[o], d[o + 1], d[o + 2], d[o + 3]]; };
+            // 1) a tartalom doboza: az átlátszó szél levágása
+            let x0 = N, y0 = N, x1 = -1, y1 = -1;
+            for(let y = 0; y < N; y++) for(let x = 0; x < N; x++) if(px(x, y)[3] > 24){ if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y; }
+            if(x1 < 0) throw 0;
+            // 2) a négy sarok színe (a dobozon belül kicsit beljebb, hogy a lekerekített sarkú ikonnál is a háttér legyen)
+            const bw = x1 - x0 + 1, bh = y1 - y0 + 1, bel = Math.max(1, Math.round(Math.min(bw, bh) * 0.1));
+            const sarok = [[x0 + bel, y0 + bel], [x1 - bel, y0 + bel], [x0 + bel, y1 - bel], [x1 - bel, y1 - bel]].map(([x, y]) => px(x, y));
+            let szin = '';
+            if(sarok.every(p => p[3] > 200)){
+                const atl = [0, 1, 2].map(j => sarok.reduce((a, p) => a + p[j], 0) / 4);
+                const szoras = Math.max(...sarok.map(p => Math.max(...[0, 1, 2].map(j => Math.abs(p[j] - atl[j])))));
+                // fehér sarkú logónál marad a fehér kör a szürke kerettel (nem kell kitölteni)
+                if(szoras < 40 && !atl.every(v => v > 235)) szin = '#' + atl.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
             }
-        } catch(e){ return olvashatatlan(); }
-        pzFavInfo.set(u, szin);
-        try { store.save('sf_pz_fav3', Object.fromEntries(pzFavInfo)); } catch(e){}
-        if(szin) document.querySelectorAll('.pz-szolg-av.fav img').forEach(im => {
-            if(pzFavKulcs(im.getAttribute('src')) === u){ const av = im.parentNode; av.classList.add('tele'); av.style.background = szin; }
-        });
+            const ar = (i.naturalWidth || 1) / (i.naturalHeight || 1);
+            ert = `c=${szin};b=${(x0 / N).toFixed(3)},${(y0 / N).toFixed(3)},${(bw / N).toFixed(3)},${(bh / N).toFixed(3)};a=${ar.toFixed(3)}`;
+        } catch(e){ if(e !== 0) return olvashatatlan(); }
+        pzFavInfo.set(u, ert); pzFavMent();
+        const inf = pzFavBont(ert); if(!inf) return;
+        document.querySelectorAll('.pz-szolg-av.fav img').forEach(im => { if(pzFavKulcs(im.getAttribute('src')) === u) pzFavAlkalmaz(im.parentNode, im, inf); });
     };
     i.src = forrasok.shift();
 }
@@ -887,14 +912,14 @@ function pzSzolgAv(nev, cls){
     // színnel töltjük ki a kört (lásd pzFavElemez), különben fehér körben, margóval látszik.
     // B terv: minden logó a körbe írható négyzetben (a kör 71%-a) ül, így a négyzetes sarkok sem
     // lógnak ki; ha a logó széle egyszínű, a kör azt a színt kapja, és a kettő összeolvad.
-    const sajat = !!sajatKep, fav = !!kep, szin = beep ? beep[1] : fav ? pzFavInfo.get(pzFavKulcs(kep)) : '';
+    const sajat = !!sajatKep, fav = !!kep, inf = fav ? pzFavBont(pzFavInfo.get(pzFavKulcs(kep))) : null, szin = beep && beep[1] ? beep[1] : inf ? inf.szin : '';
     // A kör kitöltése a logó szélének színével úgy is, ha a kép pixelei nem olvashatók (idegen
     // szerver): háttérként maga a logó, 40-szeresre nagyítva, a bal szélének közepére igazítva –
     // így a körben csak a logó széle látszik. (A saját, feltöltött képnél a szín kiolvasható.)
     const kit = false;   // a logó szélével kitöltött kör kikapcsolva: átlátszó hátterű logót is kiszínezett
     const hatter = kit ? `background:url("${String(kep).replace(/"/g, '%22')}") 0% 50% / 4000% auto no-repeat, #fff` : szin ? 'background:' + szin : '';   // csak a kiolvasott, egyszínű szél színe; különben fehér kör
-    return `<i class="pz-szolg-av${kep ? ' kep' : ''}${fav ? ' fav' : ''}${szin ? ' tele' : ''}${kit ? ' kitolt' : ''} ${cls || ''}" style="--c:${PZ_SZOLG_SZIN[h % PZ_SZOLG_SZIN.length]}${hatter ? ';' + esc(hatter) : ''}"><span class="pz-av-b">${esc(bet)}</span>${kep
-        ? `<img src="${esc(kep)}" alt="" loading="lazy" draggable="false" referrerpolicy="no-referrer"${fav ? `${sajat ? '' : ` data-elso="${esc(elso)}" data-alt="${esc(alt.join(' '))}"`} onload="pzFavBetolt(this)"` : ''} onerror="pzFavKov(this)">` : ''}</i>`;
+    return `<i class="pz-szolg-av${kep ? ' kep' : ''}${fav ? ' fav' : ''}${szin ? ' tele' : ''}${inf ? ' igaz' : ''}${kit ? ' kitolt' : ''} ${cls || ''}" style="--c:${PZ_SZOLG_SZIN[h % PZ_SZOLG_SZIN.length]}${hatter ? ';' + esc(hatter) : ''}"><span class="pz-av-b">${esc(bet)}</span>${kep
+        ? `<img src="${esc(kep)}" alt="" loading="lazy" draggable="false" referrerpolicy="no-referrer"${inf ? ` style="${pzFavImgStilus(inf)}"` : ''}${fav ? `${sajat ? '' : ` data-elso="${esc(elso)}" data-alt="${esc(alt.join(' '))}"`} onload="pzFavBetolt(this)"` : ''} onerror="pzFavKov(this)">` : ''}</i>`;
 }
 // Átutalás ikonja: a két tárca egymásra csúsztatva – nagyban a forrás (pl. Revolut),
 // a jobb alsó sarokban a cél (pl. Raiffeisen). Banknál a logója, egyébként a tárca ikonja.
