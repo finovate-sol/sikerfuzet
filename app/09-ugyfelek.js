@@ -5826,13 +5826,22 @@ function ovbUgyfel(o){
     const alap = regPdfEmber({ nev: '', tel: '', lakas: o['Családi áll.'], gyerek: o['Gyerekek'], megj: o['Megjegyzés ügyfél'] });
     const details = { ...alap.details };
     const kor = String(o['Kor'] || '').trim(); if(/^\d{1,3}$/.test(kor) && +kor < 120) details.eletkor = kor;
-    return { name: String(o['Név'] || '').trim().replace(/\s+/g, ' '), phone: ovbTelefon(o['Telefonszám']), lakhely: ovbTelepules(o), details };
+    // Üzletkötő → Tanácsadó (több is lehet „Név (+36…); Név2 (…)” alakban: az első), Kezelő → Kezelő
+    const nevTiszta = v => String(v || '').replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+    const tanacsado = nevTiszta(String(o['Üzletkötők'] || '').split(';')[0]), kezelo = nevTiszta(o['Kezelő']);
+    return { name: String(o['Név'] || '').trim().replace(/\s+/g, ' '), phone: ovbTelefon(o['Telefonszám']), lakhely: ovbTelepules(o), details, tanacsado, kezelo };
+}
+// A Portál kezelőjét a csapat felhasználói közül név szerint keressük (ékezet és névsorrend nem számít).
+const ovbNevKulcs = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/\s+/).filter(Boolean).sort().join(' ');
+function ovbKezeloKeres(nev){
+    const k = ovbNevKulcs(nev); if(!k) return null;
+    return (window.sfEmployeesList || []).find(e => ovbNevKulcs(e.name) === k) || null;
 }
 window.sfOvbImportPanel = async function(host){
     const owner = (typeof window.sfCurrentUser === 'object' && window.sfCurrentUser) || {};
     host.innerHTML = `<section class="card bl-k ovbi"><h3>Ügyfelek áthozatala az OVB Portálról</h3>
         <p class="bl-megj">A Portálon az ügyféllistánál nyomd meg az <b>Exportálás</b> gombot, és az így kapott XML-fájlt válaszd ki itt. Csak azt hozom át, amit a Sikerfüzet is tárol:
-        <b>név, telefonszám, település, életkor, családi állapot, gyerekek, megjegyzés</b>. Az e-mail, a születésnap, az ügyfélszám, a termékek és az akciók nem kerülnek át.</p>
+        <b>név, telefonszám, település, életkor, családi állapot, gyerekek, megjegyzés</b>, az <b>üzletkötő</b> tanácsadóként, a <b>kezelő</b> kezelőként. Az e-mail, a születésnap, az ügyfélszám, a termékek és az akciók nem kerülnek át.</p>
         <div class="bl-ej-g"><label class="btn primary ovbi-fajl">XML-fájl kiválasztása<input type="file" accept=".xml,text/xml,application/xml" hidden data-ovbifajl></label><span class="bl-ej-uzi" data-ovbiuzi role="status"></span></div>
         <div data-ovbilista></div></section>`;
     const uzi = t => { const u = host.querySelector('[data-ovbiuzi]'); if(u) u.textContent = t; };
@@ -5841,14 +5850,12 @@ window.sfOvbImportPanel = async function(host){
     let sorok = [];
     const rajz = () => {
         const l = host.querySelector('[data-ovbilista]'), uj = sorok.filter(s => !s.dup).length;
-        l.innerHTML = `<div class="ovbi-beall">
-              <label>Státusz az új ügyfeleknek<select data-ovbistat>${REG_STATUS.filter(([c]) => c !== 'Archív').flatMap(([, x]) => x).map(s => `<option${s === 'Lezárt – Ügyfél' ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select></label>
-              <label class="ovbi-pipa"><input type="checkbox" data-ovbiportal checked> „Portálon fent” jelölés</label></div>
+        l.innerHTML = `<p class="bl-megj ovbi-info">Mivel fent vannak a Portálon, az új ügyfelek <b>„Lezárt – Ügyfél”</b> státuszt és <b>„Portálon fent”</b> jelölést kapnak (a havi teljesítménybe nem számít bele).</p>
             <p class="bl-megj">${sorok.length} ügyfél a fájlban · <b>${uj}</b> új${sorok.length - uj ? ` · ${sorok.length - uj} már szerepel a füzetedben (ezeknél bepipálva csak az üres mezőket töltöm ki)` : ''}. Pipáld ki, akit nem kérsz.</p>
             <div class="ovbi-fej"><label class="ovbi-pipa"><input type="checkbox" data-ovbimind${sorok.every(s => s.be) ? ' checked' : ''}> Mind</label><span>Név</span><span>Telefon</span><span>Település</span><span>Egyéb</span></div>
             <div class="ovbi-l">${sorok.map((s, i) => `<label class="ovbi-s${s.dup ? ' dup' : ''}"><input type="checkbox" data-ovbis="${i}"${s.be ? ' checked' : ''}>
                 <b>${esc(s.u.name)}${s.dup ? ' <em>már szerepel</em>' : ''}</b><span>${esc(s.u.phone || '—')}</span><span>${esc(s.u.lakhely || '—')}</span>
-                <small>${esc([s.u.details.eletkor ? s.u.details.eletkor + ' éves' : '', s.u.details.lakas, s.u.details.gyerekek, s.u.details.megjegyzes ? 'megjegyzés' : ''].filter(Boolean).join(' · '))}</small></label>`).join('')}</div>
+                <small>${esc([s.u.details.eletkor ? s.u.details.eletkor + ' éves' : '', s.u.details.lakas, s.u.details.gyerekek, s.u.tanacsado ? 'Tanácsadó: ' + s.u.tanacsado : '', s.u.kezelo ? 'Kezelő: ' + s.u.kezelo : '', s.u.details.megjegyzes ? 'megjegyzés' : ''].filter(Boolean).join(' · '))}</small></label>`).join('')}</div>
             <div class="bl-ej-g"><button type="button" class="btn primary" data-ovbiment></button><button type="button" class="btn" data-ovbimegse>Mégse</button></div>`;
         szamol();
     };
@@ -5872,13 +5879,14 @@ window.sfOvbImportPanel = async function(host){
     host.addEventListener('click', e => {
         if(e.target.closest('[data-ovbimegse]')){ sorok = []; host.querySelector('[data-ovbilista]').innerHTML = ''; uzi(''); return; }
         if(!e.target.closest('[data-ovbiment]')) return;
-        const status = host.querySelector('[data-ovbistat]').value, portal = host.querySelector('[data-ovbiportal]').checked;
+        const status = 'Lezárt – Ügyfél', portal = true;   // a Portálon lévő ügyfél már lezárt ügyfél
         let uj = 0, kieg = 0;
         sorok.forEach((s, n) => {
             if(!s.be) return;
             if(s.dup){   // meglévő ügyfél: csak az üres mezők
                 const r = s.dup; let valt = false;
                 for(const k of ['phone', 'lakhely']) if(!String(r[k] || '').trim() && s.u[k]){ r[k] = s.u[k]; valt = true; }
+                if(!String(r.munkatars || '').trim() && s.u.tanacsado){ r.munkatars = s.u.tanacsado; valt = true; }
                 r.details = r.details || {};
                 for(const [k, v] of Object.entries(s.u.details)) if(v && !String(r.details[k] || '').trim()){ r.details[k] = v; valt = true; }
                 if(portal && !r.portal){ r.portal = true; valt = true; }
@@ -5887,9 +5895,11 @@ window.sfOvbImportPanel = async function(host){
             }
             const localKey = '_lk_' + Date.now() + '_' + Math.random().toString(36).slice(2);
             // a státusz csak beállítódik: nem kerül a lezárás-naplóba, így a havi teljesítményt nem torzítja
-            const r = { name: s.u.name, munkatars: owner.name || '', ajanlo: '', phone: s.u.phone, lakhely: s.u.lakhely, status, tp: false, mt: false,
+            // Kezelő: a Portál kezelője, ha megvan a csapatban (másét csak vezető veheti fel), különben te
+            const kz = ovbKezeloKeres(s.u.kezelo), ow = kz && (kz.uid === owner.uid || window.sfIsLeader) ? { uid: kz.uid, email: kz.email || '', name: kz.name || kz.email || '' } : owner;
+            const r = { name: s.u.name, munkatars: s.u.tanacsado || owner.name || '', ajanlo: '', phone: s.u.phone, lakhely: s.u.lakhely, status, tp: false, mt: false,
                         elemzes: false, portal, tanacsadas: false, ajanlasok: '', details: { ...s.u.details }, celok: {},
-                        ownerUid: owner.uid || '', ownerEmail: owner.email || '', ownerName: owner.name || '',
+                        ownerUid: ow.uid || '', ownerEmail: ow.email || '', ownerName: ow.name || '',
                         created: new Date(Date.now() - n).toISOString(), _localKey: localKey };
             registry.push(r); uj++;
             if(typeof window.sfAddClient === 'function'){
