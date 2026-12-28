@@ -702,9 +702,9 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
     };
     // [cím, pontok, melyik részhez tartozik ('ovb' / 'priv' / üres = közös), csak adminnak]
     const BL_SZEK = [
-        ['Közös', [['megj', 'Megjelenés és ikonok', '#6366f1'], ['kapcs', 'Kapcsolatok', '#0ea5e9'], ['ovbimp', 'Ügyfelek importja (OVB Portál)', '#0f766e']]],
+        ['Közös', [['megj', 'Megjelenés és ikonok', '#6366f1'], ['kapcs', 'Kapcsolatok', '#0ea5e9']]],
         ['Sikerfüzet', [['fh', 'Felhasználók és hozzáférés', '#2563eb'], ['maganhozz', 'Magán rész – hozzáférés', '#2f55a4'], ['rang', 'Rangok', '#ef4444'],
-            ['info', 'INFO és szeminárium', '#14b8a6'], ['fontos', 'Fontos infók', '#64748b'], ['naptar', 'Naptár', '#0f2a52'], ['linkek', 'Linkek', '#0ea5e9'], ['import', 'Import (Notion)', '#0f2a52']], 'ovb', 1],
+            ['info', 'INFO és szeminárium', '#14b8a6'], ['fontos', 'Fontos infók', '#64748b'], ['naptar', 'Naptár', '#0f2a52'], ['linkek', 'Linkek', '#0ea5e9'], ['import', 'Import', '#0f2a52']], 'ovb', 1],
         // a vezetők (és a fejlesztő) statisztikája: ki mennyit használja az appot, hol tartanak az elemzések;
         // a Bedolgozási programot (config/bedolgozas) csak az admin mentheti – másnak nem látszik
         ['Vezetői', [['bed', 'Bedolgozási program', '#f59e0b'], ['stattart', 'Statisztikai tartomány', '#7c3aed'], ['hf', 'Házi feladat – bekérendő adatok', '#009999'], ['kuka', 'Kuka – törölt ügyfelek', '#e11d48'], ['naplo', 'Napló', '#475569'], ['sikerek', 'Sikerek – ünneplés', '#f5b700']], 'ovb', 0, 'vez']
@@ -792,8 +792,11 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
                 <h4 class="bl-ejt-h">Nem OVB-s időpontok <small>(„Egyéb” típusként mennek át)</small></h4>
                 <div class="bl-ejt-l">${['Munka', 'Sport', 'Egyéb'].map(n => sor(n, '<span class="bl-ejt-fix">Egyéb</span>', n === 'Egyéb' ? 'minden más' : '')).join('')}</div>
                 <div class="bl-ej-g"><button type="button" class="btn" data-blejtalap>Alapértelmezés</button><span class="bl-ej-uzi" id="blEjtUzi" role="status"></span></div></section>`);
-        } else if(k === 'ovbimp'){
-            if(typeof window.sfOvbImportPanel === 'function') await window.sfOvbImportPanel(host);
+        } else if(k === 'import'){
+            // Import: felül az OVB Portál ügyfélimportja, alatta a Notion-import
+            host.innerHTML = '<div data-blovbi></div><div data-blnotion><div class="card bl-k">' + window.sfVaz(2) + '</div></div>';
+            if(typeof window.sfOvbImportPanel === 'function') await window.sfOvbImportPanel(host.querySelector('[data-blovbi]'));
+            if(typeof window.sfAdmSzekcio === 'function') await window.sfAdmSzekcio('import', host.querySelector('[data-blnotion]'));
         } else if(k === 'maganhozz'){
             if(window.sfIsAdmin) await szemHozzKezelo(host);
         } else if(k === 'kuka'){
