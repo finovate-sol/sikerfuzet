@@ -4530,10 +4530,10 @@ async function renderPzKeretOldal(){
             <div class="pz-ko-xf">${jel ? `<b>${jel} kijelölve →</b><select data-pzkotomeg aria-label="Áthelyezés kategóriába"><option value="">Áthelyezés…</option>${opt(katok2.map(x => x.n).filter(n => n !== k.n), '')}</select><button type="button" class="p" data-pzkotomegok>Alkalmaz</button>` : '<span class="pz-halvany">Jelölj ki tételeket a csoportos áthelyezéshez.</span>'}
                 <span style="flex:1"></span><button type="button" data-pzkonaplo>Megnyitás a Tranzakciókban ›</button></div></div>`; };
     const ossz = () => { const K = katok.reduce((x, k) => x + (k.k || 0), 0), M = katok.reduce((x, k, i) => x + (k.k ? most[i] : 0), 0), MI = most.reduce((a, b) => a + b, 0);
-        return `<div class="pz-ko-h"><span class="c">Havi keret összesen</span><b>${pzFt(K)} Ft</b><span class="s">${katok.filter(k => k.k).length} kategóriának van kerete</span></div>
-            <div class="pz-ko-h"><span class="c">${hoN.charAt(0).toUpperCase() + hoN.slice(1)}ban elköltve</span><b>${pzFt(MI)} Ft</b><span class="s">ebből keretes kategóriákban ${pzFt(M)} Ft</span></div>
+        return `<div class="pz-ko-h"><span class="c">${koGep ? 'Havi keret' : 'Havi keret összesen'}</span><b>${pzFt(K)} Ft</b><span class="s">${katok.filter(k => k.k).length} kategóriának van kerete</span></div>
+            <div class="pz-ko-h"><span class="c">${koGep ? 'Elköltve' : hoN.charAt(0).toUpperCase() + hoN.slice(1) + 'ban elköltve'}</span><b>${pzFt(MI)} Ft</b><span class="s">ebből keretes kategóriákban ${pzFt(M)} Ft</span></div>
             <div class="pz-ko-h"><span class="c">Még elkölthető</span><b class="${K - M < 0 ? 'neg' : ''}">${K - M < 0 ? '−' : ''}${pzFt(Math.abs(K - M))} Ft</b><span class="s">${eltelt > 0 && eltelt < 1 ? `a hónap ${Math.round(eltelt * 100)}%-a telt el` : ho < ma ? 'lezárt hónap' : 'a hónap még nem kezdődött el'}</span></div>
-            <div class="pz-ko-h"><span class="c">${elN.charAt(0).toUpperCase() + elN.slice(1)}ban</span><b>${pzFt(mult.reduce((a, b) => a + b, 0))} Ft</b><span class="s">3 havi átlag ${pzFt(atl.reduce((a, b) => a + b, 0))} Ft</span></div>`; };
+            <div class="pz-ko-h"><span class="c">${koGep ? 'Előző hónap' : elN.charAt(0).toUpperCase() + elN.slice(1) + 'ban'}</span><b>${pzFt(mult.reduce((a, b) => a + b, 0))} Ft</b><span class="s">3 havi átlag ${pzFt(atl.reduce((a, b) => a + b, 0))} Ft</span></div>`; };
     // Gépen a jobb oldali doboz ugyanaz a részletpanel, mint a Tranzakcióknál (pz-reszlet): fejléc, nagy összeg, 6 havi grafikon, tételek
     const koPanel = () => { const i = katok.findIndex(k => k.n === pzKoNyit), k = katok[i];
         if(!k) return '<aside class="card pz-reszlet pz-ko-p"><p class="pu-ures">Válassz egy keretet a részletekhez.</p></aside>';
@@ -4561,7 +4561,10 @@ async function renderPzKeretOldal(){
     host.innerHTML = `<div class="pz-ko${koGep ? ' ket' : ''}"><div class="pz-ko-b">
         <section class="pz-ko-fej">${ossz()}<div class="pz-ko-gb"><button type="button" data-pzkoatlmind>Átlagok az üresekbe</button><button type="button" data-pzkovissza>‹ Áttekintés</button></div></section>
         <section class="pz-ko-l">${katok.length ? katok.map(sor).join('') : '<p class="pu-ures">Még nincs kiadási kategória. A Tranzakciók → Kategóriák alatt veheted fel őket.</p>'}</section>
-        <p class="pz-ko-tipp">A változás azonnal mentődik. A függőleges jel a hónap mai napját mutatja: ha a sáv túl van rajta, gyorsabban fogy a keret, mint ahogy telik a hónap. A keretek összege lesz a Tervező havi költség-terve is, ahol nem írtál be mást.</p></div>${koGep ? koPanel() : ''}</div>`;
+        <p class="pz-ko-tipp">A változás azonnal mentődik. A függőleges jel a hónap mai napját mutatja: ha a sáv túl van rajta, gyorsabban fogy a keret, mint ahogy telik a hónap. A keretek összege lesz a Tervező havi költség-terve is, ahol nem írtál be mást.${koGep ? ' <button type="button" class="pz-ko-tlink" data-pzkoatlmind>Átlagok az üresekbe ›</button>' : ''}</p></div>${koGep ? koPanel() : ''}</div>`;
+    // gépen a jobb oldali doboz pontosan a képernyő aljáig ér (a fejléc magasságától függetlenül)
+    const koIgazit = () => { const pp = host.querySelector('.pz-ko-p'); if(pp && koGep) pp.style.height = Math.max(320, innerHeight - pp.getBoundingClientRect().top - 12) + 'px'; };
+    requestAnimationFrame(koIgazit);
     const ment = () => { clearTimeout(pzKoMentId); pzKoMentId = setTimeout(() => { pzSaveKat(); if(typeof stoaToast === 'function') stoaToast('Havi keretek elmentve'); }, 700); };
     const allit = (i, v, rajz) => { const k = pzKatOf('ki', katok[i].n) || katok[i]; if(v > 0) { k.k = Math.round(v); katok[i].k = k.k; } else { delete k.k; delete katok[i].k; }
         const d = host.querySelector(`.pz-ko-s[data-i="${i}"]`), t = document.createElement('div'); t.innerHTML = sor(katok[i], i);
@@ -4574,7 +4577,7 @@ async function renderPzKeretOldal(){
     };
     const koTetel = el => { const id = el.closest('[data-pzkot]').dataset.pzkot; return (pzTranz[ho] || []).find(t => t.id === id); };
     const koMent = () => { pzSaveTranz(ho); pzSyncTervezo(ho); const sc = host.querySelector('.pz-ko-l')?.scrollTop || 0; renderPzKeretOldal().then(() => { const l = host.querySelector('.pz-ko-l'); if(l) l.scrollTop = sc; }); };
-    const koRajz = () => { if(koGep){ const p = host.querySelector('.pz-ko-p'); if(p) p.outerHTML = koPanel(); return; }
+    const koRajz = () => { if(koGep){ const p = host.querySelector('.pz-ko-p'); if(p){ const sc = p.scrollTop; p.outerHTML = koPanel(); koIgazit(); const u = host.querySelector('.pz-ko-p'); if(u) u.scrollTop = sc; } return; }
         const i = katok.findIndex(k => k.n === pzKoNyit); const d = i >= 0 && host.querySelector(`.pz-ko-s[data-i="${i}"]`); if(d){ const t = document.createElement('div'); t.innerHTML = sor(katok[i], i); d.replaceWith(t.firstElementChild); } };
     host.onchange = e => { const t = e.target.closest('[data-pzko]'); if(t){ const v = pzNum(t.value) || 0; t.value = v ? pzFt(v) : ''; return; }
         if(e.target.matches('[data-pzkoa]')){ const x = koTetel(e.target); if(x){ x.a = e.target.value; pzSzabalyTanul(x); koMent(); } return; }
