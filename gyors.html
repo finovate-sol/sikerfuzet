@@ -1196,7 +1196,14 @@ const OP = {
                 if(r) r.o = (r.o || 0) - j * v.o; if(u) u.o = (u.o || 0) + j * v.o; return !!(r || u); });
             p = valt.p || '';
         }
-        return { ...v, ho: ujHo, p };
+        // összeg javítása: a tárca egyenlege a különbözettel változik
+        let o = v.o;
+        if('o' in valt && +valt.o !== +v.o){
+            const j = v.t === 'bev' ? 1 : -1, kul = (+valt.o || 0) - (+v.o || 0);
+            if(p) await modosit('pz_tranz', 'torzs', d => { const w = (d.penztarca || []).find(x => x.id === p); if(!w) return false; w.o = (w.o || 0) + j * kul; return true; });
+            o = +valt.o;
+        }
+        return { ...v, ho: ujHo, p, o };
     },
     async tranzVissza(v){
         await modosit('pz_tranz', v.ho, d => { d.tetelek = (d.tetelek || []).filter(x => x.id !== v.id); return true; });
@@ -2365,7 +2372,8 @@ function kpHtml(b){
     else if(l === 'al'){ const x = kpKatLista(tr.t).find(y => y.n === tr.k) || {}; k = `↳ Alkategória · ${esc(tr.k)}`;
         g = (x.al || []).map(a => ch(a, a, a === tr.a)).join('') + ch('', 'Nincs', !tr.a); }
     else if(l === 'tobb'){ k = 'Még valami?';
-        g = ch('tegnap', tr.d && tr.d !== MA ? '↺ Mégis ma volt' : '📅 Tegnap volt', false) + ch('megj', '✏️ Megjegyzés', false);
+        g = ch('osszeg', '💰 Összeg', false) + ch('tegnap', tr.d && tr.d !== MA ? '↺ Mégis ma volt' : '📅 Tegnap volt', false) + ch('megj', '✏️ Megjegyzés', false);
+        if(b.kpOsz) g += `<form class="kp-mj" data-kposz="${esc(b.id)}"><input type="text" inputmode="numeric" maxlength="14" placeholder="pl. 16 620" value="${esc(String(tr.o || ''))}" autocomplete="off"><button type="submit">Mentés</button></form>`;
         if(b.kpMj) g += `<form class="kp-mj" data-kpmj="${esc(b.id)}"><input type="text" maxlength="80" placeholder="pl. ajándék Annának" value="${esc(b.kpMjV || '')}" autocomplete="off"><button type="submit">Mentés</button></form>`; }
     else if(l === 'blokk'){ k = '🧾 Van számla vagy blokk?'; g = ch('foto', '📷 Igen, lefotózom', true); }
     return `<div class="nl-k nl-kp"${b.kpHiba ? ' data-hiba' : ''}><span>${k}</span><div class="cs">${g}${tovabb}</div>${b.kpHiba ? `<small class="kp-hiba">${esc(b.kpHiba)}</small>` : ''}</div>`;
@@ -2376,7 +2384,7 @@ async function kpValt(b, valt, kov){
     Object.assign(b.tr, valt); b.sz = tranzSzo(b.tr); if(kov !== undefined){ b.kpl = kov; if(!kov) qVege(b); } naploMent(); rajzNaplo();
     try {
         await fbBetolt();
-        const fs = {}; for(const k of ['p', 'k', 'a', 'd', 'm']) if(k in valt) fs[k] = valt[k];
+        const fs = {}; for(const k of ['p', 'k', 'a', 'd', 'm', 'o']) if(k in valt) fs[k] = valt[k];
         b.vissza = await OP.tranzMod(v, fs);
         if('k' in valt || 'a' in valt){ const h = (tud.hist = tud.hist || {}), m0 = norm(b.tr.m || '').split(' ')[0]; if(m0) h[b.tr.t + '|' + m0] = [b.tr.k, b.tr.a || '']; ls.set(K_TUD, tud); }
         naploMent(); adatFrissit && setTimeout(() => adatFrissit(), 500);
@@ -2388,6 +2396,7 @@ document.addEventListener('click', e => {
     const KK = { szamla: 'Melyik számláról ment?', kat: 'Jó a kategória?', al: 'Alkategória?', tobb: 'Mikor volt?', blokk: 'Van számla?' };
     if(l === 'blokk' && v === 'foto'){ qLep(b, KK.blokk, 'Igen'); b.kpl = null; qVege(b); naploMent(); rajzNaplo(); return szoValaszt(b); }
     if(v === '__tovabb'){ if(l !== 'tobb') qLep(b, KK[l], l === 'blokk' ? 'Nincs' : 'Kihagyom'); b.kpl = kpKov(b, l); b.kpMj = false; if(!b.kpl) qVege(b); naploMent(); rajzNaplo(); return; }
+    if(l === 'tobb' && v === 'osszeg'){ b.kpOsz = !b.kpOsz; b.kpMj = false; rajzNaplo(); setTimeout(() => { const i = document.querySelector(`[data-kposz="${CSS.escape(id)}"] input`); if(i){ i.focus(); i.select(); } }, 30); return; }
     if(v !== 'megj'){ const lb = c.textContent.replace(/^[^\p{L}\d]+/u, '').trim();
         qLep(b, KK[l], lb, l === 'szamla' ? 'Tárca: ' + lb : l === 'kat' ? 'Kategória: ' + lb : l === 'al' ? (v ? 'Alkategória: ' + lb : 'Alkategória nélkül') : (b.tr.d && b.tr.d !== MA ? 'Dátum: ma' : 'Dátum: tegnap')); }
     if(l === 'szamla') return kpValt(b, { p: v }, kpKov(b, 'szamla'));
@@ -2495,6 +2504,15 @@ document.addEventListener('submit', e => {
     const bolt = String(b.tr.m || '').replace(/\s+[–—-]\s.*$/, '').trim();
     kpValt(b, { m: bolt ? `${bolt} – ${t}` : t });
 });
+document.addEventListener('submit', e => {
+    const f = e.target.closest('[data-kposz]'); if(!f) return; e.preventDefault();
+    const b = naplo.find(x => x.id === f.dataset.kposz); if(!b || !b.tr) return;
+    const o = Math.round(Math.abs(+String(f.querySelector('input').value).replace(/[\s\u00a0]/g, '').replace(/ft$/i, '').replace(',', '.')));
+    if(!(o > 0)){ f.querySelector('input').focus(); return; }
+    b.kpOsz = false; if(o === +b.tr.o) return rajzNaplo();
+    qLep(b, 'Összeg', ft(o) + ' Ft', 'Összeg: ' + ft(o) + ' Ft');
+    kpValt(b, { o });
+});
 // ===================== visszakérdezés: minden válasz külön bejegyzés, a végén összesítő =====================
 function qLep(b, k, v, ok){ (b.lep = b.lep || []).push({ k, v, ok: ok || '' }); }
 function qVege(b){ b.qVeg = 1; }
@@ -2519,7 +2537,7 @@ function osszHtml(b){
     else return '';
     sor = sor.filter(x => x[1]);
     return `<div class="nl-ossz${zold ? ' z' : ''}"><h4>${esc(cim)}</h4><small>${esc(al)}</small><ul>${sor.map(([k, v]) => `<li><em>${esc(k)}</em><b>${esc(v)}</b></li>`).join('')}</ul>
-        <div class="ob"><button type="button" class="p" data-qmod="${esc(b.id)}">Módosítás</button>${b.tr && b.tr.t !== 'bev' && (!b.szo || b.szo.all === 'hiba') ? `<button type="button" class="p" data-szoad="${esc(b.id)}">🧾 Blokk hozzáadása</button>` : ''}<button type="button" class="v" data-vissza="${esc(b.id)}">Visszavonás</button></div></div>`;
+        <div class="ob"><button type="button" class="p" data-qmod="${esc(b.id)}">Módosítás</button>${b.tr && b.tr.t !== 'bev' && (!b.szo || b.szo.all === 'hiba' || (b.szo.hiba && b.szo.all !== 'kesz')) ? `<button type="button" class="p" data-szoad="${esc(b.id)}">🧾 Blokk hozzáadása</button>` : ''}<button type="button" class="v" data-vissza="${esc(b.id)}">Visszavonás</button></div></div>`;
 }
 document.addEventListener('click', e => {
     const m = e.target.closest('[data-qmod]'); if(!m) return;
@@ -3635,7 +3653,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261229-5';
+const QUICK_VER = '20261229-6';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;

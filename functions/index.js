@@ -662,9 +662,12 @@ exports.szamlaOlvas = onCall(SZAMLA_OPTS, async req => {
             responseSchema: { type: 'OBJECT', properties: { bolt: { type: 'STRING' }, datum: { type: 'STRING' }, osszeg: { type: 'NUMBER' },
                 tetelek: { type: 'ARRAY', items: { type: 'OBJECT', properties: { n: { type: 'STRING' }, o: { type: 'NUMBER' }, k: { type: 'STRING' }, a: { type: 'STRING' } }, required: ['n', 'o'] } } },
                 required: ['tetelek'] } } });
-    let res = null, hiba = ''; const indult = Date.now();
-    for(const modell of ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest']){
-        const marad = 50000 - (Date.now() - indult); if(marad < 3000) break;
+    // Túlterheltség (503) gyakori: több modellt próbálunk, majd rövid várakozás után még egy kört.
+    let res = null, hiba = ''; const indult = Date.now(), hibak = [];
+    const SZ_MOD = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-2.0-flash'];
+    for(const [mi, modell] of [...SZ_MOD, ...SZ_MOD.slice(0, 3)].entries()){
+        const marad = 52000 - (Date.now() - indult); if(marad < 4000) break;
+        if(mi === SZ_MOD.length) await new Promise(r => setTimeout(r, 1500));
         try {
             res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modell}:generateContent`, {
                 method: 'POST', headers: { 'x-goog-api-key': GEMINI_API_KEY.value(), 'Content-Type': 'application/json' }, body: torzs(modell), signal: AbortSignal.timeout(Math.min(25000, marad)) });
@@ -672,8 +675,9 @@ exports.szamlaOlvas = onCall(SZAMLA_OPTS, async req => {
         if(res.ok) break;
         const t = await res.text().catch(() => ''); console.error('Gemini számla hiba', modell, res.status, t.slice(0, 400));
         if(res.status === 400 && /API key/i.test(t) || res.status === 401 || res.status === 403 && !/model/i.test(t)) throw new HttpsError('failed-precondition', 'Az MI API-kulcsa hiányzik vagy érvénytelen.');
-        hiba = `${modell}: ${res.status}`; res = null;
+        hiba = `${modell}: ${res.status}`; hibak.push(hiba); res = null;
     }
+    if(!res && hibak.length && hibak.every(h => / 503$/.test(h))) throw new HttpsError('unavailable', 'A Gemini most túlterhelt – próbáld újra pár perc múlva.');
     if(!res){ if(/ 429/.test(hiba)) throw new HttpsError('resource-exhausted', 'Elfogyott a mai ingyenes MI-keret.'); throw new HttpsError('unavailable', 'Gemini: ' + hiba); }
     let ki = {};
     try { const j = await res.json(); ki = JSON.parse(((((j.candidates || [])[0] || {}).content || {}).parts || []).map(p => p.text || '').join('')) || {}; }
