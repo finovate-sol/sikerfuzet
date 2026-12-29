@@ -680,6 +680,7 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
         maganhozz: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
         megj: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/>',
         kapcs: '<path d="M8 7h11l-3-3M16 17H5l3 3"/>',
+        helyek: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
         zar: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
         ikonok: '<rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="12" cy="12" r="3"/>',
         logok: '<circle cx="12" cy="12" r="9"/><path d="M9 9h4.5a2 2 0 0 1 0 4H9V8v8"/>',
@@ -702,7 +703,7 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
     };
     // [cím, pontok, melyik részhez tartozik ('ovb' / 'priv' / üres = közös), csak adminnak]
     const BL_SZEK = [
-        ['Közös', [['megj', 'Megjelenés és ikonok', '#6366f1'], ['kapcs', 'Kapcsolatok', '#0ea5e9']]],
+        ['Közös', [['megj', 'Megjelenés és ikonok', '#6366f1'], ['kapcs', 'Kapcsolatok', '#0ea5e9'], ['helyek', 'Helyszínek', '#10b981']]],
         ['Sikerfüzet', [['fh', 'Felhasználók és hozzáférés', '#2563eb'], ['maganhozz', 'Magán rész – hozzáférés', '#2f55a4'], ['rang', 'Rangok', '#ef4444'],
             ['info', 'INFO és szeminárium', '#14b8a6'], ['fontos', 'Fontos infók', '#64748b'], ['naptar', 'Naptár', '#0f2a52'], ['linkek', 'Linkek', '#0ea5e9'], ['import', 'Import', '#0f2a52']], 'ovb', 1],
         // a vezetők (és a fejlesztő) statisztikája: ki mennyit használja az appot, hol tartanak az elemzések;
@@ -749,6 +750,8 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
             host.insertAdjacentHTML('beforeend', `${stoaBen ? '<section class="card bl-k"><h3>App-ikon – Stoa</h3><p class="bl-megj">A privát rész ikonja – a saját eszközeiden.</p><div class="bl-beagy bl-szemikon"></div></section>' : ''}${window.sfVanAdmin() ? '<div class="bl-sfikon"></div>' : ''}`);
             if(stoaBen && window.sfSzemBeallit) await window.sfSzemBeallit(host.querySelector('.bl-szemikon'), 'ikon');
             if(window.sfVanAdmin() && typeof window.sfAdmSzekcio === 'function') await window.sfAdmSzekcio('ikon', host.querySelector('.bl-sfikon'));
+        } else if(k === 'helyek'){
+            await blHelyRajz(host);
         } else if(k === 'kapcs'){
             const nk = window.sfNaptarKapcs, van = nk && nk.van();
             host.innerHTML = `<section class="card bl-k"><h3>Google Naptár és Feladatok</h3><p class="bl-megj">A naptár, a Google Tasks és a naptárlista egy összekötéssel. Egyszer kell összekötni – utána minden eszközön magától csatlakozik.</p>
@@ -859,6 +862,36 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
         document.querySelectorAll('[data-blejtsz]').forEach(x => { x.value = window.sfEjSzinAlap ? window.sfEjSzinAlap(x.dataset.blejtsz) : x.value; const i = x.parentElement.querySelector('[data-blejtszi]'); if(i) i.style.background = (window.EJ_SZINEK || {})[x.value] || 'transparent'; });
         if(typeof ejBovnekAd === 'function'){ try { ejEsem = null; ejBovnekAd(); } catch(_){} }
         const u = document.getElementById('blEjtUzi'); if(u) u.textContent = 'Visszaállítva.'; });
+    // ---- Helyszínek: ezeket ajánlja fel az új esemény (app és Quick) – privat/{uid}_beall.helyek ----
+    async function blHelyRajz(host){
+        const l = window.sfHelyek();
+        host.innerHTML = `<section class="card bl-k"><h3>Helyszínek</h3><p class="bl-megj">Új esemény létrehozásakor ezek közül választhatsz egy koppintással – az appban és a Quickben is. A név jelenik meg a gombon, a cím kerül a naptárba.</p>
+            <div class="bl-hely-l">${l.map((x, i) => `<div class="bl-hely-s" data-blhely="${i}"><input type="text" data-blhn value="${esc(x.n)}" placeholder="Név (pl. Iroda)" aria-label="Név">
+                <input type="text" data-blhc value="${esc(x.cim)}" placeholder="Cím (ez kerül a naptárba)" aria-label="Cím">
+                <button type="button" class="btn" data-blhfel="${i}"${i ? '' : ' disabled'} aria-label="Feljebb" title="Feljebb">↑</button><button type="button" class="btn" data-blhtor="${i}" aria-label="Törlés" title="Törlés">×</button></div>`).join('') || '<p class="bl-megj">Még nincs helyszín.</p>'}</div>
+            <button type="button" class="btn primary" data-blhuj>+ Új helyszín</button><p class="zb-uzi" id="blHelyUzi" role="status"></p></section>`;
+    }
+    window.sfHelyek = () => {
+        let l = null; try { l = JSON.parse(localStorage.getItem('sf_helyek') || 'null'); } catch(_){}
+        return Array.isArray(l) ? l : [{ n: 'Laki Kereskedelmi Központ', cim: 'Laki Kereskedelmi Központ, Budapest, Róbert Károly krt. 59, 1134' }, { n: 'Gold Irodaház', cim: 'Gold Irodaház, Budapest, Forgách utca 19, 1139' }];
+    };
+    const blHelyMent = (l, uzi) => {
+        try { localStorage.setItem('sf_helyek', JSON.stringify(l)); } catch(_){}
+        if(typeof prvBetolt === 'function') prvBetolt('beall').then(b => { b.helyek = l.filter(x => x.n || x.cim).map(x => ({ n: x.n || x.cim, cim: x.cim || x.n })); prvMent('beall'); }).catch(() => {});
+        const u = document.getElementById('blHelyUzi'); if(u) u.textContent = uzi || 'Mentve ✓';
+    };
+    // indításkor a fiókból (más eszközön szerkesztett lista)
+    setTimeout(() => { if(typeof prvBetolt === 'function') prvBetolt('beall').then(b => { if(b && Array.isArray(b.helyek)) try { localStorage.setItem('sf_helyek', JSON.stringify(b.helyek)); } catch(_){} }).catch(() => {}); }, 4000);
+    const blHelyOlvas = () => [...document.querySelectorAll('[data-blhely]')].map(r => ({ n: r.querySelector('[data-blhn]').value.trim(), cim: r.querySelector('[data-blhc]').value.trim() }));
+    document.addEventListener('change', e => { if(e.target.closest && e.target.closest('[data-blhely]')) blHelyMent(blHelyOlvas()); });
+    document.addEventListener('click', e => {
+        if(!e.target.closest) return;
+        const host = e.target.closest('.bl-k') && e.target.closest('.bl-k').parentElement;
+        if(e.target.closest('[data-blhuj]')){ const l = blHelyOlvas(); l.push({ n: '', cim: '' }); try { localStorage.setItem('sf_helyek', JSON.stringify(l)); } catch(_){}
+            blHelyRajz(host).then(() => { const r = host.querySelectorAll('[data-blhn]'); if(r.length) r[r.length - 1].focus(); }); return; }
+        const t = e.target.closest('[data-blhtor]'); if(t){ const l = blHelyOlvas(); l.splice(+t.dataset.blhtor, 1); blHelyMent(l, 'Törölve ✓'); blHelyRajz(host); return; }
+        const f = e.target.closest('[data-blhfel]'); if(f){ const i = +f.dataset.blhfel, l = blHelyOlvas(); if(i > 0){ [l[i - 1], l[i]] = [l[i], l[i - 1]]; blHelyMent(l); blHelyRajz(host); } }
+    });
     window.sfShowBeallitasok = function(){
         const host = document.getElementById('beallBody'); if(!host) return;
         const mbt = document.getElementById('mbTitle'); if(mbt) mbt.textContent = 'Beállítások';

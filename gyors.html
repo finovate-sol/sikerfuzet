@@ -2071,6 +2071,8 @@ async function tudasFrissit(kell){
     const elozoHo = (() => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return napStr(d).slice(0, 7); })();
     const [kat, torzs, szok, h1, h2] = await Promise.all([olvas('pz_tranz', 'katalogus').catch(() => null), olvas('pz_tranz', 'torzs').catch(() => null),
         olvas('privat', 'szokasok').catch(() => null), olvas('pz_tranz', HO).catch(() => null), olvas('pz_tranz', elozoHo).catch(() => null)]);
+    // a Beállítások → Helyszínek listája (ezeket ajánlja fel az új időpontnál)
+    olvas('privat', 'beall').then(b => { if(b && Array.isArray(b.helyek)){ tud.helyek = b.helyek.filter(x => x && x.n).map(x => ({ n: String(x.n), cim: String(x.cim || x.n) })); ls.set(K_TUD, tud); } }).catch(() => {});
     if(kat && kat.kiadas) tud.kat = { kiadas: kat.kiadas.map(x => ({ n: x.n, al: (x.al || []).map(alNev) })), bevetel: (kat.bevetel || []).map(x => ({ n: x.n, cel: x.cel || '', al: (x.al || []).map(alNev) })) };
     // pénzügyi figyelmeztetések (közös számítás: app/pz-figy.js)
     if(torzs && typeof window.pzFigyCalc === 'function'){
@@ -2467,7 +2469,9 @@ const qNyit = b => b.fq ? b.fql : b.ip ? b.ipl : b.kpl;
 const ipIso = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}:00`;
 const ipVege = q => { const d = new Date(`${q.nap}T${q.ido}:00`); d.setMinutes(d.getMinutes() + (q.perc || 60)); return `${p2(d.getHours())}:${p2(d.getMinutes())}`; };
 const ipPercSz = m => m < 60 ? m + ' perc' : (m / 60).toString().replace('.', ',') + ' óra';
-const IP_HELY = [['laki', '📍 Laki Kereskedelmi Központ', 'Laki Kereskedelmi Központ, Budapest, Róbert Károly krt. 59, 1134'], ['gold', '📍 Gold Irodaház', 'Gold Irodaház, Budapest, Forgách utca 19, 1139'],
+const IP_HELY_ALAP = [{ n: 'Laki Kereskedelmi Központ', cim: 'Laki Kereskedelmi Központ, Budapest, Róbert Károly krt. 59, 1134' }, { n: 'Gold Irodaház', cim: 'Gold Irodaház, Budapest, Forgách utca 19, 1139' }];
+// a saját helyszínek (Beállítások → Helyszínek), utána a két fix: Online, Ügyfélnél
+const ipHelyek = () => [...(Array.isArray(tud.helyek) ? tud.helyek : IP_HELY_ALAP).map((x, i) => ['h' + i, '📍 ' + x.n, x.cim || x.n]),
     ['online', '🎥 Online', 'ONLINE'], ['ugyfel', '🏠 Ügyfélnél', 'Ügyfélnél']];
 const IP_ISM = { W: ['Hetente', 'RRULE:FREQ=WEEKLY'], W2: ['Kéthetente', 'RRULE:FREQ=WEEKLY;INTERVAL=2'], M: ['Havonta', 'RRULE:FREQ=MONTHLY'] };
 const IK_IP = { tipus: 'Milyen típusú?', hossz: 'Meddig tart?', hely: 'Hol lesz?', tobb: 'Még valami?' };
@@ -2488,7 +2492,7 @@ function ipHtml(b){
                 + (gk === 'csapat' && !b.ipTobb ? `<button type="button" class="ch kp-x" data-ip="${esc(b.id)}|tipus|__tobbtip">Több…</button>` : ''); }).join('') + '<div class="ip-grp"></div>'; }
     else if(l === 'hossz'){ k = '⏱ Meddig tart?'; const jav = q.et ? ipTip(q.et).perc : 60;
         g = [30, 60, 90, 120, 180].map(m => ch(String(m), ipPercSz(m) + (m === jav && q.et ? ' · ajánlott' : ''), q.perc === m)).join(''); }
-    else if(l === 'hely'){ k = '📍 Hol lesz?'; g = IP_HELY.map(([v, n]) => ch(v, n, false)).join(''); }
+    else if(l === 'hely'){ k = '📍 Hol lesz?'; g = ipHelyek().map(([v, n]) => ch(v, n, false)).join(''); }
     else if(l === 'tobb'){ k = 'Még valami?';
         g = ch('rem', '🔔 15 perccel előtte', q.rem) + ch('meet', '🎥 Meet link', q.meet) + ch('utaz', '🚗 Utazási idő', q.utaz) + ch('__fel', '☑️ Feladat hozzá', !!q.fel) + ch('__jegyz', '✏️ Jegyzet', !!q.jegyz) + ch('__ism', '🔁 Ismétlődés', !!q.ism);
         if(b.ipIsm) g += '<div class="ip-grp">Ismétlődés</div>' + Object.entries(IP_ISM).map(([v, [n]]) => ch('ism:' + v, n, q.ism === v)).join('') + (q.ism ? ch('ism:', 'Nincs', false) : '');
@@ -2525,7 +2529,7 @@ document.addEventListener('click', e => {
     if(v === '__tovabb'){ if(l !== 'tobb') qLep(b, IK_IP[l], 'Kihagyom'); b.ipl = ipKov(b, l); b.ipMj = ''; b.ipIsm = 0; if(!b.ipl) qVege(b); naploMent(); rajzNaplo(); return; }
     if(l === 'tipus'){ const t = ipTip(v); qLep(b, IK_IP.tipus, t.n, `Típus: ${t.n} · ${t.gn}`); if(q.perc === 60 || !q.perc) b.ipJav = t.perc; return ipValt(b, { et: v }, ipKov(b, 'tipus')); }
     if(l === 'hossz'){ const m = +v; const qq = { ...q, perc: m }; qLep(b, IK_IP.hossz, ipPercSz(m), `${q.ido}–${ipVege(qq)}`); return ipValt(b, { perc: m }, ipKov(b, 'hossz')); }
-    if(l === 'hely'){ const h = IP_HELY.find(x => x[0] === v); if(!h) return; const n = h[1].replace(/^[^\p{L}]+/u, ''); qLep(b, IK_IP.hely, n, 'Helyszín: ' + n); return ipValt(b, { hely: h[2], helyN: n }, ipKov(b, 'hely')); }
+    if(l === 'hely'){ const h = ipHelyek().find(x => x[0] === v); if(!h) return; const n = h[1].replace(/^[^\p{L}]+/u, ''); qLep(b, IK_IP.hely, n, 'Helyszín: ' + n); return ipValt(b, { hely: h[2], helyN: n }, ipKov(b, 'hely')); }
     if(l === 'tobb'){
         if(v === '__fel' || v === '__jegyz'){ b.ipMj = b.ipMj === v.slice(2) ? '' : v.slice(2); b.ipIsm = 0; rajzNaplo(); setTimeout(() => { const i = document.querySelector(`[data-ipmj="${CSS.escape(id + '|' + b.ipMj)}"] input`); if(i) i.focus(); }, 30); return; }
         if(v === '__ism'){ b.ipIsm = !b.ipIsm; b.ipMj = ''; rajzNaplo(); return; }
@@ -3480,7 +3484,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261229-3';
+const QUICK_VER = '20261229-4';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;

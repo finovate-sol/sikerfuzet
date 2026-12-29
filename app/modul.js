@@ -3296,7 +3296,7 @@
                         <div class="evb-sor csak-esemeny">
                             <span class="evb-ik">${evbIk("hely")}</span>
                             <div class="evb-oszl"><input id="qcLoc" class="evb-be" value="${escM((ev && ev.location) || "")}" placeholder="Helyszín" aria-label="Helyszín">
-                            <div class="evb-hely-gy">${EVB_HELYEK.map(([n, cim]) => `<button type="button" data-evbhely="${escM(cim)}" class="${(ev && ev.location) === cim ? "on" : ""}" title="${escM(cim)}">📍 ${escM(n)}</button>`).join("")}</div>
+                            <div class="evb-hely-gy">${(window.sfHelyek ? window.sfHelyek().filter(x => x && (x.n || x.cim)).map(x => [x.n || x.cim, x.cim || x.n]) : EVB_HELYEK).map(([n, cim]) => `<button type="button" data-evbhely="${escM(cim)}" class="${(ev && ev.location) === cim ? "on" : ""}" title="${escM(cim)}">📍 ${escM(n)}</button>`).join("")}</div>
                             <a id="qcMaps" class="evb-al" href="${mapsUrl(ev && ev.location)}" target="_blank" rel="noopener"${ev && ev.location ? "" : " hidden"}>Megnyitás a Google Térképen ↗</a></div>
                         </div>
                         <div class="evb-sor">
