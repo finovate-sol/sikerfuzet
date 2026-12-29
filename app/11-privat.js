@@ -3890,14 +3890,15 @@ function tdGtElem(t, m, l){
     if(Array.isArray(m.kl) && m.kl.length) x.kl = m.kl.slice();
     const p = tdGtP(m.p); if(p) x.p = p;
     if(m.zas) x.zas = true;
+    if(m.at) x.at = m.at;
     if(t.notes) x.megj = t.notes;
     return x; }
 // az összevetéshez: csak a mentendő mezők, egységes alakban
 const tdGtNorm = x => ({ n: x.n || '', d: x.d || '', ido: x.ido || '', l: x.l || '', ism: x.ism ? JSON.stringify(x.ism) : '', eml: !!x.eml, hang: !!x.hang,
-    k: !!x.kesz, kl: (x.kl || []).join(','), p: x.p || 0, zas: !!x.zas, megj: x.megj || '' });
+    k: !!x.kesz, kl: (x.kl || []).join(','), p: x.p || 0, zas: !!x.zas, megj: x.megj || '', at: x.at || 0 });
 const tdGtBody = x => ({ title: x.n || '', ...(x.d ? { due: x.d + 'T00:00:00.000Z' } : {}), ...(x.megj ? { notes: x.megj } : {}), ...(x.kesz ? { status: 'completed' } : {}) });
 const tdGtMeta = x => ({ hm: x.ido || '', p: TD_GT_PR[x.p] || '', rep: tdIsmRep(x.ism), ism: x.ism || null, eml: !!x.eml, hang: !!x.hang, zas: !!x.zas,
-    kl: x.kl || [], letr: x.letr || new Date().toISOString(), kz: x.kesz || '' });
+    kl: x.kl || [], letr: x.letr || new Date().toISOString(), kz: x.kesz || '', at: x.at || 0 });
 const tdGtHibaSzov = e => { const s = String((e && e.message) || e || ''); return (e && e.status === 401) || /hozzáférés/i.test(s) ? 'Nincs Google-kapcsolat' : (s || 'ismeretlen hiba'); };
 function tdGtUjrarajz(){
     if(prvLap('teendok')) renderTeendok();
@@ -4079,6 +4080,7 @@ let tdUjListak = new Set(), tdNezet = 'ma', tdTab = 'mind', tdRend = 'datum', td
 try { const m = JSON.parse(localStorage.getItem('sf_tdtk') || '{}'); tdTab = m.tab || 'mind'; tdRend = m.rend || 'datum'; tdCsuk = new Set(m.csuk || []); } catch(_){}
 const tdTkMent = () => { try { localStorage.setItem('sf_tdtk', JSON.stringify({ tab: tdTab, rend: tdRend, csuk: [...tdCsuk] })); } catch(_){} };
 const TD_TK_SVG = {
+    stat: '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
     ma: '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4"/><path d="M9.5 14.5h5"/>',
     kozelgo: '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4"/><path d="M10 13l2.5 2.5L10 18"/>',
     aktiv: '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4"/><path d="m9 15 2 2 4-4"/>',
@@ -4092,7 +4094,7 @@ const TD_TK_SVG = {
 const tdIk = (k, sw) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw || 1.9}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TD_TK_SVG[k]}</svg>`;
 // telefon: a fejléc „Nézet és szűrés” gombja (a #tdBody-n kívül van)
 document.addEventListener('click', e => { if(!e.target.closest || !e.target.closest('#stFej .szu[data-tdszlap]')) return; tdSzLap = !tdSzLap; tdUjLap = false; renderTeendok(); });
-const TD_TK_NEZET = [['ma', 'Ma'], ['kozelgo', 'Közelgő'], ['aktiv', 'Mind'], ['lejart', 'Lejárt'], ['kesz', 'Kész']];
+const TD_TK_NEZET = [['ma', 'Ma'], ['kozelgo', 'Közelgő'], ['aktiv', 'Mind'], ['lejart', 'Lejárt'], ['kesz', 'Kész'], ['stat', 'Statisztika']];
 const TD_PR = { 3: ['Magas', '#e5484d'], 2: ['Közepes', '#f5a524'], 1: ['Alacsony', '#3b82f6'] };
 const tdKeszE = (x, ma) => !!x.kesz || (x.kl || []).includes(ma);
 function tdTkHtml(d, listak, MIC){
@@ -4103,6 +4105,7 @@ function tdTkHtml(d, listak, MIC){
         if(k === 'kozelgo') return !kz && !!x.d && x.d > ma;
         if(k === 'lejart') return !kz && !!x.d && x.d < ma;
         if(k === 'kesz') return kz;
+        if(k === 'stat') return false;
         return true; };
     const dbN = k => k === 'kesz' ? 0 : d.lista.filter(x => !tdKeszE(x, ma) && nezetben(x, k)).length;
     const alap = d.lista.filter(x => (tdSzuro ? x.l === tdSzuro : nezetben(x, tdNezet)) && keres(x));
@@ -4129,7 +4132,8 @@ function tdTkHtml(d, listak, MIC){
             <span class="tk-lc">${!tdSzuro && x.l ? `<i style="background:${tdSzin(x.l)}"></i>${esc(x.l)}` : ''}</span></div>`; };
     // a Ma nézetben, ha minden mai feladat kész: kedves üzenet a lista helyén
     const maKesz = !tdSzuro && tdNezet === 'ma' && tab !== 'kesz' && !nyitott.length && !q;
-    const csopHtml = (maKesz ? `<div class="tk-maKesz"><span class="tk-maKesz-ik">${tdIk('kesz', 2.4)}</span><b>Mára mindent letudtál!</b><span>Szép munka volt – pihenj egy kicsit, megérdemled. 🌿</span></div>` : '') + csop.filter(x => x[2].length).map(([k, n, l]) => { const cs = tdCsuk.has(k);
+    const statN = !tdSzuro && tdNezet === 'stat';
+    const csopHtml = statN ? tdStatHtml(d, ma) : (maKesz ? `<div class="tk-maKesz"><span class="tk-maKesz-ik">${tdIk('kesz', 2.4)}</span><b>Mára mindent letudtál!</b><span>Szép munka volt – pihenj egy kicsit, megérdemled. 🌿</span></div>` : '') + csop.filter(x => x[2].length).map(([k, n, l]) => { const cs = tdCsuk.has(k);
         const ik = k === 'lej' ? '<i class="tk-cs-pont"></i>' : k === 'kesz' ? `<i class="tk-cs-pipa">${tdIk('pipa', 3)}</i>` : `<i class="tk-cs-nyil">${tdIk('nyil', 2.4)}</i>`;
         return `<section class="tk-cs tk-cs-${k}${cs ? ' csuk' : ''}"><button type="button" class="tk-cs-fej" data-tdcsuk="${k}" aria-expanded="${!cs}">${ik}<span>${n}</span><em>${l.length}</em></button>${cs ? '' : `<div class="tk-cs-l">${l.map(sor).join('')}</div>`}</section>`; }).join('')
         || `<div class="tk-ures">${window.stoaIllu ? window.stoaIllu('check', { size: 84, seed: 3, tone: 'a' }) : tdIk('aktiv', 1.6)}<b>${q ? 'Nincs találat.' : tab === 'kesz' ? 'Még nincs kész feladat.' : d.lista.length ? 'Minden kész' : 'Még nincs feladat'}</b><span>${tab === 'kesz' ? '' : matchMedia('(max-width:760px)').matches ? 'Új feladatot a fenti ＋ gombbal veszel fel – írd be vagy mondd el, egy mondatból több feladat is lehet.' : 'Az „Új feladat” gombbal írd be vagy mondd el – egy mondatból több feladat is lehet.'}</span></div>`;
@@ -4182,6 +4186,94 @@ function tdTkHtml(d, listak, MIC){
         </div>
     </div>`;
 }
+// ---- Feladat-statisztika: elvégzett feladatok, napi átlag, határidőhöz képest, mikor végzed el ----
+// Forrás: a feladatlista (Google-módban a Google Tasks): d = határidő, kesz = elvégzés ideje (ISO), kl = ismétlődőnél a kész napok, letr = létrehozás.
+let tdStatNap = 30;
+function tdStatHtml(d, ma){
+    const N = tdStatNap, tol = ezPlusz(ma, -(N - 1)), eTol = ezPlusz(tol, -N), napOf = iso => { const t = new Date(iso); return isNaN(t) ? '' : ezS(t); };
+    const ev = [];   // elvégzések: { nap, ora (0–23 | null), d (határidő), x }
+    for(const x of d.lista){
+        if(x.kesz && !x.ism){ const t = new Date(x.kesz); if(!isNaN(t)) ev.push({ nap: ezS(t), ora: t.getHours(), d: x.d || '', x }); }
+        for(const k of x.kl || []) ev.push({ nap: k, ora: null, d: k, x });
+    }
+    const ben = (s, a, b) => s >= a && s <= b, most = ev.filter(e => ben(e.nap, tol, ma)), elozo = ev.filter(e => ben(e.nap, eTol, ezPlusz(tol, -1)));
+    const napok = Array.from({ length: N }, (_, i) => ezPlusz(tol, i));
+    const keszNap = new Map(napok.map(s => [s, 0])); most.forEach(e => keszNap.set(e.nap, (keszNap.get(e.nap) || 0) + 1));
+    // ütemezett: aznapra esedékes feladatok (egyszeri határidő + ismétlődő kész napok)
+    const utem = new Map(napok.map(s => [s, 0]));
+    d.lista.forEach(x => { if(!x.ism && x.d && utem.has(x.d)) utem.set(x.d, utem.get(x.d) + 1); (x.kl || []).forEach(k => { if(utem.has(k)) utem.set(k, utem.get(k) + 1); }); });
+    const utemDb = [...utem.values()].reduce((a, b) => a + b, 0);
+    // elvégzési arány: a már esedékes (határidős, egyszeri) feladatokból mennyi lett kész
+    const esed = d.lista.filter(x => !x.ism && x.d && ben(x.d, tol, ma)), esedK = esed.filter(x => x.kesz);
+    // határidőhöz képest
+    const hat = most.filter(e => e.d && !e.x.ism).map(e => Math.round((ezD(e.nap) - ezD(e.d)) / 864e5));
+    const elore = hat.filter(v => v < 0).length, idoben = hat.filter(v => v === 0).length, kesve = hat.filter(v => v > 0), hatN = hat.length;
+    const lejNyit = d.lista.filter(x => !tdKeszE(x, ma) && x.d && x.d < ma).length;
+    // átfutás: létrehozástól az elvégzésig
+    const atf = most.filter(e => e.x.letr && !e.x.ism).map(e => (new Date(e.x.kesz) - new Date(e.x.letr)) / 864e5).filter(v => v >= 0 && v < 400);
+    // mikor: napszak és a hét napja
+    const SZAK = [['Reggel', 5, 11], ['Délután', 11, 17], ['Este', 17, 22], ['Éjjel', 22, 29]];
+    const szak = SZAK.map(([n, a, b]) => [n, most.filter(e => e.ora != null && ((e.ora >= a && e.ora < b) || (e.ora + 24 >= a && e.ora + 24 < b))).length]);
+    const HET = ['H', 'K', 'Sze', 'Cs', 'P', 'Szo', 'V'], het = HET.map((n, i) => [n, most.filter(e => (ezD(e.nap).getDay() + 6) % 7 === i).length]);
+    const atl = v => String(Math.round(v * 10) / 10).replace('.', ',');
+    // sorozat: hány egymást követő napon végeztél el legalább egy feladatot (ma még lehet pótolni, ezért tegnaptól is számít)
+    const keszNapok = new Set(ev.map(e => e.nap));
+    let sor = 0; for(let s0 = keszNapok.has(ma) ? ma : ezPlusz(ma, -1); keszNapok.has(s0); s0 = ezPlusz(s0, -1)) sor++;
+    let leg = 0, fut = 0; [...keszNapok].sort().forEach((s0, i, l) => { fut = i && ezPlusz(l[i - 1], 1) === s0 ? fut + 1 : 1; leg = Math.max(leg, fut); });
+    // átütemezések (a mezőt ettől a verziótól számoljuk)
+    const atL = d.lista.filter(x => x.at > 0), atOssz = atL.reduce((a, x) => a + x.at, 0), atTop = atL.slice().sort((a, b) => b.at - a.at).slice(0, 3);
+    // bontás: listák és prioritás szerint – nyitott, elvégzett, késés, lejárt
+    const bont = kulcs => { const m = new Map();
+        const g = k => m.get(k) || (m.set(k, { ny: 0, lej: 0, k: 0, kes: 0, hat: 0, csu: 0, at: 0 }), m.get(k));
+        d.lista.forEach(x => { const o = g(kulcs(x)); if(!tdKeszE(x, ma)){ o.ny++; if(x.d && x.d < ma) o.lej++; } o.at += x.at || 0; });
+        most.forEach(e => { const o = g(kulcs(e.x)); o.k++; if(e.d && !e.x.ism){ const v = Math.round((ezD(e.nap) - ezD(e.d)) / 864e5); o.hat++; if(v > 0){ o.kes++; o.csu += v; } } });
+        return [...m.entries()].filter(([, o]) => o.ny || o.k); };
+    const nehez = o => o.lej * 2 + o.kes + o.at;   // minél nagyobb, annál több a gond vele
+    const bontHtml = (l, nev, szin, sorrend) => { const mx = Math.max(1, ...l.map(([, o]) => o.ny + o.k)), top = l.length > 1 ? l.slice().sort((a, b) => nehez(b[1]) - nehez(a[1]))[0] : null;
+        return `<div class="tk-st-bt">${(sorrend ? l.sort(sorrend) : l.sort((a, b) => (b[1].ny + b[1].k) - (a[1].ny + a[1].k))).map(([k, o]) => `<div class="tk-st-bs${top && top[0] === k && nehez(o) > 0 ? ' gond' : ''}">
+            <span class="n"><i style="background:${szin(k)}"></i>${esc(nev(k))}</span>
+            <span class="b"><u class="k" style="width:${(o.k / mx * 100).toFixed(0)}%"></u><u class="o" style="width:${(o.ny / mx * 100).toFixed(0)}%"></u></span>
+            <span class="d"><b>${o.ny}</b> nyitott · <b>${o.k}</b> kész${o.lej ? ` · <em>${o.lej} lejárt</em>` : ''}${o.hat ? ` · ${pct(o.kes, o.hat)}% késve${o.kes ? ` (átl. ${atl(o.csu / o.kes)} nap)` : ''}` : ''}${o.at ? ` · ${o.at}× átütemezve` : ''}</span></div>`).join('')}</div>
+            ${top && nehez(top[1]) > 0 ? `<p class="tk-st-m">Itt csúszol a legtöbbet: <b>${esc(nev(top[0]))}</b>${top[1].lej ? ` – ${top[1].lej} lejárt feladat` : ''}${top[1].kes ? `, ${top[1].kes} késve elvégzett` : ''}.</p>` : ''}`; };
+    const listaB = bont(x => x.l || 'Lista nélkül'), prioB = bont(x => x.p || 0);
+    const PR_N = k => k ? TD_PR[k][0] + ' prioritás' : 'Prioritás nélkül', PR_SZ = k => k ? TD_PR[k][1] : '#c3ccd9';
+    const vlt = elozo.length ? Math.round((most.length - elozo.length) / elozo.length * 100) : null;
+    const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
+    const sav = (l, szin) => { const mx = Math.max(1, ...l.map(x => x[1])); return `<div class="tk-st-sav">${l.map(([n, v]) => `<div><span>${n}</span><i><u style="width:${(v / mx * 100).toFixed(0)}%;background:${szin}"></u></i><b>${v}</b></div>`).join('')}</div>`; };
+    const mxN = Math.max(1, ...keszNap.values(), ...utem.values());
+    const graf = `<div class="tk-st-graf" role="img" aria-label="Elvégzett és ütemezett feladatok naponta">${napok.map(s => { const k = keszNap.get(s), u = utem.get(s);
+        return `<span title="${esc(tdNapSzo(s))}: ${k} kész · ${u} ütemezve"><i class="u" style="height:${(u / mxN * 100).toFixed(0)}%"></i><i class="k" style="height:${(k / mxN * 100).toFixed(0)}%"></i></span>`; }).join('')}</div>
+        <div class="tk-st-jel"><span><i class="k"></i>elvégzett</span><span><i class="u"></i>ütemezett</span></div>`;
+    const kpi = (n, v, al, cls) => `<div class="tk-st-k${cls ? ' ' + cls : ''}"><small>${n}</small><b>${v}</b>${al ? `<em>${al}</em>` : ''}</div>`;
+    const hatSav = hatN ? `<div class="tk-st-hat"><i class="e" style="flex:${elore}"></i><i class="i" style="flex:${idoben}"></i><i class="l" style="flex:${kesve.length}"></i></div>
+        <div class="tk-st-hatl"><span><i class="e"></i>Előre ${pct(elore, hatN)}%</span><span><i class="i"></i>Aznap ${pct(idoben, hatN)}%</span><span><i class="l"></i>Késve ${pct(kesve.length, hatN)}%${kesve.length ? ` · átlag ${atl(kesve.reduce((a, b) => a + b, 0) / kesve.length)} nap` : ''}</span></div>` : '<p class="tk-st-u">Ebben az időszakban nem volt határidős feladat kész.</p>';
+    return `<div class="tk-stat">
+        <div class="tk-st-per">${[7, 30, 90].map(n => `<button type="button" data-tdstatnap="${n}" class="${n === N ? 'on' : ''}">${n} nap</button>`).join('')}</div>
+        <div class="tk-st-kpi">
+            ${kpi('Elvégzett', most.length, vlt == null ? `az elmúlt ${N} napban` : `${vlt >= 0 ? '▲ +' : '▼ '}${vlt}% az előző ${N} naphoz képest`)}
+            ${kpi('Naponta elvégzett', atl(most.length / N), 'átlagosan')}
+            ${kpi('Naponta ütemezett', atl(utemDb / N), 'feladat átlagosan')}
+            ${kpi('Elvégzési arány', esed.length ? pct(esedK.length, esed.length) + '%' : '—', esed.length ? `${esedK.length} / ${esed.length} esedékesből` : 'nincs esedékes', esed.length && pct(esedK.length, esed.length) >= 80 ? 'jo' : '')}
+        </div>
+        <section class="tk-st-c"><h4>Naponta</h4>${graf}</section>
+        <section class="tk-st-c"><h4>A határidőhöz képest</h4>${hatSav}
+            <p class="tk-st-m">${lejNyit ? `Most <b>${lejNyit}</b> lejárt, még nyitott feladatod van.` : 'Most nincs lejárt, nyitott feladatod.'}${atf.length ? ` Létrehozástól az elvégzésig átlagosan <b>${atl(atf.reduce((a, b) => a + b, 0) / atf.length)} nap</b>.` : ''}</p></section>
+        <div class="tk-st-ket">
+            <section class="tk-st-c"><h4>Sorozat</h4><div class="tk-st-sor"><b>${sor}</b><span>${sor === 1 ? 'nap' : 'nap egymás után'}${keszNapok.has(ma) ? '' : sor ? ' – ma még nem pipáltál ki semmit' : ''}</span></div>
+                <p class="tk-st-m">Leghosszabb sorozatod: <b>${leg} nap</b>.</p></section>
+            <section class="tk-st-c"><h4>Átütemezések</h4>${atL.length ? `<div class="tk-st-sor"><b>${atOssz}</b><span>alkalommal toltad el egy feladat határidejét</span></div>
+                <div class="tk-st-at">${atTop.map(x => `<div><span>${esc(x.n)}</span><b>${x.at}×</b></div>`).join('')}</div>` : '<p class="tk-st-u">Mostantól számolja, ha egy feladat határidejét későbbre teszed – az első átütemezés után itt látod.</p>'}</section>
+        </div>
+        <section class="tk-st-c"><h4>Listák szerint</h4>${listaB.length ? bontHtml(listaB, k => k, k => tdSzin(k)) : '<p class="tk-st-u">Nincs adat.</p>'}
+            <div class="tk-st-jel"><span><i class="k"></i>elvégzett az időszakban</span><span><i class="o"></i>nyitott</span></div></section>
+        <section class="tk-st-c"><h4>Prioritás szerint</h4>${prioB.length ? bontHtml(prioB, PR_N, PR_SZ, (a, b) => b[0] - a[0]) : '<p class="tk-st-u">Nincs adat.</p>'}</section>
+        <div class="tk-st-ket">
+            <section class="tk-st-c"><h4>Napszak</h4>${most.some(e => e.ora != null) ? sav(szak, 'var(--tk-a)') : '<p class="tk-st-u">Még nincs időponttal kipipált feladat.</p>'}</section>
+            <section class="tk-st-c"><h4>A hét napjai</h4>${sav(het, '#2e9e6b')}</section>
+        </div>
+    </div>`;
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#tdBody [data-tdstatnap]'); if(!b) return; tdStatNap = +b.dataset.tdstatnap || 30; renderTeendok(); });
 function tdTkReszl(x, listak, ma){
     const kz = tdKeszE(x, ma), ert = (sel, felirat, elo) => `<span class="tk-ert">${elo || ''}<span>${esc(felirat)}</span>${tdIk('nyil', 2.2)}${sel}</span>`;
     const sor = (ik, cim, jobb) => `<div class="tk-r-sor"><span class="tk-r-ik">${ik}</span><b>${cim}</b><span class="tk-r-j">${jobb}</span></div>`;
@@ -4207,7 +4299,8 @@ async function tdTkMezo(id, k, v){
     const d = await prvBetolt('teendok'), x = d.lista.find(y => y.id === id); if(!x) return;
     if(k === 'n'){ v = String(v || '').trim(); if(!v) return renderTeendok(); x.n = v; }
     else if(k === 'megj'){ v = String(v || '').trim(); if(v) x.megj = v; else delete x.megj; }
-    else if(k === 'd'){ x.d = v || ''; if(!v){ x.ido = ''; x.ism = null; } else if(x.ism && x.ism.t === 'havi') x.ism = { t: 'havi', n: +v.slice(8) }; }
+    else if(k === 'd'){ if(x.d && v && v !== x.d && !x.kesz) x.at = (x.at || 0) + 1;   // átütemezés (a statisztikához)
+        x.d = v || ''; if(!v){ x.ido = ''; x.ism = null; } else if(x.ism && x.ism.t === 'havi') x.ism = { t: 'havi', n: +v.slice(8) }; }
     else if(k === 'ido'){ x.ido = v || ''; if(v && !x.d) x.d = tdMa(); x.eml = !!v || !!x.eml; }
     else if(k === 'ism'){ if(!v) x.ism = null; else { if(!x.d) x.d = tdMa(); x.ism = { t: v, ...(v === 'havi' ? { n: +x.d.slice(8) } : {}) }; } }
     else if(k === 'p'){ v = +v || 0; if(v) x.p = v; else delete x.p; }
@@ -4425,7 +4518,7 @@ document.addEventListener('click', async e => {
     if(a === 'meg'){ Object.assign(S, { tip: 'fdikt', elozo: S.tet, elozoNyers: S.nyers, szov: '', koz: '', t0: Date.now() }); return tdDiktStart(); }
     if(a === 'egyben'){ const x = tdErtelmez(S.nyers); stRZar(); return tdMentUjak([{ ...x, n: (S.nyers[0] || '').toUpperCase() + S.nyers.slice(1, 200), hang: !!S.dikt }]); }
     if(a === 'ment' && S.tip === 'fell'){ const l = S.tet.filter(x => (x.n || '').trim()); stRZar(); if(l.length) tdMentUjak(l); return; }
-    if(a === 'ment' && S.tip === 'fszerk'){ const d = await prvBetolt('teendok'), x = d.lista.find(y => y.id === S.x.id), u = S.tet[0]; if(x){ Object.assign(x, { n: (u.n || '').trim() || x.n, d: u.d, ido: u.ido, l: u.l, ism: u.ism, eml: u.eml, p: u.p || 0, zas: !!u.zas, megj: (u.megj || '').trim() }); prvMent('teendok'); } stRZar(); return renderTeendok(); }
+    if(a === 'ment' && S.tip === 'fszerk'){ const d = await prvBetolt('teendok'), x = d.lista.find(y => y.id === S.x.id), u = S.tet[0]; if(x){ if(x.d && u.d && u.d !== x.d && !x.kesz) x.at = (x.at || 0) + 1; Object.assign(x, { n: (u.n || '').trim() || x.n, d: u.d, ido: u.ido, l: u.l, ism: u.ism, eml: u.eml, p: u.p || 0, zas: !!u.zas, megj: (u.megj || '').trim() }); prvMent('teendok'); } stRZar(); return renderTeendok(); }
     if(a === 'torol'){ const d = await prvBetolt('teendok'), i = d.lista.findIndex(y => y.id === S.x.id); if(i < 0) return stRZar(); const [x] = d.lista.splice(i, 1); prvMent('teendok'); stRZar(); renderTeendok();
         stRToast('Feladat törölve', x.n, () => { d.lista.splice(i, 0, x); prvMent('teendok'); renderTeendok(); }); }
 });
