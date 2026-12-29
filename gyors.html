@@ -587,8 +587,13 @@ html:not(.nagy) #gyNapW .nr-tart{flex:1;min-height:0}html:not(.nagy) #gyNapW .nr
 html:not(.nagy) .gy.csmod .gy-tart{display:none}
 html:not(.nagy) .gy.csmod .gy-cs{display:flex;flex:1;min-height:0;flex-direction:column;margin:0 -4px}
 html:not(.nagy) .gy.csmod .gy-cs .nl{border-top:0}
-.nagy .rch,.nagy .rlap{display:none!important}
-html:not(.nagy) .racs-lbl,html:not(.nagy) #gyRacs{display:none!important}
+.nagy .rlap{display:none!important}
+.racs-lbl,#gyRacs{display:none!important}
+.rt-chat{width:min(560px,94%);max-width:min(560px,94%)!important;box-sizing:border-box}
+.rt-chat .rt-racs{display:grid;grid-auto-flow:row;grid-template-rows:none;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));grid-auto-columns:auto;overflow:visible;margin:8px 0 6px;padding:0;gap:7px;width:100%}
+.rt-chat .rt-racs .tl{min-height:64px;padding:9px 9px 8px;border-radius:15px;cursor:pointer}
+.rt-chat .rt-racs .tl b{font-size:12.5px}
+.rt-chat .gm-i{font-style:normal;font-weight:600;color:var(--hal);font-size:12.5px;margin-left:4px}
 html:not(.nagy) .gy-fej .st[title="Szokások"]{display:none}
 .rch{border:0;font:inherit;cursor:pointer;color:inherit}
 .rch small{font-size:11px;color:var(--hal);font-weight:700}
@@ -3048,14 +3053,25 @@ function gyMenuHtml(){
         + ch('data-sugk="Mi van még hátra ma?"', '📋 Mi van hátra?') + '<button type="button" class="ch kp-x" data-gymzar>Bezár</button>';
     return `<div class="nl-k nl-kp gy-menu"><span>⚡ Mit csináljak?</span><div class="cs">${r}</div><small class="gm-f">Kérdezz</small><div class="cs">${k}</div></div>`;
 }
+// rutinok: a fejléc chipjére koppintva üzenet a csevegés végén, benne pipálhatók (gépen és telefonon is)
+let rtChat = false, rutinHtml = '', rutinAl = '';
+function rtChatHtml(){
+    if(!rtChat || !rutinHtml) return '';
+    return `<div class="nl-k nl-kp rt-chat"><span>✅ Mai rutinok <i class="gm-i">${esc(rutinAl)}</i></span><div class="racs rt-racs">${rutinHtml}</div><div class="cs"><button type="button" class="ch kp-x" data-rtzar>Bezár</button></div></div>`;
+}
+function rtChatValt(v){
+    rtChat = v === undefined ? !rtChat : !!v;
+    if(rtChat){ gyMenu = false; const g = $('gyVill'); if(g){ g.classList.remove('on'); g.setAttribute('aria-pressed', 'false'); } if(!nagyNezet) nlapNyit(); }
+    rajzNaplo();
+}
 function gyMenuValt(v){
-    gyMenu = v === undefined ? !gyMenu : !!v;
+    gyMenu = v === undefined ? !gyMenu : !!v; if(gyMenu) rtChat = false;
     const g = $('gyVill'); if(g){ g.classList.toggle('on', gyMenu); g.setAttribute('aria-pressed', gyMenu ? 'true' : 'false'); }
     if(gyMenu && !nagyNezet) nlapNyit();
     rajzNaplo();
 }
 function rajzNaplo(){
-    const el = $('nl'), lat = naplo.filter(b => b.all !== 'torolt'), varH = varChatHtml() + gyMenuHtml();
+    const el = $('nl'), lat = naplo.filter(b => b.all !== 'torolt'), varH = varChatHtml() + gyMenuHtml() + rtChatHtml();
     if(!lat.length && varH){ el.innerHTML = varH; el.scrollTop = el.scrollHeight; rajzPakli(); allapot(); toastRajz(); return; }
     if(!lat.length){ el.innerHTML = `<div class="nl-ures"><b>Írd vagy mondd, mi történt.</b><br>„spar 2100” · „94,2 kg” · „víz” · „futás 30 perc” · „nézd meg az edzést” · „olvasás kész” · „napló: …”</div>`; rajzPakli(); allapot(); toastRajz(); return; }
     let ut = '';
@@ -3172,7 +3188,6 @@ function rajzGyors(){
     const sz = M.szok || [], szk = sz.filter(h => h.kesz).length;
     // kis chipek: víz, szokások, mai költés (ez csak ha van mit mutatni)
     const stat = `<div class="st${kv('viz')}" title="Víz">${ikHtml('viz')}<b>${M.viz || 0}/8</b><span class="mini"><i style="width:${Math.min(100, (M.viz || 0) / 8 * 100)}%"></i></span></div>`
-        + (sz.length ? `<div class="st${kv('szok')}" title="Szokások">${ikHtml('szokas')}<b>${szk}/${sz.length}</b><small>szokás</small></div>` : '')
         + ((M.kolt || K.kolt !== undefined) ? `<div class="st${kv('kolt')}" title="Ma költve">${ikHtml('koltes')}<b>${ft(M.kolt || 0)}</b><small>Ft ma</small></div>` : '');
     const tl = (attr, tip, nev, al, extra, cls) => `<button type="button" class="tl${cls || ''}" ${attr}>${ikHtml(tip)}<b>${esc(nev)}</b><small>${esc(al)}</small>${extra || ''}</button>`;
     let r = '';
@@ -3194,8 +3209,9 @@ function rajzGyors(){
     const fr = (id, h) => { const el = $(id); if(el && el._h !== h){ el.innerHTML = h; el._h = h; } };
     // telefonon a rutinok a fejléc chipjében: koppintásra alsó lapon pipálhatók
     const rDb = (r.match(/class="tl/g) || []).length, rKesz = (r.match(/class="tl[^"]*\bkesz\b/g) || []).length;
-    const rch = `<button type="button" class="st rch" data-rlapny title="Mai rutinok"><span class="gy-gyuru" style="--p:${rDb ? Math.round(rKesz / rDb * 100) : 0}%"></span><b>${rKesz}/${rDb}</b><small>rutin</small></button>`;
+    const rch = `<button type="button" class="st rch${kv('szok')}" data-rlapny title="Mai rutinok"><span class="gy-gyuru" style="--p:${rDb ? Math.round(rKesz / rDb * 100) : 0}%"></span><b>${rKesz}/${rDb}</b><small>rutin</small></button>`;
     fr('gyStat', rch + stat); fr('gyRacs', r); fr('rlapL', r);
+    const rtAl = `${rKesz} / ${rDb} kész`; if(rutinHtml !== r || rutinAl !== rtAl){ rutinHtml = r; rutinAl = rtAl; if(rtChat) rajzNaplo(); }
     if($('rlapAl')){ $('rlapAl').textContent = `${rKesz} / ${rDb} kész · a csevegésben is mondhatod, pl. „ittam egy pohár vizet”`; $('rlapPb').style.width = (rDb ? rKesz / rDb * 100 : 0) + '%'; }   // a „Gyakori költés” sor kikerült
     racsLapoz(0);
 }
@@ -3223,7 +3239,8 @@ $('gyLista').addEventListener('click', () => csAll(!csMod, true));
 function rlapNyit(){ const l = $('rlap'); l.hidden = false; requestAnimationFrame(() => l.classList.add('ny')); }
 function rlapZar(){ const l = $('rlap'); l.classList.remove('ny'); setTimeout(() => { if(!l.classList.contains('ny')) l.hidden = true; }, 280); }
 document.addEventListener('click', e => {
-    if(e.target.closest('[data-rlapny]')) return rlapNyit();
+    if(e.target.closest('[data-rlapny]')){ e.stopPropagation(); return rtChatValt(); }
+    if(e.target.closest('[data-rtzar]')){ e.stopPropagation(); return rtChatValt(false); }
     if(e.target.closest('[data-rlapzar]')) return rlapZar();
     const t = e.target.closest('#rlapL [data-gyors]'); if(t && !['viz'].includes(t.dataset.gyors)) rlapZar();
 }, true);
@@ -3994,7 +4011,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261229-24';
+const QUICK_VER = '20261229-25';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
