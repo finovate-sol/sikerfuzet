@@ -1225,9 +1225,28 @@ const OP = {
             napok[MA] = l.map(e => { if(!(e.id in a.jel)) return e; r[e.id] = e.st || ''; const u = { ...e, st: a.jel[e.id] }; if(u.st === 'ki'){ delete u.tp; delete u.tk; } return u; });
             return r; });
         const db = Object.values(a.jel).filter(x => x === 'ok').length, rd = Object.values(a.jel).filter(x => x === 'resz').length;
-        return { sz: `Edzés · ${a.nevek}${db ? ' · kész' : rd ? ' · részben' : ' · kihagyva'}`, vissza: { regi } };
+        // napirend: a mai edzés naptár-eseménye ✅ (pl. „Futás (Reggeli rövid futás)”)
+        const evL = [];
+        if((db || rd) && (a.nevL || []).length) for(const ev of ((typeof NAP !== 'undefined' && NAP.e) || [])){
+            if(!ev.ci || /^[✅❌]/.test(ev.c || '')) continue;
+            const c = norm(ev.c || ''); if(!a.nevL.some(n => norm(n).length >= 3 && c.includes(norm(n)))) continue;
+            const regiC = ev.c; ev.c = '✅ ' + regiC; evL.push({ ci: ev.ci, id: ev.id, c: regiC });
+            gFetch(`/calendars/${encodeURIComponent(ev.ci)}/events/${encodeURIComponent(ev.id)}`, { method: 'PATCH', body: JSON.stringify({ summary: ev.c }) }, CAL_API).catch(() => { ev.c = regiC; ls.set('sf_gyors_nap', NAP); try { naptarRajz(); } catch(_){} });
+        }
+        if(evL.length){ ls.set('sf_gyors_nap', NAP); try { naptarRajz(); } catch(_){} }
+        // a sport-szokás (pl. „Sport 🏃”) kipipálása
+        let szokBe = [];
+        if((a.szokL || []).length) szokBe = await modosit('privat', 'szokasok', d => { const napok = d.napok || (d.napok = {}); const l = (napok[MA] || []).slice();
+            const uj = a.szokL.filter(id => !l.includes(id)); if(!uj.length) return false; napok[MA] = [...l, ...uj]; return uj; }) || [];
+        const ext = [a.strava ? 'Strava által validálva' : '', evL.length ? 'napirenden is ✅' : '', szokBe.length ? 'szokás is ✓' : ''].filter(Boolean).join(' · ');
+        return { sz: `Edzés · ${a.nevek}${db ? ' · kész' : rd ? ' · részben' : ' · kihagyva'}${ext ? ' · ' + ext : ''}`, vissza: { regi, evL, szokBe } };
     },
-    async edzesJelolVissza(v){ await modosit('edzes', EV, d => { const napok = d.napok || (d.napok = {}); napok[MA] = (napok[MA] || []).map(e => {
+    async edzesJelolVissza(v){
+        for(const x of v.evL || []){ const ev = ((NAP && NAP.e) || []).find(y => y.id === x.id); if(ev){ ev.c = x.c; ls.set('sf_gyors_nap', NAP); try { naptarRajz(); } catch(_){} }
+            gFetch(`/calendars/${encodeURIComponent(x.ci)}/events/${encodeURIComponent(x.id)}`, { method: 'PATCH', body: JSON.stringify({ summary: x.c }) }, CAL_API).catch(() => {}); }
+        if((v.szokBe || []).length) await modosit('privat', 'szokasok', d => { const napok = d.napok || (d.napok = {}); const l = (napok[MA] || []).filter(id => !v.szokBe.includes(id));
+            if(l.length) napok[MA] = l; else delete napok[MA]; return true; });
+        await modosit('edzes', EV, d => { const napok = d.napok || (d.napok = {}); napok[MA] = (napok[MA] || []).map(e => {
         if(!(e.id in v.regi)) return e; const u = { ...e }; if(v.regi[e.id]) u.st = v.regi[e.id]; else delete u.st; return u; }); return true; }); },
     async edzesSzabad(a){
         const r = await modosit('edzes', EV, d => { const napok = d.napok || (d.napok = {}); const l = napok[MA] || [];
@@ -2594,7 +2613,7 @@ function rogzit(szoveg, kenyszer, csendes, kat, kesz){
     bej._gond = Date.now() + 500;   // fél mp „gondolkodás” a válasz előtt
     if(r.tip === 'kerdes'){ bej.kerdes = r.uzen; bej.opc = r.opc || null; if(r.fk && r.fk.length) bej.fk = r.fk; if(r.ek && r.ek.length){ bej.ek = r.ek; bej.ekOk = r.ekOk; } bej.all = 'kerdes'; bej.nyers = szoveg; naplo.push(bej); naploMent(); toastMutat([bej.id]); rajzNaplo(); return bej.id; }
     if(r.tip === 'feladat') setTimeout(() => feladatFrissit(true), 5000);
-    if(r.tip === 'edzes' && r.mod === 'valid'){ if(!csendes){ bej.sz = 'Edzés · megnyitottam a mai edzést'; bej.all = 'ok'; naplo.push(bej); naploMent(); rajzNaplo(); } edzesLap(r.mind); return; }
+    if(r.tip === 'edzes' && r.mod === 'valid'){ if(!csendes && !r.mind){ bej.sz = 'Edzés · megnyitottam a mai edzést'; bej.all = 'ok'; naplo.push(bej); naploMent(); rajzNaplo(); } edzesLap(r.mind); return; }
     const m = muvelet(r); if(!m) return;
     if(m[0] === 'tranz' && kovTarca){ m[1].p = kovTarca.p; m[1].pFix = true; } kovTarca = null;
     bej.sz = r.cim + (r.al ? ' · ' + r.al : ''); bej.all = 'var'; bej.op = m[0]; if(m[0] === 'idopont') bej.ipA = m[1];
@@ -2865,8 +2884,12 @@ function edzesLap(mind){
                 : `<button type="button" class="sor${s.k ? ' on' : ''}" data-ed="${i}" aria-pressed="${s.k}"><span class="pip">${s.k ? '✓' : ''}</span><div><b>Megvolt</b><span class="m">${esc(edzTerv(s.e))}</span></div></button>`}</div>`).join('')}
         <div class="gombok"><button type="button" class="gm" data-mind>Mind megvolt</button><button type="button" class="gm f" data-valid${db() ? '' : ' disabled'}>Validálom (${db()}/${ossz})</button></div>
         <div class="gombok"><button type="button" class="gm" data-kihagy>Kihagytam</button></div>`;
-    lapNyit(rajz());
-    const ujra0 = () => { $('lapB').innerHTML = `<span class="lap-fog" aria-hidden="true"></span>${rajz()}`; };
+    // „edzés kész”: a lapot csak akkor nyitjuk ki, ha a Strava nem erősítette meg (addig egy „ellenőrzöm” sor a csevegésben)
+    let nyitva = !mind, varSor = null;
+    if(mind){ varSor = { id: ujId('g'), u: '', ido: mostIdo(), tip: 'edzes', sz: 'Edzés · Strava ellenőrzése…', all: 'ok' }; naplo.push(varSor); naploMent(); rajzNaplo(); }
+    const varSorLe = () => { if(varSor){ const i = naplo.indexOf(varSor); if(i >= 0) naplo.splice(i, 1); varSor = null; naploMent(); rajzNaplo(); } };
+    if(nyitva) lapNyit(rajz());
+    const ujra0 = () => { if(!nyitva){ nyitva = true; varSorLe(); lapNyit(rajz()); $('lapB').onclick = kat; return; } $('lapB').innerHTML = `<span class="lap-fog" aria-hidden="true"></span>${rajz()}`; };
     // a Strava válasza után: teljes egyezés → magától validál; különben rákérdez
     const ujra = () => {
         if(varStrava && STRAVA.all && STRAVA.all !== 'fut'){
@@ -2876,18 +2899,22 @@ function edzesLap(mind){
         }
         ujra0();
     };
-    edzLapUjra = ujra; if(mind) ujra0(); stravaMa().then(() => { if(edzLapUjra === ujra) ujra(); });
+    edzLapUjra = ujra; stravaMa().then(() => { if(edzLapUjra === ujra) ujra(); });
     const ment = (fix, strava) => {
         const jel = {}; S.forEach(s => { const n = s.gy.length ? s.gy.filter(g => g.k).length : s.k ? 1 : 0, o = s.gy.length || 1;
             jel[s.e.id] = fix || (n >= o ? 'ok' : n > 0 ? 'resz' : 'ki'); });
         const nevek = el.map(e => e.n || SPORT_N[e.sport] || 'Edzés').join(' + ');
-        const bej = { id: ujId('g'), u: '', ido: mostIdo(), tip: 'edzes', sz: `Edzés · ${nevek}${strava ? ' ✓ Strava megerősítette' : ''}`, all: 'var', op: 'edzesJelol' };
-        edzLapUjra = null;
-        naplo.push(bej); naploMent(); sor.push({ id: bej.id, op: 'edzesJelol', a: { jel, nevek }, d: MA }); sorMent();
+        const bej = { id: ujId('g'), u: '', ido: mostIdo(), tip: 'edzes', sz: `Edzés · ${nevek}${strava ? ' · Strava által validálva' : ''}`, all: 'var', op: 'edzesJelol' };
+        edzLapUjra = null; varSorLe();
+        // a hozzá tartozó naptár-esemény és a sport-szokás is pipát kap (ha megvolt)
+        const nevL = el.filter(e => ['ok', 'resz'].includes(jel[e.id])).map(e => e.n || SPORT_N[e.sport] || '').filter(Boolean);
+        const szokL = Object.values(jel).some(x => x === 'ok') ? ((MAI && MAI.szok) || []).filter(h => !h.kesz && SPORT_SZOK.test(h.n || '')).map(h => h.id) : [];
+        naplo.push(bej); naploMent(); sor.push({ id: bej.id, op: 'edzesJelol', a: { jel, nevek, strava: !!strava, nevL, szokL }, d: MA }); sorMent();
+        if(MAI && szokL.length) (MAI.szok || []).forEach(h => { if(szokL.includes(h.id)) h.kesz = true; });
         el.forEach(e => { e.st = jel[e.id]; }); ls.set('sf_gyors_mai_' + MA, MAI);
         lapZar(); rezeg(); pkI = 0; rajzNaplo(); sorFeldolgoz();
     };
-    $('lapB').onclick = e => {
+    const kat = e => {
         const g = e.target.closest('[data-gy]'); if(g){ const [i, j] = g.dataset.gy.split('.').map(Number); S[i].gy[j].k = !S[i].gy[j].k; rezeg(); return ujra(); }
         const d = e.target.closest('[data-ed]'); if(d){ S[+d.dataset.ed].k = !S[+d.dataset.ed].k; rezeg(); return ujra(); }
         if(e.target.closest('[data-mind]')){ S.forEach(s => { s.k = true; s.gy.forEach(g => { g.k = true; }); }); rezeg(); return ujra(); }
@@ -2895,6 +2922,7 @@ function edzesLap(mind){
         if(e.target.closest('[data-kihagy]')) return ment('ki');
         if(e.target.closest('[data-lapzar]')) lapZar();
     };
+    if(nyitva) $('lapB').onclick = kat;
 }
 const gyakTerv = g => { const sz = g.sz || 1; if(g.mp && !g.ism) return `${sz} × ${g.mp} mp`; if(g.m) return `${sz} × ${g.m} m`;
     const ism = g.ism ? (g.ism2 ? `${g.ism}–${g.ism2}` : g.ism) : ''; return `${ism ? `${sz} × ${ism}` : `${sz} szett`}${g.kg ? ' · ' + String(g.kg).replace('.', ',') + ' kg' : ''}`; };
@@ -3229,7 +3257,7 @@ document.addEventListener('click', e => {
     window.gyDiktal = indul;
     // fejlesztői próba (csak ha a helyi jelző be van kapcsolva): szöveg a lapra mikrofon nélkül
     try { if(localStorage.getItem('sf_gyors_teszt')) window.gyHangTeszt = (t, hall) => { torol(); szoveg = t; megy = !!hall; nyit(); gombAll(); }; } catch(_){}
-    try { if(localStorage.getItem('sf_gyors_teszt')) window.gyEdzTeszt = { felismer, edzesLap, lapZar, mai: m => { MAI = m; }, st: o => { STRAVA = { all: 'ok', akt: [], uz: 'x', ...o, ido: Date.now() }; }, info: () => ({ nyitva: $('lap').classList.contains('ny'), st: MAI && MAI.edz.map(e => e.st), utolso: (naplo.slice(-1)[0] || {}).sz, kerd: (document.querySelector('.ed-kerd') || {}).innerText }) }; } catch(_){}
+    try { if(localStorage.getItem('sf_gyors_teszt')) window.gyEdzTeszt = { felismer, edzesLap, lapZar, mai: m => { MAI = m; }, st: o => { STRAVA = { all: 'ok', akt: [], uz: 'x', ...o, ido: Date.now() }; }, info: () => ({ nyitva: $('lap').classList.contains('ny'), st: MAI && MAI.edz.map(e => e.st), utolso: naplo.slice(-2).map(x => x.sz).join(' | '), opA: (sor.slice(-1)[0] || {}).a, kerd: (document.querySelector('.ed-kerd') || {}).innerText }) }; } catch(_){}
     try { if(localStorage.getItem('sf_gyors_teszt')) window.gyStravaTeszt = o => { STRAVA = { all: 'ok', akt: [], uz: '', ...o, ido: Date.now() }; window.dispatchEvent(new Event('sf-strava')); }; } catch(_){}
     // ha az app háttérbe kerül, a felvétel leáll
     document.addEventListener('visibilitychange', () => {
@@ -3452,7 +3480,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261229-2';
+const QUICK_VER = '20261229-3';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
