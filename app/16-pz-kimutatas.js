@@ -80,6 +80,7 @@ async function renderPzKimut(){
     const szo = pzKmTip === 'bev' ? 'bevétel' : 'kiadás';
     host.innerHTML = `<div class="pu pzk">
         <div class="pzp-fej">
+            <input type="search" class="pzp-q pzp-fq" id="pzKmQ" placeholder="Keresés…" value="${esc(pzKmQ)}" aria-label="Keresés a táblázatban">
             ${seg('pzkmido', PZ_KM_IDO, pzKmIdo)}
             <div class="pzp-lep">${lep ? '<button type="button" data-pzkmlep="-1" aria-label="Előző">‹</button>' : ''}<b>${esc(pzKmCim())}</b>${lep ? '<button type="button" data-pzkmlep="1" aria-label="Következő">›</button>' : ''}</div>
             ${pzSzGombHtml('pzKmSzGomb', pzKmSzDb())}
@@ -101,10 +102,6 @@ async function renderPzKimut(){
                 ${nagy.map(t => `<button type="button" class="pzk-li" data-pzkmtet="${esc(t.id)}" data-ho="${esc(String(t.d).slice(0, 7))}"><span class="n"><b>${esc(t.m ? pzNevRovid(t.m) : pzKmKat(t))}</b><small>${esc(pzNapCim(t.d))} · ${esc(pzKmKat(t))}</small></span><b class="o">${pzFt(Math.round(t.o || 0))} Ft</b></button>`).join('') || '<p class="pu-ures">Nincs tétel.</p>'}</section>
         </div>
         <section class="pu-k pzk-havi"><h3 class="pzk-h">Havonta, kategóriák szerint <span>az időszak hónapjai kiemelve · koppints egy hónapra</span></h3><div class="pzk-osz">${oszlop}</div></section>
-        <div class="pzp-szuro">
-            ${seg('pzkmnez', [['kat', 'Kategóriák'], ['par', 'Partnerek']], pzKmNez)}
-            <input type="search" class="pzp-q" id="pzKmQ" placeholder="Keresés…" value="${esc(pzKmQ)}" aria-label="Keresés a táblázatban">
-        </div>
         <section class="pu-k pzp-tabla pzk-tabla">
             <div class="pzk-sor pzp-th"><span></span><span class="n">${pzKmNez === 'par' ? 'Partner' : 'Kategória'} <em>${sorok.length}</em></span><span class="db">Tételek</span><span class="ar">Arány</span><span class="vl">${pzKmNez === 'kat' ? 'Előzőhöz' : 'Kategória'}</span><span class="o">Összeg</span><span></span></div>
             ${sorok.slice(0, pzKmLap).map(x => { const p = pct(x.o, x.e), rossz = pzKmTip === 'bev' ? p < 0 : p > 0;
@@ -161,10 +158,11 @@ document.addEventListener('input', e => {
 });
 
 // ---------- Szűrő panel (mint a Tranzakcióknál) ----------
-const pzKmSzDb = () => (pzKmTip !== 'ki' ? 1 : 0) + (pzKmTarca ? 1 : 0) + (pzKmRend !== 'ossz' ? 1 : 0);
+const pzKmSzDb = () => (pzKmNez !== 'kat' ? 1 : 0) + (pzKmTip !== 'ki' ? 1 : 0) + (pzKmTarca ? 1 : 0) + (pzKmRend !== 'ossz' ? 1 : 0);
 function pzKmSzHtml(){
     const tarcak = pzTorzsGet().penztarca || [];
     return pzSzPanelHtml('pzkm', [
+        ['Táblázat', 'nez', [['kat', 'Kategóriák', pzKmNez === 'kat'], ['par', 'Partnerek', pzKmNez === 'par']]],
         ['Típus', 'tip', [['ki', 'Kiadás', pzKmTip === 'ki'], ['bev', 'Bevétel', pzKmTip === 'bev']]],
         tarcak.length ? ['Tárca', 'tarca', [['', 'Összes', !pzKmTarca], ...tarcak.map(w => [w.id, w.n || '—', pzKmTarca === w.id])]] : null,
         ['Rendezés', 'rend', [['ossz', 'Legnagyobb összeg', pzKmRend === 'ossz'], ['db', 'Legtöbb tétel', pzKmRend === 'db'], ['nev', 'Név szerint', pzKmRend === 'nev']]]
@@ -176,7 +174,7 @@ document.addEventListener('click', e => {
     if(!pzPopEl || !pzPopEl.contains(e.target)) return;
     const c = e.target.closest('[data-pzkmc]');
     if(c){ const k = c.dataset.pzkmc, v = c.dataset.v;
-        if(k === 'tip') pzKmTip = v; else if(k === 'tarca') pzKmTarca = v; else if(k === 'rend') pzKmRend = v;
+        if(k === 'nez') pzKmNez = v; else if(k === 'tip') pzKmTip = v; else if(k === 'tarca') pzKmTarca = v; else if(k === 'rend') pzKmRend = v;
         pzKmLap = 40; renderPzKimut().then(pzPopRajz); return; }
-    if(e.target.closest('[data-pzkmtor]')){ pzKmTip = 'ki'; pzKmTarca = ''; pzKmRend = 'ossz'; renderPzKimut().then(pzPopRajz); }
+    if(e.target.closest('[data-pzkmtor]')){ pzKmNez = 'kat'; pzKmTip = 'ki'; pzKmTarca = ''; pzKmRend = 'ossz'; renderPzKimut().then(pzPopRajz); }
 });

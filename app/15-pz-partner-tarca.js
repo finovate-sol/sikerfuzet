@@ -98,6 +98,7 @@ async function renderPzPartner(){
         <b class="o${x.o > 0 ? ' bev' : ''}">${pzpFt(x.o)}</b></button>`;
     host.innerHTML = `<div class="pu pzp">
         <div class="pzp-fej">
+            <input type="search" class="pzp-q pzp-fq" id="pzPtQ" placeholder="Partner keresése…" value="${esc(pzPtQ)}" aria-label="Partner keresése">
             ${seg('pzptido', [['ho', 'Hónap'], ['ev', 'Év'], ['12', '12 hónap']], pzPtIdo)}
             <div class="pzp-lep">${lep ? '<button type="button" data-pzptlep="-1" aria-label="Előző">‹</button>' : ''}<b>${esc(pzPtIdoCim())}</b>${lep ? '<button type="button" data-pzptlep="1" aria-label="Következő">›</button>' : ''}</div>
             ${pzSzGombHtml('pzPtSzGomb', pzPtSzDb())}
@@ -110,9 +111,6 @@ async function renderPzPartner(){
                 <div class="pzp-top">${top.map(x => `<button type="button" class="pzp-t" data-pzptprof="${esc(x.n)}">${pzSzolgAv(x.n, 'kicsi')}<span class="n">${esc(pzNevRovid(x.n))}</span><b class="${x.o > 0 ? 'bev' : ''}">${pzpFt(x.o)}</b>
                     <i class="sav"><i style="width:${Math.max(2, Math.abs(x.o) / mx * 100).toFixed(1)}%;background:${x.o > 0 ? '#16a34a' : '#ef4444'}"></i></i></button>`).join('')}</div></div>` : ''}
         </section>
-        <div class="pzp-szuro">
-            <input type="search" class="pzp-q" id="pzPtQ" placeholder="Keresés partner vagy kategória szerint…" value="${esc(pzPtQ)}" aria-label="Partner keresése">
-        </div>
         <section class="pu-k pzp-tabla">
             <div class="pzp-sor pzp-th"><span></span><span class="n">Partner <em>${lista.length}</em></span><span class="db">Tételek</span><span class="kat">Kategória</span><span class="o">Összeg</span></div>
             ${lista.length ? lista.slice(0, pzPtLap).map(sorHtml).join('') : `<p class="pu-ures">${q ? 'Nincs találat.' : toltes ? 'Tételek betöltése…' : 'Ebben az időszakban nincs partnerhez kötött tétel.'}</p>`}
