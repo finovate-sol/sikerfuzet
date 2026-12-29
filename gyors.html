@@ -75,6 +75,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-of
 .nl-v button{height:28px;padding:0 10px;border-radius:99px;border:1px solid var(--vonal);background:#fff;color:var(--kek);font-size:12px;font-weight:700;flex:none}
 .nl-k{align-self:flex-start;max-width:85%;background:#fff;border-radius:18px;padding:10px 14px;display:flex;flex-direction:column;gap:10px;font-size:14px;line-height:1.35;font-weight:600}
 .nl-k .cs{display:flex;flex-wrap:wrap;gap:6px}
+.nl-k.nl-var{border:1.5px solid #fde68a}.nl-k.nl-var small{display:block;font-size:12px;font-weight:600;color:var(--hal);margin-top:2px}.nl-k .ch.ok{background:var(--szov);color:#fff;border-color:var(--szov)}
+#gyLista[data-db]{position:relative}#gyLista[data-db]::after{content:attr(data-db);position:absolute;top:-2px;right:-2px;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:#f59e0b;color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center;box-sizing:border-box}
 
 /* chipek, mező */
 .cs{display:flex;gap:6px;overflow-x:auto;flex:none;scrollbar-width:none;margin:0 -16px;padding:0 16px}
@@ -1764,9 +1766,30 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-fgx]
     tud.figy = (tud.figy || []).filter(x => x.kulcs !== k); tud.figyNemH = [...(tud.figyNemH || []).filter(x => x !== k), k].slice(-100); ls.set(K_TUD, tud); figyRajz();
     modosit('pz_tranz', 'torzs', d => { const l = d.figyNem || (d.figyNem = []); if(!l.includes(k)) l.push(k); if(l.length > 300) l.splice(0, l.length - 300); return true; }).catch(err => console.warn(err)); });
 function varRajz(){
-    const W = $('gyVarW'); if(!W) return;
-    W.hidden = !GV.var.length;
+    // a kártyás fizetések (iPhone Parancsok) jóváhagyás nélkül rögzülnek: a csevegésben megjelenik, mi történt,
+    // és ott fut tovább a pontosítás (számla, kategória…). Csak a devizás / összeg nélküli tétel marad a csevegésben kérdésként.
+    const W = $('gyVarW'); if(W) W.hidden = true;
+    varAuto();
+    const lb = $('gyLista'); if(lb){ if(GV.var.length) lb.dataset.db = GV.var.length; else delete lb.dataset.db; }
+    if(typeof rajzNaplo === 'function') rajzNaplo();
+    return;
     $('gyVar').innerHTML = GV.var.map(x => `<div class="vs">${ikHtml('koltes')}<div><b>${esc(x.hely || 'Fizetés')}${x.o ? ' · ' + ft(x.o) + ' Ft' : ''}</b><small>${x.d === MA ? 'ma' : esc(x.d.slice(5).replace('-', '.') + '.')} ${esc(x.ido || '')}${x.deviza ? ' · ' + esc(x.nyers) : ''}${x.kartya ? ' · ' + esc(x.kartya) : ''}</small></div><button type="button" class="el" data-vel="${esc(x.id)}" aria-label="Elvetés">✕</button><button type="button" class="ok" data-vok="${esc(x.id)}">Rögzítés</button></div>`).join('');
+}
+function varAuto(){
+    let kesz = ls.get('sf_gyors_varkesz', []); if(!Array.isArray(kesz)) kesz = [];
+    const uj = GV.var.filter(x => x && x.id && !kesz.includes(x.id) && !x.deviza && x.o);
+    if(!uj.length) return;
+    uj.forEach(x => {
+        kesz.push(x.id);
+        const w = tarcaKartyabol(x.kartya); if(w) kovTarca = { p: w.id };
+        const id = rogzit(`${x.hely || 'Kártyás fizetés'} ${x.o}`, 'koltes', true);
+        const b = id && naplo.find(y => y.id === id);
+        if(b){ b.u = `💳 Kártyás fizetés${x.kartya ? ' · ' + x.kartya : ''}${x.ido ? ' · ' + x.ido : ''}`; naploMent(); }
+    });
+    ls.set('sf_gyors_varkesz', kesz.slice(-200));
+    const ids = uj.map(x => x.id);
+    GV.var = GV.var.filter(x => !ids.includes(x.id));
+    modosit('privat', 'gyorsvar', d => { d.var = (d.var || []).filter(x => !ids.includes(x.id)); return true; }).catch(e => console.warn(e));
 }
 async function varLevesz(id){
     GV.var = GV.var.filter(x => x.id !== id); varRajz();
@@ -2585,8 +2608,12 @@ function valaszHtml(v){
     if(/h[áa]tra|maradt|tartok|mi van/.test(q)) return fej('Ennyi van még hátra ma') + felR() + szokR() + `<div class="vs"><span>Víz</span><b>${M.viz || 0} / 8</b></div>`;
     return fej('Erre még nem tudok válaszolni') + '<p class="vp">Kérdezhetsz pl.: „Mennyit költöttem ma?”, „…ebben a hónapban?”, „Mennyi vizet ittam?”, „Mi van még hátra?”, „Hány szokás van kész?”</p>';
 }
+function varChatHtml(){
+    return ((GV && GV.var) || []).map(x => `<div class="nl-k nl-var"><span>💳 Kártyás fizetés – pontosítsd az összeget: ${esc(x.hely || 'Fizetés')}${x.o ? ' · ' + ft(x.o) + ' Ft' : ''}<small>${x.d === MA ? 'ma' : esc(String(x.d || '').slice(5).replace('-', '.') + '.')} ${esc(x.ido || '')}${x.deviza ? ' · ' + esc(x.nyers) : ''}${x.kartya ? ' · ' + esc(x.kartya) : ''}</small></span><div class="cs"><button type="button" class="ch ok" data-vok="${esc(x.id)}">✎ Pontosítás</button><button type="button" class="ch x" data-vel="${esc(x.id)}">✕ Elvetés</button></div></div>`).join('');
+}
 function rajzNaplo(){
-    const el = $('nl'), lat = naplo.filter(b => b.all !== 'torolt');
+    const el = $('nl'), lat = naplo.filter(b => b.all !== 'torolt'), varH = varChatHtml();
+    if(!lat.length && varH){ el.innerHTML = varH; el.scrollTop = el.scrollHeight; rajzPakli(); allapot(); toastRajz(); return; }
     if(!lat.length){ el.innerHTML = `<div class="nl-ures"><b>Írd vagy mondd, mi történt.</b><br>„spar 2100” · „94,2 kg” · „víz” · „futás 30 perc” · „nézd meg az edzést” · „olvasás kész” · „napló: …”</div>`; rajzPakli(); allapot(); toastRajz(); return; }
     let ut = '';
     const utolsoVisszavonhato = new Set(naplo.filter(b => b.all === 'ok' && b.vissza).slice(-3).map(b => b.id));
@@ -2603,7 +2630,7 @@ function rajzNaplo(){
             h += nlKartya(b, `${b.all === 'ok' && b.vissza && utolsoVisszavonhato.has(b.id) && !(b.qVeg && !qNyit(b)) ? `<button type="button" data-vissza="${esc(b.id)}">Visszavonás</button>` : ''}${b.all === 'var' ? `<button type="button" data-megse="${esc(b.id)}">Mégse</button>` : ''}${b.all === 'vissza' ? '<span class="mf" style="color:var(--hal);font-weight:600">visszavonva</span>' : ''}`) + lepHtml(b) + kpHtml(b) + fqHtml(b) + ipHtml(b) + osszHtml(b) + ekfHtml(b);
         }
         return h;
-    }).join('');
+    }).join('') + varH;
     el.scrollTop = el.scrollHeight;
     rajzPakli(); allapot(); toastRajz();
 }
