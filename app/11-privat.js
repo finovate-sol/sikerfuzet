@@ -237,7 +237,7 @@ async function renderSzokasok(){
         return `<span class="sz-hc${s === ma ? ' ma' : ''}${s > ma ? ' jovo' : ''}" style="--p:${s > ma || !a.es ? 0 : Math.max(.12, p)}" title="${s}: ${a.kesz}/${a.es}">${i + 1}</span>`;
     })).join('');
     let szMkHtml = '';
-    const szNaptarHtml = `<section class="card pv-kartya sz-naptar-k">
+    const szNaptarHtml = `${window.evTortenetGomb ? evTortenetGomb('szokas') : ''}<section class="card pv-kartya sz-naptar-k">
             <h4 class="pv-cim">${hy}. ${PRV_HO[hm - 1]}<span class="pv-lep"><button type="button" data-szho="-1" aria-label="Előző hónap">‹</button><button type="button" data-szho="1" aria-label="Következő hónap"${szHo >= ma.slice(0, 7) ? ' disabled' : ''}>›</button></span></h4>
             <div class="sz-hoterkep"><span class="f">H</span><span class="f">K</span><span class="f">Sze</span><span class="f">Cs</span><span class="f">P</span><span class="f">Szo</span><span class="f">V</span>${cellak}</div>
             <p class="pv-megj">Minél sötétebb egy nap, annál több esedékes szokásod teljesült.</p>
@@ -622,6 +622,7 @@ async function renderKonyvek(){
             <span class="sf-hos-gombok"><button type="button" class="sf-hos-gomb" data-kvuj><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Új könyv</button>
                 <button type="button" class="sf-hos-gomb" data-kvimport><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Notion-import</button>
                 <button type="button" class="sf-hos-gomb" data-kvcel><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0M12 12m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0"/></svg>${cel ? 'Éves cél: ' + cel : 'Éves cél'}</button></span></div>
+        ${window.evTortenetGomb ? evTortenetGomb('olvas') : ''}
         ${cel ? `<div class="kv-cel-sav" role="img" aria-label="${ideiKesz.length} / ${cel} könyv">${Array.from({ length: Math.min(cel, 60) }, (_, i) => `<i class="${i < ideiKesz.length ? 'kesz' : i < kellene ? 'kell' : ''}"></i>`).join('')}</div>` : ''}
         ${olvas.length ? `<section class="card pv-kartya"><h4 class="pv-cim">Most olvasom</h4>${olvas.map(kvOlvasKartya).join('')}</section>` : ''}
         ${kov.length ? `<section class="card pv-kartya"><h4 class="pv-cim">Következő</h4>${kov.map(sor).join('')}</section>` : ''}
@@ -1508,7 +1509,7 @@ function nlStatHtml(B, sz){
                 <text x="${GW - GB}" y="${(gy(420) - 4).toFixed(1)}" text-anchor="end" class="h7t">7 óra</text>${oszl}${vizP}</svg>` : ''}
             ${hA.length && hB.length ? `<p class="nl-tipp">Hangulat 7+ óra alvás után: <b>${nlSzam(nlAtlag(hA))}</b> · kevesebb után: <b>${nlSzam(nlAtlag(hB))}</b></p>` : ''}`;
     })();
-    return `<div class="nl-st-racs">
+    return `${window.evTortenetGomb ? `<div class="et-indito-sor">${evTortenetGomb('naplo')}${evTortenetGomb('mind').replace('<b>Az éved: ', '<b>Minden modul: ')}</div>` : ''}<div class="nl-st-racs">
         ${kartya('Nap, sorozatban', '', sorHtml)}
         ${kartya('Hangulatgrafikon', 'A nap átlagos hangulata a hónapban', graf, 'szeles')}
         ${kartya('Hangulatszámláló', `${ossz} bejegyzés a hónapban`, szamlalo)}

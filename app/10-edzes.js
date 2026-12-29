@@ -2610,7 +2610,7 @@ function ezCsucsHtml(){
     const NEV = { fut: 'Futás', bri: 'Kerékpár', usz: 'Úszás', ero: 'Erősítés' };
     const vanL = sportok.filter(x => x.l.some(e => !e.ures));
     if(!vanL.length && !sportok.some(x => x.l.length))
-        return svSav + `<div class="card ez-ures">Még nincs csúcsod ebben az időszakban.</div>`;
+        return svSav + (window.evTortenetGomb ? evTortenetGomb('edzes') : '') + `<div class="card ez-ures">Még nincs csúcsod ebben az időszakban.</div>`;
     // legutóbbi új csúcsok: az elmúlt 60 napban megdöntött (volt előző) csúcsok, időrendben
     const uj60 = ezPlusz(ma, -59);
     const ujak = sportok.flatMap(x => x.l.filter(e => e.friss && e.r.s >= uj60).map(e => ({ ...e, sport: x.sport })))
@@ -2642,7 +2642,7 @@ function ezCsucsHtml(){
             ${tobbi.length ? `<div class="card ezcs-lista"><div class="ezcs-lcim">${esc(valaszt.nev)} · ${esc(valaszt.forras)}</div>${tobbi.map(sor).join('')}</div>` : ''}
             ${!valaszt.l.length && valaszt.ures ? `<div class="card ez-ures">${esc(valaszt.ures)}</div>` : ''}</div>`;
     } else tartalom = sportok.filter(x => x.ures).map(x => `<div class="card ez-ures">${esc(x.ures)}</div>`).join('');
-    return svSav + ujSav + fulek + tartalom;
+    return svSav + ujSav + fulek + (window.evTortenetGomb ? evTortenetGomb('edzes') : '') + tartalom;
 }
 
 // ---- Strava ----

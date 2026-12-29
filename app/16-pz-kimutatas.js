@@ -91,6 +91,7 @@ async function renderPzKimut(){
             <div class="pzp-lep">${lep ? '<button type="button" data-pzkmlep="-1" aria-label="Előző">‹</button>' : ''}<b>${esc(pzKmCim())}</b>${lep ? '<button type="button" data-pzkmlep="1" aria-label="Következő">›</button>' : ''}</div>
             ${pzSzGombHtml('pzKmSzGomb', pzKmSzDb())}
         </div>
+        ${window.evTortenetGomb ? evTortenetGomb('penz') : ''}
         <div class="pzk-kpik">
             <section class="pu-k pzk-kpi"><span>Összes ${szo}</span><b>${pzFt(Math.round(ossz))} Ft</b>${elteres(ossz, osszE, elozoSzo)}</section>
             <section class="pu-k pzk-kpi"><span>Havi átlag</span><b>${pzFt(Math.round(atlag))} Ft</b>${honapDb > 1 ? elteres(atlag, atlagE, elozoSzo) : `<em class="pzk-sz">${hokMost.length ? 'egy hónap' : ''}</em>`}</section>
