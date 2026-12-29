@@ -1102,6 +1102,8 @@ async function nlSzerk(id, alap){
     if(id){ for(const k in PRV) if(/^nl\d{4}$/.test(k)){ const t = (PRV[k].bej || []).find(b => b.id === id); if(t){ e = t; break; } } }
     const x = e ? JSON.parse(JSON.stringify(e)) : { d: s0, ido: a.ido || (s0 === ezMa() ? nlIdo() : '21:00'), h: a.h || 0, tev: [], cim: '', megj: '', kep: [] };
     if(!Array.isArray(x.tev)) x.tev = []; if(!Array.isArray(x.kep)) x.kep = [];
+    // a Quickből (vagy régebben) mentett bejegyzésnek hiányozhat a címe / jegyzete – üres szövegként kezeljük, különben a mentés elakad
+    ['cim', 'megj', 'jo', 'akadt'].forEach(k => { if(typeof x[k] !== 'string') x[k] = x[k] == null ? '' : String(x[k]); });
     const top = Array.isArray(x.top) ? x.top.map(t => ({ ...t })) : []; while(top.length < 3) top.push({ t: '' });
     const ujKep = [], levettKep = [];
     let kepTolt = 0, esti = !!(x.jo || x.akadt || (x.top || []).length) || (!e && new Date().getHours() >= 17);
