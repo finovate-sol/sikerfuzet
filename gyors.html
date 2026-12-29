@@ -373,14 +373,13 @@ html:not(.nagy) .jav-sav{position:fixed;left:12px;right:12px;bottom:calc(env(saf
 /* öt egyforma kör: a mikrofon felirat nélkül, a villám a gyors választó kapcsolója */
 .also{justify-content:space-between}.also .mikgomb{flex:none;width:56px;padding:0}
 .gy-vill{color:#c98a00}.gy-vill.on{background:#fff4d6;border-color:#f6c94c;box-shadow:0 0 0 3px rgba(246,201,76,.25)}
-.gy-menu{background:#fff;gap:0}.gy-menu .gm-c{font-size:15px}.gy-menu .gm-a{color:var(--hal);font-size:12px;margin:2px 0 4px}
-.gy-menu .gm-f{font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--hal);margin:10px 2px 5px}
-.gy-menu .gm-l{display:flex;flex-direction:column;border:1px solid #eef0f5;border-radius:14px;overflow:hidden}
-.gy-menu .gm-s{display:flex;align-items:center;gap:10px;padding:9px 10px;background:#fff;border:0;border-bottom:1px solid #f0f2f7;font:inherit;text-align:left;color:inherit;cursor:pointer}
-.gy-menu .gm-s:last-child{border-bottom:0}.gy-menu .gm-s:active{background:#f6f7fb}
-.gy-menu .gm-s .ik{flex:none}.gy-menu .gm-s b{flex:1;min-width:0;font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.gy-menu .gm-s em{font-style:normal;font-size:12px;font-weight:700;color:var(--hal);white-space:nowrap}
-.gy-menu .gm-g{flex:none;background:var(--kek);color:#fff;border-radius:99px;padding:4px 11px;font-size:12px;font-weight:800}
+.gy-menu .gm-f{display:block;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--hal);margin:10px 2px 6px}.gy-menu .gm-i{font-style:normal;color:var(--hal);font-weight:700}
+/* napló kiegészítése: hangulat-arcok, lépéscsík */
+.nq-lep{display:flex;gap:4px;margin-bottom:8px;width:100%}.nq-lep i{flex:1;height:4px;border-radius:9px;background:#e3e6f3}.nq-lep i.on{background:#f0b429}
+.nq-arc{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;width:100%;margin:2px 0 8px}
+.nq-arc button{border:1.5px solid #e4e7f5;background:#fff;border-radius:14px;padding:6px 0 4px;font:inherit;font-size:22px;line-height:1.1;cursor:pointer}
+.nq-arc button small{display:block;font-size:10.5px;font-weight:800;color:var(--hal)}.nq-arc button.on{border-color:#0ea5e9;background:#e0f4fd}
+.nl-kp .ch.nq-ok{background:#4f46e5;color:#fff;border-color:#4f46e5}
 .kgb{width:56px;height:56px;border-radius:99px;background:#fff;border:1px solid var(--vonal);display:grid;place-items:center;flex:none;color:var(--szov);padding:0}
 .kgb svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .gy.ir .also{display:none}
@@ -2105,7 +2104,7 @@ async function sorFeldolgoz(){
             const bej = naplo.find(b => b.id === x.id);
             try {
                 const e = await OP[x.op](x.a);
-                if(bej){ bej.all = 'ok'; bej.sz = e.sz; bej.vissza = e.vissza || null; if(x.op === 'tranz' && e.tr) kpIndit(bej, e.tr, x.a); if(x.op === 'feladat') fqIndit(bej, e.vissza, x.a); if(x.op === 'idopont') ipIndit(bej, e.vissza, x.a); if(x.op === 'esKesz') bej.ekf = 1; }
+                if(bej){ bej.all = 'ok'; bej.sz = e.sz; bej.vissza = e.vissza || null; if(x.op === 'tranz' && e.tr) kpIndit(bej, e.tr, x.a); if(x.op === 'feladat') fqIndit(bej, e.vissza, x.a); if(x.op === 'idopont') ipIndit(bej, e.vissza, x.a); if(x.op === 'naplo') nqIndit(bej, e.vissza, x.a); if(x.op === 'esKesz') bej.ekf = 1; }
                 sor.shift(); sorMent(); naploMent(); rajzNaplo();
             } catch(err){
                 const halo = !navigator.onLine || /unavailable|network|offline|deadline|failed-precondition|internal/i.test(String(err && (err.code || err.message)));
@@ -2142,6 +2141,11 @@ async function tudasFrissit(kell){
     const elozoHo = (() => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return napStr(d).slice(0, 7); })();
     const [kat, torzs, szok, h1, h2] = await Promise.all([olvas('pz_tranz', 'katalogus').catch(() => null), olvas('pz_tranz', 'torzs').catch(() => null),
         olvas('privat', 'szokasok').catch(() => null), olvas('pz_tranz', HO).catch(() => null), olvas('pz_tranz', elozoHo).catch(() => null)]);
+    // a napló tevékenységei és hangulatnevei (a Quick napló-kiegészítéséhez), gyakoriság az idei bejegyzésekből
+    Promise.all([olvas('privat', 'naplo'), olvas('privat', 'nl' + EV)]).then(([b, n]) => { if(!b || !Array.isArray(b.tev)) return;
+        const db = {}; for(const x of ((n || {}).bej || []).slice(-300)) for(const t of (x.tev || [])) db[t] = (db[t] || 0) + 1;
+        tud.nl = { tev: b.tev.filter(x => x && x.id && x.n && !x.arch).map(x => ({ id: x.id, n: x.n, ik: x.ik || '', db: db[x.id] || 0 })).sort((a, c) => c.db - a.db), hang: Array.isArray(b.hang) && b.hang.length > 5 ? b.hang.slice(0, 6) : null };
+        ls.set(K_TUD, tud); }).catch(() => {});
     // a Beállítások → Helyszínek listája (ezeket ajánlja fel az új időpontnál)
     olvas('privat', 'beall').then(b => { if(b && Array.isArray(b.helyek)){ tud.helyek = b.helyek.filter(x => x && x.n).map(x => ({ n: String(x.n), cim: String(x.cim || x.n) })); ls.set(K_TUD, tud); } }).catch(() => {});
     if(kat && kat.kiadas) tud.kat = { kiadas: kat.kiadas.map(x => ({ n: x.n, al: (x.al || []).map(alNev) })), bevetel: (kat.bevetel || []).map(x => ({ n: x.n, cel: x.cel || '', al: (x.al || []).map(alNev) })) };
@@ -2602,6 +2606,9 @@ function osszHtml(b){
         cim = `📅 ${q.base}${t ? ' · ' + t.n : ''}`; al = 'Időpont · a naptárba írva';
         sor = [['Mikor', `${datSz(q.nap)} ${q.ido}–${ipVege(q)}`], ['Naptár', 'Saját naptár'], ['Típus', t ? `${t.n} (${t.gn})` : ''], ['Helyszín', q.helyN || ''], ['Emlékeztető', q.rem ? '15 perccel előtte' : ''],
             ['Meet', q.meet ? 'link a meghívóban' : ''], ['Utazási idő', q.utaz ? '30 perc' : ''], ['Ismétlődés', q.ism ? IP_ISM[q.ism][0] : ''], ['Feladat', q.fel || ''], ['Jegyzet', q.jegyz || '']]; }
+    else if(b.nq){ const q = b.nq, tv = nqTevek().filter(x => q.tev.includes(x.id)).map(x => x.n);
+        cim = '📔 Napló' + (q.h ? ` · ${NQ_ARC[q.h]} ${nqHang()[q.h]}` : ''); al = 'Napló · elmentve, az appban is látszik';
+        sor = [['Tevékenység', tv.join(', ')], ['Cím', q.cim], ['Energia', q.e ? q.e + ' / 5' : ''], ['Fotó', q.kep.length ? q.kep.length + ' db' : ''], ['Mi ment jól', q.jo], ['Elakadtam', q.akadt], ['Holnap', q.top], ['Szöveg', String(b.nqSzov || '').slice(0, 120)]]; }
     else if(b.tr){ const t = b.tr, w = (tud.tarcak || []).find(x => x.id === t.p); zold = true;
         cim = `${t.t === 'bev' ? '💰' : '💳'} ${String(t.m || '').split(/\s+[–—-]\s+/)[0] || (t.t === 'bev' ? 'Bevétel' : 'Költés')} · ${t.t === 'bev' ? '+' : '−'}${ft(t.o || 0)} Ft`; al = (t.t === 'bev' ? 'Bevétel' : 'Költés') + ' · rögzítve';
         sor = [['Tárca', w ? w.n : ''], ['Kategória', [t.k, t.a].filter(Boolean).join(' › ')], ['Dátum', t.d && t.d !== MA ? datSz(t.d) : 'ma'], ['Megjegyzés', (String(t.m || '').split(/\s+[–—-]\s+/)[1]) || '–']]; }
@@ -2614,8 +2621,105 @@ document.addEventListener('click', e => {
     const m = e.target.closest('[data-qmod]'); if(!m) return;
     const b = naplo.find(x => x.id === m.dataset.qmod); if(!b) return;
     b.qVeg = 0; b.lep = [];
-    if(b.fq) b.fql = fqKov(b); else if(b.ip) b.ipl = 'tipus'; else if(b.tr) b.kpl = kpKov(b) || 'tobb';
+    if(b.fq) b.fql = fqKov(b); else if(b.ip) b.ipl = 'tipus'; else if(b.nq) b.nql = 'tobb'; else if(b.tr) b.kpl = kpKov(b) || 'tobb';
     naploMent(); rajzNaplo();
+});
+// ===================== napló kiegészítése a csevegésben =====================
+// A bejegyzés azonnal elmentődik (csak a szöveggel), utána a csevegés rákérdez: hangulat → tevékenységek →
+// kiegészítés (fotó, cím, energia, mi ment jól, hol akadtál el, holnap legfontosabb). Minden válasz azonnal a bejegyzésbe íródik.
+const NQ_ARC = ['', '😞', '😕', '😐', '🙂', '😄'];
+const nqHang = () => (tud.nl && tud.nl.hang) || ['', 'szörnyű', 'vacak', 'meh', 'jó', 'király'];
+const nqTevek = () => (tud.nl && tud.nl.tev) || [];
+const nqNorm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+const NQ_HANG_RE = [[5, /(szuper|kiraly|fantasztikus|csodalatos|tokeletes|nagyszeru|zsenialis|legjobb nap|imadtam|fenomenalis|eszmeletlen)/g],
+    [4, /(jo nap|jol (ment|telt|ereztem|sikerult)|jo volt|orulok|boldog|halas|elegedett|sikeres|pozitiv|klassz|vidam|jokedv)/g],
+    [3, /(\boke\b|semleges|atlagos|\bmeh\b|olyan amilyen|vegyes|se jo se rossz)/g],
+    [2, /(farad|rossz|vacak|stressz|ideges|szomoru|nyugtalan|lehangolt|nem ment|unalmas|kimerult|feszult|szorong)/g],
+    [1, /(szornyu|borzalmas|\bszar\b|pocsek|katasztrofa|legrosszabb|kibirhatatlan|tragikus)/g]];
+const NQ_SZIN = [[/\b(edz|gym|sulyz|kondi|crossfit)/, /kondi|edz|gym/], [/\b(fut|kocog)/, /fut/], [/\b(alud|alv|alszo|aludt)/, /alv/], [/\b(csalad|anyu|apu|gyerek|tesom)/, /csalad/],
+    [/\b(film|sorozat|netflix|mozi)/, /film/], [/\b(takarit|porszi|rendet rak)/, /takarit/], [/\b(fozt|fozok|fozes|fozni)/, /foz/], [/\b(olvas|konyv)/, /olvas/], [/\b(setal|seta)/, /seta|setal/],
+    [/\b(pihen|lazit|relax)/, /pihen/], [/\b(halogat|halasztot)/, /halogat/], [/\b(ovb|ugyfel|irodaba|irodaban)/, /^ovb$/], [/\b(sport|foci|kosar|tenisz|padel)/, /sport/], [/\b(bevasarl|vasarl)/, /vasarl/]];
+function nqFelismer(szov){
+    const t = ' ' + nqNorm(szov) + ' ';
+    let h = 0, best = 0; for(const [lv, re] of NQ_HANG_RE){ const n = (t.match(re) || []).length; if(n > best){ best = n; h = lv; } }
+    const tev = [];
+    for(const x of nqTevek()){ const n = nqNorm(x.n), sz = n.split(' ').filter(w => w.length >= 4);
+        const toves = sz.length && sz.every(w => new RegExp('\\b' + w.slice(0, Math.max(3, w.length - 2)).replace(/[.*+?^${}()|[\]\\]/g, '')).test(t));
+        if(toves || NQ_SZIN.some(([tr, nr]) => nr.test(n) && tr.test(t))) tev.push(x.id); }
+    return { h, tev };
+}
+function nqIndit(b, v, a){
+    if(!v || !v.id) return;
+    const f = nqFelismer((a && a.szov) || '');
+    b.nqSzov = (a && a.szov) || ''; b.nq = { h: 0, hT: f.h, tev: f.tev, tevF: f.tev.slice(), kep: [], cim: '', e: 0, jo: '', akadt: '', top: '' }; b.nql = 'hang';
+    naploMent(); rajzNaplo();
+}
+let NQ_TESZT = null;   // csak a helyi teszthez (sf_gyors_teszt)
+async function nqIr(b, mit){
+    const id = b.vissza && b.vissza.id; if(!id) return;
+    if(NQ_TESZT){ NQ_TESZT(b, mit); naploMent(); rajzNaplo(); return; }
+    b.nqHiba = '';
+    try { await modosit('privat', 'nl' + EV, d => { const x = (d.bej || []).find(y => y.id === id); if(!x) return false; Object.assign(x, mit); return true; }); }
+    catch(err){ b.nqHiba = 'Nem sikerült menteni: ' + String(err && err.message || err).slice(0, 80); }
+    naploMent(); rajzNaplo();
+}
+const NQ_MEZO = { cim: ['🏷️ Cím', 'pl. Jó nap az irodában'], jo: ['✨ Mi ment jól?', 'pl. két új ügyfél'], akadt: ['🧱 Hol akadtál el?', 'pl. halogattam a hívásokat'], top: ['🎯 Holnap legfontosabb', 'pl. Kovács ajánlat'] };
+function nqHtml(b){
+    const q = b.nq, l = b.nql; if(!q || !l || b.all !== 'ok' || !b.vissza) return '';
+    const ch = (v, n, cls) => `<button type="button" class="ch${cls ? ' ' + cls : ''}" data-nq="${esc(b.id)}|${l}|${esc(v)}">${esc(n)}</button>`;
+    const tevek = nqTevek(), lepDb = tevek.length ? 3 : 2, lepI = l === 'hang' ? 1 : l === 'tev' ? 2 : lepDb;
+    let k = '', fel = '', g = '';
+    if(l === 'hang'){ const H = nqHang(), jel = q.h || q.hT;
+        k = 'Milyen volt a napod?'; fel = `<div class="nq-arc">${[1, 2, 3, 4, 5].map(n => `<button type="button" class="${jel === n ? 'on' : ''}" data-nq="${esc(b.id)}|hang|${n}">${NQ_ARC[n]}<small>${esc(H[n])}</small></button>`).join('')}</div>`;
+        g = ch('__tovabb', 'Kihagyom', 'kp-x'); }
+    else if(l === 'tev'){ const fel0 = tevek.filter(x => q.tevF.includes(x.id)), tobbi = tevek.filter(x => !q.tevF.includes(x.id)), lat = b.nqMind ? tobbi : tobbi.slice(0, 8);
+        k = 'Mit csináltál ma?'; if(fel0.length) fel = `<small class="gm-a" style="display:block;width:100%;margin:-2px 0 6px;color:var(--hal)">A szövegből felismertem ${['', 'egyet', 'kettőt', 'hármat', 'négyet'][fel0.length] || fel0.length + ' tevékenységet'} – a többit koppintsd hozzá.</small>`;
+        g = [...fel0, ...lat].map(x => ch(x.id, (q.tev.includes(x.id) ? '✓ ' : '') + (x.ik ? x.ik + ' ' : '') + x.n, q.tev.includes(x.id) ? 'uj' : '')).join('')
+            + (!b.nqMind && tobbi.length > 8 ? ch('__mind', 'Mind…', 'kp-x') : '') + ch('__tovabb', 'Tovább ›', 'nq-ok'); }
+    else { k = 'Kiegészíted még valamivel?';
+        g = ch('__kep', b.nqKepTolt ? '📷 Feltöltés…' : q.kep.length ? `📷 Fotó (${q.kep.length}) +` : '📷 Fotó csatolása', q.kep.length ? 'uj' : '')
+            + Object.entries(NQ_MEZO).map(([m, [n]]) => ch('__' + m, (q[m] ? '✓ ' : '') + n, q[m] ? 'uj' : '')).join('').replace('</button>' , '</button>' + ch('__e', q.e ? `⚡ Energia: ${q.e}/5` : '⚡ Energia', q.e ? 'uj' : ''))
+            + ch('__kesz', '✓ Kész', 'nq-ok');
+        if(b.nqF === 'e') g += `<div class="cs" style="width:100%">${[1, 2, 3, 4, 5].map(n => `<button type="button" class="ch${q.e === n ? ' uj' : ''}" data-nq="${esc(b.id)}|e|${n}">${n}</button>`).join('')}</div>`;
+        else if(b.nqF && NQ_MEZO[b.nqF]) g += `<form class="kp-mj" data-nqmj="${esc(b.id)}"><input type="text" maxlength="300" placeholder="${esc(NQ_MEZO[b.nqF][1])}" value="${esc(q[b.nqF] || '')}" autocomplete="off"><button type="submit">Mentés</button></form>`; }
+    return `<div class="nl-k nl-kp"><div class="nq-lep">${Array.from({ length: lepDb }, (_, i) => `<i class="${i < lepI ? 'on' : ''}"></i>`).join('')}</div><span>${k}</span>${fel}<div class="cs">${g}</div>${b.nqHiba ? `<small class="kp-hiba">${esc(b.nqHiba)}</small>` : ''}</div>`;
+}
+function nqKepValaszt(b){
+    let i = $('gyNqKep');
+    if(!i){ i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = true; i.id = 'gyNqKep'; i.hidden = true; document.body.appendChild(i);
+        i.addEventListener('change', async () => { const fl = [...(i.files || [])], x = naplo.find(y => y.id === i.dataset.b); i.value = ''; if(!x || !fl.length) return;
+            x.nqKepTolt = 1; rajzNaplo();
+            try { await fbBetolt();
+                for(const f of fl){ const data = await szoKep(f);
+                    const ref = await F.fs.addDoc(F.fs.collection(F.db, 'note_images'), { ownerUid: uid, mime: 'image/jpeg', data, nev: f.name || 'foto.jpg', created: new Date().toISOString() });
+                    x.nq.kep.push(ref.id); }
+                x.nqKepTolt = 0; await nqIr(x, { kep: x.nq.kep.slice() });
+            } catch(err){ x.nqKepTolt = 0; x.nqHiba = 'A fotó feltöltése nem sikerült: ' + String(err && err.message || err).slice(0, 80); naploMent(); rajzNaplo(); } }); }
+    i.dataset.b = b.id; i.click();
+}
+document.addEventListener('click', e => {
+    const c = e.target.closest('[data-nq]'); if(!c) return;
+    const [id, l, v] = c.dataset.nq.split('|'), b = naplo.find(x => x.id === id); if(!b || !b.nq) return;
+    const q = b.nq, H = nqHang(), kov = () => nqTevek().length ? 'tev' : 'tobb';
+    if(l === 'hang'){
+        if(v === '__tovabb'){ qLep(b, 'Milyen volt a napod?', 'Kihagyom'); b.nql = kov(); naploMent(); rajzNaplo(); return; }
+        q.h = +v; qLep(b, 'Milyen volt a napod?', `${NQ_ARC[q.h]} ${H[q.h]}`, 'Hangulat: ' + H[q.h]); b.nql = kov(); return nqIr(b, { h: q.h }); }
+    if(l === 'tev'){
+        if(v === '__mind'){ b.nqMind = true; rajzNaplo(); return; }
+        if(v === '__tovabb'){ const nev = nqTevek().filter(x => q.tev.includes(x.id)).map(x => x.n);
+            qLep(b, 'Mit csináltál ma?', nev.length ? nev.join(', ') : 'Kihagyom', nev.length ? `${nev.length} tevékenység` : ''); b.nql = 'tobb'; b.nqMind = false; return nqIr(b, { tev: q.tev.slice() }); }
+        q.tev = q.tev.includes(v) ? q.tev.filter(x => x !== v) : [...q.tev, v]; naploMent(); rajzNaplo(); return; }
+    if(l === 'e'){ q.e = +v; b.nqF = ''; return nqIr(b, { e: q.e }); }
+    if(v === '__kesz'){ b.nql = null; b.nqF = ''; qVege(b); naploMent(); rajzNaplo(); return; }
+    if(v === '__kep') return nqKepValaszt(b);
+    const m = v.slice(2); b.nqF = b.nqF === m ? '' : m; rajzNaplo();
+    setTimeout(() => { const i = document.querySelector(`[data-nqmj="${CSS.escape(id)}"] input`); if(i) i.focus(); }, 30);
+});
+document.addEventListener('submit', e => {
+    const f = e.target.closest('[data-nqmj]'); if(!f) return; e.preventDefault();
+    const b = naplo.find(x => x.id === f.dataset.nqmj); if(!b || !b.nq || !b.nqF) return;
+    const m = b.nqF, t = f.querySelector('input').value.trim(); b.nq[m] = t; b.nqF = '';
+    nqIr(b, m === 'top' ? { top: t ? [{ t }] : [] } : { [m]: t });
 });
 // ===================== feladat pontosítása a csevegésben =====================
 // A feladat azonnal felkerül az alapértelmezett listára, utána a csevegés rákérdez: magán vagy céges,
@@ -2701,7 +2805,7 @@ document.addEventListener('submit', e => {
 // ===================== időpont pontosítása a csevegésben =====================
 // Az időpont azonnal a naptárba kerül (1 óra, saját naptár), utána a csevegés sorban rákérdez:
 // típus (az app Új esemény ablakának típusai), hossz, helyszín, végül az extrák. Minden válasz azonnal átíródik a naptárban.
-const qNyit = b => b.fq ? b.fql : b.ip ? b.ipl : b.kpl;
+const qNyit = b => b.fq ? b.fql : b.ip ? b.ipl : b.nq ? b.nql : b.kpl;
 const ipIso = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}:00`;
 const ipVege = q => { const d = new Date(`${q.nap}T${q.ido}:00`); d.setMinutes(d.getMinutes() + (q.perc || 60)); return `${p2(d.getHours())}:${p2(d.getMinutes())}`; };
 const ipPercSz = m => m < 60 ? m + ' perc' : (m / 60).toString().replace('.', ',') + ' óra';
@@ -2829,19 +2933,14 @@ let gyMenu = false;
 function gyMenuHtml(){
     if(!gyMenu) return '';
     const M = MAI || {}, ed = M.edz || [], szN = (M.szok || []).filter(h => !h.kesz).slice(0, 4);
-    const sor = (attr, tip, nev, al, gomb) => `<button type="button" class="gm-s" ${attr}>${ikHtml(tip)}<b>${esc(nev)}</b>${al ? `<em>${esc(al)}</em>` : ''}${gomb ? `<span class="gm-g">${gomb}</span>` : ''}</button>`;
-    let h = `<b class="gm-c">⚡ Gyors</b><small class="gm-a">Egy koppintás – ugyanaz, mintha bemondanád.</small><div class="gm-f">Rögzítés</div><div class="gm-l">`;
-    h += sor('data-gyors="viz"', 'viz', 'Víz', `${M.viz || 0}/8 pohár`, '+1');
-    if(ed.length) h += sor('data-gyors="edzes"', 'edzes', 'Edzés kész', ed.map(e => e.n || SPORT_N[e.sport] || 'Edzés').join(' + '), '✓');
-    h += sor('data-gyors="suly"', 'suly', 'Súly', M.suly ? `ma ${kgSz(M.sulyKg || 0)} kg` : M.sulyElo ? `előző ${kgSz(M.sulyElo)} kg` : '', 'Beírom');
-    h += sor('data-gyors="alvas"', 'alvas', 'Alvás', M.alv ? 'ma kész' : '', 'Beírom');
-    for(const x of szN) h += sor(`data-szokk="${esc(x.id)}"`, 'szokas', x.n, 'szokás', '✓');
-    h += `</div><div class="gm-f">Megkérdezem</div><div class="gm-l">`;
-    h += sor('data-sugk="Mennyit költöttem ma?"', 'koltes', 'Mennyit költöttem ma?', `${ft(M.kolt || 0)} Ft`);
-    h += sor('data-sugk="Mennyit költöttem ebben a hónapban?"', 'koltes', 'Mennyit költöttem a hónapban?', M.hoKolt ? `${ft(M.hoKolt)} Ft` : '');
-    h += sor('data-sugk="Mi van még hátra ma?"', 'feladat', 'Mi van még hátra ma?', '');
-    h += sor('data-sugk="Mennyi vizet ittam?"', 'viz', 'Mennyi vizet ittam?', '');
-    return `<div class="nl-v nl-kar gy-menu">${h}</div></div>`;
+    const ch = (attr, szov, kis) => `<button type="button" class="ch" ${attr}>${esc(szov)}${kis ? ` <i class="gm-i">${esc(kis)}</i>` : ''}</button>`;
+    let r = ch('data-gyors="viz"', '💧 Víz +1', `${M.viz || 0}/8`);
+    if(ed.length) r += ch('data-gyors="edzes"', '🏃 Edzés kész');
+    r += ch('data-gyors="suly"', '⚖️ Súly', M.suly ? kgSz(M.sulyKg || 0) : '') + ch('data-gyors="alvas"', '😴 Alvás');
+    for(const x of szN) r += ch(`data-szokk="${esc(x.id)}"`, '✅ ' + x.n);
+    const k = ch('data-sugk="Mennyit költöttem ma?"', '💳 Ma mennyit költöttem?') + ch('data-sugk="Mennyit költöttem ebben a hónapban?"', '📊 Havi költés')
+        + ch('data-sugk="Mi van még hátra ma?"', '📋 Mi van hátra?') + '<button type="button" class="ch kp-x" data-gymzar>Bezár</button>';
+    return `<div class="nl-k nl-kp gy-menu"><span>⚡ Mit csináljak?</span><div class="cs">${r}</div><small class="gm-f">Kérdezz</small><div class="cs">${k}</div></div>`;
 }
 function gyMenuValt(v){
     gyMenu = v === undefined ? !gyMenu : !!v;
@@ -2865,7 +2964,7 @@ function rajzNaplo(){
             const uj = b.all === 'kerdes' && b.nyers ? (() => { try { const r = felismer(b.nyers); return r && r.tip !== 'kerdes' && r.cim ? r : null; } catch(_){ return null; } })() : null;
             h += `<div class="nl-k"><span>🤔 ${esc(b.kerdes)}</span>${b.all !== 'kesz' && b.all !== 'torolt' ? `<div class="cs">${uj ? `<button type="button" class="ch uj" data-kujra="${esc(b.id)}">✓ ${esc(uj.cim)}</button>` : ''}${(b.ek || []).map(id => { const ev = ((NAP && NAP.e) || []).find(x => x.id === id); return ev ? `<button type="button" class="ch uj" data-ekesz="${esc(b.id)}|${esc(id)}">${b.ekOk ? '✅' : '❌'} ${esc(ev.c)}${ev.k ? ' · ' + hhmm(ev.k) : ''}</button>` : ''; }).join('')}${(b.fk || []).map(id => { const t = ((FEL && FEL.t) || []).find(x => x.id === id); return t ? `<button type="button" class="ch uj" data-fkesz="${esc(b.id)}|${esc(id)}">✓ ${esc(t.c)}</button>` : ''; }).join('')}${(b.opc || []).map(o => `<button type="button" class="ch" data-kenyszer="${o}" data-nid="${esc(b.id)}">${esc(T[o].n)}</button>`).join('')}<button type="button" class="ch x" data-kelvet="${esc(b.id)}" title="Törlés a csevegésből">✕ Törlés</button></div>` : ''}</div>`;
         } else if(b.sz){
-            h += nlKartya(b, `${b.all === 'ok' && b.vissza && utolsoVisszavonhato.has(b.id) && !(b.qVeg && !qNyit(b)) ? `<button type="button" data-vissza="${esc(b.id)}">Visszavonás</button>` : ''}${b.all === 'var' ? `<button type="button" data-megse="${esc(b.id)}">Mégse</button>` : ''}${b.all === 'vissza' ? '<span class="mf" style="color:var(--hal);font-weight:600">visszavonva</span>' : ''}`) + lepHtml(b) + kpHtml(b) + szoHtml(b) + fqHtml(b) + ipHtml(b) + osszHtml(b) + ekfHtml(b);
+            h += nlKartya(b, `${b.all === 'ok' && b.vissza && utolsoVisszavonhato.has(b.id) && !(b.qVeg && !qNyit(b)) ? `<button type="button" data-vissza="${esc(b.id)}">Visszavonás</button>` : ''}${b.all === 'var' ? `<button type="button" data-megse="${esc(b.id)}">Mégse</button>` : ''}${b.all === 'vissza' ? '<span class="mf" style="color:var(--hal);font-weight:600">visszavonva</span>' : ''}`) + lepHtml(b) + kpHtml(b) + szoHtml(b) + fqHtml(b) + nqHtml(b) + ipHtml(b) + osszHtml(b) + ekfHtml(b);
         }
         return h;
     }).join('') + varH;
@@ -3532,7 +3631,7 @@ document.addEventListener('click', e => {
     window.gyDiktal = indul;
     // fejlesztői próba (csak ha a helyi jelző be van kapcsolva): szöveg a lapra mikrofon nélkül
     try { if(localStorage.getItem('sf_gyors_teszt')) window.gyHangTeszt = (t, hall) => { torol(); szoveg = t; megy = !!hall; nyit(); gombAll(); }; } catch(_){}
-    try { if(localStorage.getItem('sf_gyors_teszt')) window.gyEdzTeszt = { felismer, szoHtml, szoProba, logoUrl, helyTiszta, nlKartya, tudSet: o => Object.assign(tud, o), edzesLap, lapZar, mai: m => { MAI = m; }, st: o => { STRAVA = { all: 'ok', akt: [], uz: 'x', ...o, ido: Date.now() }; }, info: () => ({ nyitva: $('lap').classList.contains('ny'), st: MAI && MAI.edz.map(e => e.st), utolso: naplo.slice(-2).map(x => x.sz).join(' | '), opA: (sor.slice(-1)[0] || {}).a, kerd: (document.querySelector('.ed-kerd') || {}).innerText }) }; } catch(_){}
+    try { if(localStorage.getItem('sf_gyors_teszt')) window.gyEdzTeszt = { nqIndit, naplo: () => naplo, rajzNaplo, nqTeszt: f => { NQ_TESZT = f; }, felismer, szoHtml, szoProba, logoUrl, helyTiszta, nlKartya, tudSet: o => Object.assign(tud, o), edzesLap, lapZar, mai: m => { MAI = m; }, st: o => { STRAVA = { all: 'ok', akt: [], uz: 'x', ...o, ido: Date.now() }; }, info: () => ({ nyitva: $('lap').classList.contains('ny'), st: MAI && MAI.edz.map(e => e.st), utolso: naplo.slice(-2).map(x => x.sz).join(' | '), opA: (sor.slice(-1)[0] || {}).a, kerd: (document.querySelector('.ed-kerd') || {}).innerText }) }; } catch(_){}
     try { if(localStorage.getItem('sf_gyors_teszt')) window.gyStravaTeszt = o => { STRAVA = { all: 'ok', akt: [], uz: '', ...o, ido: Date.now() }; window.dispatchEvent(new Event('sf-strava')); }; } catch(_){}
     // ha az app háttérbe kerül, a felvétel leáll
     document.addEventListener('visibilitychange', () => {
@@ -3699,6 +3798,7 @@ document.addEventListener('click', e => {
 if(sor.some(x => x.d !== MA)){ sor = sor.filter(x => x.d === MA); sorMent(); }
 $('gyIr').addEventListener('click', irNyit);
 $('gyVill').addEventListener('click', () => gyMenuValt());
+document.addEventListener('click', e => { if(e.target.closest('[data-gymzar]')) gyMenuValt(false); });
 // a választóból indított művelet után a választó eltűnik (a víz +1 után marad: többször is koppintható)
 document.addEventListener('click', e => { const b = e.target.closest('.gy-menu [data-gyors], .gy-menu [data-szokk], .gy-menu [data-sugk]'); if(b && b.dataset.gyors !== 'viz') gyMenuValt(false); }, true);
 inp.addEventListener('blur', () => setTimeout(() => { if(document.activeElement !== inp) irZar(); }, 250));
@@ -3758,7 +3858,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261229-13';
+const QUICK_VER = '20261229-14';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
