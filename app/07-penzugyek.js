@@ -5404,7 +5404,7 @@ function pzReszletHtml(){
             <label>Tárca</label><select data-pzr="p"><option value="">— nincs —</option>${opt(tarcak.map(v => [v.id, v.n]), t.p || '')}</select>`}
             <label>Címke</label><div class="pz-r-tg">${pzTg(t).map(n => `<span class="pz-tg pz-tg-x"><button type="button" data-pztgossz="${esc(n)}" title="Összesítő: mennyi ment el erre a címkére">#${esc(n)}</button><button type="button" data-pzrtgdel="${esc(n)}" aria-label="Címke levétele">×</button></span>`).join('')}<input type="text" data-pzrtg list="pzTgLista" placeholder="+ címke" maxlength="40" autocomplete="off" aria-label="Címke hozzáadása"><datalist id="pzTgLista">${pzCimkeLista().map(x => `<option value="${esc(x.n)}">`).join('')}</datalist></div>
             <label>Számla</label><div class="pz-r-sz">${(t.sz || []).map((x, i) => `<span class="pz-sz-chip"><button type="button" class="pz-sz-nez" data-pzrsznez="${i}" title="${esc(x.nev || '')}">${x.mime === 'application/pdf' ? '<b class="pz-sz-pdfik">PDF</b>' : PZ_CLIP}<span>${esc(x.nev || 'számla')}</span></button><button type="button" class="pz-sz-x" data-pzrszdel="${i}" aria-label="Csatolás eltávolítása">×</button></span>`).join('')}${pzReszletFeltolt ? '<span class="pz-sz-chip tolt">Feltöltés…</span>' : ''}<label class="pz-r-szadd"><input type="file" data-pzrszf accept="image/*,application/pdf" multiple hidden>+ Számla / blokk</label></div>
-            ${Array.isArray(t.tl) && t.tl.length ? `<label>Tételek</label><div class="pz-r-tl" style="display:flex;flex-direction:column;gap:2px;font-size:13px">${t.tl.map(x => `<span style="display:flex;justify-content:space-between;gap:10px"><span>${esc(x.n)}</span><b>${pzFt(x.o)} Ft</b></span>`).join('')}</div>` : ''}
+            ${pzRTetelekHtml(t, fo)}
         </div>
         ${atu ? '' : `<div class="pz-r-kapcsok">
             <label class="pz-r-kap"><i class="pz-uj-ik szurke">${pzKhIk}</i><span>Kihagyás a kimutatásokból<em>A tárcában számít, az összesítőkbe nem.</em></span><input type="checkbox" class="pz-kapcsolo" data-pzrkh${t.kh ? ' checked' : ''}></label>
@@ -5418,6 +5418,17 @@ function pzReszletHtml(){
         <div class="pz-r-gombok"><button type="button" class="pz-chip pz-r-torol" data-pzrtorol>Törlés</button>${atu ? '' : `${(t.o || 0) >= 2 ? `<button type="button" class="pz-chip" data-pzstfeloszt="${esc(t.id)}" title="A tétel több kategóriára bontása (pl. Lidl: étel + háztartás)">Felosztás</button>` : ''}<button type="button" class="pz-chip${pzRSzab === t.id ? ' on' : ''}" data-pzrszab title="Ami ugyanettől a szolgáltatótól jön, mindig ebbe a kategóriába kerüljön">Szabály</button>`}<span style="flex:1"></span>
             <span class="pz-r-lepo"><button type="button" class="pz-chip" data-pzrlep="-1" title="Előző (↑)">↑</button><button type="button" class="pz-chip" data-pzrlep="1" title="Következő (↓)">↓</button></span></div>
     </aside>`;
+}
+// A blokk tételei (a Quick csevegésében látott formában): kategóriánként csoportosítva, felosztott vásárlásnál
+// minden rész tételeivel. A tétel saját kategóriája (k/a) az erősebb, különben annak a résznek a kategóriája, amelyiken van.
+function pzRTetelekHtml(t, fo){
+    const l = [];
+    for(const r of fo || [t]) for(const x of (Array.isArray(r.tl) ? r.tl : [])) if(x && x.n) l.push({ n: x.n, o: Math.round(+x.o || 0), k: x.k || (fo ? r.k : ''), a: x.k ? x.a || '' : (fo ? r.a || '' : '') });
+    if(!l.length) return '';
+    const cs = new Map(); for(const x of l){ const kk = x.k + '|' + x.a; const c = cs.get(kk) || { k: x.k, a: x.a, o: 0, tl: [] }; c.o += x.o; c.tl.push(x); cs.set(kk, c); }
+    const csop = [...cs.values()].sort((a, b) => b.o - a.o), fejek = csop.length > 1 || (csop[0] && csop[0].k);
+    return `<label>Tételek</label><div class="pz-r-tl2">${csop.map(c => `<div class="pz-r-tl2-cs">${fejek ? `<div class="pz-r-tl2-f"><b>${esc(c.k ? pzKatSzo(c.k, c.a) : 'Egyéb')}</b><em>${pzFt(c.o)} Ft</em></div>` : ''}
+        ${c.tl.map(x => `<div class="pz-r-tl2-t"><span>${esc(x.n)}</span><em>${pzFt(x.o)}</em></div>`).join('')}</div>`).join('')}</div>`;
 }
 // Szabály a részletpanelből: „ami Wigo, az mindig Közlekedés › Car sharing”. A kulcsszó a név első értelmes szava, átírható.
 function pzRSzabHtml(t){

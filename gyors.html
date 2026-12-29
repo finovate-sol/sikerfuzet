@@ -2504,7 +2504,7 @@ function szoCsop(tl){ const m = new Map(); tl.forEach(t => { const k = t.k + '|'
 // mentés: csop = null → csak a kép (és ha van, a tétellista) kerül a tételhez; csop több elemű → felosztás
 async function szoMent(b, csop){
     const v = b.vissza; if(!v || !v.id) throw new Error('A tétel már nincs meg.');
-    const s = b.szo, tl = (s.tl || []).map(t => ({ n: t.n, o: t.o }));
+    const s = b.szo, tl = (s.tl || []).map(t => tiszta({ n: t.n, o: t.o, k: t.k || '', a: t.k ? t.a || '' : '' }));   // a tétel kategóriája is (az app csoportosítva mutatja)
     await fbBetolt();
     const ujak = [];
     await modosit('pz_tranz', v.ho, d => { const l = Array.isArray(d.tetelek) ? d.tetelek : []; const i = l.findIndex(x => x.id === v.id); if(i < 0) return false;
@@ -3718,7 +3718,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261229-11';
+const QUICK_VER = '20261229-12';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
