@@ -9388,6 +9388,7 @@ Vállalkozás nyitásának átbeszélése`, '']
         <button type="button" class="cl-vis-nyil" data-clvisnyil="1" aria-label="Következő vízió">›</button></div>
         <div class="cl-nav"><div class="cl-tabs" role="tablist">${CL_NEZ.map(([k, n]) => `<button type="button" role="tab" data-clnez="${k}" aria-selected="${clNezet === k}" class="${clNezet === k ? 'on' : ''}">${n}</button>`).join('')}</div>${szuro}</div>
         ${clSzAktivHtml()}
+        ${sajat && window.evTortenetGomb ? evTortenetGomb('cel') : ''}
         ${nezet}
         ${sfAlsoHtml({ id: 'clTobb', cim: 'Célok nézetei', tobbOn: ['tabla', 'mer', 'fal'].includes(clNezet),
             bal: [['data-clnez="gal"', 'Galéria', 'galeria', clNezet === 'gal'], ['data-clnez="ter"', 'Területek', 'ter', clNezet === 'ter']],
@@ -9395,6 +9396,14 @@ Vállalkozás nyitásának átbeszélése`, '']
             tobb: [['Nézetek', [['data-clnez="tabla"', 'Tábla', 'tabla', '', clNezet === 'tabla'], ['data-clnez="mer"', 'Mérhetők', 'mero', '', clNezet === 'mer'], ['data-clnez="fal"', 'Célfal', 'fal', '', clNezet === 'fal']]],
                    ...(sajat ? [['Behozatal', [['data-clnotion', 'Notion-import', 'import', 'célok Notionből']]]] : [])] })}`;
     }
+
+    // Az éves visszatekintéshez (18-ev-tortenet.js): a saját célok egyszerűsített képe.
+    window.clEvAdat = () => !clSajat() ? [] : clOsszes().map(g => {
+        let pct = null;
+        try { if(clMert(g) && !CL_SRC[g.src].milestone) pct = clPace(g, clGoalNow(g)).donePct; } catch(e){}
+        return { id: g.id, n: g.name || 'Cél', stat: clStat(g), ev: clEv(g), start: g.start || '', due: g.due || '', tip: g.tip,
+            ter: clTerek(g).map(k => { const t = clTer(k); return { n: t.rov || t.n, c: t.szin }; }), pct };
+    });
 
     // ---- célfal ----
     function clWall(){ return Array.isArray(clData.celfal) ? clData.celfal : []; }

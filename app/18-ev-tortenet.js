@@ -365,15 +365,46 @@ async function etOlvasLapok(ev){
     lapok.push(etZaro(y, `${etSzam(oldal)} oldal · ${kesz.length} könyv`));
     return lapok;
 }
+// ---------------- CÉLOK ----------------
+async function etCelokLapok(ev){
+    const y = String(ev), kov = String(+y + 1);
+    const l = typeof window.clEvAdat === 'function' ? window.clEvAdat() : [];
+    const idei = l.filter(g => g.stat !== 'arch' && (g.ev === y || (!g.ev && String(g.start || y).slice(0, 4) <= y)));
+    const kesz = idei.filter(g => g.stat === 'kesz'), fut = idei.filter(g => g.stat === 'fut' || g.stat === 'nincs');
+    const lapok = [etNyito(y, '🎯', 'Az éved,<br>célról célra.', `${idei.length} cél, ${kesz.length} elérve. Nézzük, merre jártál ${y}-ben.`, 'kek')];
+    if(!idei.length){ lapok.push({ tema: 'kek', html: `<div class="et-kicsi">Célok</div><div class="et-serif et-cim" style="margin-top:20px">${l.length ? 'Ehhez az évhez nincs cél rendelve.' : 'Nyisd meg egyszer a Célok oldalt, és itt is megjelennek.'}</div>` }); return lapok; }
+    lapok.push({ tema: 'kek', szoveg: `${kesz.length} elért cél ${y}-ben – ${idei.length}-ból.`,
+        html: `<div class="et-kicsi">Amit elértél</div><div class="et-serif et-nagy">${kesz.length}</div><div class="et-serif et-cim">cél pipálva<br>${idei.length} célból</div>
+            <div class="et-dob"><div><b>${etPct(kesz.length, idei.length)}%</b><small>teljesítés</small></div><div><b>${fut.length}</b><small>folyamatban</small></div><div><b>${new Set(idei.flatMap(g => g.ter.map(t => t.n))).size}</b><small>terület</small></div></div>` });
+    const ter = new Map(); idei.forEach(g => g.ter.forEach(t => { const x = ter.get(t.n) || { c: t.c, db: 0, kesz: 0 }; x.db++; if(g.stat === 'kesz') x.kesz++; ter.set(t.n, x); }));
+    const tl = [...ter.entries()].sort((a, b) => b[1].kesz - a[1].kesz || b[1].db - a[1].db);
+    lapok.push({ tema: 'krem', szoveg: `A legerősebb területem: ${tl[0][0]}.`,
+        html: `<div class="et-kicsi">Életterületek</div><div class="et-serif et-cim">${etE(tl[0][0])} volt<br>a legerősebb területed.</div>
+            <div class="et-sorok">${tl.slice(0, 6).map(([n, x]) => `<div class="et-sor"><div class="n"><b>${etE(n)}</b><i><s style="width:${etPct(x.kesz, x.db)}%;background:${x.c}"></s></i></div><div class="r">${x.kesz} / ${x.db}<small>elérve</small></div></div>`).join('')}</div>` });
+    if(kesz.length) lapok.push({ tema: 'zold', szoveg: `Amit elértem: ${kesz.slice(0, 6).map(g => g.n).join(', ')}.`,
+        html: `<div class="et-kicsi">Sikerült</div><div class="et-serif et-cim">Célok, amelyeket<br>elértél.</div>
+            <div class="et-sorok">${kesz.slice(0, 7).map(g => `<div class="et-sor"><span class="et-arc" style="--c:${(g.ter[0] || {}).c || '#5b7a84'};width:36px;height:36px"><svg viewBox="0 0 24 24"><path d="M6 12l4 4 8-9"/></svg></span><div class="n"><b>${etE(g.n)}</b><small style="opacity:.6">${etE(g.ter.map(t => t.n).join(' · '))}</small></div><div class="r">${g.due ? etNapSzo(String(g.due).slice(0, 10)) : ''}</div></div>`).join('')}</div>
+            ${kesz.length > 7 ? `<p class="et-p">…és még ${kesz.length - 7}.</p>` : ''}` });
+    const mert = idei.filter(g => g.pct != null).sort((a, b) => b.pct - a.pct).slice(0, 4);
+    if(mert.length) lapok.push({ tema: 'lila', szoveg: `Mérhető célok: ${mert.map(g => `${g.n} ${Math.round(g.pct)}%`).join(', ')}.`,
+        html: `<div class="et-kicsi">Mérhető célok</div><div class="et-serif et-cim">Ahol a számok<br>beszélnek.</div>
+            <div class="et-celr">${mert.map((g, i) => `<div class="et-cel${i === 0 ? ' top' : ''}"><div class="f">${etGyuru(g.pct, (g.ter[0] || {}).c || '#5b7a84', 58, 6)}<b>${Math.round(Math.min(100, g.pct))}<small>%</small></b></div><h5>${etE(g.n)}</h5><p>${etE(g.ter.map(t => t.n).join(' · '))}</p></div>`).join('')}</div>` });
+    const jovo = l.filter(g => g.stat !== 'kesz' && g.stat !== 'arch' && (g.ev === kov || (!g.ev || g.ev === y))).slice(0, 5);
+    if(jovo.length) lapok.push({ tema: 'barack', szoveg: `${kov}-re vár: ${jovo.map(g => g.n).join(', ')}.`,
+        html: `<div class="et-kicsi">Következő fejezet</div><div class="et-serif et-cim">Ami ${kov}-re vár.</div>
+            <div class="et-tev">${jovo.map(g => `<span>${etE(g.n)}</span>`).join('')}</div><p class="et-p">Ami idén nem jött össze, az a következő év lendülete.</p>` });
+    lapok.push(etZaro(y, `${kesz.length} elért cél · ${idei.length} cél összesen`));
+    return lapok;
+}
 // ---------------- indítás ----------------
-const ET_MOD = { naplo: ['Napló', '📔', etNaploLapok], szokas: ['Szokások', '✅', etSzokasLapok], penz: ['Pénzügyek', '💳', etPenzLapok], edzes: ['Edzés', '🏃', etEdzesLapok], olvas: ['Olvasás', '📚', etOlvasLapok] };
+const ET_MOD = { cel: ['Célok', '🎯', etCelokLapok], naplo: ['Napló', '📔', etNaploLapok], szokas: ['Szokások', '✅', etSzokasLapok], penz: ['Pénzügyek', '💳', etPenzLapok], edzes: ['Edzés', '🏃', etEdzesLapok], olvas: ['Olvasás', '📚', etOlvasLapok] };
 async function evTortenetNyit(mod, ev){
     ev = ev || +etMa().slice(0, 4);
     try {
         if(mod === 'mind'){
             const reszek = [];
-            for(const k of ['naplo', 'szokas', 'penz', 'edzes', 'olvas']){ try { const l = await ET_MOD[k][2](ev); reszek.push(...l.slice(1, -1).map(x => ({ ...x, html: `<div class="et-kicsi" style="opacity:.45;margin-bottom:6px">${ET_MOD[k][1]} ${ET_MOD[k][0]}</div>` + x.html }))); } catch(e){ console.warn('Éves visszatekintés:', k, e); } }
-            return etNyit(`Az éved: ${ev}`, '✨', [etNyito(ev, '✨', 'Az éved,<br>oldalról oldalra.', 'Napló, szokások, pénzügyek, edzés, olvasás – nézzük, mitől lett ez a te éved.', 'krem', etLebegArcok()), ...reszek, etZaro(ev, 'Napló · szokások · pénzügyek · edzés · olvasás')]);
+            for(const k of ['naplo', 'cel', 'szokas', 'penz', 'edzes', 'olvas']){ try { const l = await ET_MOD[k][2](ev); reszek.push(...l.slice(1, -1).map(x => ({ ...x, html: `<div class="et-kicsi" style="opacity:.45;margin-bottom:6px">${ET_MOD[k][1]} ${ET_MOD[k][0]}</div>` + x.html }))); } catch(e){ console.warn('Éves visszatekintés:', k, e); } }
+            return etNyit(`Az éved: ${ev}`, '✨', [etNyito(ev, '✨', 'Az éved,<br>oldalról oldalra.', 'Napló, célok, szokások, pénzügyek, edzés, olvasás – nézzük, mitől lett ez a te éved.', 'krem', etLebegArcok()), ...reszek, etZaro(ev, 'Napló · célok · szokások · pénzügyek · edzés · olvasás')]);
         }
         const m = ET_MOD[mod]; if(!m) return;
         etNyit(`${m[0]}: ${ev}`, m[1], await m[2](ev));
@@ -382,6 +413,7 @@ async function evTortenetNyit(mod, ev){
 window.evTortenetNyit = evTortenetNyit;
 // indító gomb (a modulok statisztika oldalán)
 window.evTortenetGomb = (mod, ev) => { ev = ev || +etMa().slice(0, 4);
+    if(!document.body.classList.contains('sf-privat')) return '';   // csak a magán oldalon
     return `<button type="button" class="et-indito" data-evtort="${mod}" data-evtortev="${ev}"><span>✨</span><b>Az éved: ${ev}</b><em>${mod === 'mind' ? 'teljes visszatekintés' : 'éves visszatekintés'} ›</em></button>`; };
 document.addEventListener('click', e => { const b = e.target.closest('[data-evtort]'); if(b){ e.preventDefault(); evTortenetNyit(b.dataset.evtort, +b.dataset.evtortev || 0); } });
 const st2 = document.createElement('style');
