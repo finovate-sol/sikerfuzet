@@ -2831,7 +2831,7 @@ function stravaOsszevet(r){
     if(r && r.tip === 'edzes' && r.mod === 'szabad' && (r.km || r.perc)) cel = { km: r.km || 0, perc: r.perc || 0 };
     else { const t = ((MAI && MAI.edz) || []).filter(e => e.sport !== 'pih'); if(t.length) cel = { km: t.reduce((x, e) => x + (+e.km || 0), 0), perc: t.reduce((x, e) => x + (+e.perc || 0), 0) }; }
     const arany = cel && cel.km ? km / cel.km : cel && cel.perc ? perc / cel.perc : null;
-    const jel = arany === null ? 'ok' : arany >= 0.9 ? 'ok' : 'resz';
+    const jel = arany === null ? 'ok' : arany >= 0.7 ? 'ok' : 'resz';
     const tervSz = cel && (cel.km || cel.perc) ? ` · terv ${aktSz(cel.km, cel.km ? 0 : cel.perc)}` : '';
     return { sz: `Strava: ${l.map(a => a.n).join(', ')} · ${aktSz(km, perc)}${tervSz}${jel === 'ok' ? ' ✓' : ` – ${Math.round(arany * 100)}%`}`, jel };
 }
@@ -3452,7 +3452,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261229-1';
+const QUICK_VER = '20261229-2';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
