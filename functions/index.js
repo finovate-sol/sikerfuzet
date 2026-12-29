@@ -664,10 +664,14 @@ exports.szamlaOlvas = onCall(SZAMLA_OPTS, async req => {
                 required: ['tetelek'] } } });
     // Túlterheltség (503) gyakori: több modellt próbálunk, majd rövid várakozás után még egy kört.
     let res = null, hiba = ''; const indult = Date.now(), hibak = [];
-    const SZ_MOD = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-2.0-flash'];
-    for(const [mi, modell] of [...SZ_MOD, ...SZ_MOD.slice(0, 3)].entries()){
+    // Ha egy modell már nem létezik (404), lekérjük, melyik „flash” modellek érhetők el a kulccsal, és azokkal folytatjuk.
+    const SZ_MOD = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+    const sor = [...SZ_MOD, ...SZ_MOD.slice(0, 3)], nincs = new Set(); let listaKert = false, kor2 = false;
+    for(let mi = 0; mi < sor.length && mi < 14; mi++){
+        const modell = sor[mi];
         const marad = 52000 - (Date.now() - indult); if(marad < 4000) break;
-        if(mi === SZ_MOD.length) await new Promise(r => setTimeout(r, 1500));
+        if(nincs.has(modell)) continue;
+        if(mi === SZ_MOD.length && !kor2){ kor2 = true; await new Promise(r => setTimeout(r, 1500)); }
         try {
             res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modell}:generateContent`, {
                 method: 'POST', headers: { 'x-goog-api-key': GEMINI_API_KEY.value(), 'Content-Type': 'application/json' }, body: torzs(modell), signal: AbortSignal.timeout(Math.min(25000, marad)) });
@@ -676,9 +680,24 @@ exports.szamlaOlvas = onCall(SZAMLA_OPTS, async req => {
         const t = await res.text().catch(() => ''); console.error('Gemini számla hiba', modell, res.status, t.slice(0, 400));
         if(res.status === 400 && /API key/i.test(t) || res.status === 401 || res.status === 403 && !/model/i.test(t)) throw new HttpsError('failed-precondition', 'Az MI API-kulcsa hiányzik vagy érvénytelen.');
         hiba = `${modell}: ${res.status}`; hibak.push(hiba); res = null;
+        if(t && /not found|not supported/i.test(t) || hiba.endsWith(' 404')){
+            nincs.add(modell);
+            if(!listaKert){ listaKert = true;
+                try {
+                    const lr = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': GEMINI_API_KEY.value() }, signal: AbortSignal.timeout(6000) });
+                    const lj = lr.ok ? await lr.json() : {};
+                    const elerheto = (lj.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
+                        .map(m => String(m.name || '').replace(/^models\//, '')).filter(n => /^gemini-.*flash/.test(n) && !/tts|image|audio|live|thinking|embed/.test(n))
+                        .sort((a, b) => b.localeCompare(a, 'en', { numeric: true }));
+                    console.log('Gemini elérhető flash modellek', elerheto.join(', '));
+                    sor.splice(mi + 1, 0, ...elerheto.filter(n => !SZ_MOD.includes(n)).slice(0, 5));
+                } catch(e){ console.error('Gemini modellista', String(e && e.message || e)); }
+            }
+        }
     }
+    if(!res) console.error('Gemini számla: minden próbálkozás sikertelen', hibak.join(' | '));
     if(!res && hibak.length && hibak.every(h => / 503$/.test(h))) throw new HttpsError('unavailable', 'A Gemini most túlterhelt – próbáld újra pár perc múlva.');
-    if(!res){ if(/ 429/.test(hiba)) throw new HttpsError('resource-exhausted', 'Elfogyott a mai ingyenes MI-keret.'); throw new HttpsError('unavailable', 'Gemini: ' + hiba); }
+    if(!res){ if(/ 429/.test(hiba)) throw new HttpsError('resource-exhausted', 'Elfogyott a mai ingyenes MI-keret.'); throw new HttpsError('unavailable', 'Gemini: ' + (hibak.length ? hibak.slice(-3).join(', ') : hiba)); }
     let ki = {};
     try { const j = await res.json(); ki = JSON.parse(((((j.candidates || [])[0] || {}).content || {}).parts || []).map(p => p.text || '').join('')) || {}; }
     catch(e){ console.error('Gemini számla válasz nem értelmezhető', String(e && e.message || '')); }

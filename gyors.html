@@ -520,6 +520,10 @@ html,body{background:linear-gradient(135deg,#fdf4ff 0%,#eef4ff 45%,#ecfdf5 100%)
 .gy-fej .stat{margin:0 6px 0 auto;flex-wrap:nowrap;min-width:0;gap:6px}.gy-fej .st{white-space:nowrap}
 .gy-fej .gy-all:not(.var):not(.hiba) span{display:none}.gy-fej h1{flex:none}
 html:not(.nagy) .gy-fej .st small{display:none}
+html:not(.nagy) .gy-fej .gy-kap{display:none}
+html:not(.nagy) #klap{top:14vh;border-radius:24px 24px 0 0;padding-top:16px;box-shadow:0 0 0 100vmax rgba(15,23,42,0),0 -10px 40px rgba(15,23,42,.16);transition:transform .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s}
+html:not(.nagy) #klap.ny{box-shadow:0 0 0 100vmax rgba(15,23,42,.35),0 -10px 40px rgba(15,23,42,.16)}
+html:not(.nagy) #klap::before{content:'';position:absolute;top:7px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:9px;background:rgba(15,23,42,.18)}
 @media (max-width:420px){html:not(.nagy) .gy-fej .st .mini{display:none}html:not(.nagy) .gy-fej .st{padding:4px 9px 4px 4px;gap:5px}}
 
 #hRogz.stop{background:#c4123a}
@@ -1882,7 +1886,8 @@ function klapRajz(){
       <li>Beállítások → <b>Action gomb</b> → <b>Parancs</b> → válaszd a <b>Quick</b> parancsot.</li></ol>
       <p><b>B) Quick megnyitásával</b> – azonnal látod a rögzítést: a 3. lépés helyett <b>URL-ek megnyitása</b>: <code>${esc(location.origin + location.pathname)}?t=</code> és utána a <b>Diktált szöveg</b> változó (a Safariban nyílik meg, ott is lépj be).</p></section>`;
 }
-function klapNyit(){ const l = $('klap'); l.hidden = false; klapRajz(); requestAnimationFrame(() => l.classList.add('ny')); if(!gyKulcs) kulcsKer(); naptarFrissit(true).then(klapRajz); }
+let klapIdo = 0;
+function klapNyit(){ klapIdo = Date.now(); const l = $('klap'); l.hidden = false; klapRajz(); requestAnimationFrame(() => l.classList.add('ny')); if(!gyKulcs) kulcsKer(); naptarFrissit(true).then(klapRajz); }
 function klapZar(){ const l = $('klap'); l.classList.remove('ny'); setTimeout(() => { if(!l.classList.contains('ny')) l.hidden = true; }, 300); }
 document.addEventListener('click', e => {
     if(e.target.closest('[data-klap]')) return klapNyit();
@@ -2964,6 +2969,12 @@ function lapNyit(html){
     setTimeout(() => { const f = $('lapB').querySelector('button, a'); if(f) f.focus({ preventScroll: true }); }, 50);
 }
 let lapT = 0, lapGen = 0;   // lapGen: egy azonnal bezárt lap ne nyíljon ki a következő képkockában
+// Telefonon a Kapcsolatok gomb nincs a fejlécben: három ujjas koppintással nyílik (alsó lapként).
+let haromUjj = 0;
+document.addEventListener('touchstart', e => { if(e.touches.length === 3) haromUjj = Date.now(); else if(e.touches.length > 3) haromUjj = 0; }, { passive: true });
+// alsó lapként: a lapon kívüli koppintás bezárja
+document.addEventListener('click', e => { const l = $('klap'); if(l && !l.hidden && l.classList.contains('ny') && Date.now() - klapIdo > 500 && !e.target.closest('#klap, [data-klap]')) klapZar(); }, true);
+document.addEventListener('touchend', e => { if(haromUjj && !e.touches.length){ const d = Date.now() - haromUjj; haromUjj = 0; if(d < 700 && typeof klapNyit === 'function') klapNyit(); } }, { passive: true });
 function lapZar(){ const l = $('lap'); if(l.hidden) return; lapGen++; l.classList.remove('ny'); clearTimeout(lapT); lapT = setTimeout(() => { l.hidden = true; $('lapB').innerHTML = ''; $('lapB').onclick = null; }, 280); }
 $('lap').addEventListener('click', e => { if(e.target === $('lap')) lapZar(); });
 (() => { let y0 = null; const b = $('lapB'); b.addEventListener('touchstart', e => { y0 = b.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
@@ -3653,7 +3664,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261229-6';
+const QUICK_VER = '20261229-7';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
