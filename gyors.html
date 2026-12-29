@@ -2443,7 +2443,7 @@ async function szoOlvas(b, f){
         b.szo.sz = { id: ref.id, nev, mime: 'image/jpeg' };
         const fn = await import(FBV + 'firebase-functions.js');
         const kat = kpKatLista(b.tr.t).map(x => ({ n: x.n, al: x.al || [] }));
-        const r = (await fn.httpsCallable(fn.getFunctions(F.app, 'europe-west1'), 'szamlaOlvas', { timeout: 70000 })({ kep, kat, bolt: b.tr.m || '', osszeg: b.tr.o })).data || {};
+        const r = (await fn.httpsCallable(fn.getFunctions(F.app, 'europe-west1'), 'szamlaOlvas', { timeout: 100000 })({ kep, kat, bolt: b.tr.m || '', osszeg: b.tr.o })).data || {};
         const tl = (r.tetelek || []).map(t => ({ n: t.n, o: t.o, k: t.k || b.tr.k, a: t.k ? t.a || '' : b.tr.a || '' }));
         Object.assign(b.szo, { all: tl.length ? 'kesz' : 'ures', bolt: r.bolt || '', osszeg: r.osszeg || 0, tl });
     } catch(e){
@@ -3664,7 +3664,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261229-7';
+const QUICK_VER = '20261229-8';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;

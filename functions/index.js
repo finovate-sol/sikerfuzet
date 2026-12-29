@@ -639,13 +639,16 @@ exports.beszedErtelmez = onCall(ERTELMEZ_OPTS, async req => {
 //  javasol egyet. Ugyanazt a GEMINI_API_KEY-t használja, mint a beszedErtelmez.
 //  TELEPÍTÉS: firebase deploy --only functions:szamlaOlvas
 // ============================================================================
-const SZAMLA_OPTS = { region: 'europe-west1', maxInstances: 3, timeoutSeconds: 60, memory: '512MiB', secrets: [GEMINI_API_KEY] };
+const SZAMLA_OPTS = { region: 'europe-west1', maxInstances: 3, timeoutSeconds: 90, memory: '512MiB', secrets: [GEMINI_API_KEY] };
 const SZAMLA_RENDSZER = `Magyar nyelvű bolti blokkot, nyugtát vagy számlát olvasol egy fotóról. Olvasd ki:
 - bolt: a kereskedő rövid, ismert neve (pl. "Spar", "Lidl", "dm", "OMV"), ne a cégforma.
 - datum: a vásárlás napja YYYY-MM-DD alakban, ha olvasható.
 - osszeg: a fizetendő végösszeg forintban (egész szám).
-- tetelek: minden megvásárolt tétel külön: n = rövid, érthető magyar név (javítsd a rövidítéseket, pl. "TEJ 2,8% 1L" → "Tej 2,8% 1 l"), o = a tétel végső ára forintban a kedvezményekkel együtt (egész szám, a kedvezmény sorokat vond le annál a tételnél, amelyikre vonatkoznak), k = a megadott kategórialistából a legjobban illő kategória neve PONTOSAN, a = ha a kategóriának van illő alkategóriája, annak neve PONTOSAN, különben üres.
-Szabályok: ne találj ki tételt vagy árat. A betétdíjat, göngyöleget a hozzá tartozó italhoz számold. Ha a kép nem blokk vagy olvashatatlan, adj vissza üres tétellistát.`;
+- reszosszeg: a kedvezmények előtti részösszeg ("RÉSZÖSSZEG"), ha van, különben 0.
+- tetelek: a blokk minden termék-sora külön, a blokk sorrendjében: n = rövid, érthető magyar név (javítsd a rövidítéseket, pl. "TEJ 2,8% 1L" → "Tej 2,8% 1 l"), ar = a sor végén álló összeg, PONTOSAN ugyanabban a sorban, ahol a termék neve áll (egész szám), kedv = az erre a termékre vonatkozó kedvezmény-sorok összege pozitív számként (pl. "CC MG FÜSTLI 350G -500" → 500 az "MG FÜSTLI 350G" sornál; ha nincs, 0), k = a megadott kategórialistából a legjobban illő kategória neve PONTOSAN, a = ha a kategóriának van illő alkategóriája, annak neve PONTOSAN, különben üres.
+Fontos a blokkok szerkezete: a mennyiség-sorok ("2,000 DB * 849,00 Ft /DB", "0,234 KG * 2 280,00 Ft /KG") csak tájékoztatók – soha ne ezekből számolj árat, és ne told el miattuk a sorokat. Boltonként más, hogy a mennyiség-sor a termék előtt vagy után áll (a Tescónál a termék ELŐTT), ezért mindig a termék nevével egy sorban álló összeget vedd. A kedvezmény-sor nevét párosítsd a legjobban egyező termékkel (a rövidítések eltérhetnek, pl. "HELL_250ml_20FF" → "HELL STRONG WAM250ML"). A betétdíj / visszaváltási díj (pl. "ALU VISSZAV. DÍJ") külön tétel a saját árával.
+Ellenőrizd a végén: az ar értékek összege = reszosszeg, az (ar − kedv) összege = osszeg. Ha nem egyezik, olvasd újra a sorokat, mielőtt válaszolsz.
+Szabályok: ne találj ki tételt vagy árat. Ha a kép nem blokk vagy olvashatatlan, adj vissza üres tétellistát.`;
 exports.szamlaOlvas = onCall(SZAMLA_OPTS, async req => {
     await engedelyezett(req);
     const d = req.data || {};
@@ -657,24 +660,27 @@ exports.szamlaOlvas = onCall(SZAMLA_OPTS, async req => {
         systemInstruction: { parts: [{ text: SZAMLA_RENDSZER }] },
         contents: [{ role: 'user', parts: [
             { inlineData: { mimeType: 'image/jpeg', data: kep } },
-            { text: `Kategóriák:\n${katSzov}\n${d.bolt ? `A tranzakció helye a bank szerint: ${String(d.bolt).slice(0, 80)}\n` : ''}${d.osszeg ? `A terhelt összeg: ${Math.round(+d.osszeg) || ''} Ft\n` : ''}` }] }],
+            { text: `Kategóriák:\n${katSzov}\n${d.bolt ? `A tranzakció helye a bank szerint: ${String(d.bolt).slice(0, 80)}\n` : ''}${d.osszeg ? `A terhelt összeg: ${Math.round(+d.osszeg) || ''} Ft\n` : ''}` }] },
+            ...(javitas ? [{ role: 'model', parts: [{ text: javitas.elozo }] }, { role: 'user', parts: [{ text: javitas.szoveg }] }] : [])],
         generationConfig: { temperature: 0, ...(/^gemini-2\.5-flash$/.test(modell) ? { thinkingConfig: { thinkingBudget: 0 } } : {}), responseMimeType: 'application/json',
-            responseSchema: { type: 'OBJECT', properties: { bolt: { type: 'STRING' }, datum: { type: 'STRING' }, osszeg: { type: 'NUMBER' },
-                tetelek: { type: 'ARRAY', items: { type: 'OBJECT', properties: { n: { type: 'STRING' }, o: { type: 'NUMBER' }, k: { type: 'STRING' }, a: { type: 'STRING' } }, required: ['n', 'o'] } } },
+            responseSchema: { type: 'OBJECT', properties: { bolt: { type: 'STRING' }, datum: { type: 'STRING' }, osszeg: { type: 'NUMBER' }, reszosszeg: { type: 'NUMBER' },
+                tetelek: { type: 'ARRAY', items: { type: 'OBJECT', properties: { n: { type: 'STRING' }, ar: { type: 'NUMBER' }, kedv: { type: 'NUMBER' }, k: { type: 'STRING' }, a: { type: 'STRING' } }, required: ['n', 'ar'] } } },
                 required: ['tetelek'] } } });
     // Túlterheltség (503) gyakori: több modellt próbálunk, majd rövid várakozás után még egy kört.
-    let res = null, hiba = ''; const indult = Date.now(), hibak = [];
+    const indult = Date.now(); let javitas = null;
+    const hiv = async hatar => {
+    let res = null, hiba = ''; const hibak = [];
     // Ha egy modell már nem létezik (404), lekérjük, melyik „flash” modellek érhetők el a kulccsal, és azokkal folytatjuk.
     const SZ_MOD = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
     const sor = [...SZ_MOD, ...SZ_MOD.slice(0, 3)], nincs = new Set(); let listaKert = false, kor2 = false;
     for(let mi = 0; mi < sor.length && mi < 14; mi++){
         const modell = sor[mi];
-        const marad = 52000 - (Date.now() - indult); if(marad < 4000) break;
+        const marad = hatar - (Date.now() - indult); if(marad < 4000) break;
         if(nincs.has(modell)) continue;
         if(mi === SZ_MOD.length && !kor2){ kor2 = true; await new Promise(r => setTimeout(r, 1500)); }
         try {
             res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modell}:generateContent`, {
-                method: 'POST', headers: { 'x-goog-api-key': GEMINI_API_KEY.value(), 'Content-Type': 'application/json' }, body: torzs(modell), signal: AbortSignal.timeout(Math.min(25000, marad)) });
+                method: 'POST', headers: { 'x-goog-api-key': GEMINI_API_KEY.value(), 'Content-Type': 'application/json' }, body: torzs(modell), signal: AbortSignal.timeout(Math.min(40000, marad)) });
         } catch(e){ hiba = `${modell}: ${e && e.name === 'TimeoutError' ? 'túl lassú' : 'hálózat'}`; res = null; continue; }
         if(res.ok) break;
         const t = await res.text().catch(() => ''); console.error('Gemini számla hiba', modell, res.status, t.slice(0, 400));
@@ -698,13 +704,28 @@ exports.szamlaOlvas = onCall(SZAMLA_OPTS, async req => {
     if(!res) console.error('Gemini számla: minden próbálkozás sikertelen', hibak.join(' | '));
     if(!res && hibak.length && hibak.every(h => / 503$/.test(h))) throw new HttpsError('unavailable', 'A Gemini most túlterhelt – próbáld újra pár perc múlva.');
     if(!res){ if(/ 429/.test(hiba)) throw new HttpsError('resource-exhausted', 'Elfogyott a mai ingyenes MI-keret.'); throw new HttpsError('unavailable', 'Gemini: ' + (hibak.length ? hibak.slice(-3).join(', ') : hiba)); }
-    let ki = {};
-    try { const j = await res.json(); ki = JSON.parse(((((j.candidates || [])[0] || {}).content || {}).parts || []).map(p => p.text || '').join('')) || {}; }
+    let ki = {}, nyers = '';
+    try { const j = await res.json(); nyers = ((((j.candidates || [])[0] || {}).content || {}).parts || []).map(p => p.text || '').join(''); ki = JSON.parse(nyers) || {}; }
     catch(e){ console.error('Gemini számla válasz nem értelmezhető', String(e && e.message || '')); }
+    return { ki, nyers };
+    };
+    // a tétel ára = a sor összege − a rá vonatkozó kedvezmény; ellenőrzés a részösszeggel és a végösszeggel
+    const szamol = ki => { const l = Array.isArray(ki.tetelek) ? ki.tetelek : [];
+        const ar = l.reduce((s, t) => s + Math.round(Number(t.ar) || 0), 0), veg = l.reduce((s, t) => s + Math.round(Number(t.ar) || 0) - Math.round(Math.abs(Number(t.kedv) || 0)), 0);
+        const cel = Math.round(Number(ki.osszeg) || 0) || Math.round(+d.osszeg || 0);
+        return { ar, veg, cel, resz: Math.round(Number(ki.reszosszeg) || 0), elt: cel ? veg - cel : 0 }; };
+    let { ki, nyers } = await hiv(45000), ell = szamol(ki);
+    if(ell.cel && ell.elt && Date.now() - indult < 50000 && nyers){
+        // nem egyezik: egyszer visszaküldjük a saját válaszát a számokkal, hogy soronként ellenőrizze
+        javitas = { elozo: nyers, szoveg: `A tételeid nem adják ki a blokkot: az ar értékek összege ${ell.ar} Ft${ell.resz ? ` (a részösszeg ${ell.resz} Ft)` : ''}, az (ar − kedv) összege ${ell.veg} Ft, a fizetendő végösszeg viszont ${ell.cel} Ft (eltérés: ${ell.elt > 0 ? '+' : ''}${ell.elt} Ft). Nézd meg újra a képet soronként: mindegyik terméknél a nevével EGY sorban álló összeget vedd (ne a mennyiség-sorból számolj, és ne told el a sorokat), a kedvezményt a megfelelő termékhez párosítsd. Add vissza a teljes, javított választ.` };
+        try { const r2 = await hiv(84000), e2 = szamol(r2.ki);
+            console.log('Számla javítás', ell.elt, '→', e2.elt);
+            if(Array.isArray(r2.ki.tetelek) && r2.ki.tetelek.length && Math.abs(e2.elt) < Math.abs(ell.elt)){ ki = r2.ki; ell = e2; } } catch(e){ console.warn('Számla javító kör', String(e && e.message || e)); }
+    }
     const katNev = new Map(kat.map(x => [x.n.toLowerCase(), x]));
     const tetelek = (Array.isArray(ki.tetelek) ? ki.tetelek : []).slice(0, 80).map(t => {
         const k = katNev.get(String(t.k || '').toLowerCase()), a = k && k.al.find(x => x.toLowerCase() === String(t.a || '').toLowerCase());
-        return { n: String(t.n || '').trim().slice(0, 80), o: Math.round(Number(t.o) || 0), k: k ? k.n : '', a: a || '' }; }).filter(t => t.n && t.o !== 0);
+        return { n: String(t.n || '').trim().slice(0, 80), o: Math.round(Number(t.ar) || Number(t.o) || 0) - Math.round(Math.abs(Number(t.kedv) || 0)), k: k ? k.n : '', a: a || '' }; }).filter(t => t.n && t.o !== 0);
     return { bolt: String(ki.bolt || '').trim().slice(0, 60), datum: /^\d{4}-\d{2}-\d{2}$/.test(String(ki.datum || '')) ? ki.datum : '',
         osszeg: Math.round(Number(ki.osszeg) || 0), tetelek };
 });
