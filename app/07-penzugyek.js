@@ -4153,7 +4153,7 @@ function pzSzPopHtml(){
         ${blokk('Időszak', [['ho', 'Kiválasztott hónap'], ['ev', `${pzTHo.slice(0, 4)} egész éve`], ['idoszak', 'Tól–ig']].map(([v, n]) => ch('hat', v, n, pzKerHat === v)).join(''))}
         ${pzKerHat === 'idoszak' ? `<div class="sf-szket"><input type="date" data-pzpop="tol" value="${esc(pzKerTol)}" aria-label="Ettől"><input type="date" data-pzpop="ig" value="${esc(pzKerIg)}" aria-label="Eddig"></div>` : ''}
         ${blokk('Típus', [['mind', 'Mind'], ['ki', 'Kiadás'], ['bev', 'Bevétel'], ['atu', 'Átutalás']].map(([v, n]) => ch('tip', v, n, pzKerTip === v)).join(''))}
-        ${tarcak.length ? blokk('Tárca', [ch('tarca', '', 'Összes', !pzNTarca), ...tarcak.map(w => ch('tarca', w.id, w.n || '—', pzNTarca === w.id))].join('')) : ''}
+        ${tarcak.length ? blokk('Tárca', [ch('tarca', '', 'Összes', !pzNTarca), ...tarcak.map(w => ch('tarca', w.id, w.n || '—', pzNTarca === w.id)), ch('tarca', PZ_NINCS_TARCA, 'Nincs tárca', pzNTarca === PZ_NINCS_TARCA)].join('')) : ''}
         ${katok.length ? blokk('Kategória', [ch('kat', '', 'Mind', !pzSz.kat.length), ...katok.map(k => ch('kat', k, k, pzSz.kat.includes(k), katSzin(k)))].join('')) : ''}
         ${blokk('Alkategória', [ch('al', '', 'Mind', !pzSz.al.length && !pzSz.nincsAl), ch('nincsal', '1', 'Nincs alkategória', !!pzSz.nincsAl), ...alok.map(a => ch('al', pzSz.kat[0] + '|' + a, a, pzSz.al.includes(pzSz.kat[0] + '|' + a)))].join(''))}
         ${tagek.length ? blokk('Címke', [ch('tg', '', 'Mind', !(pzSz.tg || []).length), ...tagek.map(t => ch('tg', t, '#' + t, (pzSz.tg || []).includes(t)))].join('')) : ''}
@@ -4260,7 +4260,9 @@ const pzOsszKi = (lista) => lista.filter(pzKi).reduce((s,t) => s + (t.o||0), 0);
 const pzOsszBe = (lista) => lista.filter(pzBe).reduce((s,t) => s + (t.o||0), 0);
 const pzFinom = () => { try { return matchMedia('(pointer:fine)').matches; } catch(e){ return false; } };
 let pzCNyitva = '';       // a Hónap nézetben kinyitott keret
-let pzNTarca = '';        // a Napló tárca-szűrője ('' = összes)
+let pzNTarca = '';        // a Napló tárca-szűrője ('' = összes, PZ_NINCS_TARCA = tárca nélküli tételek)
+const PZ_NINCS_TARCA = '__nincs';
+const pzNTarcaId = () => pzNTarca === PZ_NINCS_TARCA ? '' : pzNTarca;   // egyenleg- és előjel-számításhoz: a „nincs tárca” szűrő úgy számol, mint az összes
 
 function pzNapCim(d){
     if(d === pzMaStr()) return 'Ma';
@@ -5668,7 +5670,7 @@ function pzStSzurLista(D){
     const ev = pzTHo.slice(0, 4), hok = pzKerHat === 'ev' ? Array.from({ length: 12 }, (_, i) => `${ev}-${String(i + 1).padStart(2, '0')}`) : pzKerHat === 'idoszak' ? (() => { const l = []; let h = pzKerTol.slice(0, 7); while(h <= pzKerIg.slice(0, 7) && l.length < 36){ l.push(h); h = pzHoLep(h, 1); } return l; })() : [pzTHo];
     const szavak = pzNorm(pzKer).split(' ').filter(Boolean);
     return hok.flatMap(h => pzTranz[h] || []).filter(t => (pzKerHat !== 'idoszak' || (t.d >= pzKerTol && t.d <= pzKerIg))
-        && (!D.p || t.p === D.p || (t.t === 'atu' && t.p2 === D.p))
+        && (!D.p || (D.p === PZ_NINCS_TARCA ? (!t.p || !pzTarcaOf(t.p) || (t.t === 'atu' && !t.p2)) : t.p === D.p || (t.t === 'atu' && t.p2 === D.p)))
         && (D.kt === 'mind' || (D.kt === 'ki' ? (t.t !== 'bev' && t.t !== 'atu') : t.t === D.kt))
         && (!D.kat.length || D.kat.includes(t.k)) && (!(D.al || []).some(a => a.split('|')[0] === t.k) || D.al.includes(t.k + '|' + (t.a || ''))) && pzKerIlleszk(t, szavak));
 }
@@ -5694,7 +5696,7 @@ function pzStTranzFejHtml(katDb){
     const TIPN = { ki:'Kiadás', bev:'Bevétel', atu:'Átutalás' }, ak = [];
     if(pzKerTip !== 'mind') ak.push([TIPN[pzKerTip] || pzKerTip, 'tip']);
     for(const k of pzSz.kat){ const al = pzSz.al.filter(a => a.split('|')[0] === k); if(al.length) al.forEach(a => ak.push([`${k} › ${a.split('|')[1]}`, 'al:' + a])); else ak.push([k, 'kat:' + k]); }
-    if(pzNTarca && pzTarcaOf(pzNTarca)) ak.push([pzTarcaOf(pzNTarca).n, 'p']);
+    if(pzNTarca === PZ_NINCS_TARCA) ak.push(['Nincs tárca', 'p']); else if(pzNTarca && pzTarcaOf(pzNTarca)) ak.push([pzTarcaOf(pzNTarca).n, 'p']);
     if(pzKerHat === 'ev') ak.push([`${pzTHo.slice(0, 4)} egész éve`, 'hat']);
     if(pzKerHat === 'idoszak') ak.push([`${pzKerTol.slice(5).replace('-', '.')}–${pzKerIg.slice(5).replace('-', '.')}`, 'hat']);
     const chipek = ak.length ? `<div class="st-aktiv">${ak.map(([n, k]) => `<button type="button" data-pzstx="${esc(k)}">${esc(n)}<i>×</i></button>`).join('')}<button type="button" class="t" data-pzstxall>Törlés</button></div>` : '';
@@ -5761,7 +5763,7 @@ async function renderPzNaplo(){
     const pzKerEv = pzKerHat !== 'ho';       // több hónap: hónaponként csoportosítunk
 
     const torzs = pzTorzsGet();
-    if(pzNTarca && !pzTarcaOf(pzNTarca)) pzNTarca = '';
+    if(pzNTarca && pzNTarca !== PZ_NINCS_TARCA && !pzTarcaOf(pzNTarca)) pzNTarca = '';
     const osszes = hok.concat(plusz).flatMap(h => (pzTranz[h] || []).map((t, i) => ({ ...t, _i:i })));
     const szavak = pzNorm(pzKer).split(' ').filter(Boolean);
     const keres = szavak.length > 0 || pzKerTip !== 'mind' || pzSzAktivDb() > 0;
@@ -5770,7 +5772,7 @@ async function renderPzNaplo(){
     pzHuzhato = pzNezet !== 'tabla' && !pzJelol && pzKerHat === 'ho' && !keres && !plusz.length && (pzSz.rend === 'uj' || pzSz.rend === 'regi');
     // Alap: tárca, típus, időszak és a szöveg. Ebből számoljuk a kategória-
     // címkék darabszámát, hogy lásd, mire érdemes még szűkíteni.
-    const alap = osszes.filter(t => !pzNTarca || t.p === pzNTarca || (t.t === 'atu' && t.p2 === pzNTarca))
+    const alap = osszes.filter(t => !pzNTarca || (pzNTarca === PZ_NINCS_TARCA ? (!t.p || !pzTarcaOf(t.p) || (t.t === 'atu' && !t.p2)) : t.p === pzNTarca) || (t.t === 'atu' && t.p2 === pzNTarca))
         .filter(t => pzKerTip === 'mind' || (pzKerTip === 'ki' ? (t.t !== 'bev' && t.t !== 'atu') : t.t === pzKerTip))
         .filter(t => pzKerHat !== 'idoszak' || (t.d >= pzKerTol && t.d <= pzKerIg))
         .filter(t => pzKerIlleszk(t, szavak));
@@ -5802,11 +5804,11 @@ async function renderPzNaplo(){
     pzNapEgyl = {};
     if(vegtelen){
         const hat = t => { const o = t.o || 0;
-            if(t.t === 'atu') return pzNTarca ? (t.p2 === pzNTarca ? o : 0) - (t.p === pzNTarca ? o : 0)
+            if(t.t === 'atu') return pzNTarcaId() ? (t.p2 === pzNTarcaId() ? o : 0) - (t.p === pzNTarcaId() ? o : 0)
                 : (pzTarcaOf(t.p2) ? o : 0) - (pzTarcaOf(t.p) ? o : 0);
-            if(!t.p || (pzNTarca ? t.p !== pzNTarca : !pzTarcaOf(t.p))) return 0;
+            if(!t.p || (pzNTarcaId() ? t.p !== pzNTarcaId() : !pzTarcaOf(t.p))) return 0;
             return t.t === 'bev' ? o : -o; };
-        let e = pzNTarca ? ((pzTarcaOf(pzNTarca) || {}).o || 0) : pzTarcaOssz();
+        let e = pzNTarcaId() ? ((pzTarcaOf(pzNTarcaId()) || {}).o || 0) : pzTarcaOssz();
         const mind = lanc.concat([pzTHo], plusz).flatMap(h => pzTranz[h] || []).slice().sort((a, b) => String(b.d).localeCompare(String(a.d)));
         let i = 0;
         while(i < mind.length){ const d = mind[i].d; pzNapEgyl[d] = e; while(i < mind.length && mind[i].d === d){ e -= hat(mind[i]); i++; } }
@@ -5815,7 +5817,7 @@ async function renderPzNaplo(){
     [pzTHo].concat(plusz).forEach(m => { const ml = m === pzTHo ? listaHo : lista.filter(t => String(t.d).startsWith(m)); pzGorgOssz[m] = { be: pzOsszBe(ml), ki: pzOsszKi(ml) }; });
     const be = pzOsszBe(listaHo), ki = pzOsszKi(listaHo), nagy = Math.max(be, ki, 1);
     pzSzLatottDb = (pzKerHat === 'ho' ? listaHo : lista).length;
-    const szuro = pzNTarca ? pzTarcaOf(pzNTarca).n : '';
+    const szuro = pzNTarca === PZ_NINCS_TARCA ? 'Nincs tárca' : pzNTarcaId() ? pzTarcaOf(pzNTarcaId()).n : '';
 
     // Hetekre, azon belül napokra bontva – hétfővel kezdődő hetek, a hónapon belül.
     const hetek = pzHetek(pzTHo).slice().reverse();
@@ -5823,7 +5825,7 @@ async function renderPzNaplo(){
     const elojel = n => `${n >= 0 ? '+' : '−'}${pzFt(Math.abs(n))} Ft`;
     // Összes tárcánál az átutalás nulla (csak áthelyez); egy tárcánál ki vagy be.
     const egyenleg = l => l.reduce((s,t) => s + (t.kh ? 0 : t.t === 'atu'
-        ? (pzNTarca ? (t.p2 === pzNTarca ? 1 : -1) : 0) : (t.t === 'bev' ? 1 : -1)) * (t.o || 0), 0);
+        ? (pzNTarcaId() ? (t.p2 === pzNTarcaId() ? 1 : -1) : 0) : (t.t === 'bev' ? 1 : -1)) * (t.o || 0), 0);
     const hoRov = PZ_MONTHS[+pzTHo.slice(5,7) - 1].toLowerCase();
     // Napfejléc: egy nyugodt sáv – kiemelve a nap ("Tegnap", "Szeptember 26."),
     // mellette halványan a teljes dátum, jobbra a napi tételszám és egyenleg.
@@ -5840,7 +5842,7 @@ async function renderPzNaplo(){
     // A nap sorai külön dobozban: telefonon a napfejléc a doboz fölött áll, a sorok egy lekerekített kártyában.
     const napokHtml = ht => [...new Set(ht.map(t => t.d))].map(d => {
         const nt = ht.filter(t => t.d === d);
-        return `<div class="pz-nap-blokk">${napFej(d, nt)}<div class="pz-nap-sorok" data-pznap="${esc(d)}">${nt.map(t => pzNaploSorHtml(t, pzNTarca)).join('')}</div></div>`;
+        return `<div class="pz-nap-blokk">${napFej(d, nt)}<div class="pz-nap-sorok" data-pznap="${esc(d)}">${nt.map(t => pzNaploSorHtml(t, pzNTarcaId())).join('')}</div></div>`;
     }).join('');
     pzLathatoIdk = lista.map(t => t.id);
     // Táblázat nézet: igazított oszlopok, napokra bontás nélkül, alul összesítő sorral.
@@ -5851,12 +5853,12 @@ async function renderPzNaplo(){
         const tobbEv = new Set(lista.map(t => String(t.d).slice(0, 4))).size > 1;
         const HO = ['január','február','március','április','május','június','július','augusztus','szeptember','október','november','december'];
         const NAP = ['vasárnap','hétfő','kedd','szerda','csütörtök','péntek','szombat'];
-        const netto = t => t.t === 'bev' ? (t.o || 0) : t.t === 'atu' ? (pzNTarca ? (t.p2 === pzNTarca ? (t.o || 0) : -(t.o || 0)) : 0) : -(t.o || 0);
+        const netto = t => t.t === 'bev' ? (t.o || 0) : t.t === 'atu' ? (pzNTarcaId() ? (t.p2 === pzNTarcaId() ? (t.o || 0) : -(t.o || 0)) : 0) : -(t.o || 0);
         const ftJ = v => (v > 0 ? '+' : v < 0 ? '−' : '') + pzFt(Math.abs(v)) + ' Ft';
         const sor = t => {
             const atu = t.t === 'atu', ik = atu ? { i:'atutal', c:'kek' } : pzIkon(t.k), w = t.p ? pzTarcaOf(t.p) : null;
             const a = atu ? pzTarcaOf(t.p) : null, b2 = atu ? pzTarcaOf(t.p2) : null;
-            const jelO = atu ? (pzNTarca ? (t.p2 === pzNTarca ? '+' : '−') : '') : t.t === 'bev' ? '+' : '−';
+            const jelO = atu ? (pzNTarcaId() ? (t.p2 === pzNTarcaId() ? '+' : '−') : '') : t.t === 'bev' ? '+' : '−';
             const al = atu ? `${esc(a ? a.n : '?')} → ${esc(b2 ? b2.n : '?')}` : w ? esc(w.n) : '';
             const kat = atu ? 'Átutalás' : t.k ? esc(t.k) + (t.a ? ` · ${esc(t.a)}` : '') : '<b>Kategorizálatlan</b>';
             return `<tr class="pz-sorgomb${jel && pzJelolt.has(t.id) ? ' jelolt' : ''}${t.kh ? ' pz-kh' : ''}" data-pztid="${esc(t.id)}" role="button" tabindex="0">
@@ -5895,7 +5897,7 @@ async function renderPzNaplo(){
         const sor = t => {
             const atu = t.t === 'atu', ik = atu ? { i:'atutal', c:'kek' } : pzIkon(t.k), w = t.p ? pzTarcaOf(t.p) : null;
             const a = atu ? pzTarcaOf(t.p) : null, b2 = atu ? pzTarcaOf(t.p2) : null, x = new Date(t.d + 'T12:00:00');
-            const jelO = atu ? (pzNTarca ? (t.p2 === pzNTarca ? '+' : '−') : '') : t.t === 'bev' ? '+' : '−';
+            const jelO = atu ? (pzNTarcaId() ? (t.p2 === pzNTarcaId() ? '+' : '−') : '') : t.t === 'bev' ? '+' : '−';
             return `<div class="pz-sorgomb pz-fk-sor${pzReszletId === t.id ? ' sel' : ''}${pzJelol && pzJelolt.has(t.id) ? ' jelolt' : ''}${t.kh ? ' pz-kh' : ''}" data-pztid="${esc(t.id)}" tabindex="0">
                 ${pzJelol ? `<span class="j"><span class="pz-jelolo" aria-hidden="true">${pzJelolt.has(t.id) ? '✓' : ''}</span></span>` : ''}
                 <span class="nev"><span class="pz-fk-n">${pzTetelIkHtml(t, ik, 'pz-ikon') || pzIk(ik.i, ik.c)}<span class="pz-fk-nt"><span class="t">${esc(pzNevRovid(t.m) || t.a || t.k || (atu ? 'Átutalás' : '—'))}</span><small class="pu-al2">${al2(t, atu, ik)}</small></span>${pzIsmetlodo(t) ? ism : ''}${t.kh ? `<i class="pz-ism pz-kh-ik" title="Kihagyva a kimutatásokból">${pzKhIk}</i>` : ''}</span></span>
@@ -5917,7 +5919,7 @@ async function renderPzNaplo(){
         return `<div class="pz-fk${pzJelol ? ' jel' : ''}"><div class="pz-fk-fej">${pzJelol ? '<span></span>' : ''}<span>Megnevezés</span><span>Tárca</span><span class="r">Összeg</span></div>${test}</div>${tovHtml}`;
     };
     const feed = (pzSz.rend === 'nagy' || pzSz.rend === 'kicsi')
-        ? `<div class="pz-nap-sorok">${lista.map(t => pzNaploSorHtml(t, pzNTarca, pzNapCim(t.d))).join('')}</div>`
+        ? `<div class="pz-nap-sorok">${lista.map(t => pzNaploSorHtml(t, pzNTarcaId(), pzNapCim(t.d))).join('')}</div>`
         : pzKerEv
         ? (pzSz.rend === 'regi' ? hok.slice() : hok.slice().reverse()).map(h => {
             const ht = lista.filter(t => String(t.d).startsWith(h));
@@ -5966,6 +5968,7 @@ async function renderPzNaplo(){
                     ${pzTarcaLogo(w, 'pz-w-logo') || pzIk(w.ikon || pzTarcaTip(w.tipus)[2], 'szurke')}
                     <span class="n">${esc(w.n)}<em>${esc(pzTarcaTip(w.tipus)[1])}</em></span>
                     <b class="${(w.o || 0) < 0 ? 'pz-down' : 'pz-up'}">${(w.o || 0) < 0 ? '−' : ''}${pzFt(Math.abs(w.o || 0))}</b></button>`).join('')}
+                <button type="button" class="pz-w${pzNTarca === PZ_NINCS_TARCA ? ' on' : ''}" data-pzntarca="${PZ_NINCS_TARCA}">${pzIk('penztarca', 'szurke')}<span class="n">Nincs tárca<em>tárcához nem kötött tételek</em></span><span></span></button>
             </div>
             <a class="link pz-wl-kez" href="#" data-pzview="tarca">${torzs.penztarca.length ? 'Tárcák kezelése' : '+ Pénztárca felvétele'} ↗</a>
             ${pzAszt && pzNezet !== 'tabla' && kovetkezo.length ? `<div class="pz-bal-kov"><div class="c">Következő fizetések</div>${kovetkezo.map(x => `
@@ -6013,7 +6016,7 @@ async function renderPzNaplo(){
                         `<button type="button" data-pzkertip="${v}"${pzKerTip===v?' class="on"':''} aria-pressed="${pzKerTip===v}">${l}</button>`).join('')}</div></div>
                     <div class="pz-sz-sor pz-sz-mob"><span class="pz-sz-cim">Tárca</span><div class="pz-sz-chipek">
                         <button type="button" class="pz-chip${pzNTarca ? '' : ' on'}" data-pzntarca="">Összes</button>
-                        ${torzs.penztarca.map(w => `<button type="button" class="pz-chip${pzNTarca === w.id ? ' on' : ''}" data-pzntarca="${esc(w.id)}">${esc(w.n)}<em>${(w.o || 0) < 0 ? '−' : ''}${pzFt(Math.abs(w.o || 0))}</em></button>`).join('')}</div></div>
+                        ${torzs.penztarca.map(w => `<button type="button" class="pz-chip${pzNTarca === w.id ? ' on' : ''}" data-pzntarca="${esc(w.id)}">${esc(w.n)}<em>${(w.o || 0) < 0 ? '−' : ''}${pzFt(Math.abs(w.o || 0))}</em></button>`).join('')}<button type="button" class="pz-chip${pzNTarca === PZ_NINCS_TARCA ? ' on' : ''}" data-pzntarca="${PZ_NINCS_TARCA}">Nincs tárca</button></div></div>
                     <div class="pz-sz-sor pz-sz-mob"><span class="pz-sz-cim">Egyéb</span><div class="pz-sz-chipek">
                         <button type="button" class="pz-chip" data-pzkatbtn>${pzSvg('cimke')} Kategóriák</button>
                         <button type="button" class="pz-chip" data-pzszabbtn>${pzSvg('ismetles')} Szabályok</button>
@@ -6123,7 +6126,7 @@ function pzHoKovet(){
     const n = nap ? pzNapEgyl[nap] : o.be - o.ki;
     if(b){ b.textContent = `${n < 0 ? '−' : ''}${pzFt(Math.abs(n))} Ft`; b.classList.toggle('neg', n < 0); }
     if(sz){ const x = nap ? new Date(nap + 'T12:00:00') : null;
-        sz.textContent = nap ? `Egyenleg · ${PZ_MONTHS[x.getMonth()].toLowerCase()} ${x.getDate()}. végén${pzNTarca ? ' · ' + ((pzTarcaOf(pzNTarca) || {}).n || '') : ''}`
+        sz.textContent = nap ? `Egyenleg · ${PZ_MONTHS[x.getMonth()].toLowerCase()} ${x.getDate()}. végén${pzNTarcaId() ? ' · ' + ((pzTarcaOf(pzNTarcaId()) || {}).n || '') : ''}`
             : 'Cash-flow · ' + (m === pzMaHo() ? 'Ez a hónap' : pzHoNevKis(m)); }
     const pb = document.querySelector('#pzNaplo .pz-mcf-p.be'), pk = document.querySelector('#pzNaplo .pz-mcf-p.ki');
     if(pb) pb.innerHTML = `<i>+</i>${pzFt(o.be)} Ft`;
@@ -6769,7 +6772,7 @@ window.sfShowPenzugyek = function(){
         if(e.target.closest('[data-pzuj]')){
             e.preventDefault();
             // a Tranzakciókon a kiválasztott tárca és típus előre beállítva
-            const elo = pzView === 'naplo' ? { ...(pzNTarca ? { p:pzNTarca } : {}), ...(['ki', 'bev', 'atu'].includes(pzKerTip) ? { t:pzKerTip } : {}) } : null;
+            const elo = pzView === 'naplo' ? { ...(pzNTarcaId() ? { p:pzNTarcaId() } : {}), ...(['ki', 'bev', 'atu'].includes(pzKerTip) ? { t:pzKerTip } : {}) } : null;
             if(pzTorzsData && pzTranz[pzTHo]) pzTetelModal(null, elo);
             else { pzBillentyuElo(); Promise.all([pzLoadTorzs(), pzLoadTranz(pzTHo)]).then(() => pzTetelModal(null, elo)); }
             return;

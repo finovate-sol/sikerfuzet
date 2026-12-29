@@ -3422,7 +3422,7 @@ function stRRajz(){
             <span class="cim">Típus</span><div class="seg">${[['mind', 'Mind'], ['ki', 'Kiadás'], ['bev', 'Bevétel'], ['atu', 'Átutalás']].map(([k, t]) => `<button type="button" class="${S.kt === k ? 'on' : ''}" data-strkt="${k}">${t}</button>`).join('')}</div>
             <span class="cim">Kategória</span><div class="chips">${lat.map(k => stRChip(esc(k), `data-strszk="${esc(k)}"`, S.kat.includes(k))).join('')}${!S.mind && kl.length > 7 ? stRChip(`+ ${kl.length - 7}`, 'data-strszmind') : ''}</div>
             ${alok.map(([k, l]) => `<span class="cim">Alkategória · ${esc(k)}</span><div class="chips">${l.map(a => stRChip(esc(a), `data-strsza="${esc(k + '|' + a)}"`, S.al.includes(k + '|' + a))).join('')}</div>`).join('')}
-            ${w.length ? `<span class="cim">Tárca</span><div class="chips">${w.map(x => stRChip(`${esc(x.n)} <em>${(x.o || 0) < 0 ? '−' : ''}${pzFt(Math.abs(x.o || 0))}</em>`, `data-strszp="${esc(x.id)}"`, S.p === x.id)).join('')}</div>` : ''}`,
+            ${w.length ? `<span class="cim">Tárca</span><div class="chips">${w.map(x => stRChip(`${esc(x.n)} <em>${(x.o || 0) < 0 ? '−' : ''}${pzFt(Math.abs(x.o || 0))}</em>`, `data-strszp="${esc(x.id)}"`, S.p === x.id)).join('')}${stRChip('Nincs tárca', `data-strszp="${PZ_NINCS_TARCA}"`, S.p === PZ_NINCS_TARCA)}</div>` : ''}`,
             gombok: `<button type="button" class="fo ink" data-stract="ment">${n} tétel mutatása</button>` });
     }
     else if(S.tip === 'pzido'){
