@@ -981,6 +981,29 @@ function nlArc(h, cls){
 const nlEvKulcs = y => 'nl' + y;
 async function nlEv(y){ const d = await prvBetolt(nlEvKulcs(y)); if(!Array.isArray(d.bej)) d.bej = []; return d; }
 const nlEvBej = y => ((PRV[nlEvKulcs(y)] || {}).bej) || [];
+// Naplóbejegyzés mentése után: a napló-szokás („Naplóírás”) és a kiválasztott tevékenységekhez illő szokások
+// („Olvasás” → „Olvasás 20 perc”, „Edzés” → „Sport”) kipipálása azon a napon. Visszaadja az új pipák azonosítóit.
+const NL_SZ_SPORT = /sport|fut[aá]s|edz[eé]s|bicikl|ker[eé]kp|[uú]sz[aá]s|gym|kondi|j[oó]ga|s[eé]ta|t[uú]ra|mozg[aá]s/i;
+async function nlSzokPipa(bej){
+    try {
+        const [B, sz] = await Promise.all([nlBeall(), prvBetolt('szokasok')]), nap = bej.d;
+        const tl = (B.tev || []).filter(t => (bej.tev || []).includes(t.id)), l = szAktiv(sz).filter(h => szEsedekes(h, nap));
+        const kozv = (t, h) => { const tn = nlNorm(t.n || ''), hn = nlNorm(h.n || '');
+            const fo = hn.split(' ').filter(w => w.length >= 4 && !/^(perc|napi|heti|liter|minden|legalabb|darab|oldal|lepes)$/.test(w));
+            return tn.length >= 3 && (hn === tn || (fo.length > 0 && fo.every(w => tn.includes(w.slice(0, Math.max(4, w.length - 3)))))); };
+        const ids = l.filter(h => /napl[oó]|journal|[ií]r[aá]s|h[aá]la/i.test(h.n || '')
+            || tl.some(t => kozv(t, h) || (NL_SZ_SPORT.test(t.n || '') && NL_SZ_SPORT.test(h.n || '') && !l.some(x => kozv(t, x))))).map(h => h.id);
+        const napok = sz.napok || (sz.napok = {}), most = napok[nap] || [], uj = ids.filter(id => !most.includes(id));
+        if(!uj.length) return [];
+        napok[nap] = [...most, ...uj]; prvMent('szokasok');
+        if(typeof sfToast === 'function') sfToast('Szokás is kipipálva: ' + l.filter(h => uj.includes(h.id)).map(h => h.n).join(', '));
+        return uj;
+    } catch(e){ console.warn('Napló → szokás', e); return []; }
+}
+function nlSzokVissza(nap, uj){
+    if(!uj || !uj.length) return; const sz = PRV.szokasok; if(!sz || !sz.napok) return;
+    const l = (sz.napok[nap] || []).filter(id => !uj.includes(id)); if(l.length) sz.napok[nap] = l; else delete sz.napok[nap]; prvMent('szokasok');
+}
 const nlNapBej = s => nlEvBej(s.slice(0, 4)).filter(b => b.d === s).sort((a, b) => String(a.ido || '').localeCompare(String(b.ido || '')));
 const nlNapH = s => { const l = nlNapBej(s).map(b => b.h).filter(Boolean); return l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0; };
 const nlAtlag = l => l.length ? l.reduce((a, b) => a + b, 0) / l.length : 0;
@@ -1204,6 +1227,7 @@ async function nlSzerk(id, alap){
             if(prvHiba.has(nlEvKulcs(yUj)) && !confirm('Az év naplóját most nem sikerült a szerverről betölteni – csak ezen az eszközön mentem. Folytatod?')) return;
             if(e){ const yR = e.d.slice(0, 4); const docR = PRV[nlEvKulcs(yR)]; docR.bej = docR.bej.filter(b => b !== e); if(yR !== yUj) prvMent(nlEvKulcs(yR)); }
             docUj.bej.push(uj); prvMent(nlEvKulcs(yUj));
+            nlSzokPipa(uj);
             levettKep.forEach(k => window.sfNlKep && window.sfNlKep.del(k));
             ov.remove(); prvFrissit();
         }
@@ -3603,7 +3627,8 @@ async function stRMent(){
         const y = ma.slice(0, 4), doc = await nlEv(y);
         const uj = { id: prvUjId(), d: ma, ido: pzMostIdo(), ...(S.h ? { h: S.h } : {}), tev: S.tev.slice(), ...(S.megj.trim() ? { megj: S.megj.trim() } : {}) };
         doc.bej.push(uj); prvMent(nlEvKulcs(y)); stRZar(); stRUtan();
-        stRToast('Napló mentve', `${S.tev.length} tevékenység`, async () => { doc.bej = doc.bej.filter(b => b.id !== uj.id); prvMent(nlEvKulcs(y)); stRUtan(); });
+        const szUj = await nlSzokPipa(uj);
+        stRToast('Napló mentve', `${S.tev.length} tevékenység${szUj.length ? ' · szokás is ✓' : ''}`, async () => { doc.bej = doc.bej.filter(b => b.id !== uj.id); prvMent(nlEvKulcs(y)); nlSzokVissza(uj.d, szUj); stRUtan(); });
         return;
     }
     if(S.tip === 'kszem'){

@@ -988,12 +988,15 @@ function felKeres(n){
 }
 function szokasKeres(n){
     const l = (tud.szok || []).filter(h => !h.arch); if(!l.length) return null;
-    const ker = szoNelkul(n, /\b(kesz|megvolt|megcsinaltam|pipa|pipald|szokas|ma|bevettem|bevetel|vettem be|csinaltam|voltam|a|az)\b/g); if(ker.length < 3) return null;
+    const ker = szoNelkul(n, /\b(kesz|megvolt|megcsinaltam|pipa|pipald|szokas|ma|ma este|este|reggel|delben|delutan|delelott|ejjel|bevettem|bevetel|vettem be|csinaltam|voltam|a|az|egy kicsit|kicsit|sokat|egy kis|kis)\b/g); if(ker.length < 3) return null;
     let leg = null, pont = 0;
     for(const h of l){
         const hn = norm(h.n); let p = 0;
         if(hn === ker) p = 100; else if(hn.includes(ker) && ker.length >= 4) p = 60 + ker.length; else if(ker.includes(hn)) p = 50 + hn.length;
         else { const sz = ker.split(' ').filter(w => w.length >= 4); const tal = sz.filter(w => hn.includes(w)).length; if(tal && tal === sz.length) p = 30 + tal; }
+        // ragozott alak: „olvastam” ↔ „Olvasás 20 perc”, „meditáltam” ↔ „Meditáció” (a szokás fő szavának töve)
+        if(!p && ker.split(' ').length <= 3){ const fo = hn.split(' ').filter(w => w.length >= 5 && !/^(perc|napi|heti|liter|minden|legalabb|darab|oldal|lepes)$/.test(w))[0];
+            if(fo && ker.split(' ').some(w => w.length >= 5 && /(?:t[ae]m|tunk|tunk|tuk|ott|ett|ott)$/.test(w) && w.slice(0, 5) === fo.slice(0, 5) && w.startsWith(fo.slice(0, Math.max(5, Math.min(fo.length - 3, w.length - 3)))))) p = 25; }
         if(p > pont){ pont = p; leg = h; }
     }
     return pont ? leg : null;
@@ -2680,7 +2683,29 @@ async function nqIr(b, mit){
     b.nqHiba = '';
     try { await modosit('privat', 'nl' + EV, d => { const x = (d.bej || []).find(y => y.id === id); if(!x) return false; Object.assign(x, mit); return true; }); }
     catch(err){ b.nqHiba = 'Nem sikerült menteni: ' + String(err && err.message || err).slice(0, 80); }
+    if(mit.tev && mit.tev.length) try { await nqSzokPipa(b, mit.tev); } catch(_){}
     naploMent(); rajzNaplo();
+}
+// A kiválasztott tevékenységek a hozzájuk illő szokást is kipipálják („Olvasás” chip → „Olvasás 20 perc”, „Edzés” → „Sport”).
+function nqTevSzok(tevIds){
+    const tl = ((tud.nl && tud.nl.tev) || []).filter(t => tevIds.includes(t.id)); if(!tl.length) return [];
+    const l = (tud.szok || []).filter(h => !h.arch && h.id);
+    const kozv = (t, h) => { const tn = norm(t.n || ''), hn = norm(h.n || '');
+        const fo = hn.split(' ').filter(w => w.length >= 4 && !/^(perc|napi|heti|liter|minden|legalabb|darab|oldal|lepes)$/.test(w));
+        return tn.length >= 3 && (hn === tn || (fo.length && fo.every(w => tn.includes(w.slice(0, Math.max(4, w.length - 3)))))); };
+    // ha a tevékenységnek van saját szokása (Séta → „Séta”), azt pipáljuk; különben a sport-tevékenység az általános sport-szokást
+    return l.filter(h => tl.some(t => kozv(t, h) || (SPORT_SZOK.test(t.n || '') && SPORT_SZOK.test(h.n || '') && !l.some(x => kozv(t, x)))));
+}
+async function nqSzokPipa(b, tevIds){
+    const ids = nqTevSzok(tevIds).map(h => h.id); if(!ids.length) return;
+    const be = await modosit('privat', 'szokasok', d => { const napok = d.napok || (d.napok = {}); const l = (napok[MA] || []).slice();
+        const uj = ids.filter(id => !l.includes(id)); if(!uj.length) return false; napok[MA] = [...l, ...uj]; return uj; }).catch(() => null);
+    if(!be || !be.length) return;
+    if(MAI) (MAI.szok || []).forEach(h => { if(be.includes(h.id)) h.kesz = true; });
+    b.vissza = { ...(b.vissza || {}), szokAuto: [...((b.vissza || {}).szokAuto || []), ...be] };
+    const nev = (tud.szok || []).filter(h => be.includes(h.id)).map(h => h.n);
+    if(nev.length && !String(b.sz || '').includes('szokás is ✓')) b.sz = `${b.sz || 'Napló'} · szokás is ✓ ${nev.join(', ')}`;
+    else if(nev.length) b.sz = `${b.sz}, ${nev.join(', ')}`;
 }
 // Daylio-szerű hangulat-csempék (király → szörnyű)
 const NQ_SZ = ['', '#e0626e', '#ee8282', '#5f8fbf', '#7bbdb6', '#6dd3cc'];
@@ -3593,7 +3618,8 @@ document.addEventListener('click', e => {
     function nyit(){ clearTimeout(zarT); if(nyitva) return rajz(); nyitva = true; L.hidden = false; requestAnimationFrame(() => L.classList.add('ny')); rajz(); }
     function zar(){ nyitva = false; clearTimeout(autoT); autoT = 0; L.classList.remove('ny'); zarT = setTimeout(() => { L.hidden = true; }, 320); KIEM = {}; rajzGyors(); }
     function gombAll(){ gomb.classList.toggle('hall', megy); gomb.classList.toggle('dolgoz', !megy && fuggo > 0);
-        gomb.querySelector('span').textContent = megy ? 'Kész, ennyi' : fuggo ? 'Feldolgozás…' : 'Mondd';
+        const fel = megy ? 'Kész, ennyi' : fuggo ? 'Feldolgozás…' : 'Mondd', sp = gomb.querySelector('span');
+        if(sp) sp.textContent = fel; gomb.setAttribute('aria-label', fel);
         document.querySelector('#bill [data-k="mik"]')?.classList.toggle('hall', megy); }
     function torol(){ mi = null; miSz = ''; miFut = false; felul = {}; valNyit = -1; szoveg = ''; megj = ''; kesz = {}; seq = kovSeq = 0; clearTimeout(autoT); autoT = 0; }
     async function darabKuld(minta, sr, sorszam){
@@ -3701,7 +3727,7 @@ document.addEventListener('click', e => {
     window.gyDiktal = indul;
     // fejlesztői próba (csak ha a helyi jelző be van kapcsolva): szöveg a lapra mikrofon nélkül
     try { if(localStorage.getItem('sf_gyors_teszt')) window.gyHangTeszt = (t, hall) => { torol(); szoveg = t; megy = !!hall; nyit(); gombAll(); }; } catch(_){}
-    try { if(localStorage.getItem('sf_gyors_teszt')) window.gyEdzTeszt = { nqIndit, szokIllo, naplo: () => naplo, rajzNaplo, nqTeszt: f => { NQ_TESZT = f; }, felismer, szoHtml, szoProba, logoUrl, helyTiszta, nlKartya, tudSet: o => Object.assign(tud, o), edzesLap, lapZar, mai: m => { MAI = m; }, st: o => { STRAVA = { all: 'ok', akt: [], uz: 'x', ...o, ido: Date.now() }; }, info: () => ({ nyitva: $('lap').classList.contains('ny'), st: MAI && MAI.edz.map(e => e.st), utolso: naplo.slice(-2).map(x => x.sz).join(' | '), opA: (sor.slice(-1)[0] || {}).a, kerd: (document.querySelector('.ed-kerd') || {}).innerText }) }; } catch(_){}
+    try { if(localStorage.getItem('sf_gyors_teszt')) window.gyEdzTeszt = { nqIndit, szokIllo, tobb, nqTevSzok, naplo: () => naplo, rajzNaplo, nqTeszt: f => { NQ_TESZT = f; }, felismer, szoHtml, szoProba, logoUrl, helyTiszta, nlKartya, tudSet: o => Object.assign(tud, o), edzesLap, lapZar, mai: m => { MAI = m; }, st: o => { STRAVA = { all: 'ok', akt: [], uz: 'x', ...o, ido: Date.now() }; }, info: () => ({ nyitva: $('lap').classList.contains('ny'), st: MAI && MAI.edz.map(e => e.st), utolso: naplo.slice(-2).map(x => x.sz).join(' | '), opA: (sor.slice(-1)[0] || {}).a, kerd: (document.querySelector('.ed-kerd') || {}).innerText }) }; } catch(_){}
     try { if(localStorage.getItem('sf_gyors_teszt')) window.gyStravaTeszt = o => { STRAVA = { all: 'ok', akt: [], uz: '', ...o, ido: Date.now() }; window.dispatchEvent(new Event('sf-strava')); }; } catch(_){}
     // ha az app háttérbe kerül, a felvétel leáll
     document.addEventListener('visibilitychange', () => {
@@ -3928,7 +3954,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261229-16';
+const QUICK_VER = '20261229-17';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
