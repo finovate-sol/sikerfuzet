@@ -591,6 +591,8 @@ html:not(.nagy) .gy-fej .st[title="Szokások"]{display:none}
 .nl-ossz .ob{display:flex;gap:8px}.nl-ossz .ob button{flex:1;border:0;border-radius:12px;padding:9px;font:inherit;font-weight:800;font-size:13px;background:#f1f5f9;color:#be123c;cursor:pointer}
 .nl-ossz .ob .p{background:#ede9fe;color:#6b47dc}
 .nl-kp .ch.kp-x{color:var(--hal)}
+.nl-szo .szo-cs{width:100%;border-top:1px solid #e6ebff;padding-top:6px}.nl-szo .szo-cf{display:flex;justify-content:space-between;gap:8px;font-size:13px}.nl-szo .szo-cf em{font-style:normal;font-weight:800}
+.nl-szo .szo-t{display:flex;justify-content:space-between;gap:8px;font-size:12px;font-weight:500;color:var(--hal);padding:1px 0 1px 8px}.nl-szo .szo-t span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nl-szo .szo-t em{font-style:normal}
 .nl-kp .kp-mj{display:flex;gap:6px;width:100%;margin-top:2px}
 .nl-kp .kp-mj input{flex:1;min-width:0;height:36px;border:1px solid #dfe5ff;border-radius:12px;padding:0 10px;font:inherit;font-size:14px}
 .nl-kp .kp-mj button{height:36px;border:0;border-radius:12px;padding:0 14px;background:#4f46e5;color:#fff;font:inherit;font-weight:700}
@@ -2334,7 +2336,7 @@ function kpHtml(b){
     else if(l === 'al'){ const x = kpKatLista(tr.t).find(y => y.n === tr.k) || {}; k = `↳ Alkategória · ${esc(tr.k)}`;
         g = (x.al || []).map(a => ch(a, a, a === tr.a)).join('') + ch('', 'Nincs', !tr.a); }
     else if(l === 'tobb'){ k = 'Még valami?';
-        g = ch('tegnap', tr.d && tr.d !== MA ? '↺ Mégis ma volt' : '📅 Tegnap volt', false) + ch('megj', '✏️ Megjegyzés', false);
+        g = ch('tegnap', tr.d && tr.d !== MA ? '↺ Mégis ma volt' : '📅 Tegnap volt', false) + ch('megj', '✏️ Megjegyzés', false) + (tr.t !== 'bev' && !b.szo ? ch('blokk', '🧾 Számla fotó', false) : '');
         if(b.kpMj) g += `<form class="kp-mj" data-kpmj="${esc(b.id)}"><input type="text" maxlength="80" placeholder="pl. ajándék Annának" value="${esc(b.kpMjV || '')}" autocomplete="off"><button type="submit">Mentés</button></form>`; }
     return `<div class="nl-k nl-kp"${b.kpHiba ? ' data-hiba' : ''}><span>${k}</span><div class="cs">${g}${tovabb}</div>${b.kpHiba ? `<small class="kp-hiba">${esc(b.kpHiba)}</small>` : ''}</div>`;
 }
@@ -2362,6 +2364,97 @@ document.addEventListener('click', e => {
     if(l === 'al') return kpValt(b, { a: v }, 'tobb');
     if(l === 'tobb' && v === 'tegnap'){ const d = new Date(); d.setDate(d.getDate() - 1); return kpValt(b, { d: b.tr.d && b.tr.d !== MA ? MA : napStr(d) }); }
     if(l === 'tobb' && v === 'megj'){ b.kpMj = !b.kpMj; rajzNaplo(); setTimeout(() => { const i = document.querySelector(`[data-kpmj="${CSS.escape(id)}"] input`); if(i) i.focus(); }, 30); }
+    if(l === 'tobb' && v === 'blokk') return szoValaszt(b);
+});
+// ===================== számla / blokk fotó a költéshez =====================
+// A pontosítás végén lefotózod a blokkot: a kép csatolmányként a tételhez kerül (pz_szamlak), a Gemini
+// (szamlaOlvas) kiolvassa a tételeket, és kategóriánként fel is oszthatod a költést – a tárca egyenlege nem változik.
+function szoValaszt(b){
+    let i = $('gyBlokkIn');
+    if(!i){ i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.id = 'gyBlokkIn'; i.hidden = true; document.body.appendChild(i);
+        i.addEventListener('change', () => { const f = i.files && i.files[0], x = naplo.find(y => y.id === i.dataset.b); i.value = ''; if(f && x) szoOlvas(x, f); }); }
+    i.dataset.b = b.id; i.click();
+}
+async function szoKep(f){
+    const url = URL.createObjectURL(f);
+    try {
+        const img = await new Promise((ok, hiba) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => hiba(new Error('A képet nem sikerült beolvasni.')); im.src = url; });
+        for(const [max, q] of [[1600, 0.8], [1280, 0.72], [1000, 0.62]]){
+            const ar = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+            c.width = Math.round(img.naturalWidth * ar); c.height = Math.round(img.naturalHeight * ar);
+            const gx = c.getContext('2d'); gx.fillStyle = '#fff'; gx.fillRect(0, 0, c.width, c.height); gx.drawImage(img, 0, 0, c.width, c.height);
+            const data = c.toDataURL('image/jpeg', q); if(data.length < 900000) return data;
+        }
+        throw new Error('A kép túl nagy még tömörítve is.');
+    } finally { URL.revokeObjectURL(url); }
+}
+async function szoOlvas(b, f){
+    b.szo = { all: 'olvas' }; naploMent(); rajzNaplo();
+    try {
+        const kep = await szoKep(f);
+        await fbBetolt(); if(!belepve) throw new Error('nem vagy belépve');
+        // a kép csatolmányként: ugyanaz a tárhely, mint a Pénzügyek „Számla / blokk” csatolása
+        const nev = `blokk-${MA}.jpg`;
+        const ref = await F.fs.addDoc(F.fs.collection(F.db, 'pz_szamlak'), { ownerUid: uid, mime: 'image/jpeg', data: kep, nev, letr: Date.now() });
+        b.szo.sz = { id: ref.id, nev, mime: 'image/jpeg' };
+        const fn = await import(FBV + 'firebase-functions.js');
+        const kat = kpKatLista(b.tr.t).map(x => ({ n: x.n, al: x.al || [] }));
+        const r = (await fn.httpsCallable(fn.getFunctions(F.app, 'europe-west1'), 'szamlaOlvas', { timeout: 70000 })({ kep, kat, bolt: b.tr.m || '', osszeg: b.tr.o })).data || {};
+        const tl = (r.tetelek || []).map(t => ({ n: t.n, o: t.o, k: t.k || b.tr.k, a: t.k ? t.a || '' : b.tr.a || '' }));
+        Object.assign(b.szo, { all: tl.length ? 'kesz' : 'ures', bolt: r.bolt || '', osszeg: r.osszeg || 0, tl });
+    } catch(e){
+        console.warn('Quick: számla', e); const k = String(e && e.code || '');
+        b.szo = { ...(b.szo || {}), all: b.szo && b.szo.sz ? 'ures' : 'hiba', hiba: /not-found/.test(k) ? 'a számlaolvasó még nincs kitelepítve' : /resource-exhausted/.test(k) ? 'elfogyott a mai ingyenes MI-keret' : /failed-precondition/.test(k) ? 'hiányzik az MI-kulcs' : String(e && e.message || e).slice(0, 100) };
+    }
+    if(b.szo.sz && b.szo.all !== 'kesz') await szoMent(b, null).catch(() => null);   // a kép akkor is a tételhez kerül, ha a tételeket nem tudtuk kiolvasni
+    naploMent(); rajzNaplo();
+}
+// a tételek kategóriánként (sorrend: a legnagyobb összeg elöl)
+function szoCsop(tl){ const m = new Map(); tl.forEach(t => { const k = t.k + '|' + (t.a || ''); const c = m.get(k) || { k: t.k, a: t.a || '', o: 0, tl: [] }; c.o += t.o; c.tl.push({ n: t.n, o: t.o }); m.set(k, c); });
+    return [...m.values()].sort((x, y) => y.o - x.o); }
+// mentés: csop = null → csak a kép (és ha van, a tétellista) kerül a tételhez; csop több elemű → felosztás
+async function szoMent(b, csop){
+    const v = b.vissza; if(!v || !v.id) throw new Error('A tétel már nincs meg.');
+    const s = b.szo, tl = (s.tl || []).map(t => ({ n: t.n, o: t.o }));
+    await fbBetolt();
+    const ujak = [];
+    await modosit('pz_tranz', v.ho, d => { const l = Array.isArray(d.tetelek) ? d.tetelek : []; const i = l.findIndex(x => x.id === v.id); if(i < 0) return false;
+        const t0 = l[i], sz = [...(Array.isArray(t0.sz) ? t0.sz.filter(x => !s.sz || x.id !== s.sz.id) : []), ...(s.sz ? [s.sz] : [])];
+        if(!csop || csop.length < 2){
+            const c = csop && csop[0];
+            l[i] = tiszta({ ...t0, sz, ...(tl.length ? { tl } : {}), ...(c ? { k: c.k, a: c.a } : {}) }); if(c && !c.a) delete l[i].a;
+        } else {
+            // az összeg nem változik: a csoportokat a tétel összegére arányosítjuk, a kerekítés a legnagyobbra megy
+            const S = csop.reduce((a, c) => a + c.o, 0) || 1, o0 = t0.o || 0;
+            const ok = csop.map(c => Math.round(c.o * o0 / S)); ok[0] += o0 - ok.reduce((a, x) => a + x, 0);
+            const sor = csop.map((c, j) => tiszta({ ...t0, id: j ? 't' + Date.now().toString(36) + j + Math.random().toString(36).slice(2, 5) : t0.id, k: c.k, a: c.a, o: ok[j], tl: c.tl, sz: j ? undefined : sz }));
+            sor.forEach(x => { if(!x.a) delete x.a; }); ujak.push(...sor.slice(1).map(x => x.id));
+            l.splice(i, 1, ...sor);
+        }
+        d.tetelek = l; return true; });
+    s.ment = csop && csop.length > 1 ? 'felosztva' : 'mentve'; s.ujak = ujak;
+    if(csop && csop[0]){ b.tr.k = csop[0].k; b.tr.a = csop[0].a; b.sz = csop.length > 1 ? `Költés · ${b.tr.m ? b.tr.m + ' · ' : ''}${ft(v.o)} Ft · ${csop.length} kategóriára osztva` : tranzSzo(b.tr); }
+    adatFrissit && setTimeout(() => adatFrissit(), 500);
+}
+function szoHtml(b){
+    const s = b.szo; if(!s) return '';
+    if(s.all === 'olvas') return '<div class="nl-k nl-kp nl-szo"><span>🧾 Olvasom a számlát…</span><div class="nl-gond" aria-label="Gondolkodom…"><i></i><i></i><i></i></div></div>';
+    if(s.all === 'hiba') return `<div class="nl-k nl-kp nl-szo" data-hiba><span>🧾 A számlát nem sikerült feldolgozni</span><small class="kp-hiba">${esc(s.hiba || '')}</small><div class="cs"><button type="button" class="ch" data-szo="${esc(b.id)}|ujra">↻ Újra</button></div></div>`;
+    if(s.all === 'ures') return `<div class="nl-k nl-kp nl-szo"><span>🧾 ${s.sz ? 'A képet csatoltam a tételhez' : 'Kész'}${s.hiba ? '' : ', de tételeket nem tudtam kiolvasni róla'}.</span>${s.hiba ? `<small class="kp-hiba">${esc(s.hiba)}</small>` : ''}</div>`;
+    const csop = szoCsop(s.tl), S = s.tl.reduce((a, t) => a + t.o, 0), elt = b.vissza && Math.abs(S - b.vissza.o) > 1 ? S - b.vissza.o : 0;
+    const lista = csop.map(c => `<div class="szo-cs"><div class="szo-cf"><b>${esc(c.k)}${c.a ? ' › ' + esc(c.a) : ''}</b><em>${ft(c.o)} Ft</em></div>${c.tl.map(t => `<div class="szo-t"><span>${esc(t.n)}</span><em>${ft(t.o)}</em></div>`).join('')}</div>`).join('');
+    if(s.ment) return `<div class="nl-k nl-kp nl-szo"><span>🧾 ${s.ment === 'felosztva' ? `Felosztva ${csop.length} kategóriára` : 'A tételeket és a képet a költéshez mentettem'} ✓</span>${lista}</div>`;
+    return `<div class="nl-k nl-kp nl-szo"><span>🧾 ${s.tl.length} tételt olvastam ki${s.bolt ? ' · ' + esc(s.bolt) : ''} · ${ft(S)} Ft</span>${elt ? `<small class="kp-hiba">${elt > 0 ? '+' : ''}${ft(elt)} Ft eltérés a terhelt összegtől – felosztásnál arányosan igazítom.</small>` : ''}${lista}
+        <div class="cs">${csop.length > 1 ? `<button type="button" class="ch uj" data-szo="${esc(b.id)}|oszt">✓ Felosztás ${csop.length} kategóriára</button>` : ''}<button type="button" class="ch${csop.length > 1 ? '' : ' uj'}" data-szo="${esc(b.id)}|ment">${csop.length > 1 ? 'Egyben hagyom' : '✓ Mentés'}</button></div>${s.hiba ? `<small class="kp-hiba">${esc(s.hiba)}</small>` : ''}</div>`;
+}
+document.addEventListener('click', async e => {
+    const c = e.target.closest('[data-szo]'); if(!c) return;
+    const [id, m] = c.dataset.szo.split('|'), b = naplo.find(x => x.id === id); if(!b || !b.szo) return;
+    if(m === 'ujra') return szoValaszt(b);
+    const csop = szoCsop(b.szo.tl || []);
+    try { await szoMent(b, m === 'oszt' ? csop : csop.length === 1 ? csop : null); qLep(b, 'Számla', m === 'oszt' ? `Felosztás ${csop.length} kategóriára` : 'Tételek mentése'); }
+    catch(err){ b.szo.hiba = 'Nem sikerült menteni: ' + String(err && err.message || err).slice(0, 80); }
+    naploMent(); rajzNaplo();
 });
 document.addEventListener('submit', e => {
     const f = e.target.closest('[data-kpmj]'); if(!f) return; e.preventDefault();
@@ -2627,7 +2720,7 @@ function rajzNaplo(){
             const uj = b.all === 'kerdes' && b.nyers ? (() => { try { const r = felismer(b.nyers); return r && r.tip !== 'kerdes' && r.cim ? r : null; } catch(_){ return null; } })() : null;
             h += `<div class="nl-k"><span>🤔 ${esc(b.kerdes)}</span>${b.all !== 'kesz' && b.all !== 'torolt' ? `<div class="cs">${uj ? `<button type="button" class="ch uj" data-kujra="${esc(b.id)}">✓ ${esc(uj.cim)}</button>` : ''}${(b.ek || []).map(id => { const ev = ((NAP && NAP.e) || []).find(x => x.id === id); return ev ? `<button type="button" class="ch uj" data-ekesz="${esc(b.id)}|${esc(id)}">${b.ekOk ? '✅' : '❌'} ${esc(ev.c)}${ev.k ? ' · ' + hhmm(ev.k) : ''}</button>` : ''; }).join('')}${(b.fk || []).map(id => { const t = ((FEL && FEL.t) || []).find(x => x.id === id); return t ? `<button type="button" class="ch uj" data-fkesz="${esc(b.id)}|${esc(id)}">✓ ${esc(t.c)}</button>` : ''; }).join('')}${(b.opc || []).map(o => `<button type="button" class="ch" data-kenyszer="${o}" data-nid="${esc(b.id)}">${esc(T[o].n)}</button>`).join('')}<button type="button" class="ch x" data-kelvet="${esc(b.id)}" title="Törlés a csevegésből">✕ Törlés</button></div>` : ''}</div>`;
         } else if(b.sz){
-            h += nlKartya(b, `${b.all === 'ok' && b.vissza && utolsoVisszavonhato.has(b.id) && !(b.qVeg && !qNyit(b)) ? `<button type="button" data-vissza="${esc(b.id)}">Visszavonás</button>` : ''}${b.all === 'var' ? `<button type="button" data-megse="${esc(b.id)}">Mégse</button>` : ''}${b.all === 'vissza' ? '<span class="mf" style="color:var(--hal);font-weight:600">visszavonva</span>' : ''}`) + lepHtml(b) + kpHtml(b) + fqHtml(b) + ipHtml(b) + osszHtml(b) + ekfHtml(b);
+            h += nlKartya(b, `${b.all === 'ok' && b.vissza && utolsoVisszavonhato.has(b.id) && !(b.qVeg && !qNyit(b)) ? `<button type="button" data-vissza="${esc(b.id)}">Visszavonás</button>` : ''}${b.all === 'var' ? `<button type="button" data-megse="${esc(b.id)}">Mégse</button>` : ''}${b.all === 'vissza' ? '<span class="mf" style="color:var(--hal);font-weight:600">visszavonva</span>' : ''}`) + lepHtml(b) + kpHtml(b) + szoHtml(b) + fqHtml(b) + ipHtml(b) + osszHtml(b) + ekfHtml(b);
         }
         return h;
     }).join('') + varH;

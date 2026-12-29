@@ -634,6 +634,59 @@ exports.beszedErtelmez = onCall(ERTELMEZ_OPTS, async req => {
 });
 
 // ============================================================================
+//  SZÁMLA / BLOKK OLVASÁSA (Quick) – a lefotózott blokkról a Gemini kiolvassa a boltot,
+//  a dátumot, a végösszeget és a tételeket, és a felhasználó kategóriáiból mindegyikhez
+//  javasol egyet. Ugyanazt a GEMINI_API_KEY-t használja, mint a beszedErtelmez.
+//  TELEPÍTÉS: firebase deploy --only functions:szamlaOlvas
+// ============================================================================
+const SZAMLA_OPTS = { region: 'europe-west1', maxInstances: 3, timeoutSeconds: 60, memory: '512MiB', secrets: [GEMINI_API_KEY] };
+const SZAMLA_RENDSZER = `Magyar nyelvű bolti blokkot, nyugtát vagy számlát olvasol egy fotóról. Olvasd ki:
+- bolt: a kereskedő rövid, ismert neve (pl. "Spar", "Lidl", "dm", "OMV"), ne a cégforma.
+- datum: a vásárlás napja YYYY-MM-DD alakban, ha olvasható.
+- osszeg: a fizetendő végösszeg forintban (egész szám).
+- tetelek: minden megvásárolt tétel külön: n = rövid, érthető magyar név (javítsd a rövidítéseket, pl. "TEJ 2,8% 1L" → "Tej 2,8% 1 l"), o = a tétel végső ára forintban a kedvezményekkel együtt (egész szám, a kedvezmény sorokat vond le annál a tételnél, amelyikre vonatkoznak), k = a megadott kategórialistából a legjobban illő kategória neve PONTOSAN, a = ha a kategóriának van illő alkategóriája, annak neve PONTOSAN, különben üres.
+Szabályok: ne találj ki tételt vagy árat. A betétdíjat, göngyöleget a hozzá tartozó italhoz számold. Ha a kép nem blokk vagy olvashatatlan, adj vissza üres tétellistát.`;
+exports.szamlaOlvas = onCall(SZAMLA_OPTS, async req => {
+    await engedelyezett(req);
+    const d = req.data || {};
+    const kep = String(d.kep || '').replace(/^data:image\/\w+;base64,/, '');
+    if(!kep || kep.length > 2800000 || !/^[A-Za-z0-9+/=]+$/.test(kep.slice(0, 200))) throw new HttpsError('invalid-argument', 'Hiányzó vagy túl nagy kép.');
+    const kat = (Array.isArray(d.kat) ? d.kat : []).slice(0, 60).map(x => ({ n: String((x && x.n) || '').slice(0, 60), al: (Array.isArray(x && x.al) ? x.al : []).slice(0, 30).map(a => String(a || '').slice(0, 60)) })).filter(x => x.n);
+    const katSzov = kat.length ? kat.map(x => `${x.n}${x.al.length ? ' (alkategóriák: ' + x.al.join(', ') + ')' : ''}`).join('\n') : '(nincs megadva – hagyd üresen)';
+    const torzs = modell => JSON.stringify({
+        systemInstruction: { parts: [{ text: SZAMLA_RENDSZER }] },
+        contents: [{ role: 'user', parts: [
+            { inlineData: { mimeType: 'image/jpeg', data: kep } },
+            { text: `Kategóriák:\n${katSzov}\n${d.bolt ? `A tranzakció helye a bank szerint: ${String(d.bolt).slice(0, 80)}\n` : ''}${d.osszeg ? `A terhelt összeg: ${Math.round(+d.osszeg) || ''} Ft\n` : ''}` }] }],
+        generationConfig: { temperature: 0, ...(/^gemini-2\.5-flash$/.test(modell) ? { thinkingConfig: { thinkingBudget: 0 } } : {}), responseMimeType: 'application/json',
+            responseSchema: { type: 'OBJECT', properties: { bolt: { type: 'STRING' }, datum: { type: 'STRING' }, osszeg: { type: 'NUMBER' },
+                tetelek: { type: 'ARRAY', items: { type: 'OBJECT', properties: { n: { type: 'STRING' }, o: { type: 'NUMBER' }, k: { type: 'STRING' }, a: { type: 'STRING' } }, required: ['n', 'o'] } } },
+                required: ['tetelek'] } } });
+    let res = null, hiba = ''; const indult = Date.now();
+    for(const modell of ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest']){
+        const marad = 50000 - (Date.now() - indult); if(marad < 3000) break;
+        try {
+            res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modell}:generateContent`, {
+                method: 'POST', headers: { 'x-goog-api-key': GEMINI_API_KEY.value(), 'Content-Type': 'application/json' }, body: torzs(modell), signal: AbortSignal.timeout(Math.min(25000, marad)) });
+        } catch(e){ hiba = `${modell}: ${e && e.name === 'TimeoutError' ? 'túl lassú' : 'hálózat'}`; res = null; continue; }
+        if(res.ok) break;
+        const t = await res.text().catch(() => ''); console.error('Gemini számla hiba', modell, res.status, t.slice(0, 400));
+        if(res.status === 400 && /API key/i.test(t) || res.status === 401 || res.status === 403 && !/model/i.test(t)) throw new HttpsError('failed-precondition', 'Az MI API-kulcsa hiányzik vagy érvénytelen.');
+        hiba = `${modell}: ${res.status}`; res = null;
+    }
+    if(!res){ if(/ 429/.test(hiba)) throw new HttpsError('resource-exhausted', 'Elfogyott a mai ingyenes MI-keret.'); throw new HttpsError('unavailable', 'Gemini: ' + hiba); }
+    let ki = {};
+    try { const j = await res.json(); ki = JSON.parse(((((j.candidates || [])[0] || {}).content || {}).parts || []).map(p => p.text || '').join('')) || {}; }
+    catch(e){ console.error('Gemini számla válasz nem értelmezhető', String(e && e.message || '')); }
+    const katNev = new Map(kat.map(x => [x.n.toLowerCase(), x]));
+    const tetelek = (Array.isArray(ki.tetelek) ? ki.tetelek : []).slice(0, 80).map(t => {
+        const k = katNev.get(String(t.k || '').toLowerCase()), a = k && k.al.find(x => x.toLowerCase() === String(t.a || '').toLowerCase());
+        return { n: String(t.n || '').trim().slice(0, 80), o: Math.round(Number(t.o) || 0), k: k ? k.n : '', a: a || '' }; }).filter(t => t.n && t.o !== 0);
+    return { bolt: String(ki.bolt || '').trim().slice(0, 60), datum: /^\d{4}-\d{2}-\d{2}$/.test(String(ki.datum || '')) ? ki.datum : '',
+        osszeg: Math.round(Number(ki.osszeg) || 0), tetelek };
+});
+
+// ============================================================================
 // QUICK – iPhone Parancsok (Shortcuts) bemenet: Apple Pay / Wallet fizetés és Apple Egészség
 // ----------------------------------------------------------------------------
 // A Parancsok-automatizálás a háttérben POST-ol ide (nem kell megnyitnia az appot).
