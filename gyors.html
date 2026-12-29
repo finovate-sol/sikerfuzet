@@ -2516,7 +2516,8 @@ async function szoMent(b, csop){
             // az összeg nem változik: a csoportokat a tétel összegére arányosítjuk, a kerekítés a legnagyobbra megy
             const S = csop.reduce((a, c) => a + c.o, 0) || 1, o0 = t0.o || 0;
             const ok = csop.map(c => Math.round(c.o * o0 / S)); ok[0] += o0 - ok.reduce((a, x) => a + x, 0);
-            const sor = csop.map((c, j) => tiszta({ ...t0, id: j ? 't' + Date.now().toString(36) + j + Math.random().toString(36).slice(2, 5) : t0.id, k: c.k, a: c.a, o: ok[j], tl: c.tl, sz: j ? undefined : sz }));
+            // egy vásárlás marad: a részek közös „fo” azonosítója a fő tétel id-je (az app egy sorban mutatja)
+            const sor = csop.map((c, j) => tiszta({ ...t0, id: j ? 't' + Date.now().toString(36) + j + Math.random().toString(36).slice(2, 5) : t0.id, k: c.k, a: c.a, o: ok[j], tl: j ? undefined : tl, sz: j ? undefined : sz, fo: t0.id }));
             sor.forEach(x => { if(!x.a) delete x.a; }); ujak.push(...sor.slice(1).map(x => x.id));
             l.splice(i, 1, ...sor);
         }
@@ -3717,7 +3718,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261229-10';
+const QUICK_VER = '20261229-11';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
