@@ -7677,7 +7677,7 @@ function pzOpenTranzImport(){
     // Állapot: a beolvasott táblázat, és a felhasználó döntései.
     let fejlec = [], adat = [], osz = {}, forma = 'ymd', kihagyDeviza = true, tarcaHat = false;
     // biztonsági zár: csak a legkorábbi meglévő tétel ELŐTTI napok tételei jönnek be (alapból bekapcsolva)
-    let csakKorabbi = true, legkorabbi = '', betoltHiba = [];
+    let csakKorabbi = true, legkorabbi = '', korai = [], betoltHiba = [];   // legkorabbi: a határnap (szerkeszthető); korai: a legkorábbi meglévő tételek
     let katPar = {}, tarcaPar = {};      // forrás → cél ('' = nincs, '+' = új)
     let tetelek = [];                    // az utolsó előnézet tételei
     const megis = new Set();             // valószínű egyezések, amelyeket mégis importálni kell (index)
@@ -7766,7 +7766,9 @@ function pzOpenTranzImport(){
                 <label>Dátumformátum<select id="pzImForma">${opt(forma, PZ_DATUM_FORMA.map(x => [x[0], x[1]]))}</select></label>
             </div>
             <div class="pz-im-kapcs">
-                <label title="Biztonsági zár: ami a meglévő tételeid időszakába esik, az nem jön be újra."><input type="checkbox" id="pzImKorabbi"${csakKorabbi ? ' checked' : ''}> Csak a legkorábbi meglévő tétel ${legkorabbi ? `(<b>${esc(legkorabbi)}</b>)` : ''} előtti napok tételei</label>
+                <label title="Biztonsági zár: ami a meglévő tételeid időszakába esik, az nem jön be újra."><input type="checkbox" id="pzImKorabbi"${csakKorabbi ? ' checked' : ''}> Csak ennél a napnál korábbi tételek:</label>
+                ${legkorabbi ? `<input type="date" id="pzImHatar" class="pz-im-hatar" value="${esc(legkorabbi)}"${csakKorabbi ? '' : ' disabled'} aria-label="Határnap">` : ''}
+                ${korai.length ? `<p class="pz-sec-note pz-im-korai">A Pénzügyekben a legkorábbi tételeid: ${korai.map(t => `<b>${esc(String(t.d).slice(0, 10))}</b> ${esc(t.m ? pzNevRovid(t.m) : (t.k || '—'))} (${pzFt(t.o || 0)} Ft)`).join(' · ')}. Ha ezek elkóborolt régi tételek, írd át a határnapot arra, ahonnan a valódi adataid indulnak (pl. 2025-10-01) – ami már megvan, azt a duplikáció-szűrő akkor is kihagyja.</p>` : ''}
                 ${osz.p >= 0 ? `<label><input type="checkbox" id="pzImDev"${kihagyDeviza?' checked':''}> Nem forintos tételek kihagyása</label>` : ''}
                 <label title="Ha a tárcák egyenlegét már a mai állásra állítottad, ez maradjon kikapcsolva – különben a régi tételek még egyszer levonódnának."><input type="checkbox" id="pzImHat"${tarcaHat?' checked':''}> A tételek módosítsák a tárcák egyenlegét</label>
             </div>
@@ -7822,6 +7824,8 @@ function pzOpenTranzImport(){
         // ha valamelyik hónap nem jött meg a szerverről, nem engedjük az importot (különben nem látnánk a meglévőket)
         betoltHiba = pzUid() ? [...hok].filter(h => pzTranzHiba.has(h) || pzTranzKesik.has(h)).sort() : [];
         // egyszer számoljuk ki: egy félbeszakadt import után se tolódjon el (különben az újrapróbálás mindent kizárna)
+        if(!legkorabbi){ const osszes = Object.values(pzTranz).flatMap(l => l || []).filter(t => t && t.d).sort((a, b) => String(a.d).localeCompare(String(b.d)));
+            korai = osszes.slice(0, 3); }
         if(!legkorabbi) legkorabbi = Object.values(pzTranz).flatMap(l => l || []).reduce((a, t) => t && t.d && (!a || String(t.d).slice(0, 10) < a) ? String(t.d).slice(0, 10) : a, '');
         ov.querySelector('#pzImAll').textContent = '';
         megis.clear();
@@ -7850,6 +7854,7 @@ function pzOpenTranzImport(){
         else if(t.id === 'pzImDev'){ kihagyDeviza = t.checked; rajz(); }
         else if(t.id === 'pzImHat'){ tarcaHat = t.checked; }
         else if(t.id === 'pzImKorabbi'){ csakKorabbi = t.checked; rajz(); }
+        else if(t.id === 'pzImHatar'){ if(/^\d{4}-\d{2}-\d{2}$/.test(t.value)){ legkorabbi = t.value; rajz(); } }
         else if(t.dataset.pzimkat){ katPar[t.dataset.pzimkat] = t.value; rajz(); }
         else if(t.dataset.pzimtarca != null){ tarcaPar[t.dataset.pzimtarca] = t.value; }
         else if(t.dataset.pzimmegis != null){ t.checked ? megis.add(+t.dataset.pzimmegis) : megis.delete(+t.dataset.pzimmegis); rajz(); }
