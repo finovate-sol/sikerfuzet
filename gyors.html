@@ -667,6 +667,25 @@ html:not(.nagy) .gy-fej .st[title="Szokások"]{display:none}
 .nl-val .vb{height:7px;border-radius:99px;background:#e9e5ff;margin-top:5px;overflow:hidden}.nl-val .vb i{display:block;height:100%;background:linear-gradient(90deg,#6366f1,#a855f7);border-radius:99px}
 .nl-val .vp{font-size:12.5px;color:var(--hal);font-weight:600;margin-top:6px;line-height:1.4}
 .komp textarea{min-height:37px}
+
+/* Kártya + utókérdés egyben (típus szerinti halvány szín, nagy érték, a kérdés a kártyán belül) */
+.nl-kar.t-koltes{background:#fdeff1;border-color:#f9dde2}.nl-kar.t-bevetel{background:#ecf8f0;border-color:#d3efdd}
+.nl-kar.t-viz{background:#eaf3fd;border-color:#d4e5f9}.nl-kar.t-suly{background:#f3effd;border-color:#e3daf8}.nl-kar.t-alvas{background:#eef0fd;border-color:#dcdff8}
+.nl-kar.t-szokas{background:#ecf8f0;border-color:#d3efdd}.nl-kar.t-edzes{background:#fff3e6;border-color:#fbe3c6}.nl-kar.t-feladat{background:#f3effd;border-color:#e3daf8}
+.nl-kar.t-idopont{background:#eaf3fd;border-color:#d4e5f9}.nl-kar.t-jegyzet{background:#fff8e3;border-color:#f6e8b8}.nl-kar.t-naplo{background:#e9f8f6;border-color:#cfeee9}
+.nl-kar[class*=" t-"]{padding:12px 14px;border-radius:20px}
+.nl-kar[class*=" t-"] .ik{width:44px;height:44px;border-radius:14px;background:rgba(255,255,255,.85)!important;box-shadow:0 1px 4px rgba(30,41,90,.05)}.nl-kar[class*=" t-"] .ik svg{width:20px;height:20px}
+.nl-kar[class*=" t-"] .kt b{font-size:15px}.nl-kar[class*=" t-"] .nagy{font-size:20px}
+.nl-kar .kbe{border-top:1.5px dashed rgba(27,42,74,.16);margin-top:11px;padding-top:10px;display:flex;flex-direction:column;gap:8px}
+.nl-kar .kbe .nl-k{background:none!important;border:0!important;padding:0!important;max-width:100%;width:100%;box-shadow:none;margin:0;animation:none;gap:9px}
+.nl-kar .kbe .nl-k>span{font-size:14px;font-weight:800}
+.nl-kar .kb-lep{display:flex;flex-direction:column;gap:4px}.nl-kar .kb-lep span{font-size:12.5px;color:var(--hal);font-weight:600}.nl-kar .kb-lep b{color:var(--szov)}
+.nl-kar .kb-lep i{font-style:normal;color:#16a34a;font-weight:800;margin-right:5px}.nl-kar .kb-lep em{font-style:normal;color:#15803d}
+.nl-kar .akt button{background:rgba(255,255,255,.8)}
+/* Üzenet-stílus: a nem a te oldaladon lévő elemek bal alsó sarka nincs lekerekítve (mint a te buborékodnál a jobb alsó) */
+.nl-v,.nl-kar,.nl-k,.nl-gond,.nl-val,.nl-kar[class*=" t-"]{border-radius:20px 20px 20px 6px!important}
+.nq-box{border-radius:22px 22px 22px 6px!important}
+.nl-kar .kbe .nl-k{border-radius:0!important}
 </style>
 </head>
 <body>
@@ -2336,7 +2355,14 @@ function reszletek(c){
 
 // ===================== csevegés-napló =====================
 // A csevegés kártyái: „Költés · Spar · 2 100 Ft · Élelmiszer” → cím, nagy érték, alcím, műveletek
-function nlKartya(b, gombok){
+// A kártya alá tartozó utókérdések (számla, kategória, lista, időpont típusa) a kártyán belül:
+// fent a már megválaszolt lépések kis sorokban, alattuk a szaggatott vonal után az aktuális kérdés a chipekkel.
+function kartyaBelso(b){
+    const kerd = (kpHtml(b) + fqHtml(b) + ipHtml(b)).replace(/(<span>)[\p{Extended_Pictographic}\uFE0F\s]+/gu, '$1');
+    const lep = b.all === 'ok' && (b.lep || []).length ? `<div class="kb-lep">${b.lep.map(x => `<span><i>✓</i>${esc(String(x.k).replace(/[\p{Extended_Pictographic}\uFE0F]/gu, '').trim().replace(/\?$/, ''))}: <b>${esc(x.v)}</b>${x.ok ? ` <em>${esc(x.ok)}</em>` : ''}</span>`).join('')}</div>` : '';
+    return lep + kerd;
+}
+function nlKartya(b, gombok, belso){
     if(b.all === 'hiba') return `<div class="nl-v hiba">${ikHtml(b.tip)}<span class="sz">${esc('Nem sikerült: ' + (b.hiba || b.sz))}</span>${gombok}</div>`;
     const r = String(b.sz || '').split(' · '), tipus = r.length > 1 ? r.shift() : ''; let cim = r.shift() || tipus;
     const ertekE = x => x.length <= 16 && /\d/.test(x) && /(Ft|kg|perc|km|óra|db|\/\d|%)/.test(x);   // csak rövid érték kerülhet a jobb oldalra
@@ -2345,7 +2371,7 @@ function nlKartya(b, gombok){
     const al = r.length ? r.join(' › ') : (cim === tipus ? '' : tipus);
     const lg = (b.tip === 'koltes' || b.tip === 'bevetel') && logoUrl((b.tr && b.tr.m) || cim);
     const ik = lg ? ikHtml(b.tip).replace('</span>', `<img class="lg" src="${esc(lg)}" alt="" loading="lazy" onerror="this.remove()"></span>`).replace('class="ik"', 'class="ik van-lg"') : ikHtml(b.tip);
-    return `<div class="nl-v nl-kar ${b.all}"><div class="r1">${ik}<div class="kt"><b>${esc(cim)}${b.mi ? '<i class="nl-mi" title="Az MI értelmezte a bemondást">✨ MI</i>' : ''}</b>${al ? `<small>${esc(al)}</small>` : ''}</div>${ertek ? `<span class="nagy">${esc(ertek)}</span>` : ''}</div>${gombok ? `<div class="akt">${gombok}</div>` : ''}</div>`;
+    return `<div class="nl-v nl-kar ${b.all} t-${esc(b.tip || '')}${belso ? ' van-be' : ''}"><div class="r1">${ik}<div class="kt"><b>${esc(cim)}${b.mi ? '<i class="nl-mi" title="Az MI értelmezte a bemondást">✨ MI</i>' : ''}</b>${al ? `<small>${esc(al)}</small>` : ''}</div>${ertek ? `<span class="nagy">${esc(ertek)}</span>` : ''}</div>${belso ? `<div class="kbe">${belso}</div>` : ''}${gombok ? `<div class="akt">${gombok}</div>` : ''}</div>`;
 }
 
 
@@ -3034,7 +3060,7 @@ function rajzNaplo(){
             const uj = b.all === 'kerdes' && b.nyers ? (() => { try { const r = felismer(b.nyers); return r && r.tip !== 'kerdes' && r.cim ? r : null; } catch(_){ return null; } })() : null;
             h += `<div class="nl-k"><span>🤔 ${esc(b.kerdes)}</span>${b.all !== 'kesz' && b.all !== 'torolt' ? `<div class="cs">${uj ? `<button type="button" class="ch uj" data-kujra="${esc(b.id)}">✓ ${esc(uj.cim)}</button>` : ''}${(b.ek || []).map(id => { const ev = ((NAP && NAP.e) || []).find(x => x.id === id); return ev ? `<button type="button" class="ch uj" data-ekesz="${esc(b.id)}|${esc(id)}">${b.ekOk ? '✅' : '❌'} ${esc(ev.c)}${ev.k ? ' · ' + hhmm(ev.k) : ''}</button>` : ''; }).join('')}${(b.fk || []).map(id => { const t = ((FEL && FEL.t) || []).find(x => x.id === id); return t ? `<button type="button" class="ch uj" data-fkesz="${esc(b.id)}|${esc(id)}">✓ ${esc(t.c)}</button>` : ''; }).join('')}${(b.opc || []).map(o => `<button type="button" class="ch" data-kenyszer="${o}" data-nid="${esc(b.id)}">${esc(T[o].n)}</button>`).join('')}<button type="button" class="ch x" data-kelvet="${esc(b.id)}" title="Törlés a csevegésből">✕ Törlés</button></div>` : ''}</div>`;
         } else if(b.sz){
-            h += (b.nq && b.all === 'ok' ? nqBoxHtml(b) : nlKartya(b, `${b.all === 'ok' && b.vissza && utolsoVisszavonhato.has(b.id) && !(b.qVeg && !qNyit(b)) ? `<button type="button" data-vissza="${esc(b.id)}">Visszavonás</button>` : ''}${b.all === 'var' ? `<button type="button" data-megse="${esc(b.id)}">Mégse</button>` : ''}${b.all === 'vissza' ? '<span class="mf" style="color:var(--hal);font-weight:600">visszavonva</span>' : ''}`)) + lepHtml(b) + kpHtml(b) + szoHtml(b) + fqHtml(b) + nqHtml(b) + ipHtml(b) + osszHtml(b) + ekfHtml(b);
+            h += (b.nq && b.all === 'ok' ? nqBoxHtml(b) : nlKartya(b, `${b.all === 'ok' && b.vissza && utolsoVisszavonhato.has(b.id) && !(b.qVeg && !qNyit(b)) ? `<button type="button" data-vissza="${esc(b.id)}">Visszavonás</button>` : ''}${b.all === 'var' ? `<button type="button" data-megse="${esc(b.id)}">Mégse</button>` : ''}${b.all === 'vissza' ? '<span class="mf" style="color:var(--hal);font-weight:600">visszavonva</span>' : ''}`, b.nq ? '' : kartyaBelso(b))) + (b.nq ? lepHtml(b) : '') + szoHtml(b) + nqHtml(b) + osszHtml(b) + ekfHtml(b);
         }
         return h;
     }).join('') + varH;
@@ -3954,7 +3980,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261229-18';
+const QUICK_VER = '20261229-19';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
