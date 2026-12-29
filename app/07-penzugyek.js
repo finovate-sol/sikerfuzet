@@ -734,49 +734,9 @@ function pzSzolgOf(m){
 // Beépített lista: gyakori szolgáltatók → weboldal; innen jön a logó magától
 // (a weboldal ikonja), ha nem töltöttél fel képet és nem adtál meg weboldalt.
 // A kulcs ékezet nélkül, kisbetűvel, szavakra bontva illeszkedik a megjegyzésre.
-const PZ_SZOLG_WEB = {
-    'spar': 'spar.hu', 'interspar': 'spar.hu', 'lidl': 'lidl.hu', 'aldi': 'aldi.hu', 'tesco': 'tesco.hu', 'auchan': 'auchan.hu', 'penny': 'penny.hu',
-    'cba': 'cba.hu', 'coop': 'coop.hu', 'metro': 'metro.hu', 'dm': 'dm.hu', 'rossmann': 'rossmann.hu', 'muller': 'mueller.hu', 'mueller': 'mueller.hu',
-    'ikea': 'ikea.com', 'decathlon': 'decathlon.hu', 'jysk': 'jysk.hu', 'obi': 'obi.hu', 'praktiker': 'praktiker.hu', 'bauhaus': 'bauhaus.hu',
-    'pepco': 'pepco.hu', 'action': 'action.com', 'zara': 'zara.com', 'reserved': 'reserved.com', 'deichmann': 'deichmann.com', 'hervis': 'hervis.hu',
-    'media markt': 'mediamarkt.hu', 'mediamarkt': 'mediamarkt.hu', 'euronics': 'euronics.hu', 'emag': 'emag.hu', 'alza': 'alza.hu',
-    'temu': 'temu.com', 'shein': 'shein.com', 'aliexpress': 'aliexpress.com', 'amazon': 'amazon.com', 'ebay': 'ebay.com', 'vinted': 'vinted.hu',
-    'mol': 'mol.hu', 'omv': 'omv.hu', 'shell': 'shell.hu', 'orlen': 'orlen.hu',
-    'wolt': 'wolt.com', 'foodora': 'foodora.hu', 'foodpanda': 'foodora.hu', 'mcdonald': 'mcdonalds.hu', 'mcdonalds': 'mcdonalds.hu',
-    'burger king': 'burgerking.hu', 'kfc': 'kfc.hu', 'starbucks': 'starbucks.hu', 'subway': 'subway.com', 'pizza hut': 'pizzahut.hu',
-    'bolt': 'bolt.eu', 'uber': 'uber.com', 'mav': 'mavcsoport.hu', 'bkk': 'bkk.hu', 'volanbusz': 'volanbusz.hu', 'flixbus': 'flixbus.hu',
-    'wizz': 'wizzair.com', 'wizzair': 'wizzair.com', 'ryanair': 'ryanair.com', 'parkl': 'parkl.net', 'nemzeti mobilfizetesi': 'nmzrt.hu',
-    'apple': 'apple.com', 'google': 'google.com', 'netflix': 'netflix.com', 'spotify': 'spotify.com', 'youtube': 'youtube.com',
-    'disney': 'disneyplus.com', 'hbo': 'max.com', 'microsoft': 'microsoft.com', 'adobe': 'adobe.com', 'anthropic': 'anthropic.com',
-    'claude': 'anthropic.com', 'openai': 'openai.com', 'chatgpt': 'openai.com', 'notion': 'notion.so', 'canva': 'canva.com',
-    'dropbox': 'dropbox.com', 'yazio': 'yazio.com', 'strava': 'strava.com', 'github': 'github.com', 'skool': 'skool.com', 'linkedin': 'linkedin.com',
-    'telekom': 'telekom.com|telekom.hu', 'telekomszaml': 'telekom.com|telekom.hu', 'premium repricing': 'revolut.com',
-    'szja': 'nav.gov.hu', 'tb jarulek': 'nav.gov.hu', 'szocialis hozzajarulasi': 'nav.gov.hu', 'tars bizt': 'nav.gov.hu', 'yettel': 'yettel.hu', 'vodafone': 'one.hu', 'one hungary': 'one.hu', 'digi': 'digi.hu',
-    'mvm': 'mvm.hu', 'fotav': 'fotav.hu', 'dijnet': 'dijnet.hu', 'eon': 'eon.hu', 'vizmuvek': 'vizmuvek.hu',
-    'otp': 'otpbank.hu', 'm12': 'otpbank.hu', 'revolut': 'revolut.com', 'wise': 'wise.com', 'erste': 'erstebank.hu', 'raiffeisen': 'raiffeisen.hu',
-    'mbh': 'mbhbank.hu', 'cib': 'cib.hu', 'granit': 'granitbank.hu', 'uniqa': 'uniqa.hu|uniqa.at|uniqagroup.com', 'allianz': 'allianz.hu', 'generali': 'generali.hu',
-    'mezopotamya': 'germandonerkebab.com', 'mezopotamia': 'germandonerkebab.com',
-    'ovb': 'ovb.hu', 'black sheep': 'blacksheep-barbershop.hu', 'blacksheep': 'blacksheep-barbershop.hu', 'groupama': 'groupama.hu', 'signal': 'signal.hu', 'paypal': 'paypal.com', 'barion': 'barion.com', 'airbnb': 'airbnb.com',
-    'booking': 'booking.com', 'szallas': 'szallas.hu', 'posta': 'posta.hu', 'foxpost': 'foxpost.hu', 'packeta': 'packeta.hu',
-    'gls': 'gls-group.eu', 'dpd': 'dpd.com', 'cinema city': 'cinemacity.hu', 'nav': 'nav.gov.hu',
-    'kifli': 'kifli.hu', 'netpincer': 'netpincer.hu', 'tchibo': 'tchibo.hu', 'h m': 'hm.com', 'hm': 'hm.com', 'humanic': 'humanic.net',
-    'intersport': 'intersport.hu', 'sportisimo': 'sportisimo.hu', 'nike': 'nike.com', 'adidas': 'adidas.hu', 'libri': 'libri.hu', 'bookline': 'bookline.hu',
-    'extreme digital': 'edigital.hu', 'edigital': 'edigital.hu', 'ipon': 'ipon.hu', 'xiaomi': 'mi.com', 'samsung': 'samsung.com', 'playstation': 'playstation.com', 'steam': 'steampowered.com',
-    'xbox': 'xbox.com', 'nintendo': 'nintendo.com', 'twitch': 'twitch.tv', 'patreon': 'patreon.com', 'icloud': 'apple.com', 'itunes': 'apple.com', 'audible': 'audible.com',
-    'duolingo': 'duolingo.com', 'headspace': 'headspace.com', 'figma': 'figma.com', 'zoom': 'zoom.us', 'slack': 'slack.com', 'nordvpn': 'nordvpn.com',
-    '1password': '1password.com', 'midjourney': 'midjourney.com', 'perplexity': 'perplexity.ai', 'cursor': 'cursor.com', 'elevenlabs': 'elevenlabs.io', 'capcut': 'capcut.com',
-    'simplepay': 'simplepay.hu', 'mobilfizetes': 'nmzrt.hu', 'nemzeti utdij': 'nemzetiutdij.hu', 'e matrica': 'nemzetiutdij.hu', 'autopalya': 'nemzetiutdij.hu',
-    'avia': 'avia.hu', 'mobil petrol': 'mobilpetrol.hu', 'lukoil': 'lukoil.hu', 'tesla': 'tesla.com', 'mol limo': 'mollimo.hu', 'bubi': 'molbubi.bkk.hu', 'tier': 'tier.app',
-    'dominos': 'dominos.hu', 'costa': 'costa.co.uk', 'fornetti': 'fornetti.hu', 'lipoti': 'lipoti.hu', 'szamos': 'szamos.hu', 'cafe frei': 'cafefrei.hu',
-    'interticket': 'interticket.hu', 'eventim': 'eventim.hu', 'tixa': 'tixa.hu', 'jegy hu': 'jegy.hu', 'groupon': 'groupon.com', 'jofogas': 'jofogas.hu', 'hasznaltauto': 'hasznaltauto.hu',
-    'magyar posta': 'posta.hu', 'mpl': 'posta.hu', 'ups': 'ups.com', 'fedex': 'fedex.com', 'dhl': 'dhl.com', 'benu': 'benu.hu', 'dr max': 'drmax.hu', 'drmax': 'drmax.hu',
-    'pingvin patika': 'pingvinpatika.hu', 'fressnapf': 'fressnapf.hu', 'zooplus': 'zooplus.hu', 'mall hu': 'mall.hu', 'telenor': 'yettel.hu', 'upc': 'one.hu', 'invitel': 'invitel.hu',
-    'magenta': 'telekom.hu', 'k h': 'kh.hu', 'kh bank': 'kh.hu', 'unicredit': 'unicreditbank.hu', 'aegon': 'alfa.hu', 'alfa': 'alfa.hu', 'netrisk': 'netrisk.hu', 'mvm next': 'mvm.hu', 'fkf': 'fkf.hu', 'budapesti elektromos': 'mvm.hu', 'tigaz': 'tigaz.hu', 'nkm': 'mvm.hu',
-    'rituals': 'rituals.com', 'douglas': 'douglas.hu', 'notino': 'notino.hu', 'sephora': 'sephora.hu', 'lush': 'lush.com', 'yves rocher': 'yves-rocher.hu', 'pandora': 'pandora.net',
-    'apple com bill': 'apple.com', 'google play': 'play.google.com', 'youtube premium': 'youtube.com', 'chatgpt plus': 'openai.com', 'x corp': 'x.com', 'twitter': 'x.com', 'meta': 'meta.com', 'facebook': 'facebook.com', 'instagram': 'instagram.com',
-};
+const PZ_SZOLG_WEB = window.PZ_SZOLG_WEB || {};
 // Saját, a repóban tárolt logók (ahol a weboldal ikonja nem jó): kulcs → [kép, a kör színe].
-const PZ_SZOLG_SAJAT_KEP = { 'idbc': ['icons/szolg/idbc.png', '#1e2c2f'], 'spotify': ['icons/szolg/spotify.svg', '#1ed760'] };
+const PZ_SZOLG_SAJAT_KEP = window.PZ_SZOLG_SAJAT_KEP || {};
 // Saját ikon-szabályok (Továbbiak → Ikonok): "ha a név tartalmazza: X" → weboldal-logó vagy feltöltött kép.
 // torzs.ikonSzab: [{ id, q, web?, kep? }] – a szolgáltatónként beállított logó ezeknél is erősebb.
 const pzIkSzNorm = m => ' ' + pzNorm(pzNevTiszta(m || '')).replace(/['’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim() + ' ';

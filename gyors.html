@@ -67,6 +67,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-of
 .nl-u{align-self:flex-end;max-width:85%;background:var(--kek);color:#fff;border-radius:20px 20px 6px 20px;padding:10px 14px;font-size:14px;line-height:1.35;font-weight:600;word-break:break-word}
 .nl-v{align-self:flex-start;max-width:85%;display:flex;align-items:center;gap:10px;background:#fff;border-radius:18px;padding:10px 14px 10px 10px;font-size:14px;line-height:1.35;font-weight:600;word-break:break-word}
 .nl-v .ik{width:26px;height:26px;border-radius:99px;flex:none;display:grid;place-items:center;font-size:10.5px;font-weight:800}
+.nl-v .ik.van-lg{position:relative;overflow:hidden}.nl-v .ik .lg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff;border-radius:inherit;padding:12%;box-sizing:border-box}
 .nl-v .ik svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .nl-v .sz{min-width:0}
 .nl-v.var .sz::after{content:' · mentés…';color:var(--hal);font-weight:600}
@@ -698,6 +699,7 @@ html:not(.nagy) .gy-fej .st[title="Szokások"]{display:none}
 <div class="lap" id="lap" hidden><div class="lap-b" id="lapB" role="dialog" aria-modal="true"></div></div>
 
 <script src="app/pz-figy.js"></script>
+<script src="app/pz-szolg-web.js"></script>
 <script>
 (() => {
 'use strict';
@@ -780,6 +782,22 @@ const T = {
     idopont:  { n: 'Időpont',  ik: 'naptar', bg: '#dbeafe', fg: '#1d4ed8' },
     kerdes:   { n: '',         ik: 'kerdo',  bg: '#f1f5f9', fg: '#475569' }
 };
+// Kereskedő logója (ugyanaz a forrás, mint az appban): saját kép → ikonszabály → beépített lista → a névben lévő domain.
+const lgNorm = m => ' ' + String(m || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+const lgFav = w => `https://www.google.com/s2/favicons?domain=${encodeURIComponent(String(w).split('|')[0])}&sz=128`;
+function logoUrl(nev){
+    const n = lgNorm(nev); if(n.trim().length < 2) return '';
+    const k = n.trim(), t = tud || {};
+    const sz = (t.szolg || []).find(x => (x.al || []).includes(k) || lgNorm(x.n).trim() === k)
+        || (t.szolg || []).find(x => { const xk = lgNorm(x.n).trim(); return xk.length >= 3 && n.startsWith(' ' + xk + ' '); });
+    if(sz) return sz.kep || lgFav(sz.web);
+    const r = (t.ikonSzab || []).find(r => { const q = lgNorm(r.q).trim(); return q && (q.length >= 3 ? n.includes(q) : n.includes(' ' + q + ' ')); });
+    if(r) return r.kep || lgFav(r.web);
+    for(const [kk, v] of Object.entries(window.PZ_SZOLG_SAJAT_KEP || {})) if(n.includes(' ' + kk + ' ')) return v[0];
+    const dom = n.match(/ ([a-z0-9-]+ (?:hu|com|eu|net|io|org)) /); if(dom) return lgFav(dom[1].replace(' ', '.'));
+    for(const [kk, v] of Object.entries(window.PZ_SZOLG_WEB || {})) if(n.includes(' ' + kk + ' ')) return lgFav(v);
+    return '';
+}
 const ikHtml = (tip, cls = 'ik') => { tip = ({ felKesz: 'feladat', esKesz: 'idopont' })[tip] || tip; const t = T[tip] || T.kerdes; return `<span class="${cls}" style="background:${t.bg};color:${t.fg}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${IK[t.ik]}"/></svg></span>`; };
 
 // ===================== helyi állapot =====================
@@ -1777,6 +1795,10 @@ function varRajz(){
     return;
     $('gyVar').innerHTML = GV.var.map(x => `<div class="vs">${ikHtml('koltes')}<div><b>${esc(x.hely || 'Fizetés')}${x.o ? ' · ' + ft(x.o) + ' Ft' : ''}</b><small>${x.d === MA ? 'ma' : esc(x.d.slice(5).replace('-', '.') + '.')} ${esc(x.ido || '')}${x.deviza ? ' · ' + esc(x.nyers) : ''}${x.kartya ? ' · ' + esc(x.kartya) : ''}</small></div><button type="button" class="el" data-vel="${esc(x.id)}" aria-label="Elvetés">✕</button><button type="button" class="ok" data-vok="${esc(x.id)}">Rögzítés</button></div>`).join('');
 }
+// Az Apple Pay-ből jövő kereskedőnév: ékezet helyreállítása („O:nkiszolg” → „Önkiszolg”), számok (bolt- és
+// terminálszám, pl. „Tesco Önkiszolg 41400”) nélkül – a felismerő különben az első számot venné összegnek.
+const helyTiszta = h => String(h || '').normalize('NFC').replace(/([AOUaou]):(?=\p{L})/gu, (m, c) => ({ A: 'Ä', O: 'Ö', U: 'Ü', a: 'ä', o: 'ö', u: 'ü' })[c])
+    .replace(/(^|\s)[#*]?[\d][\d\s\-\/.]*(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
 function varAuto(){
     let kesz = ls.get('sf_gyors_varkesz', []); if(!Array.isArray(kesz)) kesz = [];
     const uj = GV.var.filter(x => x && x.id && !kesz.includes(x.id) && !x.deviza && x.o);
@@ -1784,7 +1806,7 @@ function varAuto(){
     uj.forEach(x => {
         kesz.push(x.id);
         const w = tarcaKartyabol(x.kartya); if(w) kovTarca = { p: w.id };
-        const id = rogzit(`${x.hely || 'Kártyás fizetés'} ${x.o}`, 'koltes', true);
+        const id = rogzit(`${helyTiszta(x.hely) || 'Kártyás fizetés'} ${x.o}`, 'koltes', true);
         const b = id && naplo.find(y => y.id === id);
         if(b){ b.u = `💳 Kártyás fizetés${x.kartya ? ' · ' + x.kartya : ''}${x.ido ? ' · ' + x.ido : ''}`; naploMent(); }
     });
@@ -2104,6 +2126,10 @@ async function tudasFrissit(kell){
         try { tud.figy = window.pzFigyCalc({ tranz: { [HO]: (h1 || {}).tetelek || [], [elozoHo]: (h2 || {}).tetelek || [] }, kat: { kiadas: (kat && kat.kiadas) || [] }, torzs: { ...torzs, figyNem: [...(torzs.figyNem || []), ...(tud.figyNemH || [])] }, ma: MA })
             .slice(0, 4).map(x => ({ kulcs: x.kulcs, szint: x.szint, cim: x.cim, al: x.al })); } catch(e){ console.warn('Quick: figyelmeztetések', e); }
     }
+    // szolgáltatói logók (Pénzügyek → Szolgáltatók / Ikonok): név → feltöltött kép vagy weboldal
+    if(torzs){ let kepDb = 0;
+        tud.szolg = (torzs.szolg || []).filter(x => x && x.n && (x.kep || x.web)).map(x => ({ n: x.n, al: x.al || [], web: x.web || '', kep: x.kep && kepDb++ < 80 ? x.kep : '' })).filter(x => x.kep || x.web);
+        tud.ikonSzab = (torzs.ikonSzab || []).filter(r => r && r.q && (r.kep || r.web)).slice(0, 60).map(r => ({ q: r.q, web: r.web || '', kep: r.kep || '' })); }
     if(torzs){ tud.szab = (torzs.szabalyok || []).map(r => ({ m: r.m, t: r.t, k: r.k, a: r.a || '', auto: !!r.auto }));
         let tw = ''; try { tw = localStorage.getItem('sf_pz_tarca_' + uid) || ''; } catch(e){}
         tud.tarca = (torzs.penztarca || []).some(x => x.id === tw) ? tw : '';
@@ -2266,7 +2292,9 @@ function nlKartya(b, gombok){
     if(tipus && ertekE(cim)){ r.unshift(cim); cim = tipus; }
     const ei = r.findIndex(ertekE), ertek = ei >= 0 ? r.splice(ei, 1)[0] : '';
     const al = r.length ? r.join(' › ') : (cim === tipus ? '' : tipus);
-    return `<div class="nl-v nl-kar ${b.all}"><div class="r1">${ikHtml(b.tip)}<div class="kt"><b>${esc(cim)}${b.mi ? '<i class="nl-mi" title="Az MI értelmezte a bemondást">✨ MI</i>' : ''}</b>${al ? `<small>${esc(al)}</small>` : ''}</div>${ertek ? `<span class="nagy">${esc(ertek)}</span>` : ''}</div>${gombok ? `<div class="akt">${gombok}</div>` : ''}</div>`;
+    const lg = (b.tip === 'koltes' || b.tip === 'bevetel') && logoUrl((b.tr && b.tr.m) || cim);
+    const ik = lg ? ikHtml(b.tip).replace('</span>', `<img class="lg" src="${esc(lg)}" alt="" loading="lazy" onerror="this.remove()"></span>`).replace('class="ik"', 'class="ik van-lg"') : ikHtml(b.tip);
+    return `<div class="nl-v nl-kar ${b.all}"><div class="r1">${ik}<div class="kt"><b>${esc(cim)}${b.mi ? '<i class="nl-mi" title="Az MI értelmezte a bemondást">✨ MI</i>' : ''}</b>${al ? `<small>${esc(al)}</small>` : ''}</div>${ertek ? `<span class="nagy">${esc(ertek)}</span>` : ''}</div>${gombok ? `<div class="akt">${gombok}</div>` : ''}</div>`;
 }
 
 
@@ -3384,7 +3412,7 @@ document.addEventListener('click', e => {
     window.gyDiktal = indul;
     // fejlesztői próba (csak ha a helyi jelző be van kapcsolva): szöveg a lapra mikrofon nélkül
     try { if(localStorage.getItem('sf_gyors_teszt')) window.gyHangTeszt = (t, hall) => { torol(); szoveg = t; megy = !!hall; nyit(); gombAll(); }; } catch(_){}
-    try { if(localStorage.getItem('sf_gyors_teszt')) window.gyEdzTeszt = { felismer, edzesLap, lapZar, mai: m => { MAI = m; }, st: o => { STRAVA = { all: 'ok', akt: [], uz: 'x', ...o, ido: Date.now() }; }, info: () => ({ nyitva: $('lap').classList.contains('ny'), st: MAI && MAI.edz.map(e => e.st), utolso: naplo.slice(-2).map(x => x.sz).join(' | '), opA: (sor.slice(-1)[0] || {}).a, kerd: (document.querySelector('.ed-kerd') || {}).innerText }) }; } catch(_){}
+    try { if(localStorage.getItem('sf_gyors_teszt')) window.gyEdzTeszt = { felismer, logoUrl, helyTiszta, nlKartya, tudSet: o => Object.assign(tud, o), edzesLap, lapZar, mai: m => { MAI = m; }, st: o => { STRAVA = { all: 'ok', akt: [], uz: 'x', ...o, ido: Date.now() }; }, info: () => ({ nyitva: $('lap').classList.contains('ny'), st: MAI && MAI.edz.map(e => e.st), utolso: naplo.slice(-2).map(x => x.sz).join(' | '), opA: (sor.slice(-1)[0] || {}).a, kerd: (document.querySelector('.ed-kerd') || {}).innerText }) }; } catch(_){}
     try { if(localStorage.getItem('sf_gyors_teszt')) window.gyStravaTeszt = o => { STRAVA = { all: 'ok', akt: [], uz: '', ...o, ido: Date.now() }; window.dispatchEvent(new Event('sf-strava')); }; } catch(_){}
     // ha az app háttérbe kerül, a felvétel leáll
     document.addEventListener('visibilitychange', () => {
@@ -3607,7 +3635,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261229-4';
+const QUICK_VER = '20261229-5';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
