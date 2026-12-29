@@ -2314,12 +2314,13 @@ function tarcaKartyabol(k){ const n = norm(k || ''); if(!n) return null;
     return (tud.tarcak || []).find(w => { const wn = norm(w.n); return wn && (n.includes(wn) || wn.includes(n)); }) || null; }
 const kpKatLista = t => ((tud.kat && (t === 'bev' ? tud.kat.bevetel : tud.kat.kiadas)) || []);
 function kpKov(b, utan){
-    const tr = b.tr, sor = ['szamla', 'kat', 'al', 'tobb'];
+    const tr = b.tr, sor = ['szamla', 'kat', 'al', 'tobb', 'blokk'];
     for(let i = utan ? sor.indexOf(utan) + 1 : 0; i < sor.length; i++){
         const l = sor[i];
         if(l === 'szamla' && (b.kpFix || (tud.tarcak || []).length < 2)) continue;
         if(l === 'kat' && !kpKatLista(tr.t).length) continue;
         if(l === 'al' && !((kpKatLista(tr.t).find(x => x.n === tr.k) || {}).al || []).length) continue;
+        if(l === 'blokk' && (tr.t === 'bev' || b.szo)) continue;
         return l;
     }
     return null;
@@ -2328,7 +2329,7 @@ function kpIndit(b, tr, a){ b.tr = tr; b.kpFix = !!(a && a.pFix); b.kpl = kpKov(
 function kpHtml(b){
     const tr = b.tr, l = b.kpl; if(!tr || !l || b.all !== 'ok') return '';
     const ch = (v, n, on) => `<button type="button" class="ch${on ? ' uj' : ''}" data-kp="${esc(b.id)}|${l}|${esc(v)}">${esc(n)}</button>`;
-    const tovabb = `<button type="button" class="ch kp-x" data-kp="${esc(b.id)}|${l}|__tovabb">${l === 'tobb' ? '✓ Kész' : 'Kihagyom'}</button>`;
+    const tovabb = `<button type="button" class="ch kp-x" data-kp="${esc(b.id)}|${l}|__tovabb">${l === 'blokk' ? 'Nincs' : l === 'tobb' ? (kpKov(b, 'tobb') ? 'Tovább ›' : '✓ Kész') : 'Kihagyom'}</button>`;
     let k = '', g = '';
     if(l === 'szamla'){ k = '💳 Melyik számláról ment?'; g = (tud.tarcak || []).map(w => ch(w.id, w.n, w.id === tr.p)).join(''); }
     else if(l === 'kat'){ k = `🗂️ Jó a kategória? <b>${esc(tr.k)}</b>`; const lista = kpKatLista(tr.t);
@@ -2336,8 +2337,9 @@ function kpHtml(b){
     else if(l === 'al'){ const x = kpKatLista(tr.t).find(y => y.n === tr.k) || {}; k = `↳ Alkategória · ${esc(tr.k)}`;
         g = (x.al || []).map(a => ch(a, a, a === tr.a)).join('') + ch('', 'Nincs', !tr.a); }
     else if(l === 'tobb'){ k = 'Még valami?';
-        g = ch('tegnap', tr.d && tr.d !== MA ? '↺ Mégis ma volt' : '📅 Tegnap volt', false) + ch('megj', '✏️ Megjegyzés', false) + (tr.t !== 'bev' && !b.szo ? ch('blokk', '🧾 Számla fotó', false) : '');
+        g = ch('tegnap', tr.d && tr.d !== MA ? '↺ Mégis ma volt' : '📅 Tegnap volt', false) + ch('megj', '✏️ Megjegyzés', false);
         if(b.kpMj) g += `<form class="kp-mj" data-kpmj="${esc(b.id)}"><input type="text" maxlength="80" placeholder="pl. ajándék Annának" value="${esc(b.kpMjV || '')}" autocomplete="off"><button type="submit">Mentés</button></form>`; }
+    else if(l === 'blokk'){ k = '🧾 Van számla vagy blokk?'; g = ch('foto', '📷 Igen, lefotózom', true); }
     return `<div class="nl-k nl-kp"${b.kpHiba ? ' data-hiba' : ''}><span>${k}</span><div class="cs">${g}${tovabb}</div>${b.kpHiba ? `<small class="kp-hiba">${esc(b.kpHiba)}</small>` : ''}</div>`;
 }
 async function kpValt(b, valt, kov){
@@ -2355,8 +2357,9 @@ async function kpValt(b, valt, kov){
 document.addEventListener('click', e => {
     const c = e.target.closest('[data-kp]'); if(!c) return;
     const [id, l, v] = c.dataset.kp.split('|'), b = naplo.find(x => x.id === id); if(!b || !b.tr) return;
-    const KK = { szamla: 'Melyik számláról ment?', kat: 'Jó a kategória?', al: 'Alkategória?', tobb: 'Mikor volt?' };
-    if(v === '__tovabb'){ if(l !== 'tobb') qLep(b, KK[l], 'Kihagyom'); b.kpl = l === 'tobb' ? null : kpKov(b, l); b.kpMj = false; if(!b.kpl) qVege(b); naploMent(); rajzNaplo(); return; }
+    const KK = { szamla: 'Melyik számláról ment?', kat: 'Jó a kategória?', al: 'Alkategória?', tobb: 'Mikor volt?', blokk: 'Van számla?' };
+    if(l === 'blokk' && v === 'foto'){ qLep(b, KK.blokk, 'Igen'); b.kpl = null; qVege(b); naploMent(); rajzNaplo(); return szoValaszt(b); }
+    if(v === '__tovabb'){ if(l !== 'tobb') qLep(b, KK[l], l === 'blokk' ? 'Nincs' : 'Kihagyom'); b.kpl = kpKov(b, l); b.kpMj = false; if(!b.kpl) qVege(b); naploMent(); rajzNaplo(); return; }
     if(v !== 'megj'){ const lb = c.textContent.replace(/^[^\p{L}\d]+/u, '').trim();
         qLep(b, KK[l], lb, l === 'szamla' ? 'Tárca: ' + lb : l === 'kat' ? 'Kategória: ' + lb : l === 'al' ? (v ? 'Alkategória: ' + lb : 'Alkategória nélkül') : (b.tr.d && b.tr.d !== MA ? 'Dátum: ma' : 'Dátum: tegnap')); }
     if(l === 'szamla') return kpValt(b, { p: v }, kpKov(b, 'szamla'));
@@ -2364,7 +2367,6 @@ document.addEventListener('click', e => {
     if(l === 'al') return kpValt(b, { a: v }, 'tobb');
     if(l === 'tobb' && v === 'tegnap'){ const d = new Date(); d.setDate(d.getDate() - 1); return kpValt(b, { d: b.tr.d && b.tr.d !== MA ? MA : napStr(d) }); }
     if(l === 'tobb' && v === 'megj'){ b.kpMj = !b.kpMj; rajzNaplo(); setTimeout(() => { const i = document.querySelector(`[data-kpmj="${CSS.escape(id)}"] input`); if(i) i.focus(); }, 30); }
-    if(l === 'tobb' && v === 'blokk') return szoValaszt(b);
 });
 // ===================== számla / blokk fotó a költéshez =====================
 // A pontosítás végén lefotózod a blokkot: a kép csatolmányként a tételhez kerül (pz_szamlak), a Gemini
@@ -2447,6 +2449,7 @@ function szoHtml(b){
     return `<div class="nl-k nl-kp nl-szo"><span>🧾 ${s.tl.length} tételt olvastam ki${s.bolt ? ' · ' + esc(s.bolt) : ''} · ${ft(S)} Ft</span>${elt ? `<small class="kp-hiba">${elt > 0 ? '+' : ''}${ft(elt)} Ft eltérés a terhelt összegtől – felosztásnál arányosan igazítom.</small>` : ''}${lista}
         <div class="cs">${csop.length > 1 ? `<button type="button" class="ch uj" data-szo="${esc(b.id)}|oszt">✓ Felosztás ${csop.length} kategóriára</button>` : ''}<button type="button" class="ch${csop.length > 1 ? '' : ' uj'}" data-szo="${esc(b.id)}|ment">${csop.length > 1 ? 'Egyben hagyom' : '✓ Mentés'}</button></div>${s.hiba ? `<small class="kp-hiba">${esc(s.hiba)}</small>` : ''}</div>`;
 }
+document.addEventListener('click', e => { const c = e.target.closest('[data-szoad]'); if(!c) return; const b = naplo.find(x => x.id === c.dataset.szoad); if(b && b.tr) szoValaszt(b); });
 document.addEventListener('click', async e => {
     const c = e.target.closest('[data-szo]'); if(!c) return;
     const [id, m] = c.dataset.szo.split('|'), b = naplo.find(x => x.id === id); if(!b || !b.szo) return;
@@ -2488,7 +2491,7 @@ function osszHtml(b){
     else return '';
     sor = sor.filter(x => x[1]);
     return `<div class="nl-ossz${zold ? ' z' : ''}"><h4>${esc(cim)}</h4><small>${esc(al)}</small><ul>${sor.map(([k, v]) => `<li><em>${esc(k)}</em><b>${esc(v)}</b></li>`).join('')}</ul>
-        <div class="ob"><button type="button" class="p" data-qmod="${esc(b.id)}">Módosítás</button><button type="button" class="v" data-vissza="${esc(b.id)}">Visszavonás</button></div></div>`;
+        <div class="ob"><button type="button" class="p" data-qmod="${esc(b.id)}">Módosítás</button>${b.tr && b.tr.t !== 'bev' && (!b.szo || b.szo.all === 'hiba') ? `<button type="button" class="p" data-szoad="${esc(b.id)}">🧾 Blokk hozzáadása</button>` : ''}<button type="button" class="v" data-vissza="${esc(b.id)}">Visszavonás</button></div></div>`;
 }
 document.addEventListener('click', e => {
     const m = e.target.closest('[data-qmod]'); if(!m) return;
