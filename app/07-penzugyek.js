@@ -4113,9 +4113,16 @@ const pzSzGombHtml = (id, db) => `<button type="button" class="pz-ker-ik pzx-szg
 function pzSzPanelHtml(elo, blokkok, db, latott){
     const ch = (k, [v, n, on, szin]) => `<button type="button" class="sf-szch${on ? ' on' : ''}" data-${elo}c="${k}" data-v="${esc(v)}" aria-pressed="${!!on}">${szin ? `<i style="background:${szin}"></i>` : ''}${esc(n)}</button>`;
     return `<div class="sf-szp-f"><b>Szűrő</b>${db ? `<button type="button" class="sf-szp-tor" data-${elo}tor>Szűrők törlése</button>` : ''}<button type="button" class="sf-szp-x" data-pzpopzar aria-label="Bezárás">×</button></div>
-        <div class="sf-szp-b">${blokkok.filter(Boolean).map(([cim, k, l]) => `<div class="sf-szb"><b>${cim}</b><div class="sf-szchs">${l.map(x => ch(k, x)).join('')}</div></div>`).join('')}</div>
+        <div class="sf-szp-b">${blokkok.filter(Boolean).map(([cim, k, l, extra]) => `<div class="sf-szb"><b>${cim}</b><div class="sf-szchs">${l.map(x => ch(k, x)).join('')}</div>${extra || ''}</div>`).join('')}</div>
         <div class="sf-szp-l"><button type="button" class="btn primary" data-pzpopzar>${esc(latott)}</button></div>`;
 }
+// tól–ig dátumokhoz: a lefedett hónapok, és az előtte lévő ugyanilyen hosszú időszak
+function pzTartHok(tol, ig){ const l = []; for(let h = tol.slice(0, 7); h <= ig.slice(0, 7); h = pzHoLep(h, 1)) l.push(h); return l; }
+function pzTartElozo(tol, ig){ const n = Math.round((Date.parse(ig + 'T12:00:00Z') - Date.parse(tol + 'T12:00:00Z')) / 864e5) + 1;
+    const d = x => new Date(Date.parse(x + 'T12:00:00Z')).toISOString().slice(0, 10);
+    return [d(new Date(Date.parse(tol + 'T12:00:00Z') - n * 864e5).toISOString().slice(0, 10)), d(new Date(Date.parse(tol + 'T12:00:00Z') - 864e5).toISOString().slice(0, 10))]; }
+const pzTartCim = (tol, ig) => `${tol.replace(/-/g, '.')}. – ${ig.replace(/-/g, '.')}.`;
+const pzTartMezok = (elo, tol, ig) => `<div class="sf-szket"><input type="date" data-${elo}d="tol" value="${esc(tol)}" aria-label="Ettől"><input type="date" data-${elo}d="ig" value="${esc(ig)}" aria-label="Eddig"></div>`;
 function pzPopRajz(){
     const el = pzPopEl; if(!el) return;
     // újrarajzoláskor a panel görgetése és a fókuszban lévő mező maradjon a helyén (ne ugorjon a tetejére)

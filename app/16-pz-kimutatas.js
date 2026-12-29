@@ -2,12 +2,17 @@
 // Felül összesítő kártyák, kategória-kör, top szolgáltatók, legnagyobb tételek és havi oszlopok (kategóriák szerint);
 // alatta szűrhető táblázat kategóriánként vagy partnerenként. Átutalás és kimutatásból kihagyott tétel nem számít.
 let pzKmNyit = new Set();   // a táblázatban lenyitott kategóriák
-let pzKmIdo = 'ho', pzKmVeg = '', pzKmTip = 'ki', pzKmTarca = '', pzKmNez = 'kat', pzKmQ = '', pzKmRend = 'ossz', pzKmLap = 40;
+let pzKmIdo = 'ho', pzKmVeg = '', pzKmTol = '', pzKmIg = '', pzKmTip = 'ki', pzKmTarca = '', pzKmNez = 'kat', pzKmQ = '', pzKmRend = 'ossz', pzKmLap = 40;
 const PZ_KM_IDO = [['ho', 'Hónap'], ['negyed', 'Negyedév'], ['ev', 'Év'], ['12', '12 hónap']];
 const PZ_KM_SZIN = ['#3566cc', '#16a34a', '#f59e0b', '#db2777', '#0891b2', '#7c3aed'], PZ_KM_SZURKE = '#cbd5e1';
 // az időszak hónapjai (a végső hónaptól visszafelé), és az előtte lévő, ugyanilyen hosszú időszak
 function pzKmHok(){
     const ma = pzMaHo(); if(!pzKmVeg) pzKmVeg = pzTHo || ma;
+    if(pzKmIdo === 'tolig'){
+        if(!pzKmTol){ pzKmTol = pzKmVeg + '-01'; pzKmIg = pzMaStr() < pzKmTol ? pzKmTol : pzMaStr(); }
+        const [ptol, pig] = pzTartElozo(pzKmTol, pzKmIg), hok = pzTartHok(pzKmTol, pzKmIg);
+        return { hok, elozo: pzTartHok(ptol, pig), hokMost: hok.filter(h => h <= ma), tart: [pzKmTol, pzKmIg], tartE: [ptol, pig] };
+    }
     let veg = pzKmVeg, db = 1;
     if(pzKmIdo === 'negyed'){ const [e, m] = veg.split('-').map(Number), q = Math.floor((m - 1) / 3); veg = `${e}-${String(q * 3 + 3).padStart(2, '0')}`; db = 3; }
     else if(pzKmIdo === 'ev'){ veg = veg.slice(0, 4) + '-12'; db = 12; }
@@ -17,6 +22,7 @@ function pzKmHok(){
     return { hok, elozo, hokMost: hok.filter(h => h <= ma) };
 }
 function pzKmCim(){
+    if(pzKmIdo === 'tolig'){ pzKmHok(); return pzTartCim(pzKmTol, pzKmIg); }
     const { hok } = pzKmHok(), [e, m] = hok[0].split('-').map(Number);
     if(pzKmIdo === 'ev') return String(e);
     if(pzKmIdo === '12') return 'Elmúlt 12 hónap';
@@ -24,7 +30,7 @@ function pzKmCim(){
     return hok[0] === pzMaHo() ? 'Ez a hónap' : `${e}. ${PZ_MONTHS[m - 1].toLowerCase()}`;
 }
 const pzKmJo = t => t && t.t !== 'atu' && !t.kh && (pzKmTip === 'bev' ? t.t === 'bev' : t.t !== 'bev') && (!pzKmTarca || t.p === pzKmTarca);
-const pzKmTetelek = hok => hok.flatMap(h => (pzTranz[h] || []).filter(pzKmJo));
+const pzKmTetelek = (hok, tart) => hok.flatMap(h => (pzTranz[h] || []).filter(t => pzKmJo(t) && (!tart || (String(t.d) >= tart[0] && String(t.d).slice(0, 10) <= tart[1]))));
 const pzKmKat = t => t.k || 'Nincs kategória';
 function pzKmSzolgKulcs(t){
     if(!t.m) return null;
@@ -34,11 +40,11 @@ function pzKmSzolgKulcs(t){
 async function renderPzKimut(){
     const host = document.getElementById('pzKimut'); if(!host) return;
     await Promise.all([pzLoadTorzs(), pzLoadKat()]).catch(() => null);
-    const { hok, elozo, hokMost } = pzKmHok();
+    const { hok, elozo, hokMost, tart, tartE } = pzKmHok();
     // grafikon: az időszak végéig 12 hónap
     const grafHok = Array.from({ length: 12 }, (_, i) => pzHoLep(hok[hok.length - 1], -(11 - i))).filter(h => h <= pzMaHo());
     pzpHokToltese([...new Set([...hokMost, ...elozo, ...grafHok])], () => { if(pzView === 'kimut') renderPzKimut(); });
-    const l = pzKmTetelek(hokMost), lE = pzKmTetelek(elozo.filter(h => h <= pzMaHo()));
+    const l = pzKmTetelek(hokMost, tart), lE = pzKmTetelek(elozo.filter(h => h <= pzMaHo()), tartE);
     const ossz = l.reduce((a, t) => a + (t.o || 0), 0), osszE = lE.reduce((a, t) => a + (t.o || 0), 0);
     const honapDb = Math.max(1, hokMost.length), atlag = ossz / honapDb, atlagE = osszE / Math.max(1, elozo.filter(h => h <= pzMaHo()).length);
     const toltes = [...hokMost, ...elozo.filter(h => h <= pzMaHo())].some(h => !pzTranz[h]);
@@ -56,7 +62,7 @@ async function renderPzKimut(){
     const pct = (a, b) => b ? Math.round((a - b) / Math.abs(b) * 100) : null;
     const elteres = (a, b, szo) => { const p = pct(a, b); if(p == null) return `<em class="pzk-sz">nincs előző adat</em>`;
         const rossz = pzKmTip === 'bev' ? p < 0 : p > 0; return `<em class="${p === 0 ? 'pzk-sz' : rossz ? 'pzk-rossz' : 'pzk-jo'}">${p > 0 ? '▲' : p < 0 ? '▼' : '='} ${Math.abs(p)}% ${szo}</em>`; };
-    const elozoSzo = pzKmIdo === 'ho' ? 'az előző hónaphoz' : pzKmIdo === 'negyed' ? 'az előző negyedévhez' : pzKmIdo === 'ev' ? 'az előző évhez' : 'az előző 12 hónaphoz';
+    const elozoSzo = pzKmIdo === 'tolig' ? 'az előző időszakhoz' : pzKmIdo === 'ho' ? 'az előző hónaphoz' : pzKmIdo === 'negyed' ? 'az előző negyedévhez' : pzKmIdo === 'ev' ? 'az előző évhez' : 'az előző 12 hónaphoz';
     // kör
     const top = katL.slice(0, 5), tobbi = katL.slice(5), R = 15.9, K = 2 * Math.PI * R; let poz = 0;
     const korElem = top.map(x => ({ n: x.n, v: x.o, c: katSzin(x.n) })).concat(tobbi.length ? [{ n: `Egyéb (${tobbi.length})`, v: tobbi.reduce((a, x) => a + x.o, 0), c: PZ_KM_SZURKE, egyeb: true }] : []);
@@ -76,7 +82,7 @@ async function renderPzKimut(){
     if(q) sorok = sorok.filter(x => pzNorm(x.nev + ' ' + x.al).includes(q));
     sorok.sort(pzKmRend === 'db' ? (a, b) => b.db - a.db || b.o - a.o : pzKmRend === 'nev' ? (a, b) => a.nev.localeCompare(b.nev, 'hu') : (a, b) => b.o - a.o);
     const sMax = Math.max(1, ...sorok.map(x => x.o)), tarcak = pzTorzsGet().penztarca || [];
-    const lep = pzKmIdo !== '12', seg = (attr, l2, akt) => `<div class="pz-seg2 pzp-seg">${l2.map(([v, c]) => `<button type="button" data-${attr}="${v}"${akt === v ? ' class="on"' : ''}>${c}</button>`).join('')}</div>`;
+    const lep = pzKmIdo !== '12' && pzKmIdo !== 'tolig', seg = (attr, l2, akt) => `<div class="pz-seg2 pzp-seg">${l2.map(([v, c]) => `<button type="button" data-${attr}="${v}"${akt === v ? ' class="on"' : ''}>${c}</button>`).join('')}</div>`;
     const szo = pzKmTip === 'bev' ? 'bevétel' : 'kiadás';
     host.innerHTML = `<div class="pu pzk">
         <div class="pzp-fej">
@@ -141,7 +147,7 @@ document.addEventListener('click', e => {
         const [e2, m2] = ig.split('-').map(Number), utolso = new Date(e2, m2, 0).getDate();
         const al = b.dataset.al || '';
         pzSz.kat = k === 'Nincs kategória' ? [] : [k]; pzSz.al = al && al !== 'Nincs alkategória' && pzSz.kat.length ? [k + '|' + al] : []; pzSz.nincsAl = al === 'Nincs alkategória';
-        pzKerHat = 'idoszak'; pzKerTol = hok[0] + '-01'; pzKerIg = `${ig}-${String(utolso).padStart(2, '0')}`; pzTHo = ig <= pzMaHo() ? ig : pzMaHo();
+        pzKerHat = 'idoszak'; pzKerTol = pzKmIdo === 'tolig' ? pzKmTol : hok[0] + '-01'; pzKerIg = pzKmIdo === 'tolig' ? pzKmIg : `${ig}-${String(utolso).padStart(2, '0')}`; pzTHo = ig <= pzMaHo() ? ig : pzMaHo();
         pzNTarca = pzKmTarca || ''; pzView = 'naplo'; renderPzView(); return; }
     if((b = e.target.closest('[data-pzkmnyit]'))){ const k = b.dataset.pzkmnyit; if(pzKmNyit.has(k)) pzKmNyit.delete(k); else pzKmNyit.add(k); renderPzKimut(); }
 });
@@ -158,10 +164,11 @@ document.addEventListener('input', e => {
 });
 
 // ---------- Szűrő panel (mint a Tranzakcióknál) ----------
-const pzKmSzDb = () => (pzKmNez !== 'kat' ? 1 : 0) + (pzKmTip !== 'ki' ? 1 : 0) + (pzKmTarca ? 1 : 0) + (pzKmRend !== 'ossz' ? 1 : 0);
+const pzKmSzDb = () => (pzKmIdo === 'tolig' ? 1 : 0) + (pzKmNez !== 'kat' ? 1 : 0) + (pzKmTip !== 'ki' ? 1 : 0) + (pzKmTarca ? 1 : 0) + (pzKmRend !== 'ossz' ? 1 : 0);
 function pzKmSzHtml(){
     const tarcak = pzTorzsGet().penztarca || [];
     return pzSzPanelHtml('pzkm', [
+        ['Időszak', 'ido', [...PZ_KM_IDO, ['tolig', 'Tól–ig']].map(([v, n]) => [v, n, pzKmIdo === v]), pzKmIdo === 'tolig' ? pzTartMezok('pzkm', pzKmTol, pzKmIg) : ''],
         ['Táblázat', 'nez', [['kat', 'Kategóriák', pzKmNez === 'kat'], ['par', 'Partnerek', pzKmNez === 'par']]],
         ['Típus', 'tip', [['ki', 'Kiadás', pzKmTip === 'ki'], ['bev', 'Bevétel', pzKmTip === 'bev']]],
         tarcak.length ? ['Tárca', 'tarca', [['', 'Összes', !pzKmTarca], ...tarcak.map(w => [w.id, w.n || '—', pzKmTarca === w.id])]] : null,
@@ -174,7 +181,13 @@ document.addEventListener('click', e => {
     if(!pzPopEl || !pzPopEl.contains(e.target)) return;
     const c = e.target.closest('[data-pzkmc]');
     if(c){ const k = c.dataset.pzkmc, v = c.dataset.v;
-        if(k === 'nez') pzKmNez = v; else if(k === 'tip') pzKmTip = v; else if(k === 'tarca') pzKmTarca = v; else if(k === 'rend') pzKmRend = v;
+        if(k === 'ido') pzKmIdo = v; else if(k === 'nez') pzKmNez = v; else if(k === 'tip') pzKmTip = v; else if(k === 'tarca') pzKmTarca = v; else if(k === 'rend') pzKmRend = v;
         pzKmLap = 40; renderPzKimut().then(pzPopRajz); return; }
-    if(e.target.closest('[data-pzkmtor]')){ pzKmNez = 'kat'; pzKmTip = 'ki'; pzKmTarca = ''; pzKmRend = 'ossz'; renderPzKimut().then(pzPopRajz); }
+    if(e.target.closest('[data-pzkmtor]')){ if(pzKmIdo === 'tolig') pzKmIdo = 'ho'; pzKmNez = 'kat'; pzKmTip = 'ki'; pzKmTarca = ''; pzKmRend = 'ossz'; renderPzKimut().then(pzPopRajz); }
+});
+document.addEventListener('change', e => {
+    const k = e.target.dataset && e.target.dataset.pzkmd; if(!k || !/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) return;
+    if(k === 'tol') pzKmTol = e.target.value; else pzKmIg = e.target.value;
+    if(pzKmTol > pzKmIg){ if(k === 'tol') pzKmIg = pzKmTol; else pzKmTol = pzKmIg; }
+    pzKmLap = 40; renderPzKimut().then(pzPopRajz);
 });

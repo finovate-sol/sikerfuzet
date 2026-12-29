@@ -22,16 +22,18 @@ function pzpHokToltese(hok, ujra){
 }
 
 // ---------- Partnerek ----------
-let pzPtIdo = 'ho', pzPtHo = '', pzPtEv = 0, pzPtTip = 'mind', pzPtTarca = '', pzPtKat = '', pzPtQ = '', pzPtRend = 'ossz', pzPtLap = 60;
+let pzPtIdo = 'ho', pzPtHo = '', pzPtEv = 0, pzPtTol = '', pzPtIg = '', pzPtTip = 'mind', pzPtTarca = '', pzPtKat = '', pzPtQ = '', pzPtRend = 'ossz', pzPtLap = 60;
 function pzPtHok(){
     const ma = pzMaHo();
     if(!pzPtHo) pzPtHo = pzTHo || ma;
     if(!pzPtEv) pzPtEv = +ma.slice(0, 4);
+    if(pzPtIdo === 'tolig'){ if(!pzPtTol){ pzPtTol = pzPtHo + '-01'; pzPtIg = pzMaStr() < pzPtTol ? pzPtTol : pzMaStr(); } return pzTartHok(pzPtTol, pzPtIg).filter(h => h <= ma); }
     if(pzPtIdo === 'ev') return Array.from({ length: 12 }, (_, i) => `${pzPtEv}-${String(i + 1).padStart(2, '0')}`).filter(h => h <= ma);
     if(pzPtIdo === '12') return Array.from({ length: 12 }, (_, i) => pzHoLep(ma, -i)).reverse();
     return [pzPtHo];
 }
 function pzPtIdoCim(){
+    if(pzPtIdo === 'tolig'){ pzPtHok(); return pzTartCim(pzPtTol, pzPtIg); }
     if(pzPtIdo === 'ev') return `${pzPtEv}`;
     if(pzPtIdo === '12') return 'Elmúlt 12 hónap';
     const [e, h] = pzPtHo.split('-').map(Number);
@@ -43,6 +45,7 @@ function pzPtAdat(hok){
     for(const h of hok) for(const t of (pzTranz[h] || [])){
         // a kimutatásból kihagyott tétel és az átutalás (saját tárcák közti mozgás) nem számít
         if(!t || t.t === 'atu' || t.kh) continue;
+        if(pzPtIdo === 'tolig' && (String(t.d) < pzPtTol || String(t.d).slice(0, 10) > pzPtIg)) continue;
         if(pzPtTarca && t.p !== pzPtTarca) continue;
         if(pzPtKat && (t.k || 'Nincs kategória') !== pzPtKat) continue;
         const elo = t.t === 'bev' ? (t.o || 0) : -(t.o || 0);
@@ -247,11 +250,12 @@ document.addEventListener('click', e => {
 });
 
 // ---------- Szűrő panel (mint a Tranzakcióknál) ----------
-const pzPtSzDb = () => (pzPtTip !== 'mind' ? 1 : 0) + (pzPtKat ? 1 : 0) + (pzPtTarca ? 1 : 0) + (pzPtRend !== 'ossz' ? 1 : 0);
+const pzPtSzDb = () => (pzPtIdo === 'tolig' ? 1 : 0) + (pzPtTip !== 'mind' ? 1 : 0) + (pzPtKat ? 1 : 0) + (pzPtTarca ? 1 : 0) + (pzPtRend !== 'ossz' ? 1 : 0);
 function pzPtSzHtml(){
     const tarcak = pzTorzsGet().penztarca || [], katok = pzPtKatok(pzPtHok());
     const katSzin = k => { const x = pzKatOf('ki', k) || pzKatOf('bev', k); return x ? (PZ_SZIN_EROS[x.c] || '') : ''; };
     return pzSzPanelHtml('pzpt', [
+        ['Időszak', 'ido', [['ho', 'Hónap'], ['ev', 'Év'], ['12', '12 hónap'], ['tolig', 'Tól–ig']].map(([v, n]) => [v, n, pzPtIdo === v]), pzPtIdo === 'tolig' ? pzTartMezok('pzpt', pzPtTol, pzPtIg) : ''],
         ['Típus', 'tip', [['mind', 'Összes', pzPtTip === 'mind'], ['ki', 'Kiadás', pzPtTip === 'ki'], ['bev', 'Bevétel', pzPtTip === 'bev']]],
         tarcak.length ? ['Tárca', 'tarca', [['', 'Összes', !pzPtTarca], ...tarcak.map(w => [w.id, w.n || '—', pzPtTarca === w.id])]] : null,
         katok.length ? ['Kategória', 'kat', [['', 'Mind', !pzPtKat], ...katok.map(k => [k, k, pzPtKat === k, katSzin(k)])]] : null,
@@ -264,7 +268,13 @@ document.addEventListener('click', e => {
     if(!pzPopEl || !pzPopEl.contains(e.target)) return;
     const c = e.target.closest('[data-pzptc]');
     if(c){ const k = c.dataset.pzptc, v = c.dataset.v;
-        if(k === 'tip') pzPtTip = v; else if(k === 'tarca') pzPtTarca = v; else if(k === 'kat') pzPtKat = v; else if(k === 'rend') pzPtRend = v;
+        if(k === 'ido') pzPtIdo = v; else if(k === 'tip') pzPtTip = v; else if(k === 'tarca') pzPtTarca = v; else if(k === 'kat') pzPtKat = v; else if(k === 'rend') pzPtRend = v;
         pzPtLap = 60; renderPzPartner().then(pzPopRajz); return; }
-    if(e.target.closest('[data-pzpttor]')){ pzPtTip = 'mind'; pzPtTarca = ''; pzPtKat = ''; pzPtRend = 'ossz'; renderPzPartner().then(pzPopRajz); }
+    if(e.target.closest('[data-pzpttor]')){ if(pzPtIdo === 'tolig') pzPtIdo = 'ho'; pzPtTip = 'mind'; pzPtTarca = ''; pzPtKat = ''; pzPtRend = 'ossz'; renderPzPartner().then(pzPopRajz); }
+});
+document.addEventListener('change', e => {
+    const k = e.target.dataset && e.target.dataset.pzptd; if(!k || !/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) return;
+    if(k === 'tol') pzPtTol = e.target.value; else pzPtIg = e.target.value;
+    if(pzPtTol > pzPtIg){ if(k === 'tol') pzPtIg = pzPtTol; else pzPtTol = pzPtIg; }
+    pzPtLap = 60; renderPzPartner().then(pzPopRajz);
 });
