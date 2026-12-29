@@ -4154,6 +4154,7 @@ function tdTkHtml(d, listak, MIC){
             <div class="tk-fej-t"><h2>Feladatok</h2><p>${osszNy} hátra${osszLej ? ` · <b>${osszLej} lejárt</b>` : ''} · ${esc(tdFejSzov())}</p></div>
             <div class="tk-eszk">
                 <label class="tk-ker">${tdIk('ker', 2)}<input type="search" data-tdker placeholder="Keresés a feladatok között…" value="${esc(tdKer)}" aria-label="Keresés a feladatok között"></label>
+                <button type="button" class="tk-ikg tk-stat-g${!tdSzuro && tdNezet === 'stat' ? ' on' : ''}" data-tdnezet="stat" title="Statisztika" aria-label="Statisztika" aria-pressed="${!tdSzuro && tdNezet === 'stat'}">${tdIk('stat')}</button>
                 <button type="button" class="tk-ikg" data-tdmic title="Diktálás" aria-label="Diktálás">${MIC}</button>
                 <button type="button" class="tk-uj" data-tdujfeladat>${tdIk('plusz', 2.6)}<span>Új feladat</span></button>
             </div>
@@ -4161,7 +4162,7 @@ function tdTkHtml(d, listak, MIC){
         <div class="tk-racs">
         <nav class="tk-bal" aria-label="Feladat-nézetek">
             <section class="tk-doboz"><div class="tk-bal-c"><span>Nézetek</span></div><div class="tk-doboz-b">
-            ${TD_TK_NEZET.map(([k, n]) => { const c = dbN(k); return `<button type="button" class="tk-bg${!tdSzuro && tdNezet === k ? ' on' : ''}${k === 'lejart' ? ' lej' : ''}${k === 'kesz' ? ' tk-bg-kesz' : ''}" data-tdnezet="${k}"><span class="tk-bg-ik">${tdIk(k)}</span><span class="tk-bg-n">${n}</span>${c ? `<em>${c}</em>` : ''}</button>`; }).join('')}
+            ${TD_TK_NEZET.filter(([k]) => k !== 'stat').map(([k, n]) => { const c = dbN(k); return `<button type="button" class="tk-bg${!tdSzuro && tdNezet === k ? ' on' : ''}${k === 'lejart' ? ' lej' : ''}${k === 'kesz' ? ' tk-bg-kesz' : ''}" data-tdnezet="${k}"><span class="tk-bg-ik">${tdIk(k)}</span><span class="tk-bg-n">${n}</span>${c ? `<em>${c}</em>` : ''}</button>`; }).join('')}
             </div></section>
             <section class="tk-doboz tk-doboz-lista"><div class="tk-bal-c"><span>Listák</span><button type="button" class="tk-ujlista" data-tdujlista title="Új lista" aria-label="Új lista">${tdIk('plusz', 2.2)}</button></div><div class="tk-doboz-b">
             ${listak.map(l => { const n = d.lista.filter(x => x.l === l && !tdKeszE(x, ma)).length;
