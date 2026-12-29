@@ -2432,27 +2432,72 @@ async function szoKep(f){
         throw new Error('A kép túl nagy még tömörítve is.');
     } finally { URL.revokeObjectURL(url); }
 }
+// A fotó azonnal elmentődik (pz_szamlak). Ha az olvasás nem sikerül (a szerver nem elérhető, túlterhelt, 404…),
+// a Quick időközönként magától újrapróbálja a mentett képpel; ha a tételek nem adják ki a terhelt összeget,
+// még kétszer beküldi, és a legpontosabb eredményt tartja meg.
+const SZO_KEP = {};                                      // a kép a memóriában (különben a mentett csatolmányból olvassuk vissza)
+const SZO_VAR = [1, 2, 5, 10, 20, 30, 60, 60, 120, 180];  // újrapróbálás percben
+const szoFut = new Set();
 async function szoOlvas(b, f){
     b.szo = { all: 'olvas' }; naploMent(); rajzNaplo();
+    let kep = '';
     try {
-        const kep = await szoKep(f);
+        kep = await szoKep(f);
         await fbBetolt(); if(!belepve) throw new Error('nem vagy belépve');
         // a kép csatolmányként: ugyanaz a tárhely, mint a Pénzügyek „Számla / blokk” csatolása
         const nev = `blokk-${MA}.jpg`;
         const ref = await F.fs.addDoc(F.fs.collection(F.db, 'pz_szamlak'), { ownerUid: uid, mime: 'image/jpeg', data: kep, nev, letr: Date.now() });
-        b.szo.sz = { id: ref.id, nev, mime: 'image/jpeg' };
-        const fn = await import(FBV + 'firebase-functions.js');
-        const kat = kpKatLista(b.tr.t).map(x => ({ n: x.n, al: x.al || [] }));
-        const r = (await fn.httpsCallable(fn.getFunctions(F.app, 'europe-west1'), 'szamlaOlvas', { timeout: 100000 })({ kep, kat, bolt: b.tr.m || '', osszeg: b.tr.o })).data || {};
-        const tl = (r.tetelek || []).map(t => ({ n: t.n, o: t.o, k: t.k || b.tr.k, a: t.k ? t.a || '' : b.tr.a || '' }));
-        Object.assign(b.szo, { all: tl.length ? 'kesz' : 'ures', bolt: r.bolt || '', osszeg: r.osszeg || 0, tl });
+        b.szo.sz = { id: ref.id, nev, mime: 'image/jpeg' }; SZO_KEP[b.id] = kep;
     } catch(e){
-        console.warn('Quick: számla', e); const k = String(e && e.code || '');
-        b.szo = { ...(b.szo || {}), all: b.szo && b.szo.sz ? 'ures' : 'hiba', hiba: /not-found/.test(k) ? 'a számlaolvasó még nincs kitelepítve' : /resource-exhausted/.test(k) ? 'elfogyott a mai ingyenes MI-keret' : /failed-precondition/.test(k) ? 'hiányzik az MI-kulcs' : String(e && e.message || e).slice(0, 100) };
+        console.warn('Quick: számla mentése', e);
+        b.szo = { all: 'hiba', hiba: String(e && e.message || e).slice(0, 100) }; naploMent(); rajzNaplo(); return;
     }
-    if(b.szo.sz && b.szo.all !== 'kesz') await szoMent(b, null).catch(() => null);   // a kép akkor is a tételhez kerül, ha a tételeket nem tudtuk kiolvasni
+    await szoProba(b, kep);
+}
+async function szoProba(b, kep){
+    if(szoFut.has(b.id)) return; szoFut.add(b.id);
+    const s = b.szo; s.all = 'olvas'; naploMent(); rajzNaplo();
+    try {
+        if(!kep) kep = SZO_KEP[b.id];
+        await fbBetolt(); if(!belepve) throw Object.assign(new Error('nem vagy belépve'), { code: 'unauthenticated' });
+        if(!kep){ const d = await F.fs.getDoc(F.fs.doc(F.db, 'pz_szamlak', s.sz.id)); kep = d.exists() ? (d.data().data || '') : ''; if(!kep) throw Object.assign(new Error('a mentett kép nincs meg'), { code: 'kep' }); SZO_KEP[b.id] = kep; }
+        const fn = await import(FBV + 'firebase-functions.js');
+        const hiv = fn.httpsCallable(fn.getFunctions(F.app, 'europe-west1'), 'szamlaOlvas', { timeout: 100000 });
+        const kat = kpKatLista(b.tr.t).map(x => ({ n: x.n, al: x.al || [] })), cel = (b.vissza && b.vissza.o) || b.tr.o || 0;
+        let leg = null;
+        for(let k = 0; k < 3; k++){                       // eltérésnél még kétszer beküldjük
+            const r = (await hiv({ kep, kat, bolt: b.tr.m || '', osszeg: b.tr.o })).data || {};
+            const tl = (r.tetelek || []).map(t => ({ n: t.n, o: t.o, k: t.k || b.tr.k, a: t.k ? t.a || '' : b.tr.a || '' }));
+            const elt = tl.length && cel ? Math.abs(tl.reduce((a, t) => a + t.o, 0) - cel) : 0;
+            if(!leg || (tl.length && (!leg.tl.length || elt < leg.elt))) leg = { r, tl, elt };
+            if(!tl.length || elt <= 1) break;
+            s.probaUz = `Eltérés a terhelt összegtől – újra beküldöm (${k + 2}/3)…`; rajzNaplo();
+        }
+        delete s.probaUz; delete s.kov; delete s.hiba;
+        Object.assign(s, { all: leg.tl.length ? 'kesz' : 'ures', bolt: leg.r.bolt || '', osszeg: leg.r.osszeg || 0, tl: leg.tl });
+    } catch(e){
+        console.warn('Quick: számla olvasása', e); const k = String(e && e.code || '');
+        const uz = /not-found/.test(k) ? 'a számlaolvasó nem érhető el (404)' : /resource-exhausted/.test(k) ? 'elfogyott a mai ingyenes MI-keret' : /failed-precondition/.test(k) ? 'hiányzik az MI-kulcs' : /deadline|timeout/i.test(k + (e && e.message)) ? 'túl sokáig tartott'
+            : /fetch|network|offline/i.test(String(e && e.message)) ? 'nincs internetkapcsolat' : String(e && e.message || e).slice(0, 100);
+        delete s.probaUz;
+        s.prob = (s.prob || 0) + 1;
+        if(/failed-precondition|kep/.test(k) || s.prob > SZO_VAR.length){ Object.assign(s, { all: 'ures', hiba: uz + (s.prob > SZO_VAR.length ? ' – többször próbáltam, a kép a tételnél van' : '') }); delete s.kov; }
+        else Object.assign(s, { all: 'var', hiba: uz, kov: Date.now() + (/resource-exhausted/.test(k) ? 60 : SZO_VAR[s.prob - 1]) * 60000 });
+    }
+    szoFut.delete(b.id);
+    if(s.sz && s.all !== 'kesz' && !s.kepMentve){ s.kepMentve = 1; await szoMent(b, null).catch(() => { s.kepMentve = 0; }); }   // a kép akkor is a tételhez kerül, ha a tételeket még nem tudtuk kiolvasni
     naploMent(); rajzNaplo();
 }
+// időzített újrapróbálás (nyitott Quicknél félpercenként, és amikor visszatérsz rá)
+function szoIdozit(){
+    if(document.hidden || typeof naplo === 'undefined') return;
+    // félbemaradt olvasás (bezártad közben a Quicket): újra sorba áll
+    naplo.forEach(b => { if(b.szo && b.szo.all === 'olvas' && b.szo.sz && !szoFut.has(b.id)){ b.szo.all = 'var'; b.szo.kov = 0; b.szo.prob = b.szo.prob || 0; } });
+    naplo.filter(b => b.szo && b.szo.all === 'var' && b.szo.sz && b.tr && (b.szo.kov || 0) <= Date.now()).slice(0, 2).forEach(b => szoProba(b));
+}
+setInterval(szoIdozit, 30000);
+document.addEventListener('visibilitychange', () => setTimeout(szoIdozit, 1500));
+setTimeout(szoIdozit, 6000);
 // a tételek kategóriánként (sorrend: a legnagyobb összeg elöl)
 function szoCsop(tl){ const m = new Map(); tl.forEach(t => { const k = t.k + '|' + (t.a || ''); const c = m.get(k) || { k: t.k, a: t.a || '', o: 0, tl: [] }; c.o += t.o; c.tl.push({ n: t.n, o: t.o }); m.set(k, c); });
     return [...m.values()].sort((x, y) => y.o - x.o); }
@@ -2482,7 +2527,9 @@ async function szoMent(b, csop){
 }
 function szoHtml(b){
     const s = b.szo; if(!s) return '';
-    if(s.all === 'olvas') return '<div class="nl-k nl-kp nl-szo"><span>🧾 Olvasom a számlát…</span><div class="nl-gond" aria-label="Gondolkodom…"><i></i><i></i><i></i></div></div>';
+    if(s.all === 'var'){ const ido = new Date(s.kov || Date.now()).toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' });
+        return `<div class="nl-k nl-kp nl-szo" data-hiba><span>🧾 A képet elmentettem, de most nem sikerült kiolvasni.</span><small class="kp-hiba">${esc(s.hiba || '')} · újrapróbálom ${ido}-kor (${s.prob}/${SZO_VAR.length})</small><div class="cs"><button type="button" class="ch uj" data-szo="${esc(b.id)}|most">↻ Próbáld most</button><button type="button" class="ch" data-szo="${esc(b.id)}|leall">Hagyd</button></div></div>`; }
+    if(s.all === 'olvas') return `<div class="nl-k nl-kp nl-szo"><span>🧾 ${s.probaUz ? esc(s.probaUz) : s.prob ? `Újra olvasom a számlát (${s.prob + 1}. próba)…` : 'Olvasom a számlát…'}</span><div class="nl-gond" aria-label="Gondolkodom…"><i></i><i></i><i></i></div></div>`;
     if(s.all === 'hiba') return `<div class="nl-k nl-kp nl-szo" data-hiba><span>🧾 A számlát nem sikerült feldolgozni</span><small class="kp-hiba">${esc(s.hiba || '')}</small><div class="cs"><button type="button" class="ch" data-szo="${esc(b.id)}|ujra">↻ Újra</button></div></div>`;
     if(s.all === 'ures') return `<div class="nl-k nl-kp nl-szo"><span>🧾 ${s.sz ? 'A képet csatoltam a tételhez' : 'Kész'}${s.hiba ? '' : ', de tételeket nem tudtam kiolvasni róla'}.</span>${s.hiba ? `<small class="kp-hiba">${esc(s.hiba)}</small>` : ''}</div>`;
     const csop = szoCsop(s.tl), S = s.tl.reduce((a, t) => a + t.o, 0), elt = b.vissza && Math.abs(S - b.vissza.o) > 1 ? S - b.vissza.o : 0;
@@ -2496,6 +2543,8 @@ document.addEventListener('click', async e => {
     const c = e.target.closest('[data-szo]'); if(!c) return;
     const [id, m] = c.dataset.szo.split('|'), b = naplo.find(x => x.id === id); if(!b || !b.szo) return;
     if(m === 'ujra') return szoValaszt(b);
+    if(m === 'most'){ b.szo.kov = 0; return szoProba(b); }
+    if(m === 'leall'){ b.szo.all = 'ures'; delete b.szo.kov; naploMent(); rajzNaplo(); return; }
     const csop = szoCsop(b.szo.tl || []);
     try { await szoMent(b, m === 'oszt' ? csop : csop.length === 1 ? csop : null); qLep(b, 'Számla', m === 'oszt' ? `Felosztás ${csop.length} kategóriára` : 'Tételek mentése'); }
     catch(err){ b.szo.hiba = 'Nem sikerült menteni: ' + String(err && err.message || err).slice(0, 80); }
@@ -3441,7 +3490,7 @@ document.addEventListener('click', e => {
     window.gyDiktal = indul;
     // fejlesztői próba (csak ha a helyi jelző be van kapcsolva): szöveg a lapra mikrofon nélkül
     try { if(localStorage.getItem('sf_gyors_teszt')) window.gyHangTeszt = (t, hall) => { torol(); szoveg = t; megy = !!hall; nyit(); gombAll(); }; } catch(_){}
-    try { if(localStorage.getItem('sf_gyors_teszt')) window.gyEdzTeszt = { felismer, logoUrl, helyTiszta, nlKartya, tudSet: o => Object.assign(tud, o), edzesLap, lapZar, mai: m => { MAI = m; }, st: o => { STRAVA = { all: 'ok', akt: [], uz: 'x', ...o, ido: Date.now() }; }, info: () => ({ nyitva: $('lap').classList.contains('ny'), st: MAI && MAI.edz.map(e => e.st), utolso: naplo.slice(-2).map(x => x.sz).join(' | '), opA: (sor.slice(-1)[0] || {}).a, kerd: (document.querySelector('.ed-kerd') || {}).innerText }) }; } catch(_){}
+    try { if(localStorage.getItem('sf_gyors_teszt')) window.gyEdzTeszt = { felismer, szoHtml, szoProba, logoUrl, helyTiszta, nlKartya, tudSet: o => Object.assign(tud, o), edzesLap, lapZar, mai: m => { MAI = m; }, st: o => { STRAVA = { all: 'ok', akt: [], uz: 'x', ...o, ido: Date.now() }; }, info: () => ({ nyitva: $('lap').classList.contains('ny'), st: MAI && MAI.edz.map(e => e.st), utolso: naplo.slice(-2).map(x => x.sz).join(' | '), opA: (sor.slice(-1)[0] || {}).a, kerd: (document.querySelector('.ed-kerd') || {}).innerText }) }; } catch(_){}
     try { if(localStorage.getItem('sf_gyors_teszt')) window.gyStravaTeszt = o => { STRAVA = { all: 'ok', akt: [], uz: '', ...o, ido: Date.now() }; window.dispatchEvent(new Event('sf-strava')); }; } catch(_){}
     // ha az app háttérbe kerül, a felvétel leáll
     document.addEventListener('visibilitychange', () => {
@@ -3664,7 +3713,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261229-8';
+const QUICK_VER = '20261229-9';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
