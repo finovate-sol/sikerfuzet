@@ -967,7 +967,7 @@ function felismer(raw, kenyszer){
         if(j.length) return { tip: 'kerdes', ekK: 1, ek: j.map(x => x.e.id), ekOk: ok ? 1 : 0, opc: ['jegyzet', 'naplo'], uzen: `Melyik időpont ${ok ? 'volt meg' : 'maradt el'}?` };
     }
     // ---- feladat kipipálása: „Pap Zsuzsanna papírbeküldése kész”, „megcsináltam a …-t” ----
-    if(!vegso && FK_RE.test(n) && !/^(feladat|teendo|todo|jegyzet|naplo)\b/.test(n) && !SPORT.some(([, re]) => re.test(n)) && !szokasKeres(n)){
+    if(!vegso && FK_RE.test(n) && !/^(feladat|teendo|todo|jegyzet|naplo)\b/.test(n) && !/\bedz\w*/.test(n) && !SPORT.some(([, re]) => re.test(n)) && !szokasKeres(n)){
         const t = felKeres(n); if(t) return ki({ tip: 'felKesz', id: t.id, l: t.l, c: t.c, cim: `Kész · ${t.c}` });
         // nem egyértelmű: visszakérdezünk, melyik feladat teljesült
         const j = felJeloltek(n);
@@ -2768,11 +2768,11 @@ function megse(id){ sor = sor.filter(x => x.id !== id); sorMent(); const b = nap
 // ===================== alsó lap (szokások, edzés, részletek) =====================
 function lapNyit(html){
     clearTimeout(lapT); const l = $('lap'); $('lapB').onclick = null; $('lapB').innerHTML = `<span class="lap-fog" aria-hidden="true"></span>${html}`;
-    l.hidden = false; requestAnimationFrame(() => l.classList.add('ny'));
+    l.hidden = false; const g = ++lapGen; requestAnimationFrame(() => { if(g === lapGen) l.classList.add('ny'); });
     setTimeout(() => { const f = $('lapB').querySelector('button, a'); if(f) f.focus({ preventScroll: true }); }, 50);
 }
-let lapT = 0;
-function lapZar(){ const l = $('lap'); if(l.hidden) return; l.classList.remove('ny'); clearTimeout(lapT); lapT = setTimeout(() => { l.hidden = true; $('lapB').innerHTML = ''; $('lapB').onclick = null; }, 280); }
+let lapT = 0, lapGen = 0;   // lapGen: egy azonnal bezárt lap ne nyíljon ki a következő képkockában
+function lapZar(){ const l = $('lap'); if(l.hidden) return; lapGen++; l.classList.remove('ny'); clearTimeout(lapT); lapT = setTimeout(() => { l.hidden = true; $('lapB').innerHTML = ''; $('lapB').onclick = null; }, 280); }
 $('lap').addEventListener('click', e => { if(e.target === $('lap')) lapZar(); });
 (() => { let y0 = null; const b = $('lapB'); b.addEventListener('touchstart', e => { y0 = b.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
     b.addEventListener('touchend', e => { if(y0 != null && e.changedTouches[0].clientY - y0 > 70) lapZar(); y0 = null; }); })();
@@ -2850,26 +2850,39 @@ function edzesLap(mind){
         return;
     }
     // állapot: edzésenként a gyakorlatok pipái (vagy maga az edzés, ha nincs gyakorlatlista)
-    const S = el.map(e => { const gy = (e.gyak || []).map(g => ({ n: (MAI.gyak || {})[g.gid] || 'Gyakorlat', terv: gyakTerv(g), k: mind || e.st === 'ok' }));
-        return { e, gy, k: mind || e.st === 'ok', ki: e.st === 'ki' }; });
+    // „edzés kész”: nem pipálunk vakon – a Strava erősítse meg; ha nem tudja, megkérdezzük, melyik volt meg
+    let varStrava = !!mind, kerdez = false;
+    const S = el.map(e => { const gy = (e.gyak || []).map(g => ({ n: (MAI.gyak || {})[g.gid] || 'Gyakorlat', terv: gyakTerv(g), k: e.st === 'ok' }));
+        return { e, gy, k: e.st === 'ok', ki: e.st === 'ki' }; });
     const db = () => S.reduce((n, s) => n + (s.gy.length ? s.gy.filter(g => g.k).length : s.k ? 1 : 0), 0);
     const ossz = S.reduce((n, s) => n + (s.gy.length || 1), 0);
     const rajz = () => `<div class="lap-fej">${ikHtml('edzes')}<div><h2>${esc(el.map(e => e.n || SPORT_N[e.sport] || 'Edzés').join(' + '))}</h2>
             <span class="mf">Ma${el[0].ido ? ' ' + esc(el[0].ido) : ''} · ${esc(el.map(e => [e.perc ? e.perc + ' perc' : '', e.km ? String(e.km).replace('.', ',') + ' km' : ''].filter(Boolean).join(', ')).filter(Boolean).join(' · ') || 'a terv szerint')}</span></div></div>
         <p class="csz" style="margin:2px 0 8px">${stravaSorHtml(null) || ''}</p>
+        ${kerdez ? `<p class="csz ed-kerd"><b>Melyik edzés volt meg?</b> ${STRAVA.all === 'ok' ? 'A Strava nem erősítette meg teljesen' : 'Strava-adat nélkül nem tudom ellenőrizni'} – jelöld be, mit csináltál meg.</p>` : ''}
         ${S.map((s, i) => `${S.length > 1 || !s.gy.length ? `<p class="ed-cim">${esc(s.e.n || SPORT_N[s.e.sport] || 'Edzés')}${s.e.st ? `<span class="cimke">${{ ok: 'kész', resz: 'részben', ki: 'kihagyva' }[s.e.st] || ''}</span>` : ''}</p>` : ''}
             <div>${s.gy.length ? s.gy.map((g, j) => `<button type="button" class="sor${g.k ? ' on' : ''}" data-gy="${i}.${j}" aria-pressed="${g.k}"><span class="pip">${g.k ? '✓' : ''}</span><div><b>${esc(g.n)}</b><span class="m">${esc(g.terv)}</span></div></button>`).join('')
                 : `<button type="button" class="sor${s.k ? ' on' : ''}" data-ed="${i}" aria-pressed="${s.k}"><span class="pip">${s.k ? '✓' : ''}</span><div><b>Megvolt</b><span class="m">${esc(edzTerv(s.e))}</span></div></button>`}</div>`).join('')}
         <div class="gombok"><button type="button" class="gm" data-mind>Mind megvolt</button><button type="button" class="gm f" data-valid${db() ? '' : ' disabled'}>Validálom (${db()}/${ossz})</button></div>
         <div class="gombok"><button type="button" class="gm" data-kihagy>Kihagytam</button></div>`;
     lapNyit(rajz());
-    const ujra = () => { $('lapB').innerHTML = `<span class="lap-fog" aria-hidden="true"></span>${rajz()}`; };
-    edzLapUjra = ujra; stravaMa();
-    const ment = (fix) => {
+    const ujra0 = () => { $('lapB').innerHTML = `<span class="lap-fog" aria-hidden="true"></span>${rajz()}`; };
+    // a Strava válasza után: teljes egyezés → magától validál; különben rákérdez
+    const ujra = () => {
+        if(varStrava && STRAVA.all && STRAVA.all !== 'fut'){
+            varStrava = false;
+            if(STRAVA.all === 'ok' && stravaOsszevet(null).jel === 'ok'){ S.forEach(s => { s.k = true; s.gy.forEach(g => { g.k = true; }); }); return ment('', true); }
+            kerdez = true;
+        }
+        ujra0();
+    };
+    edzLapUjra = ujra; if(mind) ujra0(); stravaMa().then(() => { if(edzLapUjra === ujra) ujra(); });
+    const ment = (fix, strava) => {
         const jel = {}; S.forEach(s => { const n = s.gy.length ? s.gy.filter(g => g.k).length : s.k ? 1 : 0, o = s.gy.length || 1;
             jel[s.e.id] = fix || (n >= o ? 'ok' : n > 0 ? 'resz' : 'ki'); });
         const nevek = el.map(e => e.n || SPORT_N[e.sport] || 'Edzés').join(' + ');
-        const bej = { id: ujId('g'), u: '', ido: mostIdo(), tip: 'edzes', sz: `Edzés · ${nevek}`, all: 'var', op: 'edzesJelol' };
+        const bej = { id: ujId('g'), u: '', ido: mostIdo(), tip: 'edzes', sz: `Edzés · ${nevek}${strava ? ' ✓ Strava megerősítette' : ''}`, all: 'var', op: 'edzesJelol' };
+        edzLapUjra = null;
         naplo.push(bej); naploMent(); sor.push({ id: bej.id, op: 'edzesJelol', a: { jel, nevek }, d: MA }); sorMent();
         el.forEach(e => { e.st = jel[e.id]; }); ls.set('sf_gyors_mai_' + MA, MAI);
         lapZar(); rezeg(); pkI = 0; rajzNaplo(); sorFeldolgoz();
@@ -3216,6 +3229,7 @@ document.addEventListener('click', e => {
     window.gyDiktal = indul;
     // fejlesztői próba (csak ha a helyi jelző be van kapcsolva): szöveg a lapra mikrofon nélkül
     try { if(localStorage.getItem('sf_gyors_teszt')) window.gyHangTeszt = (t, hall) => { torol(); szoveg = t; megy = !!hall; nyit(); gombAll(); }; } catch(_){}
+    try { if(localStorage.getItem('sf_gyors_teszt')) window.gyEdzTeszt = { felismer, edzesLap, lapZar, mai: m => { MAI = m; }, st: o => { STRAVA = { all: 'ok', akt: [], uz: 'x', ...o, ido: Date.now() }; }, info: () => ({ nyitva: $('lap').classList.contains('ny'), st: MAI && MAI.edz.map(e => e.st), utolso: (naplo.slice(-1)[0] || {}).sz, kerd: (document.querySelector('.ed-kerd') || {}).innerText }) }; } catch(_){}
     try { if(localStorage.getItem('sf_gyors_teszt')) window.gyStravaTeszt = o => { STRAVA = { all: 'ok', akt: [], uz: '', ...o, ido: Date.now() }; window.dispatchEvent(new Event('sf-strava')); }; } catch(_){}
     // ha az app háttérbe kerül, a felvétel leáll
     document.addEventListener('visibilitychange', () => {
@@ -3438,7 +3452,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261228-12';
+const QUICK_VER = '20261229-1';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
