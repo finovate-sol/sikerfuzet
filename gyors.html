@@ -687,6 +687,14 @@ html:not(.nagy) .gy-fej .st[title="Szokások"]{display:none}
 .nl-v,.nl-kar,.nl-k,.nl-gond,.nl-val,.nl-kar[class*=" t-"]{border-radius:20px 20px 20px 6px!important}
 .nq-box{border-radius:22px 22px 22px 6px!important}
 .nl-kar .kbe .nl-k{border-radius:0!important}
+/* Kész bejegyzés: egyetlen kártya – fejléc + rögzített adatok + Módosítás / Visszavonás */
+.kb-ossz{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.kb-ossz li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid rgba(120,90,40,.1);font-size:14px}
+.kb-ossz li:last-child{border-bottom:0}
+.kb-ossz em{font-style:normal;color:#7a8499}.kb-ossz b{text-align:right;font-weight:700}
+.nl-kar .akt.ob{display:flex;gap:8px}
+.nl-kar .akt.ob button{flex:1;border:0;border-radius:12px;padding:11px 10px!important;height:auto!important;min-height:44px;line-height:1.2!important;font:inherit;font-weight:700;font-size:14px;background:#fff;cursor:pointer}
+.nl-kar .akt.ob button.p{color:#5b3fd6}.nl-kar .akt.ob button.v{color:#c0263b}
 </style>
 </head>
 <body>
@@ -2360,10 +2368,10 @@ function reszletek(c){
 // fent a már megválaszolt lépések kis sorokban, alattuk a szaggatott vonal után az aktuális kérdés a chipekkel.
 function kartyaBelso(b){
     const kerd = (kpHtml(b) + fqHtml(b) + ipHtml(b)).replace(/(<span>)[\p{Extended_Pictographic}\uFE0F\s]+/gu, '$1');
-    const lep = b.all === 'ok' && (b.lep || []).length ? `<div class="kb-lep">${b.lep.map(x => `<span><i>✓</i>${esc(String(x.k).replace(/[\p{Extended_Pictographic}\uFE0F]/gu, '').trim().replace(/\?$/, ''))}: <b>${esc(x.v)}</b>${x.ok ? ` <em>${esc(x.ok)}</em>` : ''}</span>`).join('')}</div>` : '';
+    const lep = b.all === 'ok' && (b.lep || []).length ? `<div class="kb-lep">${b.lep.map(x => `<span><i>✓</i>${esc(String(x.k).replace(/[\p{Extended_Pictographic}\uFE0F]/gu, '').trim().replace(/\?$/, ''))}: <b>${esc(x.v)}</b></span>`).join('')}</div>` : '';
     return lep + kerd;
 }
-function nlKartya(b, gombok, belso){
+function nlKartya(b, gombok, belso, kesz){
     if(b.all === 'hiba') return `<div class="nl-v hiba">${ikHtml(b.tip)}<span class="sz">${esc('Nem sikerült: ' + (b.hiba || b.sz))}</span>${gombok}</div>`;
     const r = String(b.sz || '').split(' · '), tipus = r.length > 1 ? r.shift() : ''; let cim = r.shift() || tipus;
     const ertekE = x => x.length <= 16 && /\d/.test(x) && /(Ft|kg|perc|km|óra|db|\/\d|%)/.test(x);   // csak rövid érték kerülhet a jobb oldalra
@@ -2372,7 +2380,7 @@ function nlKartya(b, gombok, belso){
     const al = r.length ? r.join(' › ') : (cim === tipus ? '' : tipus);
     const lg = (b.tip === 'koltes' || b.tip === 'bevetel') && logoUrl((b.tr && b.tr.m) || cim);
     const ik = lg ? ikHtml(b.tip).replace('</span>', `<img class="lg" src="${esc(lg)}" alt="" loading="lazy" onerror="this.remove()"></span>`).replace('class="ik"', 'class="ik van-lg"') : ikHtml(b.tip);
-    return `<div class="nl-v nl-kar ${b.all} t-${esc(b.tip || '')}${belso ? ' van-be' : ''}"><div class="r1">${ik}<div class="kt"><b>${esc(cim)}${b.mi ? '<i class="nl-mi" title="Az MI értelmezte a bemondást">✨ MI</i>' : ''}</b>${al ? `<small>${esc(al)}</small>` : ''}</div>${ertek ? `<span class="nagy">${esc(ertek)}</span>` : ''}</div>${belso ? `<div class="kbe">${belso}</div>` : ''}${gombok ? `<div class="akt">${gombok}</div>` : ''}</div>`;
+    return `<div class="nl-v nl-kar ${b.all} t-${esc(b.tip || '')}${belso ? ' van-be' : ''}"><div class="r1">${ik}<div class="kt"><b>${esc(cim)}${b.mi ? '<i class="nl-mi" title="Az MI értelmezte a bemondást">✨ MI</i>' : ''}</b>${al && !kesz ? `<small>${esc(al)}</small>` : ''}</div>${ertek ? `<span class="nagy">${esc(ertek)}</span>` : ''}</div>${belso ? `<div class="kbe">${belso}</div>` : ''}${gombok ? `<div class="akt${kesz ? ' ob' : ''}">${gombok}</div>` : ''}</div>`;
 }
 
 
@@ -2647,7 +2655,7 @@ function lepHtml(b, dobozban){
     return b.lep.map(x => `<div class="nl-k nl-q"><span>${esc(x.k)}</span></div><div class="nl-u nl-us">${esc(x.v)}</div>${x.ok ? `<div class="nl-ok"><i>✓</i>${esc(x.ok)}</div>` : ''}`).join('');
 }
 const datSz = d => { if(!d) return ''; const [y, m, n] = d.split('-').map(Number); return `${HONAP_NEV[m - 1]} ${n}.`; };
-function osszHtml(b){
+function osszHtml(b, kartyaban){
     if(!b.qVeg || b.all !== 'ok' || !b.vissza || qNyit(b)) return '';
     let cim = '', al = '', sor = [], zold = false;
     if(b.fq){ const q = b.fq, l = ((FEL && FEL.lk) || []).find(x => x.id === b.vissza.l);
@@ -2663,6 +2671,7 @@ function osszHtml(b){
         sor = [['Tárca', w ? w.n : ''], ['Kategória', [t.k, t.a].filter(Boolean).join(' › ')], ['Dátum', t.d && t.d !== MA ? datSz(t.d) : 'ma'], ['Megjegyzés', (String(t.m || '').split(/\s+[–—-]\s+/)[1]) || '–']]; }
     else return '';
     sor = sor.filter(x => x[1]);
+    if(kartyaban) return { sor, gombok: `<button type="button" class="p" data-qmod="${esc(b.id)}">Módosítás</button>${b.tr && b.tr.t !== 'bev' && (!b.szo || b.szo.all === 'hiba' || (b.szo.hiba && b.szo.all !== 'kesz')) ? `<button type="button" class="p" data-szoad="${esc(b.id)}">🧾 Blokk</button>` : ''}<button type="button" class="v" data-vissza="${esc(b.id)}">Visszavonás</button>` };
     return `<div class="nl-ossz${zold ? ' z' : ''}"><h4>${esc(cim)}</h4><small>${esc(al)}</small><ul>${sor.map(([k, v]) => `<li><em>${esc(k)}</em><b>${esc(v)}</b></li>`).join('')}</ul>
         <div class="ob"><button type="button" class="p" data-qmod="${esc(b.id)}">Módosítás</button>${b.tr && b.tr.t !== 'bev' && (!b.szo || b.szo.all === 'hiba' || (b.szo.hiba && b.szo.all !== 'kesz')) ? `<button type="button" class="p" data-szoad="${esc(b.id)}">🧾 Blokk hozzáadása</button>` : ''}<button type="button" class="v" data-vissza="${esc(b.id)}">Visszavonás</button></div></div>`;
 }
@@ -3061,7 +3070,9 @@ function rajzNaplo(){
             const uj = b.all === 'kerdes' && b.nyers ? (() => { try { const r = felismer(b.nyers); return r && r.tip !== 'kerdes' && r.cim ? r : null; } catch(_){ return null; } })() : null;
             h += `<div class="nl-k"><span>🤔 ${esc(b.kerdes)}</span>${b.all !== 'kesz' && b.all !== 'torolt' ? `<div class="cs">${uj ? `<button type="button" class="ch uj" data-kujra="${esc(b.id)}">✓ ${esc(uj.cim)}</button>` : ''}${(b.ek || []).map(id => { const ev = ((NAP && NAP.e) || []).find(x => x.id === id); return ev ? `<button type="button" class="ch uj" data-ekesz="${esc(b.id)}|${esc(id)}">${b.ekOk ? '✅' : '❌'} ${esc(ev.c)}${ev.k ? ' · ' + hhmm(ev.k) : ''}</button>` : ''; }).join('')}${(b.fk || []).map(id => { const t = ((FEL && FEL.t) || []).find(x => x.id === id); return t ? `<button type="button" class="ch uj" data-fkesz="${esc(b.id)}|${esc(id)}">✓ ${esc(t.c)}</button>` : ''; }).join('')}${(b.opc || []).map(o => `<button type="button" class="ch" data-kenyszer="${o}" data-nid="${esc(b.id)}">${esc(T[o].n)}</button>`).join('')}<button type="button" class="ch x" data-kelvet="${esc(b.id)}" title="Törlés a csevegésből">✕ Törlés</button></div>` : ''}</div>`;
         } else if(b.sz){
-            h += (b.nq && b.all === 'ok' ? nqBoxHtml(b) : nlKartya(b, `${b.all === 'ok' && b.vissza && utolsoVisszavonhato.has(b.id) && !(b.qVeg && !qNyit(b)) ? `<button type="button" data-vissza="${esc(b.id)}">Visszavonás</button>` : ''}${b.all === 'var' ? `<button type="button" data-megse="${esc(b.id)}">Mégse</button>` : ''}${b.all === 'vissza' ? '<span class="mf" style="color:var(--hal);font-weight:600">visszavonva</span>' : ''}`, b.nq ? '' : kartyaBelso(b))) + (b.nq ? lepHtml(b) : '') + szoHtml(b) + nqHtml(b) + osszHtml(b) + ekfHtml(b);
+            const oa = !b.nq && osszHtml(b, true);
+            if(oa){ h += nlKartya(b, oa.gombok, `<ul class="kb-ossz">${oa.sor.map(([k, v]) => `<li><em>${esc(k)}</em><b>${esc(v)}</b></li>`).join('')}</ul>`, true) + szoHtml(b) + ekfHtml(b); }
+            else h += (b.nq && b.all === 'ok' ? nqBoxHtml(b) : nlKartya(b, `${b.all === 'ok' && b.vissza && utolsoVisszavonhato.has(b.id) && !(b.qVeg && !qNyit(b)) ? `<button type="button" data-vissza="${esc(b.id)}">Visszavonás</button>` : ''}${b.all === 'var' ? `<button type="button" data-megse="${esc(b.id)}">Mégse</button>` : ''}${b.all === 'vissza' ? '<span class="mf" style="color:var(--hal);font-weight:600">visszavonva</span>' : ''}`, b.nq ? '' : kartyaBelso(b))) + (b.nq ? lepHtml(b) : '') + szoHtml(b) + nqHtml(b) + osszHtml(b) + ekfHtml(b);
         }
         return h;
     }).join('') + varH;
@@ -3981,7 +3992,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261229-21';
+const QUICK_VER = '20261229-23';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
