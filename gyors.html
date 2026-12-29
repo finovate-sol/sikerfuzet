@@ -2525,18 +2525,20 @@ async function szoMent(b, csop){
     if(csop && csop[0]){ b.tr.k = csop[0].k; b.tr.a = csop[0].a; b.sz = csop.length > 1 ? `Költés · ${b.tr.m ? b.tr.m + ' · ' : ''}${ft(v.o)} Ft · ${csop.length} kategóriára osztva` : tranzSzo(b.tr); }
     adatFrissit && setTimeout(() => adatFrissit(), 500);
 }
+// kézzel: a mentett képet újra beküldi, vagy új fotót kér (a régi csatolmány marad)
+const szoUjGombok = b => `${b.szo && b.szo.sz ? `<button type="button" class="ch" data-szo="${esc(b.id)}|ujraolv">↻ Újraolvasás</button>` : ''}<button type="button" class="ch" data-szo="${esc(b.id)}|ujfoto">📷 Új fotó</button>`;
 function szoHtml(b){
     const s = b.szo; if(!s) return '';
     if(s.all === 'var'){ const ido = new Date(s.kov || Date.now()).toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' });
         return `<div class="nl-k nl-kp nl-szo" data-hiba><span>🧾 A képet elmentettem, de most nem sikerült kiolvasni.</span><small class="kp-hiba">${esc(s.hiba || '')} · újrapróbálom ${ido}-kor (${s.prob}/${SZO_VAR.length})</small><div class="cs"><button type="button" class="ch uj" data-szo="${esc(b.id)}|most">↻ Próbáld most</button><button type="button" class="ch" data-szo="${esc(b.id)}|leall">Hagyd</button></div></div>`; }
     if(s.all === 'olvas') return `<div class="nl-k nl-kp nl-szo"><span>🧾 ${s.probaUz ? esc(s.probaUz) : s.prob ? `Újra olvasom a számlát (${s.prob + 1}. próba)…` : 'Olvasom a számlát…'}</span><div class="nl-gond" aria-label="Gondolkodom…"><i></i><i></i><i></i></div></div>`;
     if(s.all === 'hiba') return `<div class="nl-k nl-kp nl-szo" data-hiba><span>🧾 A számlát nem sikerült feldolgozni</span><small class="kp-hiba">${esc(s.hiba || '')}</small><div class="cs"><button type="button" class="ch" data-szo="${esc(b.id)}|ujra">↻ Újra</button></div></div>`;
-    if(s.all === 'ures') return `<div class="nl-k nl-kp nl-szo"><span>🧾 ${s.sz ? 'A képet csatoltam a tételhez' : 'Kész'}${s.hiba ? '' : ', de tételeket nem tudtam kiolvasni róla'}.</span>${s.hiba ? `<small class="kp-hiba">${esc(s.hiba)}</small>` : ''}</div>`;
+    if(s.all === 'ures') return `<div class="nl-k nl-kp nl-szo"><span>🧾 ${s.sz ? 'A képet csatoltam a tételhez' : 'Kész'}${s.hiba ? '' : ', de tételeket nem tudtam kiolvasni róla'}.</span>${s.hiba ? `<small class="kp-hiba">${esc(s.hiba)}</small>` : ''}<div class="cs">${szoUjGombok(b)}</div></div>`;
     const csop = szoCsop(s.tl), S = s.tl.reduce((a, t) => a + t.o, 0), elt = b.vissza && Math.abs(S - b.vissza.o) > 1 ? S - b.vissza.o : 0;
     const lista = csop.map(c => `<div class="szo-cs"><div class="szo-cf"><b>${esc(c.k)}${c.a ? ' › ' + esc(c.a) : ''}</b><em>${ft(c.o)} Ft</em></div>${c.tl.map(t => `<div class="szo-t"><span>${esc(t.n)}</span><em>${ft(t.o)}</em></div>`).join('')}</div>`).join('');
-    if(s.ment) return `<div class="nl-k nl-kp nl-szo"><span>🧾 ${s.ment === 'felosztva' ? `Felosztva ${csop.length} kategóriára` : 'A tételeket és a képet a költéshez mentettem'} ✓</span>${lista}</div>`;
+    if(s.ment) return `<div class="nl-k nl-kp nl-szo"><span>🧾 ${s.ment === 'felosztva' ? `Felosztva ${csop.length} kategóriára` : 'A tételeket és a képet a költéshez mentettem'} ✓</span>${lista}<div class="cs">${szoUjGombok(b)}</div></div>`;
     return `<div class="nl-k nl-kp nl-szo"><span>🧾 ${s.tl.length} tételt olvastam ki${s.bolt ? ' · ' + esc(s.bolt) : ''} · ${ft(S)} Ft</span>${elt ? `<small class="kp-hiba">${elt > 0 ? '+' : ''}${ft(elt)} Ft eltérés a terhelt összegtől – felosztásnál arányosan igazítom.</small>` : ''}${lista}
-        <div class="cs">${csop.length > 1 ? `<button type="button" class="ch uj" data-szo="${esc(b.id)}|oszt">✓ Felosztás ${csop.length} kategóriára</button>` : ''}<button type="button" class="ch${csop.length > 1 ? '' : ' uj'}" data-szo="${esc(b.id)}|ment">${csop.length > 1 ? 'Egyben hagyom' : '✓ Mentés'}</button></div>${s.hiba ? `<small class="kp-hiba">${esc(s.hiba)}</small>` : ''}</div>`;
+        <div class="cs">${csop.length > 1 ? `<button type="button" class="ch uj" data-szo="${esc(b.id)}|oszt">✓ Felosztás ${csop.length} kategóriára</button>` : ''}<button type="button" class="ch${csop.length > 1 ? '' : ' uj'}" data-szo="${esc(b.id)}|ment">${csop.length > 1 ? 'Egyben hagyom' : '✓ Mentés'}</button>${szoUjGombok(b)}</div>${s.hiba ? `<small class="kp-hiba">${esc(s.hiba)}</small>` : ''}</div>`;
 }
 document.addEventListener('click', e => { const c = e.target.closest('[data-szoad]'); if(!c) return; const b = naplo.find(x => x.id === c.dataset.szoad); if(b && b.tr) szoValaszt(b); });
 document.addEventListener('click', async e => {
@@ -2544,6 +2546,8 @@ document.addEventListener('click', async e => {
     const [id, m] = c.dataset.szo.split('|'), b = naplo.find(x => x.id === id); if(!b || !b.szo) return;
     if(m === 'ujra') return szoValaszt(b);
     if(m === 'most'){ b.szo.kov = 0; return szoProba(b); }
+    if(m === 'ujraolv'){ const sz = b.szo.sz; b.szo = { sz, kepMentve: 1, all: 'olvas' }; return szoProba(b); }
+    if(m === 'ujfoto') return szoValaszt(b);
     if(m === 'leall'){ b.szo.all = 'ures'; delete b.szo.kov; naploMent(); rajzNaplo(); return; }
     const csop = szoCsop(b.szo.tl || []);
     try { await szoMent(b, m === 'oszt' ? csop : csop.length === 1 ? csop : null); qLep(b, 'Számla', m === 'oszt' ? `Felosztás ${csop.length} kategóriára` : 'Tételek mentése'); }
@@ -3713,7 +3717,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261229-9';
+const QUICK_VER = '20261229-10';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
