@@ -693,7 +693,7 @@ html:not(.nagy) .gy-fej .st[title="Szokások"]{display:none}
 .kb-ossz li:last-child{border-bottom:0}
 .kb-ossz em{font-style:normal;color:#7a8499}.kb-ossz b{text-align:right;font-weight:700}
 .nl-kar .akt.ob{display:flex;gap:8px}
-.nl-kar .akt.ob button{flex:1;border:0;border-radius:12px;padding:11px 10px!important;height:auto!important;min-height:44px;line-height:1.2!important;font:inherit;font-weight:700;font-size:14px;background:#fff;cursor:pointer}
+.nl-kar .akt.ob button{flex:1;min-width:0;white-space:nowrap;font-size:13.5px!important;border:0;border-radius:12px;padding:11px 6px!important;height:auto!important;min-height:44px;line-height:1.2!important;font:inherit;font-weight:700;font-size:14px;background:#fff;cursor:pointer}
 .nl-kar .akt.ob button.p{color:#5b3fd6}.nl-kar .akt.ob button.v{color:#c0263b}
 </style>
 </head>
@@ -2757,7 +2757,7 @@ function nqBoxHtml(b){
     const q = b.nq, H = nqHang(), M = MAI || {}, tv = nqTevek().filter(x => q.tev.includes(x.id));
     const celDb = (M.szok || []).filter(h => h.kesz).length, eg = [M.viz ? `💧 ${M.viz}/8` : '', M.sulyKg ? `⚖️ ${kgSz(M.sulyKg)} kg` : ''].filter(Boolean);
     const kesz = b.qVeg && !qNyit(b);
-    return (kesz ? lepHtml(b, true) : '') + `<div class="nq-box"><div class="nq-fej">${q.h ? nqArcSvg(q.h) : '<span class="nq-cs ures">?</span>'}<div><small>${esc(nqNapSzo())}</small><b${q.h ? ` style="color:${NQ_SZ[q.h]}"` : ' class="ures"'}>${q.h ? esc(H[q.h]) : 'Hogy vagy?'}</b></div><em>${esc(b.ido || '')}</em></div>
+    return `<div class="nq-box"><div class="nq-fej">${q.h ? nqArcSvg(q.h) : '<span class="nq-cs ures">?</span>'}<div><small>${esc(nqNapSzo())}</small><b${q.h ? ` style="color:${NQ_SZ[q.h]}"` : ' class="ures"'}>${q.h ? esc(H[q.h]) : 'Hogy vagy?'}</b></div><em>${esc(b.ido || '')}</em></div>
         ${tv.length ? `<div class="nq-tev">${tv.map(x => `<span>${x.ik ? esc(x.ik) + ' ' : ''}${esc(x.n)}</span>`).join('')}</div>` : ''}
         ${b.nqSzov ? `<div class="nq-szov">${esc(b.nqSzov)}</div>` : ''}
         ${q.kep.length ? `<div class="nq-kep">${q.kep.map(id => NQ_KEP[id] ? `<img src="${NQ_KEP[id]}" alt="">` : '<i>📷</i>').join('')}</div>` : ''}
@@ -3109,7 +3109,9 @@ function toastMutat(ids){
 function toastRajz(){
     const el = $('gyToast'); if(!el) return;
     const l = tstIds.map(id => naplo.find(b => b.id === id)).filter(Boolean);
-    if(!l.length){ el.hidden = true; el.innerHTML = ''; return; }
+    // a csevegésben a kártya maga a visszajelzés: a sáv csak akkor kell, ha egy lap eltakarja a csevegést
+    const fedett = (document.querySelector('.nagy') ? ['lap', 'hlap'] : ['nlap', 'klap', 'flap', 'rlap', 'lap', 'hlap']).some(id => { const x = $(id); return x && !x.hidden; });
+    if(!l.length || !fedett){ el.hidden = true; el.innerHTML = ''; el._h = ''; return; }
     const b = l[l.length - 1]; let h;
     if(l.length === 1 && b.kerdes && b.all === 'kerdes'){
         el.className = 'tst k';
@@ -3992,7 +3994,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261229-23';
+const QUICK_VER = '20261229-24';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
