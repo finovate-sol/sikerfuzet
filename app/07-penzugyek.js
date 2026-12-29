@@ -7673,6 +7673,8 @@ function pzOpenTranzImport(){
 
     // Állapot: a beolvasott táblázat, és a felhasználó döntései.
     let fejlec = [], adat = [], osz = {}, forma = 'ymd', kihagyDeviza = true, tarcaHat = false;
+    // biztonsági zár: csak a legkorábbi meglévő tétel ELŐTTI napok tételei jönnek be (alapból bekapcsolva)
+    let csakKorabbi = true, legkorabbi = '', betoltHiba = [];
     let katPar = {}, tarcaPar = {};      // forrás → cél ('' = nincs, '+' = új)
     let tetelek = [];                    // az utolsó előnézet tételei
     const megis = new Set();             // valószínű egyezések, amelyeket mégis importálni kell (index)
@@ -7741,11 +7743,12 @@ function pzOpenTranzImport(){
         const parok = pzImParosit(ki, meglevok);
         tetelek = ki.map((t, i) => { const szab = pzSzabalyKeres(t.t === 'bev' ? 'bev' : 'ki', t.m);
             const x = szab ? { ...t, szab } : t, p = parok[i];
+            if(csakKorabbi && legkorabbi && t.d >= legkorabbi) return { ...x, dup:true, kes:true };   // a meglévő időszakba esik: kimarad
             if(p.szint === 'pontos') return { ...x, dup:true, regi:p.regi };
             if(p.szint === 'valoszinu') return { ...x, dup:!megis.has(i), val:true, idx:i, regi:p.regi };
             return x; });
         const uj = tetelek.filter(t => !t.dup);
-        const pontosDb = tetelek.filter(t => t.dup && !t.val).length, valok = tetelek.filter(t => t.val);
+        const pontosDb = tetelek.filter(t => t.dup && !t.val && !t.kes).length, valok = tetelek.filter(t => t.val), kesDb = tetelek.filter(t => t.kes).length;
         const potol = tetelek.filter(t => t.dup && t.regi && t.ido && !t.regi.ido);   // a meglévő párba beírjuk az időpontot
         const hok = [...new Set(uj.map(t => t.d.slice(0,7)))].sort();
         const be = uj.filter(t => t.t === 'bev').reduce((s,t) => s + t.o, 0), kia = uj.filter(t => t.t !== 'bev').reduce((s,t) => s + t.o, 0);
@@ -7760,6 +7763,7 @@ function pzOpenTranzImport(){
                 <label>Dátumformátum<select id="pzImForma">${opt(forma, PZ_DATUM_FORMA.map(x => [x[0], x[1]]))}</select></label>
             </div>
             <div class="pz-im-kapcs">
+                <label title="Biztonsági zár: ami a meglévő tételeid időszakába esik, az nem jön be újra."><input type="checkbox" id="pzImKorabbi"${csakKorabbi ? ' checked' : ''}> Csak a legkorábbi meglévő tétel ${legkorabbi ? `(<b>${esc(legkorabbi)}</b>)` : ''} előtti napok tételei</label>
                 ${osz.p >= 0 ? `<label><input type="checkbox" id="pzImDev"${kihagyDeviza?' checked':''}> Nem forintos tételek kihagyása</label>` : ''}
                 <label title="Ha a tárcák egyenlegét már a mai állásra állítottad, ez maradjon kikapcsolva – különben a régi tételek még egyszer levonódnának."><input type="checkbox" id="pzImHat"${tarcaHat?' checked':''}> A tételek módosítsák a tárcák egyenlegét</label>
             </div>
@@ -7789,14 +7793,16 @@ function pzOpenTranzImport(){
                 <b>${uj.length}</b> új tétel${hok.length ? `, ${pzHoNev(hok[0])} – ${pzHoNev(hok[hok.length-1])} (${hok.length} hónap)` : ''}
                 ${uj.length ? ` · bevétel <b class="pz-up">+${pzFt(be)} Ft</b> · kiadás <b class="pz-down">−${pzFt(kia)} Ft</b>` : ''}
                 ${uj.filter(t => t.szab).length ? `<br>${uj.filter(t => t.szab).length} tételt a kategória-szabályaid sorolnak be.` : ''}
+                ${kesDb ? `<br>${kesDb} tétel ${esc(legkorabbi)} napján vagy utána van (ott már vannak tételeid) – kimarad.` : ''}
                 ${pontosDb ? `<br>${pontosDb} tétel már szerepel a naplóban – kimarad.` : ''}
+                ${betoltHiba.length ? `<br><span class="pz-hibaszo">${betoltHiba.length} hónapot nem sikerült betölteni a szerverről (${betoltHiba.slice(0, 4).map(h => esc(pzHoNev(h))).join(', ')}${betoltHiba.length > 4 ? '…' : ''}), ezért most nem importálok. Ellenőrizd a netet, és töltsd be újra a fájlt.</span>` : ''}
                 ${valok.length ? `<br>${valok.length} tételnek valószínűleg már megvan a párja (alább) – ${valok.filter(t => t.dup).length} kimarad.` : ''}
                 ${potol.length ? `<br>${potol.length} meglévő tételhez a pontos időpontot is beírja a fájlból.` : ''}
                 ${hibak.datum ? `<br><span class="pz-hibaszo">${hibak.datum} sor kimarad: a dátum nem értelmezhető (nézd meg az oszlopot és a formátumot).</span>` : ''}
                 ${hibak.osszeg ? `<br><span class="pz-hibaszo">${hibak.osszeg} sor kimarad: üres vagy nulla összeg.</span>` : ''}
                 ${hibak.deviza ? `<br>${hibak.deviza} nem forintos tétel kimarad.` : ''}
             </div>`;
-        ov.querySelector('#pzImGo').disabled = !uj.length && !potol.length;
+        ov.querySelector('#pzImGo').disabled = betoltHiba.length > 0 || (!uj.length && !potol.length);
         ov.querySelector('#pzImAll').textContent = '';
     }
 
@@ -7804,9 +7810,17 @@ function pzOpenTranzImport(){
     async function betoltHonapok(){
         const { ki } = feldolgoz();
         // a szomszédos hónapok is: a hó végi tételt a bank a következő hónapra könyvelheti
-        const hok = [...new Set(ki.flatMap(t => { const h = t.d.slice(0,7); return [pzHoLep(h, -1), h, pzHoLep(h, 1)]; }))];
-        ov.querySelector('#pzImAll').textContent = `Meglévő tételek ellenőrzése (${hok.length} hónap)…`;
-        await Promise.all(hok.map(h => pzLoadTranz(h).catch(() => null)));
+        const hok = new Set(ki.flatMap(t => { const h = t.d.slice(0,7); return [pzHoLep(h, -1), h, pzHoLep(h, 1)]; }));
+        // a fájl legkorábbi hónapjától máig minden hónap: így tudjuk, mi a legkorábbi meglévő tétel
+        const elso = ki.reduce((a, t) => t.d.slice(0, 7) < a ? t.d.slice(0, 7) : a, pzMaHo());
+        for(let h = pzHoLep(elso, -1); h <= pzMaHo(); h = pzHoLep(h, 1)) hok.add(h);
+        ov.querySelector('#pzImAll').textContent = `Meglévő tételek ellenőrzése (${hok.size} hónap)…`;
+        await Promise.all([...hok].map(h => pzLoadTranz(h).catch(() => null)));
+        // ha valamelyik hónap nem jött meg a szerverről, nem engedjük az importot (különben nem látnánk a meglévőket)
+        betoltHiba = pzUid() ? [...hok].filter(h => pzTranzHiba.has(h) || pzTranzKesik.has(h)).sort() : [];
+        // egyszer számoljuk ki: egy félbeszakadt import után se tolódjon el (különben az újrapróbálás mindent kizárna)
+        if(!legkorabbi) legkorabbi = Object.values(pzTranz).flatMap(l => l || []).reduce((a, t) => t && t.d && (!a || String(t.d).slice(0, 10) < a) ? String(t.d).slice(0, 10) : a, '');
+        ov.querySelector('#pzImAll').textContent = '';
         megis.clear();
     }
 
@@ -7832,6 +7846,7 @@ function pzOpenTranzImport(){
         else if(t.id === 'pzImForma'){ forma = t.value; await betoltHonapok(); rajz(); }
         else if(t.id === 'pzImDev'){ kihagyDeviza = t.checked; rajz(); }
         else if(t.id === 'pzImHat'){ tarcaHat = t.checked; }
+        else if(t.id === 'pzImKorabbi'){ csakKorabbi = t.checked; rajz(); }
         else if(t.dataset.pzimkat){ katPar[t.dataset.pzimkat] = t.value; rajz(); }
         else if(t.dataset.pzimtarca != null){ tarcaPar[t.dataset.pzimtarca] = t.value; }
         else if(t.dataset.pzimmegis != null){ t.checked ? megis.add(+t.dataset.pzimmegis) : megis.delete(+t.dataset.pzimmegis); rajz(); }
@@ -7888,8 +7903,18 @@ function pzOpenTranzImport(){
                 const h = hok[i];
                 all.textContent = `Mentés: ${pzHoNev(h)} (${i+1}/${hok.length})…`;
                 await pzLoadTranz(h);
+                // Biztonság: írás előtt a szerver friss állapotát olvassuk be, és ahhoz adjuk hozzá az újakat –
+                // így egy elakadt / régi helyi másolat sosem írhatja felül a meglévő tételeket.
+                if(pzUid() && typeof window.sfGetPzTranz === 'function'){
+                    const r = await sfEredmeny(window.sfGetPzTranz(pzUid(), h));
+                    if(!r || !r.ok) throw new Error(`${pzHoNev(h)} nem töltődött be a szerverről, ezért ezt a hónapot nem mentettem (a korábbiak rendben). Próbáld újra – ami már bent van, nem duplázódik`);
+                    const tav = r.v && Array.isArray(r.v.tetelek) ? r.v.tetelek : [];
+                    const ids = new Set(tav.map(x => x && x.id));
+                    for(const x of pzTranz[h] || []) if(x && !ids.has(x.id)) tav.push(x);   // helyben még nem szinkronizált tétel se vesszen el
+                    pzTranz[h] = tav;
+                }
                 if(potolHo[h]) for(const x of pzTranz[h]) if(!x.ido && potolHo[h].has(x.id)) x.ido = potolHo[h].get(x.id);
-                pzTranz[h].push(...(hoTetel[h] || []));
+                { const ids = new Set(pzTranz[h].map(x => x && x.id)); pzTranz[h].push(...(hoTetel[h] || []).filter(x => !ids.has(x.id))); }
                 const lista = pzTranz[h];
                 store.save(pzTKey() + '_' + h, lista);
                 // Itt MEGVÁRJUK a szervert: egy félbeszakadt import rosszabb, mint egy lassú.
@@ -7913,6 +7938,7 @@ function pzOpenTranzImport(){
             });
             if(document.getElementById('page-penzugyek') && !document.getElementById('page-penzugyek').hidden) pzFrissit();
         } catch(err){
+            try { rajz(); } catch(_){}      // a már elmentett tételek mostantól „már szerepel” jelölést kapnak – újrapróbáláskor nem duplázódnak
             gomb.disabled = false;
             all.innerHTML = `<span class="pz-hibaszo">Az import megszakadt: ${esc(err.message || String(err))}. Az addig mentett hónapok megmaradtak; újraindítva a meglévő tételeket kihagyja.</span>`;
         }
