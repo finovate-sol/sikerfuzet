@@ -6053,7 +6053,7 @@ async function renderPzNaplo(){
             </div>
             <section class="card pz-feed">
                 ${pzJelol ? `<div class="pz-tomeg" id="pzTomeg">${pzTomegSavHtml()}</div>` : ''}
-                ${szuro ? `<div class="pz-szuro">Csak: <b>${esc(szuro)}</b> <button type="button" class="pz-chip" data-pzntarca="">× Összes</button></div>` : ''}
+                ${szuro && !puStoa() ? `<div class="pz-szuro">Csak: <b>${esc(szuro)}</b> <button type="button" class="pz-chip" data-pzntarca="">× Összes</button></div>` : ''}
                 <div class="pz-feed-lista pz-nezet-${pzNezet}" id="pzFeedLista">
                 ${!lista.length && !vegtelen ? `<div class="pz-ures">${keres ? 'Nincs a keresésnek megfelelő tétel.' : `${szuro ? 'Ebben a tárcában' : (pzKerHat === 'ev' ? 'Ebben az évben' : pzKerHat === 'idoszak' ? 'Ebben az időszakban' : 'Ebben a hónapban')} még nincs tétel.`}
                     ${!keres ? '<br><button type="button" class="link pz-ures-uj" data-pzuj>+ Új tétel felvétele</button>' : ''}</div>`
