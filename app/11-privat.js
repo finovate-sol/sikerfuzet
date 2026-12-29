@@ -993,6 +993,9 @@ const nlNapAlvM = s => { const q = nlEg(s).alvM; return typeof q === 'number' &&
 const nlAlvMOszt = q => q >= 75 ? 'jo' : q >= 50 ? 'kozep' : 'gyenge';
 const nlAlvMSzo = q => q >= 85 ? 'kiváló' : q >= 75 ? 'jó' : q >= 50 ? 'közepes' : q >= 30 ? 'gyenge' : 'rossz';
 const nlNapViz = s => nlEg(s).viz || 0;
+// Apple Egészségből (Parancsok): állási idő (perc) vagy állási órák, aktív kalória (kcal), VO2 max (ml/kg/perc)
+const nlNapAll = s => nlEg(s).all || 0, nlNapAllO = s => nlEg(s).allO || 0, nlNapKcal = s => nlEg(s).kcal || 0;
+const nlNapVo2 = s => { const v = nlEg(s).vo2; return typeof v === 'number' && v > 0 ? v : null; };
 const nlOraSzo = m => m ? nlSzam(m / 60) + ' ó' : '—';
 const nlLiter = p => nlSzam(p * NL_POHAR_DL / 10) + ' l';
 const nlIdo = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
@@ -2889,6 +2892,41 @@ function egDobozokHtml(){
         <span class="eg-ido eg-ido-sz">${nlLiter(viz)} a napi ${nlLiter(NL_VIZ_CEL)}-ből</span>
         ${egMini(hV, 10, v => v >= NL_VIZ_CEL ? 'viz meg' : 'viz', v => v + ' pohár', false)}
         <div class="eg-d-lab"><span>7 nap átlag <b>${vL.length ? nlSzam(nlAtlag(vL)) + ' pohár' : '—'}</b></span><span>${hV.filter(h => h.v >= NL_VIZ_CEL).length}/7 napon megvolt</span></div>
+    </section>${egMozgasHtml()}`;
+}
+// ---- Állás, aktív kalória, VO2 max (Apple Egészség → Parancsok → gyorsBe) ----
+const EG_ALL_CEL = 12, EG_KCAL_CEL = 500;
+function egMozgasHtml(){
+    const ma = ezMa(), allP = nlNapAll(ma), allO = nlNapAllO(ma), kcal = nlNapKcal(ma);
+    const oraE = egHet(nlNapAllO).some(h => h.v), hAll = oraE ? egHet(nlNapAllO) : egHet(nlNapAll), hK = egHet(nlNapKcal);
+    const aL = hAll.map(h => h.v).filter(Boolean), kL = hK.map(h => h.v).filter(Boolean);
+    // VO2 max: ritkán mér az óra, ezért a legutolsó érték az elmúlt 90 napból, és a változás 30 nappal korábbihoz képest
+    let vo2 = null, vo2D = '', regi = null;
+    for(let i = 0; i < 90; i++){ const s = ezPlusz(ma, -i), v = nlNapVo2(s); if(v != null){ if(vo2 == null){ vo2 = v; vo2D = s; } else if(i >= 30){ regi = v; break; } } }
+    const hVo = Array.from({ length: 7 }, (_, i) => { const s = ezPlusz(ma, (i - 6) * 7); let v = null; for(let j = 0; j < 7 && v == null; j++) v = nlNapVo2(ezPlusz(s, -j)); return { s, v, r: i === 6 ? 'most' : `-${6 - i}h` }; });
+    const kul = vo2 != null && regi != null ? Math.round((vo2 - regi) * 10) / 10 : null;
+    const allSzo = oraE ? (v => v + ' óra') : (v => egPm(v));
+    const ures = '<p class="eg-mozg-u">Az Apple Egészségből a Parancs küldi – amíg nem jön adat, itt üres.</p>';
+    return `
+    <section class="card eg-d eg-all">
+        <div class="eg-d-fej"><i style="color:#0e7c68">${sfIkon('ember')}</i><b>Állás</b><em>ma</em></div>
+        <div class="eg-nagy"><b>${oraE ? (allO || '—') : (allP ? egPm(allP) : '—')}</b>${oraE ? `<small> / ${EG_ALL_CEL} óra</small>` : ''}</div>
+        ${oraE ? `<span class="ma-csik kicsi"><i style="width:${Math.min(100, allO / EG_ALL_CEL * 100).toFixed(0)}%" class="${allO >= EG_ALL_CEL ? 'kesz' : ''}"></i></span>` : (allO ? `<span class="eg-ido eg-ido-sz">${allO} órában álltál</span>` : '')}
+        ${aL.length ? egMini(hAll, oraE ? EG_ALL_CEL : Math.max(60, ...aL), v => oraE ? (v >= EG_ALL_CEL ? 'all meg' : 'all') : 'all', allSzo, false) : ures}
+        <div class="eg-d-lab"><span>7 nap átlag <b>${aL.length ? (oraE ? nlSzam(nlAtlag(aL)) + ' óra' : egPm(Math.round(nlAtlag(aL)))) : '—'}</b></span>${oraE ? `<span>${hAll.filter(h => h.v >= EG_ALL_CEL).length}/7 napon megvolt</span>` : ''}</div>
+    </section>
+    <section class="card eg-d eg-kcal">
+        <div class="eg-d-fej"><i style="color:#ea580c">${sfIkon('lang')}</i><b>Aktív kalória</b><em>ma</em></div>
+        <div class="eg-nagy"><b>${kcal ? kcal.toLocaleString('hu-HU') : '—'}</b><small> kcal</small></div>
+        ${kL.length ? egMini(hK, Math.max(EG_KCAL_CEL, ...kL), v => v >= EG_KCAL_CEL ? 'kcal meg' : 'kcal', v => v.toLocaleString('hu-HU') + ' kcal', false) : ures}
+        <div class="eg-d-lab"><span>7 nap átlag <b>${kL.length ? Math.round(nlAtlag(kL)).toLocaleString('hu-HU') + ' kcal' : '—'}</b></span><span>${hK.filter(h => h.v >= EG_KCAL_CEL).length}/7 napon ${EG_KCAL_CEL}+</span></div>
+    </section>
+    <section class="card eg-d eg-vo2">
+        <div class="eg-d-fej"><i style="color:#e11d48">${sfIkon('sziv')}</i><b>VO2 max</b><em>${vo2D ? esc(vo2D === ma ? 'ma' : prvDatumSzo(vo2D)) : 'állóképesség'}</em></div>
+        <div class="eg-nagy"><b>${vo2 != null ? nlSzam(vo2) : '—'}</b><small> ml/kg/perc</small></div>
+        ${kul != null ? `<span class="eg-ido eg-ido-sz">${kul > 0 ? '▲ +' : kul < 0 ? '▼ ' : ''}${nlSzam(kul)} egy hónap alatt</span>` : ''}
+        ${hVo.some(h => h.v != null) ? egMini(hVo, Math.max(60, ...hVo.map(h => h.v || 0)), () => 'vo2', v => nlSzam(v) + ' ml/kg/perc', false) : ures}
+        <div class="eg-d-lab"><span>heti bontás · az elmúlt 7 hét</span></div>
     </section>`;
 }
 function egHosHtml(){

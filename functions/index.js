@@ -701,6 +701,8 @@ function gyLep(v){
     }
     return volt ? Math.round(s) : NaN;
 }
+// a legutolsó számérték egy listából (pl. VO2 max: a Parancs több mintát is küldhet, a legfrissebb számít)
+function gyUtolso(v){ const l = gyElemek(v); for(let i = l.length - 1; i >= 0; i--){ const x = l[i], n = gySzam(x && typeof x === 'object' ? gyObjErtek(x, /^(value|ertek|érték|quantity)$/i) : x); if(n > 0) return n; } return NaN; }
 function gyAlv(v){
     const l = gyElemek(v);
     if(l.length === 1 && !(l[0] && typeof l[0] === 'object')) return gyAlvPerc(l[0]);
@@ -827,18 +829,20 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
             l = [...l, { id, d: nap, ido, ts: Date.now(), hely, o: o > 0 ? o : 0, nyers, deviza, kartya: String(b.kartya || '').slice(0, 40) }].slice(-30);
             tx.set(varRef, { var: l }, { merge: true });
         });
-        return valasz(200, { ok: true, uzenet: `Jóváhagyásra vár a Quickben: ${hely} ${o ? o + ' Ft' : ''}`.trim() });
+        return valasz(200, { ok: true, uzenet: `Elküldve a Quicknek: ${hely} ${o ? o + ' Ft' : ''}`.trim() });
     }
 
     // Egészség: egy típus, minden mező elhagyható – több automatizálás küldheti a saját részét
     // (pl. reggel az alvás, este a lépés és a súly). Csak azt dolgozzuk fel és írjuk vissza, ami megjött.
     //  · alvás:  fazis + kezd + veg (a minták Érték / Kezdés / Befejezés listája, ISO 8601), vagy alv (összeg),
     //            pont (0–100), pIdo (/50), pLef (/30), pMeg (/20)
-    //  · mozgás: lep (lépésszám)
+    //  · mozgás: lep (lépésszám), all (állási idő, perc – a minták összege), allOra (hány órában álltál, 0–24),
+    //            kcal (aktív energia, kcal – a minták összege)
+    //  · állóképesség: vo2 (VO2 max, ml/kg/perc – a legutolsó minta)
     //  · test:   kg (testsúly)
     if(tip === 'egeszseg'){
         const VAN = k => b[k] != null && b[k] !== '';
-        const MEZOK = ['alv', 'fazis', 'kezd', 'veg', 'atlagLe', 'pont', 'pIdo', 'pLef', 'pMeg', 'lep', 'kg'];
+        const MEZOK = ['alv', 'fazis', 'kezd', 'veg', 'atlagLe', 'pont', 'pIdo', 'pLef', 'pMeg', 'lep', 'kg', 'all', 'allOra', 'kcal', 'vo2'];
         const kapott = () => { const o = {}; for(const kk of MEZOK) if(VAN(kk)) o[kk] = gyMinta(b[kk]);
             if(VAN('fazis') || VAN('kezd') || VAN('veg')) o.sorok = `fazis ${gyElemek(b.fazis).length} · kezd ${gyElemek(b.kezd).length} · veg ${gyElemek(b.veg).length}`;
             return o; };
@@ -850,11 +854,13 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
         const pont = gyPont(b.pont, 100), pr = { i: gyPont(b.pIdo, 50), l: gyPont(b.pLef, 30), m: gyPont(b.pMeg, 20) };
         const vanPr = Object.values(pr).some(v => v != null);
         const lep = gyLep(b.lep), alv = fz ? fz.alv : gyAlv(b.alv), kg = Math.round(gyLep(b.kg) * 10) / 10;
-        const jo = { lep: lep > 0 && lep < 200000, alv: alv >= 30 && alv <= 1080, kg: kg >= 25 && kg <= 300, pont: pont != null || vanPr };
-        if(!jo.lep && !jo.alv && !jo.kg && !jo.pont){
+        const all = gyLep(b.all), allOra = Math.round(gyUtolso(b.allOra)), kcal = gyLep(b.kcal), vo2 = Math.round(gyUtolso(b.vo2) * 10) / 10;
+        const jo = { lep: lep > 0 && lep < 200000, alv: alv >= 30 && alv <= 1080, kg: kg >= 25 && kg <= 300, pont: pont != null || vanPr,
+            all: all > 0 && all <= 1440, allOra: allOra > 0 && allOra <= 24, kcal: kcal > 0 && kcal < 15000, vo2: vo2 >= 10 && vo2 <= 95 };
+        if(!jo.lep && !jo.alv && !jo.kg && !jo.pont && !jo.all && !jo.allOra && !jo.kcal && !jo.vo2){
             const k0 = kapott(); console.warn('gyorsBe egeszseg: nincs adat', JSON.stringify(k0));
             return valasz(400, { hiba: Object.keys(k0).length ? 'A beküldött mezőkből nem jött ki használható adat.' : 'Nem jött egy mező sem.',
-                kapott: k0, mezok: 'alvás: fazis + kezd + veg (vagy alv), pont, pIdo, pLef, pMeg · mozgás: lep · test: kg' });
+                kapott: k0, mezok: 'alvás: fazis + kezd + veg (vagy alv), pont, pIdo, pLef, pMeg · mozgás: lep, all, allOra, kcal · állóképesség: vo2 · test: kg' });
         }
         const tortent = [], mit = {}, miert = [];
         await db.runTransaction(async tx => {
@@ -865,6 +871,11 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
             let nlIr = false;
             if(jo.lep && x.lep !== lep){ x.lep = lep; nlIr = true; mit.lep = 1; tortent.push(`${lep.toLocaleString('hu-HU')} lépés`); }
             else if(jo.lep) miert.push('a lépésszám ugyanaz, mint az előző küldésnél');
+            // állás, aktív kalória, VO2 max: mindig az utolsó automatikus érték
+            if(jo.all && x.all !== all){ x.all = all; nlIr = true; mit.all = 1; tortent.push(`állás ${all >= 60 ? Math.floor(all / 60) + ' ó ' : ''}${all % 60} p`); }
+            if(jo.allOra && x.allO !== allOra){ x.allO = allOra; nlIr = true; mit.all = 1; tortent.push(`${allOra} órában álltál`); }
+            if(jo.kcal && x.kcal !== kcal){ x.kcal = kcal; nlIr = true; mit.kcal = 1; tortent.push(`${kcal.toLocaleString('hu-HU')} aktív kcal`); }
+            if(jo.vo2 && x.vo2 !== vo2){ x.vo2 = vo2; nlIr = true; mit.vo2 = 1; tortent.push(`VO2 max ${String(vo2).replace('.', ',')}`); }
             // a kézzel rögzített alvást nem írjuk felül, csak a korábbi automatikusat
             if(jo.alv && (!x.alv || x.alvAuto) && x.alv !== alv){ x.alv = alv; x.alvAuto = true; nlIr = true; mit.alv = 1; tortent.push(`alvás ${Math.floor(alv / 60)} ó ${alv % 60} p`); }
             else if(jo.alv) miert.push(x.alvAuto ? 'az alvás ugyanaz, mint az előző küldésnél' : 'az alvást ma kézzel rögzítetted, azt nem írom felül');

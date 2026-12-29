@@ -1207,8 +1207,8 @@ const OP = {
     // az iPhone Parancsokból (Apple Egészség) automatikusan beírt értékek visszavonása – csak az automatikusakat törli
     async egeszsegVissza(v){
         const d = v.d || MA, ev = d.slice(0, 4);
-        if(v.lep || v.alv) await modosit('privat', 'nl' + ev, x => { const eg = x.eg || {}, n = eg[d]; if(!n) return false;
-            if(v.lep) delete n.lep; if(v.alv && n.alvAuto){ delete n.alv; delete n.alvAuto; } if(!Object.keys(n).length) delete eg[d]; return true; });
+        if(v.lep || v.alv || v.all || v.kcal || v.vo2) await modosit('privat', 'nl' + ev, x => { const eg = x.eg || {}, n = eg[d]; if(!n) return false;
+            if(v.lep) delete n.lep; if(v.all){ delete n.all; delete n.allO; } if(v.kcal) delete n.kcal; if(v.vo2) delete n.vo2; if(v.alv && n.alvAuto){ delete n.alv; delete n.alvAuto; } if(!Object.keys(n).length) delete eg[d]; return true; });
         if(v.kg) await modosit('edzes', 'torzs', x => { const l = Array.isArray(x.meresek) ? x.meresek : []; if(!l.some(m => m.d === d && m.auto)) return false;
             x.meresek = l.filter(m => !(m.d === d && m.auto)); return true; });
     },
@@ -1682,7 +1682,7 @@ try { if(localStorage.getItem('sf_gyors_teszt')) window.gyVarTeszt = l => { GV.v
 
 // ===================== iPhone Parancsok: jóváhagyásra váró fizetések, Apple Egészség (privat/{uid}_gyorsvar) =====================
 let GV = { var: [], info: [] };
-const egMit = sz => ({ lep: /lépés/.test(sz) ? 1 : 0, alv: /alvás/.test(sz) ? 1 : 0, kg: /\d kg/.test(sz) ? 1 : 0 });
+const egMit = sz => ({ lep: /lépés/.test(sz) ? 1 : 0, alv: /alvás/.test(sz) ? 1 : 0, kg: /\d kg/.test(sz) ? 1 : 0, all: /állás|álltál/.test(sz) ? 1 : 0, kcal: /kcal/.test(sz) ? 1 : 0, vo2: /VO2/.test(sz) ? 1 : 0 });
 // a korábban (Visszavonás nélkül) bejött Apple Egészség sorok is visszavonhatók legyenek
 naplo.forEach(b => { if(!b.op && /^Apple Egészség · /.test(b.sz || '') && b.all === 'ok'){ b.op = 'egeszseg'; b.vissza = { d: MA, ...egMit(b.sz) }; } });
 // ===================== Mai rögzítések szinkronja eszközök között (privat/{uid}_gyorsnaplo) =====================
