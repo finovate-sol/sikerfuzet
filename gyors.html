@@ -2123,6 +2123,7 @@ async function sorFeldolgoz(){
             const bej = naplo.find(b => b.id === x.id);
             try {
                 const e = await OP[x.op](x.a);
+                try { const sa = await szokAutoPipa(x.op, x.a); if(sa){ e.sz = `${e.sz} · szokás is ✓ ${sa.nevek.join(', ')}`; e.vissza = { ...(e.vissza || {}), szokAuto: sa.ids }; } } catch(_){}
                 if(bej){ bej.all = 'ok'; bej.sz = e.sz; bej.vissza = e.vissza || null; if(x.op === 'tranz' && e.tr) kpIndit(bej, e.tr, x.a); if(x.op === 'feladat') fqIndit(bej, e.vissza, x.a); if(x.op === 'idopont') ipIndit(bej, e.vissza, x.a); if(x.op === 'naplo') nqIndit(bej, e.vissza, x.a); if(x.op === 'esKesz') bej.ekf = 1; }
                 sor.shift(); sorMent(); naploMent(); rajzNaplo();
             } catch(err){
@@ -3185,6 +3186,8 @@ async function visszavon(id){
             if(y.all === 'vissza'){ mar = true; return false; } y.all = 'vissza'; delete y.vissza; return true; }).catch(() => null);
         foglalt = true;
         if(!mar) await op(b.vissza);
+        if(!mar && (b.vissza.szokAuto || []).length) await modosit('privat', 'szokasok', d => { const napok = d.napok || (d.napok = {}); const l = (napok[MA] || []).filter(id => !b.vissza.szokAuto.includes(id));
+            if(l.length) napok[MA] = l; else delete napok[MA]; return true; }).catch(() => null);
         b.all = 'vissza'; b.vissza = null;
     }
     catch(e){
@@ -3237,6 +3240,29 @@ function szokasLap(){
 // a fő app ebből párosítja magától a tervezett edzést a Strava-aktivitással.
 let STRAVA = { all: '', akt: [], ido: 0, uz: '' };   // all: '' | fut | ok | hiba
 const SPORT_SZOK = /sport|fut[aá]s|futni|edz[eé]s|edzeni|bicikl|ker[eé]kp|[uú]sz[aá]s|gym|kondi|j[oó]ga|s[eé]ta|t[uú]ra|mozg[aá]s/i;
+// Minden bejegyzés után: van-e hozzá illő szokás? (pl. napló → „Naplóírás”, víz → „2 liter víz”)
+// A bejegyzés típusa és – naplónál, jegyzetnél – a szövegben említett szokásnév alapján pipálunk.
+const SZOK_OP = { naplo: /napl[oó]|journal|[ií]r[aá]s|h[aá]la|reflex/i, viz: /v[ií]z|iv[aá]s|folyad/i, alvas: /alv[aá]s|aludn|lefekv|[eé]bred/i,
+    suly: /m[eé]rleg|m[eé]r[eé]s|m[eé]rd|tests[uú]ly|s[uú]ly/i, edzesJelol: SPORT_SZOK, edzesSzabad: SPORT_SZOK, jegyzet: /jegyzet|[ií]r[aá]s/i };
+function szokIllo(op, a){
+    const l = (tud.szok || []).filter(h => !h.arch && h.id); if(!l.length) return [];
+    const re = SZOK_OP[op], szov = norm(String((a && (a.szov || a.n || a.nevek)) || ''));
+    return l.filter(h => { const hn = norm(h.n || ''); if(re && re.test(h.n || '')) return true;
+        if(!szov || !['naplo', 'jegyzet', 'edzesSzabad'].includes(op)) return false;
+        // a szokás fő szava (szótő) szerepel-e a szövegben: „olvastam” ↔ „Olvasás 20 perc”
+        const fo = hn.split(' ').filter(w => w.length >= 4 && !/^(perc|napi|heti|liter|minden|legalabb|darab|oldal|lepes)$/.test(w));
+        return fo.length && fo.every(w => szov.includes(w.slice(0, Math.max(4, w.length - 3)))); });
+}
+async function szokAutoPipa(op, a){
+    if(op === 'szokas' || /Vissza$/.test(op)) return null;
+    const ill = szokIllo(op, a); if(!ill.length) return null;
+    const ids = ill.map(h => h.id);
+    const be = await modosit('privat', 'szokasok', d => { const napok = d.napok || (d.napok = {}); const l = (napok[MA] || []).slice();
+        const uj = ids.filter(id => !l.includes(id) && (d.lista || []).some(h => h.id === id && !h.arch)); if(!uj.length) return false; napok[MA] = [...l, ...uj]; return uj; }).catch(() => null);
+    if(!be || !be.length) return null;
+    if(MAI) (MAI.szok || []).forEach(h => { if(be.includes(h.id)) h.kesz = true; });
+    return { ids: be, nevek: ill.filter(h => be.includes(h.id)).map(h => h.n) };
+}
 const stravaKell = r => r && (r.tip === 'edzes' || (r.tip === 'szokas' && SPORT_SZOK.test(r.cim || r.n || '')));
 async function stravaMa(eroltet){
     if(STRAVA.all === 'fut' || (!eroltet && STRAVA.all && Date.now() - STRAVA.ido < 90000)) return;
@@ -3675,7 +3701,7 @@ document.addEventListener('click', e => {
     window.gyDiktal = indul;
     // fejlesztői próba (csak ha a helyi jelző be van kapcsolva): szöveg a lapra mikrofon nélkül
     try { if(localStorage.getItem('sf_gyors_teszt')) window.gyHangTeszt = (t, hall) => { torol(); szoveg = t; megy = !!hall; nyit(); gombAll(); }; } catch(_){}
-    try { if(localStorage.getItem('sf_gyors_teszt')) window.gyEdzTeszt = { nqIndit, naplo: () => naplo, rajzNaplo, nqTeszt: f => { NQ_TESZT = f; }, felismer, szoHtml, szoProba, logoUrl, helyTiszta, nlKartya, tudSet: o => Object.assign(tud, o), edzesLap, lapZar, mai: m => { MAI = m; }, st: o => { STRAVA = { all: 'ok', akt: [], uz: 'x', ...o, ido: Date.now() }; }, info: () => ({ nyitva: $('lap').classList.contains('ny'), st: MAI && MAI.edz.map(e => e.st), utolso: naplo.slice(-2).map(x => x.sz).join(' | '), opA: (sor.slice(-1)[0] || {}).a, kerd: (document.querySelector('.ed-kerd') || {}).innerText }) }; } catch(_){}
+    try { if(localStorage.getItem('sf_gyors_teszt')) window.gyEdzTeszt = { nqIndit, szokIllo, naplo: () => naplo, rajzNaplo, nqTeszt: f => { NQ_TESZT = f; }, felismer, szoHtml, szoProba, logoUrl, helyTiszta, nlKartya, tudSet: o => Object.assign(tud, o), edzesLap, lapZar, mai: m => { MAI = m; }, st: o => { STRAVA = { all: 'ok', akt: [], uz: 'x', ...o, ido: Date.now() }; }, info: () => ({ nyitva: $('lap').classList.contains('ny'), st: MAI && MAI.edz.map(e => e.st), utolso: naplo.slice(-2).map(x => x.sz).join(' | '), opA: (sor.slice(-1)[0] || {}).a, kerd: (document.querySelector('.ed-kerd') || {}).innerText }) }; } catch(_){}
     try { if(localStorage.getItem('sf_gyors_teszt')) window.gyStravaTeszt = o => { STRAVA = { all: 'ok', akt: [], uz: '', ...o, ido: Date.now() }; window.dispatchEvent(new Event('sf-strava')); }; } catch(_){}
     // ha az app háttérbe kerül, a felvétel leáll
     document.addEventListener('visibilitychange', () => {
@@ -3902,7 +3928,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261229-15';
+const QUICK_VER = '20261229-16';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
