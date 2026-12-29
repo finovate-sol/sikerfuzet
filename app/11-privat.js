@@ -1236,20 +1236,21 @@ async function nlSzerk(id, alap){
     });
 }
 // ---- bejegyzés-kártya ----
+// Bejegyzés kártyája (idővonalas lista és a napi felugró): fejléc arccal, tevékenység-chipek, a szöveg színes vonallal
+const nlNapSzo = h => { const n = NL_HANG_SZO[h] || ''; return n ? n.charAt(0).toUpperCase() + n.slice(1) + (n.split(' ').length > 1 ? '' : ' nap') : 'Bejegyzés'; };
+const nlOraP = m => `${Math.floor(m / 60)} ó ${String(m % 60).padStart(2, '0')} p`;
 function nlKartya(b, B, sz, napElso){
-    const dt = ezD(b.d), tev = (b.tev || []).map(id => nlTevOf(B, id)).filter(Boolean);
+    const tev = (b.tev || []).map(id => nlTevOf(B, id)).filter(Boolean);
     const cel = napElso && sz ? szAktiv(sz).filter(h => szKesz(sz, h, b.d)) : [];
-    const ora = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
-    return `<div class="card nl-k${b.id === nlKiv ? ' nl-kiv' : ''}"><button type="button" class="nl-k-fo" data-nlszerk="${esc(b.id)}">${b.h ? nlArc(b.h) : '<span class="nl-arc ures"></span>'}
-        <span class="t"><em>${PZ_HO_ROV[dt.getMonth()]} ${dt.getDate()}., ${PRV_NAP[dt.getDay()]}</em>
-            <span class="nl-k-h">${b.h ? `<b style="color:${NL_SZ[b.h]}">${esc(NL_HANG_SZO[b.h])}</b>` : '<b>bejegyzés</b>'}${b.ido ? `<small>${esc(b.ido)}</small>` : ''}</span>
-            ${tev.length ? `<span class="nl-k-tev">${tev.map(t => `<span>${nlTevIk(t)}${esc(t.n)}</span>`).join('<b>•</b>')}</span>` : ''}
-            ${b.cim ? `<strong class="nl-k-cim">${esc(b.cim)}</strong>` : ''}${b.megj ? `<span class="nl-k-megj">${esc(b.megj)}</span>` : ''}
-            ${b.jo || b.akadt ? `<span class="nl-k-esti">${b.jo ? `<span><em>Jól ment:</em> ${esc(b.jo)}</span>` : ''}${b.akadt ? `<span><em>Elakadt:</em> ${esc(b.akadt)}</span>` : ''}</span>` : ''}
-            ${(b.kep || []).length ? `<span class="nl-k-kepek">${b.kep.map(k => `<span class="nl-kep"><img data-nlkep="${esc(k)}" alt=""></span>`).join('')}</span>` : ''}
-            ${b.alv || b.lep || b.e ? `<span class="nl-k-eg">${b.alv ? `<span><i style="color:#4361ee">${sfIkon('agy')}</i>${ora(b.alv)}</span>` : ''}${b.lep ? `<span><i style="color:#ea580c">${sfIkon('labnyom')}</i>${b.lep}</span>` : ''}${b.e ? `<span><i style="color:#b7791f">${sfIkon('villam')}</i>${b.e}/5</span>` : ''}</span>` : ''}
-        </span></button>
-        ${cel.length ? `<details class="nl-k-cel"><summary><span class="nl-k-celik">${sfIkon('kupa')}</span><b>Teljesített célok</b><span class="nl-k-celdb">${cel.length}</span></summary><span class="nl-k-cel-l">${cel.map(h => esc(h.n)).join(' <b>•</b> ')}</span></details>` : ''}</div>`;
+    const c = NL_SZ[b.h] || '#cbd5e1';
+    return `<div class="card nl-k nl-k2${b.id === nlKiv ? ' nl-kiv' : ''}" style="--c:${c}"><button type="button" class="nl-k-fo" data-nlszerk="${esc(b.id)}">
+        <span class="nl-k2-f">${b.h ? nlArc(b.h) : '<span class="nl-arc ures"></span>'}<b>${b.h ? esc(nlNapSzo(b.h)) : 'Bejegyzés'}</b>${cel.length ? `<em>· ${cel.length} cél ✓</em>` : ''}${b.ido ? `<small>${esc(b.ido)}</small>` : ''}</span>
+        ${tev.length ? `<span class="nl-chipek">${tev.map(t => `<span class="nl-chip">${nlTevIk(t)}${esc(t.n)}</span>`).join('')}</span>` : ''}
+        ${b.cim ? `<strong class="nl-k-cim">${esc(b.cim)}</strong>` : ''}${b.megj ? `<span class="nl-szov">${esc(b.megj)}</span>` : ''}
+        ${b.jo || b.akadt ? `<span class="nl-k-esti">${b.jo ? `<span><em>Jól ment:</em> ${esc(b.jo)}</span>` : ''}${b.akadt ? `<span><em>Elakadt:</em> ${esc(b.akadt)}</span>` : ''}</span>` : ''}
+        ${(b.kep || []).length ? `<span class="nl-k-kepek">${b.kep.map(k => `<span class="nl-kep"><img data-nlkep="${esc(k)}" alt=""></span>`).join('')}</span>` : ''}
+        ${b.alv || b.lep || b.e ? `<span class="nl-k-eg">${b.lep ? `<span>🚶 ${Number(b.lep).toLocaleString('hu-HU')}</span>` : ''}${b.alv ? `<span>🌙 ${nlOraP(b.alv)}</span>` : ''}${b.e ? `<span>⚡ ${b.e}/5</span>` : ''}</span>` : ''}
+    </button></div>`;
 }
 // ---- fő nézet ----
 const NL_NEZET = [['bej', 'Bejegyzések', 'jegyzet'], ['stat', 'Statisztika', 'attek'], ['naptar', 'Naptár', 'naptar'], ['tev', 'Tevékenységek', 'cimke']];
@@ -1257,7 +1258,7 @@ const NL_NEZET = [['bej', 'Bejegyzések', 'jegyzet'], ['stat', 'Statisztika', 'a
 // az Önismeret oldalon pedig ugyanez a fülsor látszik, így oda-vissza lehet lépni.
 const NL_OI_FUL = [['oi-kerek', 'Életkerék'], ['oi-szab', 'Szabályaim']];
 function nlFulHtml(akt){
-    return `<div class="pz-seg2 nl-tabok">${NL_NEZET.concat(NL_OI_FUL).map(([k, n]) => `<button type="button" data-nlnez="${k}"${akt === k ? ' class="on"' : ''}>${n}</button>`).join('')}</div>`;
+    return `<div class="pz-seg2 nl-tabok">${NL_NEZET.filter(([k]) => k !== 'tev').concat(NL_OI_FUL).map(([k, n]) => `<button type="button" data-nlnez="${k}"${akt === k ? ' class="on"' : ''}>${n}</button>`).join('')}</div>`;
 }
 document.addEventListener('click', e => {
     const nz = e.target.closest('#page-enaplo [data-nlnez], #page-onismeret [data-nlnez]'); if(!nz) return;
@@ -1285,7 +1286,7 @@ async function renderNaplo(){
             <button type="button" class="nl-lep" data-nlho="1" aria-label="Következő hónap"${nlHo >= ma.slice(0, 7) ? ' disabled' : ''}>›</button>
             <button type="button" class="nl-ker-g${nlKerNyit ? ' on' : ''}" data-nlkerg aria-label="Keresés"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 11m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0M21 21l-5-5"/></svg></button></div>
         ${nlKerNyit ? `<input type="search" class="nl-ker" data-nlker value="${esc(nlKer)}" placeholder="Keresés a jegyzetekben, tevékenységekben…" autocomplete="off">` : ''}`;
-    const tabok = nlFulHtml(nlNezet);
+    const tabok = nlFulHtml(nlNezet) + `<div class="nl-gombsor"><button type="button" id="nlTevG" class="nl-tev-g${nlNezet === 'tev' ? ' on' : ''}" data-nlnez="${nlNezet === 'tev' ? 'bej' : 'tev'}" title="Tevékenységek és hangulatnevek"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>${nlNezet === 'tev' ? 'Vissza a naplóhoz' : 'Tevékenységek'}</span></button><button type="button" id="nlUjG" class="nl-uj-g" data-nluj>+ Új bejegyzés</button></div>`;
     let tart = '';
     if(nlNezet === 'stat') tart = fej + nlStatHtml(B, sz);
     else if(nlNezet === 'naptar') tart = fej + nlNaptarHtml(B);
@@ -1337,20 +1338,23 @@ function nlPanelHtml(B, sz){
     }
     const dt = ezD(b.d), tev = (b.tev || []).map(id => nlTevOf(B, id)).filter(Boolean);
     const cel = sz ? szAktiv(sz).filter(h => szKesz(sz, h, b.d)) : [];
+    const c = NL_SZ[b.h] || '#94a3b8';
     const blokk = (cim, html) => `<section class="nl-p-blokk"><h4 class="nl-p-c">${cim}</h4>${html}</section>`;
-    return `<aside class="nl-ket-p" aria-label="A bejegyzés részletei"><div class="nl-p-f nl-p-fk">${b.h ? nlArc(b.h) : '<span class="nl-arc ures"></span>'}
-            <span class="nl-p-cim"><span class="nl-p-k">${dt.getFullYear()}. ${PZ_HO_ROV[dt.getMonth()]} ${dt.getDate()}., ${PRV_NAP[dt.getDay()]}${b.ido ? ' · ' + esc(b.ido) : ''}</span>
-                <b${b.h ? ` style="color:${NL_SZ[b.h]}"` : ''}>${b.h ? esc(NL_HANG_SZO[b.h]) : 'Bejegyzés'}</b></span>
+    const eg = [b.lep ? `<span>🚶 <b>${Number(b.lep).toLocaleString('hu-HU')}</b></span>` : '', b.alv ? `<span>🌙 <b>${nlOraP(b.alv)}</b></span>` : '', b.e ? `<span>⚡ <b>${b.e}/5</b></span>` : ''].filter(Boolean);
+    return `<aside class="nl-ket-p nl-p2" style="--c:${c}" aria-label="A bejegyzés részletei"><div class="nl-p2-fej">${b.h ? nlArc(b.h) : '<span class="nl-arc ures"></span>'}
+            <span class="nl-p-cim"><small>${dt.getFullYear()}. ${PZ_HO_ROV[dt.getMonth()]} ${dt.getDate()}., ${PRV_NAP[dt.getDay()]}${b.ido ? ' · ' + esc(b.ido) : ''}</small>
+                <b>${b.h ? esc(String(NL_HANG_SZO[b.h] || '').replace(/^./, x => x.toUpperCase())) : 'Bejegyzés'}</b></span>
             <button type="button" class="nl-p-x" data-nlkivx aria-label="Bezárás">×</button></div>
         <div class="nl-p-b">
+            ${tev.length ? `<div class="nl-chipek">${tev.map(t => `<span class="nl-chip">${nlTevIk(t)}${esc(t.n)}</span>`).join('')}</div>` : ''}
             ${b.cim ? `<h3 class="nl-p-h">${esc(b.cim)}</h3>` : ''}
-            ${b.megj ? `<p class="nl-p-megj">${esc(b.megj)}</p>` : ''}
+            ${b.megj ? `<p class="nl-szov">${esc(b.megj)}</p>` : ''}
             ${b.jo ? blokk('Jól ment', `<p class="nl-p-megj">${esc(b.jo)}</p>`) : ''}
             ${b.akadt ? blokk('Elakadt', `<p class="nl-p-megj">${esc(b.akadt)}</p>`) : ''}
-            ${tev.length ? blokk('Tevékenységek', `<div class="nl-p-tev">${tev.map(t => `<span>${nlTevIk(t)}${esc(t.n)}</span>`).join('')}</div>`) : ''}
-            ${(b.kep || []).length ? blokk('Képek', `<div class="nl-k-kepek nl-p-kepek">${b.kep.map(k => `<span class="nl-kep"><img data-nlkep="${esc(k)}" alt=""></span>`).join('')}</div>`) : ''}
-            ${b.alv || b.lep || b.e ? blokk('Egészség', `<div class="nl-p-csempek">${b.alv ? `<div class="nl-p-cs"><b>${ora(b.alv)}</b><span>alvás</span></div>` : ''}${b.lep ? `<div class="nl-p-cs"><b>${b.lep}</b><span>lépés</span></div>` : ''}${b.e ? `<div class="nl-p-cs"><b>${b.e}<small>/5</small></b><span>energia</span></div>` : ''}</div>`) : ''}
-            ${cel.length ? blokk(`Teljesített szokások · ${cel.length}`, `<div class="nl-p-tev">${cel.map(h => `<span>${esc(h.n)}</span>`).join('')}</div>`) : ''}
+            ${(b.kep || []).length ? `<div class="nl-k-kepek nl-p-kepek">${b.kep.map(k => `<span class="nl-kep"><img data-nlkep="${esc(k)}" alt=""></span>`).join('')}</div>` : ''}
+            ${eg.length ? `<div class="nl-p2-eg">❤️ ${eg.join('<i>·</i>')}</div>` : ''}
+            ${cel.length ? `<details class="nl-p2-cel" open><summary>${sfIkon('kupa')}<b>${cel.length} cél teljesítve</b><span class="nl-p2-ikk">${cel.slice(0, 4).map(h => `<i>${szIkon(h)}</i>`).join('')}</span></summary>
+                <div class="nl-p2-cl">${cel.map(h => `<div><i>${szIkon(h)}</i><span>${esc(h.n)}</span><b>✓</b></div>`).join('')}</div></details>` : ''}
             ${!b.cim && !b.megj && !b.jo && !b.akadt && !tev.length ? '<p class="nl-p-ures">Ehhez a bejegyzéshez nincs szöveg.</p>' : ''}
         </div>
         <div class="nl-p-l"><button type="button" class="btn" data-nlszerk="${esc(b.id)}">Szerkesztés</button><span class="nl-p-tipp2">↑↓ lépkedés</span></div></aside>`;
@@ -1379,11 +1383,20 @@ function nlBejHtml(B, sz){
     lista = lista.slice().sort((a, b) => (b.d + (b.ido || '')).localeCompare(a.d + (a.ido || '')));
     const napok = nlNapokBejjel(), utolso = [...napok].sort().pop();
     const ota = utolso ? Math.round((ezD(ma) - ezD(utolso)) / 864e5) : null;
-    const elso = new Set();
-    return `${nlKer.trim() ? '' : `<button type="button" class="nl-cta" data-nluj><span>+</span><b>Ne hagyj egy üres lapot se a naplódban.</b></button>
-        <p class="nl-ota">${ota == null ? 'Még nincs bejegyzésed.' : ota === 0 ? 'Ma már írtál – szép! ✓' : `${ota} nap a legutóbbi bejegyzés óta`}</p>`}
-        ${lista.length ? lista.map(b => { const e1 = !elso.has(b.d); elso.add(b.d); return nlKartya(b, B, sz, e1); }).join('')
-            : `<div class="card pv-ures">${nlKer.trim() ? 'Nincs találat.' : 'Ebben a hónapban még nincs bejegyzés.'}</div>`}`;
+    // idővonal: bal oldalt a nap, egy függőleges vonal a hangulat színű ponttal, mellette a nap bejegyzései
+    const napLista = []; lista.forEach(b => { const u = napLista[napLista.length - 1]; if(u && u.d === b.d) u.l.push(b); else napLista.push({ d: b.d, l: [b] }); });
+    const maMost = !nlKer.trim() && nlHo === ma.slice(0, 7) && !napok.has(ma);
+    let hoUtolso = '';
+    const sorok = napLista.map(n => {
+        const dt = ezD(n.d), ho = n.d.slice(0, 7), hoFej = ho !== hoUtolso && (nlKer.trim() || hoUtolso); hoUtolso = ho;
+        const h = Math.round(nlNapH(n.d));
+        return `${hoFej ? `<div class="nl-tv-ho">${ho.slice(0, 4)}. ${PRV_HO[+ho.slice(5, 7) - 1]}</div>` : ''}<div class="nl-tv-sor${n.d === ma ? ' ma' : ''}"><div class="nl-tv-d"><b>${dt.getDate()}</b><small>${n.d === ma ? 'MA' : PRV_NAP[dt.getDay()].slice(0, 3).toUpperCase()}</small></div>
+            <div class="nl-tv-v"><i style="background:${NL_SZ[h] || '#cbd5e1'}"></i></div><div class="nl-tv-k">${n.l.map((b, k) => nlKartya(b, B, sz, k === 0)).join('')}</div></div>`;
+    }).join('');
+    return `${nlKer.trim() ? '' : `<p class="nl-ota">${ota == null ? 'Még nincs bejegyzésed.' : ota === 0 ? 'Ma már írtál – szép! ✓' : `${ota} nap a legutóbbi bejegyzés óta`}</p>`}
+        <div class="nl-tv">${maMost ? `<div class="nl-tv-sor ma"><div class="nl-tv-d"><b>${+ma.slice(8)}</b><small>MA</small></div><div class="nl-tv-v"><i class="ures"></i></div>
+            <div class="nl-tv-k"><button type="button" class="nl-tv-uj" data-nluj><span>+</span><b>Milyen napod volt?</b><em>Ma még nem írtál</em></button></div></div>` : ''}${sorok}</div>
+        ${lista.length ? '' : `<div class="card pv-ures">${nlKer.trim() ? 'Nincs találat.' : 'Ebben a hónapban még nincs bejegyzés.'}</div>`}`;
 }
 // ---- naptár ----
 function nlNaptarHtml(B){
@@ -1535,17 +1548,26 @@ function nlStatHtml(B, sz){
                 <text x="${GW - GB}" y="${(gy(420) - 4).toFixed(1)}" text-anchor="end" class="h7t">7 óra</text>${oszl}${vizP}</svg>` : ''}
             ${hA.length && hB.length ? `<p class="nl-tipp">Hangulat 7+ óra alvás után: <b>${nlSzam(nlAtlag(hA))}</b> · kevesebb után: <b>${nlSzam(nlAtlag(hB))}</b></p>` : ''}`;
     })();
-    return `${window.evTortenetGomb ? `<div class="et-indito-sor">${evTortenetGomb('naplo')}${evTortenetGomb('mind').replace('<b>Az éved: ', '<b>Minden modul: ')}</div>` : ''}<div class="nl-st-racs">
-        ${kartya('Nap, sorozatban', '', sorHtml)}
+    // felső számsor, mint a Pénzügyek áttekintésénél: bejegyzések, átlagos hangulat, sorozat, stabilitás
+    const eloHo = pzHoLep(nlHo, -1), eloBej = nlEvBej(eloHo.slice(0, 4)).filter(x => x.d.startsWith(eloHo));
+    const hAtl = l => nlAtlag(l.filter(x => x.h).map(x => x.h)), atlMost = hAtl(hoBej), atlElo = hAtl(eloBej);
+    const kpiV = (d, szo) => `<em class="${d > 0 ? 'nl-kpi-jo' : d < 0 ? 'nl-kpi-rossz' : 'nl-kpi-sz'}">${d > 0 ? '▲' : d < 0 ? '▼' : '='} ${szo}</em>`;
+    const kpi = (cim, ertek, al) => `<section class="nl-kpi"><span>${cim}</span><b>${ertek}</b>${al}</section>`;
+    const kpiSor = `<div class="nl-kpik">
+        ${kpi('Bejegyzések', hoBej.length, eloBej.length ? kpiV(hoBej.length - eloBej.length, `${Math.abs(hoBej.length - eloBej.length)} az előző hónaphoz`) : '<em class="nl-kpi-sz">ebben a hónapban</em>')}
+        ${kpi('Átlagos hangulat', atlMost ? `${nlArc(Math.round(atlMost), 'kicsi')} ${nlSzam(atlMost)}` : '—', atlMost && atlElo ? kpiV(Math.round((atlMost - atlElo) * 10), `${nlSzam(Math.abs(atlMost - atlElo))} az előzőhöz`) : `<em class="nl-kpi-sz">${atlMost ? esc(NL_HANG_SZO[Math.round(atlMost)]) : 'nincs adat'}</em>`)}
+        ${kpi('Sorozat', `${sor.most} nap`, `<em class="nl-kpi-sz">leghosszabb: ${sor.leg} nap</em>`)}
+        ${kpi('Stabilitás', stab == null ? '—' : `${stab}<small>/100</small>`, `<em class="nl-kpi-sz">${stab == null ? 'két kitöltött nap kell' : stab >= 75 ? 'kiegyensúlyozott' : stab >= 55 ? 'hullámzó' : 'nagyon hullámzó'}</em>`)}
+    </div>`;
+    return `${window.evTortenetGomb ? `<div class="et-indito-sor">${evTortenetGomb('naplo')}${evTortenetGomb('mind').replace('<b>Az éved: ', '<b>Minden modul: ')}</div>` : ''}${kpiSor}<div class="nl-st-racs">
         ${kartya('Hangulatgrafikon', 'A nap átlagos hangulata a hónapban', graf, 'szeles')}
         ${kartya('Hangulatszámláló', `${ossz} bejegyzés a hónapban`, szamlalo)}
         ${kartya('Tevékenységek', 'Hányszor jelölted a hónapban', tevHtml)}
         ${kartya('Átlagos napi hangulat', 'A hét napjain, ebben a hónapban', hetHtml)}
         ${kartya('Gyakran együtt', 'Melyik hangulatnál mit csináltál a legtöbbször', gyHtml)}
-        ${kartya('Mi tesz jót?', `Átlagos hangulat vele és nélküle · az elmúlt 90 nap (${eredm.napok} nap)`, jotHtml, 'szeles')}
-        ${kartya('Hangulatstabilitás', 'Minél magasabb, annál kiegyensúlyozottabb a hónap', stabHtml)}
+        ${kartya('Mi tesz jót?', `Átlagos hangulat vele és nélküle · az elmúlt 90 nap (${eredm.napok} nap)`, jotHtml, 'szeles teljes')}
         ${kartya('Alvás és víz', 'Oszlop: alvás (lila = legalább 7 óra) · pont: víz (kék = megvolt a napi cél)', egHtml, 'szeles')}
-        ${kartya('Év pixelekben', 'Minden nap egy kocka a hangulata színével', pixHtml, 'szeles')}
+        ${kartya('Év pixelekben', 'Minden nap egy kocka a hangulata színével', pixHtml, 'szeles teljes')}
     </div>`;
 }
 // ---- tevékenységek és hangulatnevek kezelése ----
@@ -5230,7 +5252,7 @@ function pvFejFrissit(){
     if(sajatG.length) src = sajatG;
     fej._src = src;
     const PL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
-    const gombok = src.map((b, i) => { const uj = (i === 0 && (!hos || /^(\+|＋)?\s*Új/i.test(tx(b)) || b.matches('[data-szuj],[data-kvuj],[data-emuj],[data-ezuj],[data-cluj],[data-nluj]'))) || (src.length > 1 && /^(\+|＋)?\s*Új/i.test(tx(b)));
+    const gombok = src.map((b, i) => { const uj = lap === 'enaplo' ? b.matches('[data-nluj]') : ((i === 0 && (!hos || /^(\+|＋)?\s*Új/i.test(tx(b)) || b.matches('[data-szuj],[data-kvuj],[data-emuj],[data-ezuj],[data-cluj],[data-nluj]'))) || (src.length > 1 && /^(\+|＋)?\s*Új/i.test(tx(b))));
         const svg = b.querySelector('svg'), felirat = hos || sajatG.length ? tx(b) : PV_FEJ_UJ[lap];
         return `<button type="button" class="pv-fej-g${uj ? ' fo' : ''}" data-pvfejg="${i}"${b.title ? ` title="${esc(b.title)}"` : ''}>${uj ? PL : (svg ? svg.outerHTML : '')}<span>${esc(felirat.replace(/^(\+|＋)\s*/, ''))}</span></button>`; }).join('');
     // a fejléc három része külön frissül, hogy a vezérlők másolatai (és a bennük lévő fókusz) megmaradjanak
@@ -5249,7 +5271,7 @@ const PV_FEJ_VE = { celok: ['.cl-tabs'], gardrob: ['.gdr-szem', '.gdr-ful'], oni
 const PV_FEJ_SOR = [];
 const PV_FEJ_LENY = { celok: { '.cl-tabs': 'Nézet' } };   // ezek a fejlécben lenyíló választók, hogy minden egy sorba férjen
 // Célok: a terület és a státusz a Szűrő gomb paneljében van (a többi szűrővel együtt)
-const PV_FEJ_GOMB = { celok: '#clSzuroG, #clNotion, #clNew' };
+const PV_FEJ_GOMB = { celok: '#clSzuroG, #clNotion, #clNew', enaplo: '#nlTevG, #nlUjG' };
 const pvUt = (gyoker, el) => { const u = []; while(el && el !== gyoker){ const p = el.parentElement; if(!p) return null; u.unshift([...p.children].indexOf(el)); el = p; } return el === gyoker ? u : null; };
 const pvUtKovet = (gyoker, u) => u.reduce((e, i) => e && e.children[i], gyoker);
 function pvFejVeFrissit(pg, fej, ve, lap){

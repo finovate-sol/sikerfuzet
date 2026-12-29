@@ -1,0 +1,120 @@
+/* ===== Napló – idővonalas lista, kártyás részletek, áttekintő statisztika (fehér kártyák, az app kék színeivel) ===== */
+/* fejléc gombjai: ⚙️ Tevékenységek + Új bejegyzés (gépen a magán fejléc veszi át, ott az eredeti rejtve) */
+#page-enaplo .nl-gombsor { display:flex; gap:8px; justify-content:flex-end; margin:0 0 12px; }
+#page-enaplo .nl-gombsor button { display:inline-flex; align-items:center; gap:7px; border:1px solid #e3e8ef; background:#fff; color:#1b2a4a; border-radius:12px; padding:9px 14px; font:inherit; font-size:14px; font-weight:700; cursor:pointer; }
+#page-enaplo .nl-gombsor button svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+#page-enaplo .nl-gombsor .nl-uj-g { background:#1b2a4a; border-color:#1b2a4a; color:#fff; }
+#page-enaplo .nl-gombsor .nl-tev-g.on { background:#eef3fc; border-color:#c9d8f3; color:#2f55a4; }
+#page-enaplo.pv-fejes .nl-gombsor { display:none; }
+#page-enaplo .pv-fej .pv-fej-g[data-pvfejg="0"]:not(.fo) svg { fill:none; }
+@media (max-width:760px){ #page-enaplo .nl-gombsor { margin:0 0 10px; } #page-enaplo .nl-gombsor .nl-tev-g span { display:none; } #page-enaplo .nl-gombsor .nl-uj-g { flex:1; justify-content:center; } }
+
+/* idővonal */
+#page-enaplo .nl-ota { margin:0 0 10px; font-size:12.5px; color:#8a94a8; font-weight:600; }
+.nl-tv { position:relative; }
+.nl-tv-ho { font-size:18px; font-weight:800; color:#1b2a4a; margin:14px 0 8px; }
+.nl-tv-ho:first-child { margin-top:0; }
+.nl-tv-sor { display:flex; gap:12px; }
+.nl-tv-d { width:44px; flex:none; text-align:center; padding-top:12px; }
+.nl-tv-d b { display:block; font-size:23px; line-height:1; font-weight:800; color:#1b2a4a; font-variant-numeric:tabular-nums; }
+.nl-tv-d small { display:block; margin-top:3px; font-size:11px; font-weight:800; letter-spacing:.05em; color:#8a94a8; }
+.nl-tv-sor.ma .nl-tv-d small { color:#2f55a4; }
+.nl-tv-v { width:14px; flex:none; position:relative; }
+.nl-tv-v::before { content:""; position:absolute; left:6px; top:0; bottom:0; width:2px; background:#dfe5ee; }
+.nl-tv-sor:first-child .nl-tv-v::before { top:18px; }
+.nl-tv-sor:last-child .nl-tv-v::before { bottom:auto; height:24px; }
+.nl-tv-v i { position:absolute; left:0; top:16px; width:14px; height:14px; border-radius:99px; border:3px solid var(--sf-hatter, #eef1f5); box-sizing:border-box; box-shadow:0 0 0 1px rgba(15,23,42,.04); }
+.nl-tv-v i.ures { background:#fff; border:2px dashed #b8c3d4; }
+.nl-tv-k { flex:1; min-width:0; display:flex; flex-direction:column; gap:10px; padding-bottom:14px; }
+.nl-tv-uj { display:flex; align-items:center; gap:12px; width:100%; border:2px dashed #cdd6e4; background:rgba(255,255,255,.6); border-radius:18px; padding:14px 16px; font:inherit; color:#1b2a4a; cursor:pointer; text-align:left; }
+.nl-tv-uj span { width:34px; height:34px; border-radius:11px; background:#1b2a4a; color:#fff; display:grid; place-items:center; font-size:20px; flex:none; }
+.nl-tv-uj b { font-size:15px; } .nl-tv-uj em { margin-left:auto; font-style:normal; font-size:12.5px; color:#8a94a8; font-weight:600; }
+
+/* bejegyzés kártya */
+html body .nl-k.nl-k2 { margin:0; border-radius:20px !important; overflow:hidden; background:#fff; box-shadow:0 2px 10px rgba(30,41,90,.05); border:1px solid #edf0f5; }
+.nl-k2 .nl-k-fo { flex-direction:column; gap:9px; padding:14px 16px; }
+.nl-k2-f { display:flex; align-items:center; gap:10px; min-width:0; }
+.nl-k2-f .nl-arc { width:36px; height:36px; border-radius:11px; } .nl-k2-f .nl-arc svg { width:25px; height:25px; }
+.nl-k2-f b { font-size:17px; font-weight:800; color:#1b2a4a; }
+.nl-k2-f em { font-style:normal; font-size:12.5px; font-weight:800; color:var(--c); white-space:nowrap; }
+.nl-k2-f small { margin-left:auto; font-size:12.5px; color:#9aa3b5; font-variant-numeric:tabular-nums; }
+.nl-chipek { display:flex; flex-wrap:wrap; gap:6px; }
+.nl-chip { display:inline-flex; align-items:center; gap:6px; border:1px solid #e6e9ef; background:#fff; border-radius:99px; padding:4px 11px 4px 8px; font-size:12.5px; font-weight:600; color:#1e293b; }
+.nl-chip i { display:inline-flex; font-style:normal; } .nl-chip i svg, .nl-chip .sf-ik { width:15px; height:15px; }
+.nl-szov { display:block; margin:0; border-left:3px solid var(--c, #cbd5e1); padding:1px 0 1px 11px; font-size:14px; line-height:1.55; color:#3a4760; white-space:pre-wrap; overflow-wrap:anywhere; }
+.nl-k2 .nl-szov { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; white-space:normal; }
+.nl-k2 .nl-k-eg span { background:#f5f7fb; font-size:12.5px; }
+html body.sf-privat #enaploBody .nl-k.nl-k2.nl-kiv { box-shadow:0 0 0 2px var(--c), 0 4px 14px rgba(30,41,90,.08) !important; border-color:transparent; }
+
+/* jobb oldali panel – a bejegyzés kártyája */
+@media (min-width:1061px){
+    #page-enaplo { --sf-reszlet:440px; }
+    #enaploBody .nl-ket-p.nl-p2 { border-radius:24px; border:1px solid #edf0f5; box-shadow:0 2px 12px rgba(30,41,90,.06); }
+}
+.nl-p2-fej { flex:none; display:flex; align-items:center; gap:14px; padding:20px 20px 12px; }
+.nl-p2-fej .nl-arc { width:64px; height:64px; border-radius:20px; } .nl-p2-fej .nl-arc svg { width:44px; height:44px; }
+.nl-p2-fej .nl-p-cim small { font-size:11.5px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:#8a94a8; }
+.nl-p2-fej .nl-p-cim b { font-size:26px; font-weight:800; color:var(--c); text-transform:none; line-height:1.1; }
+.nl-p2-fej .nl-p-x { align-self:flex-start; }
+.nl-p2 .nl-p-b { gap:14px; padding:4px 20px 18px; }
+.nl-p2 .nl-szov { font-size:14.5px; }
+.nl-p2-eg { display:flex; align-items:center; flex-wrap:wrap; gap:10px; border:1px solid #e6e9ef; border-radius:14px; padding:10px 14px; font-size:14px; color:#1e293b; }
+.nl-p2-eg i { font-style:normal; color:#c3c9d4; }
+.nl-p2-cel { border-radius:16px; background:#f3f6fb; }
+.nl-p2-cel > summary { display:flex; align-items:center; gap:10px; list-style:none; cursor:pointer; padding:11px 14px; color:#2f55a4; }
+.nl-p2-cel > summary::-webkit-details-marker { display:none; }
+.nl-p2-cel > summary .sf-ik, .nl-p2-cel > summary > svg { width:20px; height:20px; }
+.nl-p2-cel > summary b { font-size:14.5px; }
+.nl-p2-cel > summary b::after { content:" ⌄"; font-size:13px; }
+.nl-p2-cel[open] > summary b::after { content:" ⌃"; }
+.nl-p2-ikk { margin-left:auto; display:flex; }
+.nl-p2-ikk i { width:28px; height:28px; border-radius:99px; background:#5b77b3; border:2px solid #f3f6fb; margin-left:-8px; display:grid; place-items:center; }
+.nl-p2-ikk svg { width:15px; height:15px; fill:none; stroke:#fff; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+.nl-p2-cl { margin:0 8px 8px; background:#fff; border:1px solid #e6e9ef; border-radius:14px; overflow:hidden; }
+.nl-p2-cl > div { display:flex; align-items:center; gap:12px; padding:8px 12px; border-bottom:1px solid #f0f2f6; font-size:14px; font-weight:600; color:#1e293b; }
+.nl-p2-cl > div:last-child { border-bottom:0; }
+.nl-p2-cl > div i { width:32px; height:32px; border-radius:10px; background:#eef1f5; display:grid; place-items:center; flex:none; }
+.nl-p2-cl > div i svg { width:18px; height:18px; fill:none; stroke:#5b6680; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.nl-p2-cl > div span { flex:1; min-width:0; }
+.nl-p2-cl > div b { color:#2f55a4; font-size:16px; }
+
+/* statisztika: felső számsor (mint a Pénzügyek áttekintésénél) */
+.nl-kpik { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:14px; margin:0 0 14px; }
+.nl-kpi { background:#fff; border-radius:18px; padding:15px 18px; box-shadow:0 2px 10px rgba(30,41,90,.05); border:1px solid #edf0f5; min-width:0; }
+.nl-kpi > span { display:block; font-size:12.5px; color:#64748b; font-weight:600; }
+.nl-kpi > b { display:flex; align-items:center; gap:8px; font-size:24px; font-weight:800; margin:4px 0 2px; color:#1b2a4a; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.nl-kpi > b small { font-size:14px; color:#8a94a8; font-weight:700; }
+.nl-kpi > b .nl-arc.kicsi { width:28px; height:28px; border-radius:9px; }
+.nl-kpi > em { font-style:normal; font-size:12px; font-weight:700; }
+.nl-kpi-jo { color:#16a34a; } .nl-kpi-rossz { color:#dc2626; } .nl-kpi-sz { color:#94a3b8; font-weight:600 !important; }
+@media (max-width:1100px){ .nl-kpik { grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px; } .nl-kpi > b { font-size:21px; } }
+#page-enaplo .nl-st { border-radius:18px !important; border:1px solid #edf0f5; box-shadow:0 2px 10px rgba(30,41,90,.05) !important; }
+@media (min-width:1061px){
+    #page-enaplo .nl-st-racs { grid-template-columns:repeat(2, minmax(0,1fr)); gap:14px; }
+    #page-enaplo .nl-st-racs > .nl-st.szeles { grid-column:auto; }
+    #page-enaplo .nl-st-racs > .nl-st.teljes { grid-column:1 / -1; }
+    #page-enaplo .nl-graf { max-height:260px; }
+}
+
+/* jobb panel a minta szerint: hangulat színű fejléc, meleg papír háttér */
+html body #enaploBody .nl-ket-p.nl-p2 { background:#fffdf8; border-color:#ece4d4; }
+.nl-p2-fej { padding:22px 22px; margin:0 0 14px; color:#fff; background:linear-gradient(135deg, color-mix(in srgb, var(--c) 62%, #fff), color-mix(in srgb, var(--c) 82%, #000)); }
+html body .nl-p2-fej .nl-arc { background:rgba(255,255,255,.26) !important; box-shadow:none !important; }
+html body .nl-p2-fej .nl-arc svg { stroke:#fff !important; } html body .nl-p2-fej .nl-arc svg circle { fill:#fff !important; }
+.nl-p2-fej .nl-p-cim small { color:rgba(255,255,255,.88); }
+.nl-p2-fej .nl-p-cim b { color:#fff; font-family:"Iowan Old Style", Palatino, Georgia, serif; font-weight:700; font-size:32px; }
+.nl-p2-fej .nl-p-x { background:rgba(255,255,255,.22); color:#fff; }
+.nl-p2 .nl-chip { background:#f6f1e7; border-color:#ece4d4; font-size:13px; padding:5px 12px 5px 9px; }
+.nl-p2 .nl-szov { border-left-color:color-mix(in srgb, var(--c) 55%, #fff); }
+.nl-p2-eg { border-color:#ece4d4; background:#fff; }
+.nl-p2-cel { background:#f3eee4; }
+.nl-p2-cel > summary { color:#6b5f48; }
+.nl-p2-ikk i { background:#8a7a5c; border-color:#f3eee4; }
+.nl-p2-cel[open] { background:none; }
+.nl-p2-cel[open] > summary { background:#f3eee4; border-radius:16px; }
+.nl-p2-cl { margin:12px 0 0; border-color:#ece4d4; background:#fffefb; }
+.nl-p2-cl > div { border-color:#f1ebe0; padding:10px 14px; }
+.nl-p2-cl > div i { background:#f3eee4; }
+.nl-p2-cl > div i svg { stroke:#6b5f48; }
+.nl-p2-cl > div b { color:color-mix(in srgb, var(--c) 70%, #334155); }
+.nl-p2 .nl-p-l { border-top-color:#ece4d4; }
