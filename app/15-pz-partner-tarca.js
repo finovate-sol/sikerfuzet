@@ -100,6 +100,7 @@ async function renderPzPartner(){
         <div class="pzp-fej">
             ${seg('pzptido', [['ho', 'Hónap'], ['ev', 'Év'], ['12', '12 hónap']], pzPtIdo)}
             <div class="pzp-lep">${lep ? '<button type="button" data-pzptlep="-1" aria-label="Előző">‹</button>' : ''}<b>${esc(pzPtIdoCim())}</b>${lep ? '<button type="button" data-pzptlep="1" aria-label="Következő">›</button>' : ''}</div>
+            ${pzSzGombHtml('pzPtSzGomb', pzPtSzDb())}
         </div>
         <section class="pu-k pzp-fo">
             <div class="pzp-osszeg"><b class="pzp-nagy${netto > 0 ? ' bev' : ''}">${pzpFt(netto)}</b>
@@ -111,10 +112,6 @@ async function renderPzPartner(){
         </section>
         <div class="pzp-szuro">
             <input type="search" class="pzp-q" id="pzPtQ" placeholder="Keresés partner vagy kategória szerint…" value="${esc(pzPtQ)}" aria-label="Partner keresése">
-            ${seg('pzpttip', [['mind', 'Összes'], ['ki', 'Kiadás'], ['bev', 'Bevétel']], pzPtTip)}
-            <select class="pzp-sel" id="pzPtKat" aria-label="Kategória"><option value="">Minden kategória</option>${pzPtKatok(hok).map(k => `<option${pzPtKat === k ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select>
-            ${tarcak.length ? `<select class="pzp-sel" id="pzPtTarca" aria-label="Tárca"><option value="">Minden tárca</option>${tarcak.map(w => `<option value="${esc(w.id)}"${pzPtTarca === w.id ? ' selected' : ''}>${esc(w.n || '—')}</option>`).join('')}</select>` : ''}
-            <select class="pzp-sel" id="pzPtRend" aria-label="Rendezés"><option value="ossz"${pzPtRend === 'ossz' ? ' selected' : ''}>Legnagyobb összeg</option><option value="db"${pzPtRend === 'db' ? ' selected' : ''}>Legtöbb tétel</option><option value="nev"${pzPtRend === 'nev' ? ' selected' : ''}>Név szerint</option></select>
         </div>
         <section class="pu-k pzp-tabla">
             <div class="pzp-sor pzp-th"><span></span><span class="n">Partner <em>${lista.length}</em></span><span class="db">Tételek</span><span class="kat">Kategória</span><span class="o">Összeg</span></div>
@@ -249,4 +246,27 @@ function renderPzTarcaOldal(){
 document.addEventListener('click', e => {
     const b = e.target.closest('[data-pztcido]'); if(!b) return;
     pzTcIdo = b.dataset.pztcido; renderPzTarcaOldal();
+});
+
+// ---------- Szűrő panel (mint a Tranzakcióknál) ----------
+const pzPtSzDb = () => (pzPtTip !== 'mind' ? 1 : 0) + (pzPtKat ? 1 : 0) + (pzPtTarca ? 1 : 0) + (pzPtRend !== 'ossz' ? 1 : 0);
+function pzPtSzHtml(){
+    const tarcak = pzTorzsGet().penztarca || [], katok = pzPtKatok(pzPtHok());
+    const katSzin = k => { const x = pzKatOf('ki', k) || pzKatOf('bev', k); return x ? (PZ_SZIN_EROS[x.c] || '') : ''; };
+    return pzSzPanelHtml('pzpt', [
+        ['Típus', 'tip', [['mind', 'Összes', pzPtTip === 'mind'], ['ki', 'Kiadás', pzPtTip === 'ki'], ['bev', 'Bevétel', pzPtTip === 'bev']]],
+        tarcak.length ? ['Tárca', 'tarca', [['', 'Összes', !pzPtTarca], ...tarcak.map(w => [w.id, w.n || '—', pzPtTarca === w.id])]] : null,
+        katok.length ? ['Kategória', 'kat', [['', 'Mind', !pzPtKat], ...katok.map(k => [k, k, pzPtKat === k, katSzin(k)])]] : null,
+        ['Rendezés', 'rend', [['ossz', 'Legnagyobb összeg', pzPtRend === 'ossz'], ['db', 'Legtöbb tétel', pzPtRend === 'db'], ['nev', 'Név szerint', pzPtRend === 'nev']]]
+    ], pzPtSzDb(), 'Kész');
+}
+document.addEventListener('click', e => {
+    const g = e.target.closest && e.target.closest('#pzPtSzGomb');
+    if(g){ e.preventDefault(); pzPopNyit(g, 'pz-pop-sz-pt', pzPtSzHtml); return; }
+    if(!pzPopEl || !pzPopEl.contains(e.target)) return;
+    const c = e.target.closest('[data-pzptc]');
+    if(c){ const k = c.dataset.pzptc, v = c.dataset.v;
+        if(k === 'tip') pzPtTip = v; else if(k === 'tarca') pzPtTarca = v; else if(k === 'kat') pzPtKat = v; else if(k === 'rend') pzPtRend = v;
+        pzPtLap = 60; renderPzPartner().then(pzPopRajz); return; }
+    if(e.target.closest('[data-pzpttor]')){ pzPtTip = 'mind'; pzPtTarca = ''; pzPtKat = ''; pzPtRend = 'ossz'; renderPzPartner().then(pzPopRajz); }
 });

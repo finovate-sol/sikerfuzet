@@ -4103,9 +4103,18 @@ function pzPopZar(){ if(pzPopEl){ pzPopEl.remove(); pzPopEl = null; } }
 function pzPopNyit(gomb, osztaly, rajz){
     const ujra = pzPopEl && pzPopEl._gomb === gomb && pzPopEl._o === osztaly;
     pzPopZar(); if(ujra) return null;           // ugyanarra a gombra kattintva bezárul
-    const el = document.createElement('div'); el.className = 'pz-pop ' + osztaly + (osztaly === 'pz-pop-sz' ? ' sf-szp' : ''); el._gomb = gomb; el._o = osztaly; el._rajz = rajz;
+    const el = document.createElement('div'); el.className = 'pz-pop ' + osztaly + (osztaly.startsWith('pz-pop-sz') ? ' sf-szp' : ''); el._gomb = gomb; el._o = osztaly; el._rajz = rajz;
     document.body.appendChild(el); pzPopEl = el; pzPopRajz();
     return el;
+}
+// Kimutatás / Partnerek: ugyanolyan Szűrők gomb és chipes panel, mint a Tranzakcióknál
+// blokkok: [[cím, kulcs, [[érték, felirat, aktív, szín?], …]], …]
+const pzSzGombHtml = (id, db) => `<button type="button" class="pz-ker-ik pzx-szgomb" id="${id}" title="Szűrők és rendezés" aria-label="Szűrők${db ? ` (${db} aktív)` : ''}">${pzSvg('szuro')}<span>Szűrők</span>${db ? `<b>${db}</b>` : ''}</button>`;
+function pzSzPanelHtml(elo, blokkok, db, latott){
+    const ch = (k, [v, n, on, szin]) => `<button type="button" class="sf-szch${on ? ' on' : ''}" data-${elo}c="${k}" data-v="${esc(v)}" aria-pressed="${!!on}">${szin ? `<i style="background:${szin}"></i>` : ''}${esc(n)}</button>`;
+    return `<div class="sf-szp-f"><b>Szűrő</b>${db ? `<button type="button" class="sf-szp-tor" data-${elo}tor>Szűrők törlése</button>` : ''}<button type="button" class="sf-szp-x" data-pzpopzar aria-label="Bezárás">×</button></div>
+        <div class="sf-szp-b">${blokkok.filter(Boolean).map(([cim, k, l]) => `<div class="sf-szb"><b>${cim}</b><div class="sf-szchs">${l.map(x => ch(k, x)).join('')}</div></div>`).join('')}</div>
+        <div class="sf-szp-l"><button type="button" class="btn primary" data-pzpopzar>${esc(latott)}</button></div>`;
 }
 function pzPopRajz(){
     const el = pzPopEl; if(!el) return;
@@ -4115,7 +4124,7 @@ function pzPopRajz(){
     el.innerHTML = el._rajz();
     const b1 = el.querySelector('.sf-szp-b'); if(b1) b1.scrollTop = st; el.scrollTop = st2;
     if(fk){ const f = el.querySelector(`[data-pzpop="${fk[0]}"]`); if(f){ f.focus({ preventScroll:true }); try { f.setSelectionRange(fk[1], fk[2]); } catch(_){} } }
-    const g = document.querySelector('#pzFej ' + (el._o === 'pz-pop-ho' ? '[data-pzhovalaszt]' : '#pzSzGomb')) || el._gomb;
+    const g = (el._o === 'pz-pop-ho' || el._o === 'pz-pop-sz' ? document.querySelector('#pzFej ' + (el._o === 'pz-pop-ho' ? '[data-pzhovalaszt]' : '#pzSzGomb')) : el._gomb.id && document.getElementById(el._gomb.id)) || el._gomb;
     if(g && g.isConnected) el._gomb = g;
     const r = el._gomb.getBoundingClientRect(), w = el.offsetWidth;
     el.style.top = Math.round(r.bottom + 8) + 'px';
