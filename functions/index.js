@@ -968,9 +968,9 @@ async function gyVisszatolt(b, uid, ma, ido, id, varRef, valasz){
     }
     const lista = Object.keys(napok).sort();
     if(!lista.length) return valasz(400, { hiba: 'Egy napra sem jött használható adat.' + (gond.length ? ' ' + gond.join('; ') : ''), mezok: 'lep, all, allOra, kcal, vo2, kg + a hozzájuk tartozó lepD, allD, allOraD, kcalD, vo2D, kgD dátumlista (vagy egy d mező)' });
-    let irt = 0;
+    let irt = 0; const valtNap = new Set();
     await db.runTransaction(async tx => {
-        irt = 0;
+        irt = 0; valtNap.clear();
         const evek = [...new Set(lista.map(n => n.slice(0, 4)))], refek = evek.map(y => db.doc(`privat/${uid}_nl${y}`)), tRef = db.doc(`edzes/${uid}_torzs`);
         // minden olvasás az írások előtt (a Firestore-tranzakció ezt megköveteli)
         const [t, v, ...nlek] = await Promise.all([tx.get(tRef), tx.get(varRef), ...refek.map(r => tx.get(r))]);
@@ -984,20 +984,22 @@ async function gyVisszatolt(b, uid, ma, ido, id, varRef, valasz){
                 if(o.allOra != null && x.allO !== o.allOra){ x.allO = o.allOra; v = true; }
                 if(o.kcal != null && x.kcal !== o.kcal){ x.kcal = o.kcal; v = true; }
                 if(o.vo2 != null && x.vo2 !== o.vo2){ x.vo2 = o.vo2; v = true; }
-                if(v){ u[n] = x; irt++; }
+                if(v){ u[n] = x; irt++; valtNap.add(n); }
             }
             if(Object.keys(u).length){ const w = { eg: u }; if(!Array.isArray(nd.bej)) w.bej = []; tx.set(refek[i], w, { merge: true }); }
         });
         if(kgNapok.length){
             let l = Array.isArray((t.data() || {}).meresek) ? t.data().meresek : [], valt = false;
             for(const n of kgNapok){ const reg = l.find(m => m.d === n);
-                if(!reg || (reg.auto && reg.kg !== napok[n].kg)){ l = [...l.filter(m => m.d !== n), { ...(reg || {}), d: n, kg: napok[n].kg, auto: true }]; valt = true; irt++; } }
+                if(!reg || (reg.auto && reg.kg !== napok[n].kg)){ l = [...l.filter(m => m.d !== n), { ...(reg || {}), d: n, kg: napok[n].kg, auto: true }]; valt = true; irt++; valtNap.add(n); } }
             if(valt) tx.set(tRef, { meresek: l.sort((a, c) => a.d.localeCompare(c.d)) }, { merge: true });
         }
-        if(irt){
+        // csak a ténylegesen megváltozott napok számítanak; ha csak a mai / tegnapi nap frissült, az nem „visszatöltés” – nem kell kártya
+        const vl = [...valtNap].sort(), regi = vl.filter(n => n < bpNapOf(Date.now() - 2 * 864e5));
+        if(irt && regi.length){
             const info = Array.isArray((v.data() || {}).info) ? v.data().info : [];
             const mik = Object.entries({ lep: 'lépés', all: 'állás', allOra: 'álló órák', kcal: 'aktív kcal', vo2: 'VO2 max', kg: 'testsúly' }).filter(([kk]) => db0[kk]).map(([, n]) => n);
-            tx.set(varRef, { info: [...info, { id, d: ma, ido, sz: `Apple Egészség · visszatöltés: ${lista.length} nap (${lista[0]} – ${lista[lista.length - 1]}) · ${mik.join(', ')}`, mit: {} }].slice(-20) }, { merge: true });
+            tx.set(varRef, { info: [...info, { id, d: ma, ido, sz: `Apple Egészség · visszatöltés: ${vl.length} nap frissült${vl.length > 1 ? ` (${vl[0]} – ${vl[vl.length - 1]})` : ` (${vl[0]})`} · ${mik.join(', ')}`, mit: {} }].slice(-20) }, { merge: true });
         }
     });
     return valasz(200, { ok: true, uzenet: `Visszatöltve: ${lista.length} nap (${lista[0]} – ${lista[lista.length - 1]})${irt ? '' : ', de minden érték már így volt eltárolva'}.` + (gond.length ? ' Figyelem: ' + gond.join('; ') + '.' : ''),
