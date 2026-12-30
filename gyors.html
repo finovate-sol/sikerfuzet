@@ -2090,6 +2090,9 @@ function felSzerk(id){
         if(!c){ $('fsCim').focus(); return; }
         lapZar();
         const regi = { ...t }, l = lk.find(x => x.id === li);
+        // a mára beosztott feladat másik napra kerül: a naptáreseménye is vele megy (ugyanarra az időre), határidő nélkül törlődik
+        const be = dd !== MA ? napBeosztas(t.id) : null;
+        if(be){ NAP.e = NAP.e.filter(x => x !== be); ls.set('sf_gyors_nap', NAP); naptarRajz(); }
         Object.assign(t, { c, d: dd, n, p: pr, l: li || t.l, ln: l ? l.n : t.ln, m: l ? l.m : t.m }); ls.set('sf_gyors_fel', FEL); feladatRajz();
         // PG listán a jegyzet és a prioritás a notes-beli JSON-ban marad (a PG Modul onnan olvassa)
         let notes = n; if(t.pgj){ const j = pgJson(regi.nr) || {}; j.p = pr || j.p || 'Alacsony'; j.note = n; notes = JSON.stringify(j); t.nr = notes; }
@@ -2101,6 +2104,13 @@ function felSzerk(id){
             }
             await gFetch(`/lists/${t.l}/tasks/${tid}`, { method: 'PATCH', body: JSON.stringify({ title: c, notes, due: dd ? dd + 'T00:00:00.000Z' : null }) });
             if(!t.pgj && pr !== (regi.p || '')){ await fbBetolt(); if(belepve) await F.fs.setDoc(F.fs.doc(F.db, 'task_meta', uid), { [tid]: { p: pr } }, { merge: true }); }
+            if(be){
+                const eu = `/calendars/${encodeURIComponent(be.ci || 'primary')}/events/${encodeURIComponent(be.id)}`;
+                try {
+                    if(dd){ const at = x => dd + String(x).slice(10, 19); await gFetch(eu, { method: 'PATCH', body: JSON.stringify({ start: { dateTime: at(be.k), timeZone: 'Europe/Budapest' }, end: { dateTime: at(be.v || be.k), timeZone: 'Europe/Budapest' } }) }, CAL_API); }
+                    else await gFetch(eu, { method: 'DELETE' }, CAL_API);
+                } catch(e2){ console.warn('Quick: naptáresemény', e2); naptarFrissit(true); }
+            }
             ls.set('sf_gyors_fel', FEL); feladatRajz();
         } catch(err){ Object.keys(t).forEach(k => delete t[k]); Object.assign(t, regi); ls.set('sf_gyors_fel', FEL); feladatRajz(); felHibaToast('A mentés nem sikerült', err); }
     };
@@ -4024,7 +4034,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261229-28';
+const QUICK_VER = '20261229-29';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;

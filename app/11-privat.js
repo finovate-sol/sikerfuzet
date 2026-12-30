@@ -1258,7 +1258,7 @@ const NL_NEZET = [['bej', 'Bejegyzések', 'jegyzet'], ['stat', 'Statisztika', 'a
 // az Önismeret oldalon pedig ugyanez a fülsor látszik, így oda-vissza lehet lépni.
 const NL_OI_FUL = [['oi-kerek', 'Életkerék'], ['oi-szab', 'Szabályaim']];
 function nlFulHtml(akt){
-    return `<div class="pz-seg2 nl-tabok">${NL_NEZET.filter(([k]) => k !== 'tev').concat(NL_OI_FUL).map(([k, n]) => `<button type="button" data-nlnez="${k}"${akt === k ? ' class="on"' : ''}>${n}</button>`).join('')}</div>`;
+    return `<div class="pz-seg2 nl-tabok">${NL_NEZET.filter(([k]) => k !== 'tev' && k !== 'naptar').concat(NL_OI_FUL).map(([k, n]) => `<button type="button" data-nlnez="${k}"${akt === k ? ' class="on"' : ''}>${n}</button>`).join('')}</div>`;
 }
 document.addEventListener('click', e => {
     const nz = e.target.closest('#page-enaplo [data-nlnez], #page-onismeret [data-nlnez]'); if(!nz) return;
@@ -1277,6 +1277,7 @@ async function renderNaplo(){
     const host = document.getElementById('enaploBody'); if(!host) return;
     if(ezMasNezet()){ host.innerHTML = `<div class="card pv-ures">A napló privát – ránézés módban nem látszik.</div>`; return; }
     if(!host.innerHTML) host.innerHTML = sfVaz();
+    if(nlNezet === 'naptar') nlNezet = 'stat';   // a naptár a Statisztika csempéje lett
     const ma = ezMa(); nlHo = nlHo || ma.slice(0, 7);
     const ev = +nlHo.slice(0, 4);
     const [B, sz] = await Promise.all([nlBeall(), prvBetolt('szokasok').catch(() => null)]);
@@ -1286,7 +1287,7 @@ async function renderNaplo(){
             <button type="button" class="nl-lep" data-nlho="1" aria-label="Következő hónap"${nlHo >= ma.slice(0, 7) ? ' disabled' : ''}>›</button>
             <button type="button" class="nl-ker-g${nlKerNyit ? ' on' : ''}" data-nlkerg aria-label="Keresés"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 11m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0M21 21l-5-5"/></svg></button></div>
         ${nlKerNyit ? `<input type="search" class="nl-ker" data-nlker value="${esc(nlKer)}" placeholder="Keresés a jegyzetekben, tevékenységekben…" autocomplete="off">` : ''}`;
-    const tabok = nlFulHtml(nlNezet) + `<div class="nl-gombsor"><button type="button" id="nlTevG" class="nl-tev-g${nlNezet === 'tev' ? ' on' : ''}" data-nlnez="${nlNezet === 'tev' ? 'bej' : 'tev'}" title="Tevékenységek és hangulatnevek"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>${nlNezet === 'tev' ? 'Vissza a naplóhoz' : 'Tevékenységek'}</span></button><button type="button" id="nlUjG" class="nl-uj-g" data-nluj>+ Új bejegyzés</button></div>`;
+    const tabok = nlFulHtml(nlNezet) + `<div class="nl-gombsor"><button type="button" id="nlTevG" class="nl-tev-g${nlNezet === 'tev' ? ' on' : ''}" data-nlnez="${nlNezet === 'tev' ? 'bej' : 'tev'}" title="${nlNezet === 'tev' ? 'Vissza a naplóhoz' : 'Tevékenységek és hangulatnevek'}" aria-label="Tevékenységek"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><button type="button" id="nlUjG" class="nl-uj-g" data-nluj>+ Új bejegyzés</button></div>`;
     let tart = '';
     if(nlNezet === 'stat') tart = fej + nlStatHtml(B, sz);
     else if(nlNezet === 'naptar') tart = fej + nlNaptarHtml(B);
@@ -1296,9 +1297,9 @@ async function renderNaplo(){
     const gorg = host.querySelector('.nl-ket-b'), gorgT = gorg ? gorg.scrollTop : 0, pGorg = host.querySelector('.nl-p-b'), pGorgT = pGorg ? pGorg.scrollTop : 0;
     host.innerHTML = tabok + tart + sfAlsoHtml({ id: 'nlTobb', cim: 'Napló nézetei', tobbOn: nlNezet === 'tev',
         bal: [['data-nlnez="bej"', 'Bejegyzések', 'jegyzet', nlNezet === 'bej'], ['data-nlnez="stat"', 'Statisztika', 'attek', nlNezet === 'stat']],
-        jobb: ['data-nlnez="naptar"', 'Naptár', 'naptar', nlNezet === 'naptar'], plusz: { attr: 'data-nluj', cim: 'Új bejegyzés' },
+        jobb: ['data-nlnez="tev"', 'Tevékenységek', 'cimke', nlNezet === 'tev'], plusz: { attr: 'data-nluj', cim: 'Új bejegyzés' },
         tobb: [['Önismeret', [['data-nlnez="oi-kerek"', 'Életkerék', 'attek', 'és Hawkins-skála', false], ['data-nlnez="oi-szab"', 'Szabályaim', 'jegyzet', 'a hat terület szabályai', false]]],
-            ['Továbbiak', [['data-nlnez="tev"', 'Tevékenységek', 'cimke', 'és hangulatok', nlNezet === 'tev'],['data-nlimport', 'Daylio-import', 'import', 'mentés vagy CSV'], ['data-nlexport', 'Export', 'jegyzet', 'CSV-be']]]] });
+            ['Továbbiak', [['data-nlimport', 'Daylio-import', 'import', 'mentés vagy CSV'], ['data-nlexport', 'Export', 'jegyzet', 'CSV-be']]]] });
     nlKepTolt(host);
     const g2 = host.querySelector('.nl-ket-b'); if(g2 && gorgT) g2.scrollTop = gorgT;
     const p2 = host.querySelector('.nl-p-b'); if(p2 && pGorgT && nlKivElozo === nlKiv) p2.scrollTop = pGorgT;
@@ -1560,6 +1561,7 @@ function nlStatHtml(B, sz){
         ${kpi('Stabilitás', stab == null ? '—' : `${stab}<small>/100</small>`, `<em class="nl-kpi-sz">${stab == null ? 'két kitöltött nap kell' : stab >= 75 ? 'kiegyensúlyozott' : stab >= 55 ? 'hullámzó' : 'nagyon hullámzó'}</em>`)}
     </div>`;
     return `${window.evTortenetGomb ? `<div class="et-indito-sor">${evTortenetGomb('naplo')}${evTortenetGomb('mind').replace('<b>Az éved: ', '<b>Minden modul: ')}</div>` : ''}${kpiSor}<div class="nl-st-racs">
+        ${nlNaptarHtml(B).replace('class="card pv-kartya nl-naptar">', 'class="card pv-kartya nl-st nl-naptar"><h4 class="pv-cim">Naptár</h4>')}
         ${kartya('Hangulatgrafikon', 'A nap átlagos hangulata a hónapban', graf, 'szeles')}
         ${kartya('Hangulatszámláló', `${ossz} bejegyzés a hónapban`, szamlalo)}
         ${kartya('Tevékenységek', 'Hányszor jelölted a hónapban', tevHtml)}
@@ -5252,7 +5254,7 @@ function pvFejFrissit(){
     if(sajatG.length) src = sajatG;
     fej._src = src;
     const PL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
-    const gombok = src.map((b, i) => { const uj = lap === 'enaplo' ? b.matches('[data-nluj]') : ((i === 0 && (!hos || /^(\+|＋)?\s*Új/i.test(tx(b)) || b.matches('[data-szuj],[data-kvuj],[data-emuj],[data-ezuj],[data-cluj],[data-nluj]'))) || (src.length > 1 && /^(\+|＋)?\s*Új/i.test(tx(b))));
+    const gombok = src.map((b, i) => { const uj = lap === 'enaplo' || lap === 'onismeret' ? b.matches('[data-nluj],[data-oiuj],[data-szujnyit]') : ((i === 0 && (!hos || /^(\+|＋)?\s*Új/i.test(tx(b)) || b.matches('[data-szuj],[data-kvuj],[data-emuj],[data-ezuj],[data-cluj],[data-nluj]'))) || (src.length > 1 && /^(\+|＋)?\s*Új/i.test(tx(b))));
         const svg = b.querySelector('svg'), felirat = hos || sajatG.length ? tx(b) : PV_FEJ_UJ[lap];
         return `<button type="button" class="pv-fej-g${uj ? ' fo' : ''}" data-pvfejg="${i}"${b.title ? ` title="${esc(b.title)}"` : ''}>${uj ? PL : (svg ? svg.outerHTML : '')}<span>${esc(felirat.replace(/^(\+|＋)\s*/, ''))}</span></button>`; }).join('');
     // a fejléc három része külön frissül, hogy a vezérlők másolatai (és a bennük lévő fókusz) megmaradjanak
@@ -5271,7 +5273,7 @@ const PV_FEJ_VE = { celok: ['.cl-tabs'], gardrob: ['.gdr-szem', '.gdr-ful'], oni
 const PV_FEJ_SOR = [];
 const PV_FEJ_LENY = { celok: { '.cl-tabs': 'Nézet' } };   // ezek a fejlécben lenyíló választók, hogy minden egy sorba férjen
 // Célok: a terület és a státusz a Szűrő gomb paneljében van (a többi szűrővel együtt)
-const PV_FEJ_GOMB = { celok: '#clSzuroG, #clNotion, #clNew', enaplo: '#nlTevG, #nlUjG' };
+const PV_FEJ_GOMB = { celok: '#clSzuroG, #clNotion, #clNew', enaplo: '#nlTevG, #nlUjG', onismeret: '#oiHawkG, #oiUjG, #szUjG' };
 const pvUt = (gyoker, el) => { const u = []; while(el && el !== gyoker){ const p = el.parentElement; if(!p) return null; u.unshift([...p.children].indexOf(el)); el = p; } return el === gyoker ? u : null; };
 const pvUtKovet = (gyoker, u) => u.reduce((e, i) => e && e.children[i], gyoker);
 function pvFejVeFrissit(pg, fej, ve, lap){
@@ -6353,7 +6355,7 @@ async function renderSzabalyok(){
     host.innerHTML = `<div class="szb">
         <div class="szb-fo">
             <div class="szb-fej"><div><h2>Szabályaim</h2><span>${d.lista.length} pont · tiszta és egyértelmű elvárások önmagammal szemben</span></div>
-                <div class="szb-fej-g"><button type="button" class="szb-g fo" data-szujnyit aria-expanded="${szUjNyit}">＋ Új</button></div></div>
+                <div class="szb-fej-g"><button type="button" class="szb-g fo" id="szUjG" data-szujnyit aria-expanded="${szUjNyit}">＋ Új szabály</button></div></div>
             ${szUjNyit ? `<form class="szb-uj" data-szuj><input type="text" data-szujc placeholder="Új szabály – pl. „Ügyfélnek sosem ígérek olyat, amit nem tudok betartani.”" maxlength="300" aria-label="Új szabály">
                 <select data-szujt aria-label="Terület">${d.temak.map(t => `<option title="${esc(oiTart(t.ik))}" value="${esc(t.id)}"${t.id === ujTema ? ' selected' : ''}>${esc(t.n)}</option>`).join('')}</select>
                 <button type="submit" class="pv-kapsz">Hozzáadás</button></form>` : ''}

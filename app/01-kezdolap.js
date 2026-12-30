@@ -1946,10 +1946,10 @@ function oiKerekHtml(a){
     const l = a.kerek.slice().sort((x, y) => x.d.localeCompare(y.d));
     const jel = `<div class="card oi-jel"><div class="oi-jel-csik"></div><div class="oi-jel-sz">${Array.from({ length: 10 }, (_, i) => `<span>${i + 1}</span>`).join('')}</div>
         <div class="oi-jel-sz oi-jel-cim"><span>Fejlesztendő</span><span>Közepes</span><span>Erős</span></div></div>`;
-    if(!l.length) return `<div class="oi-fej"><div><h2>Életkerék</h2><p>Hőtérkép – a jelenlegi állapotod (1–10)</p></div><div class="oi-fej-j"><button type="button" class="oi-hawk-g" data-oihawk>Hawkins-skála</button>${jel}</div></div>
+    if(!l.length) return `<div class="oi-fej"><div><h2>Életkerék</h2><p>Hőtérkép – a jelenlegi állapotod (1–10)</p></div><div class="oi-fej-j"><button type="button" class="oi-hawk-g" id="oiHawkG" data-oihawk>Hawkins-skála</button>${jel}</div></div>
         <section class="card oi-intro"><div class="card-body"><p>Pontozd <b>1–10</b> között, hol tartasz most a hat életterületen, és írd mellé röviden, <b>mi indokolja</b>. Minden terület mellett ott vannak a Szabályaim pontjai – ahhoz mérd magad.
             Negyedévente érdemes újra kitölteni – így látod, merre mozdultál, és hová érdemes a következő időszakban figyelmet tenni.</p>
-            <button type="button" class="btn primary" data-oiuj style="background:var(--blue);color:#fff;border-color:var(--blue);">Kitöltöm most</button></div></section>`;
+            <button type="button" class="btn primary" id="oiUjG" data-oiuj style="background:var(--blue);color:#fff;border-color:var(--blue);">Kitöltöm most</button></div></section>`;
     const sel = l.find(x => x.id === oiKerekSel) || l[l.length - 1], idx = l.indexOf(sel), elozo = idx > 0 ? l[idx - 1] : null;
     const p = sel.p || (sel.p = {}), ind = sel.i || (sel.i = {});
     const kit = OI_TER.filter(t => p[t[0]] > 0), atl = kit.length ? kit.reduce((s2, t) => s2 + p[t[0]], 0) / kit.length : 0;
@@ -1967,9 +1967,10 @@ function oiKerekHtml(a){
             <span class="oi-ind"><textarea data-oiind="${k}" rows="1" maxlength="400" placeholder="Mi indokolja?">${esc(ind[k] || '')}</textarea></span>
             ${ny ? `<ol class="oi-szab-l">${sl.map(x => `<li><button type="button" data-oiszabny="${esc(x.id)}">${x.p ? '★ ' : ''}${esc(x.c)}</button></li>`).join('')}</ol>` : ''}
         </div>`; }).join('');
-    return `<div class="oi-fej"><div><h2>Életkerék</h2><p>Hőtérkép – ${esc(oiDatum(sel.d))} állapot (1–10)</p></div><div class="oi-fej-j"><button type="button" class="oi-hawk-g" data-oihawk>Hawkins-skála</button>${jel}</div></div>
+    return `<div class="oi-fej"><div><h2>Életkerék</h2><p>Hőtérkép – ${esc(oiDatum(sel.d))} állapot (1–10)</p></div><div class="oi-fej-j"><button type="button" class="oi-hawk-g" id="oiHawkG" data-oihawk>Hawkins-skála</button>${jel}</div></div>
         <div class="oi-felm">${l.slice(-8).map(x => `<button type="button" data-oisel="${x.id}" class="${x === sel ? 'on' : ''}">${esc(oiDatum(x.d))}</button>`).join('')}
-            <button type="button" class="oi-uj" data-oiuj>+ Új felmérés</button></div>
+            <button type="button" class="oi-uj" id="oiUjG" data-oiuj>+ Új felmérés</button>
+            <span class="oi-jel-mini" title="Fejlesztendő → Közepes → Erős"><em>1</em><i></i><em>10</em></span></div>
         <div class="oi-hos"><section class="card oi-kerek-k">${oiKerekSvg(p)}</section>
         <div class="oi-kpi">
             <div class="card"><span>Átlag</span><b>${kit.length ? szam(atl) : '–'}<small> / 10</small></b>${elozo && atlE && kit.length ? (Math.abs(atl - atlE) < .05 ? '<em>ugyanannyi, mint az előző</em>' : `<em class="oi-d ${atl - atlE > 0 ? 'fel' : 'le'}">${atl - atlE > 0 ? '▲' : '▼'} ${szam(Math.abs(atl - atlE))} az előzőhöz</em>`) : `<em>${kit.length}/${OI_TER.length} terület kitöltve</em>`}</div>
