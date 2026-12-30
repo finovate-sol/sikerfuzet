@@ -465,7 +465,7 @@ html:not(.nagy) .jav-sav{position:fixed;left:12px;right:12px;bottom:calc(env(saf
 .lap.ny{background:rgba(27,42,74,.45)}
 .lap-b{background:#fff;border-radius:28px 28px 0 0;padding:10px 16px calc(env(safe-area-inset-bottom) + 16px);display:flex;flex-direction:column;gap:12px;max-height:86dvh;overflow-y:auto;transform:translateY(100%);transition:transform .3s cubic-bezier(.2,.8,.2,1);max-width:520px;width:100%;margin:0 auto}
 .lap.ny .lap-b{transform:none}
-.mk{display:flex;flex-direction:column;gap:10px}.mk .mf{margin:0}.mk-tolt{color:var(--hal);margin:8px 0}.mk-hiba{color:#b42318;font-size:13px;margin:4px 0}
+.mk{display:flex;flex-direction:column;gap:10px;width:100%}.mk-chat{flex-direction:column;align-items:stretch!important}.mk-fej{display:flex;align-items:center;gap:10px}.mk-fej div{display:flex;flex-direction:column;flex:1;min-width:0}.mk-fej b{font-size:16px}.mk-fej .mf{font-size:12.5px;color:var(--hal)}.mk .mf{font-size:12.5px;color:var(--hal)}.mk .mf{margin:0}.mk-tolt{color:var(--hal);margin:8px 0}.mk-hiba{color:#b42318;font-size:13px;margin:4px 0}
 .mk-cim{margin:10px 0 0;font-size:13px;font-weight:800;color:var(--szov);text-transform:none}
 .mk-k{border:1px solid var(--vonal);border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:8px;background:#fff}.mk-k.mk-figy{border-color:#fbbf24;background:#fffbeb}
 .mk-kf{display:flex;align-items:center;gap:8px}.mk-kf b{flex:1;font-size:15px}.mk-tip{font-size:11.5px;color:var(--hal);font-weight:700}
@@ -2305,7 +2305,8 @@ document.addEventListener('click', async e => { const g = e.target.closest('[dat
 // ===================== Messenger-kör: szerviz-időpontok egyeztetése (csak a Quickből; a Chrome-os Claude ezen a panelen dolgozik) =====================
 // privat/{uid}_mkor: { korok: [{ id, ts, tol, ig, kovHet, osszeg, t: [{ id, cid, nev, ido:[{k,v,ev}], regi:[k], all, sz, kov:{sz,tip}, kerdes:{q,j}, vegso:{k,v,ev}, ok, log:[{ts,sz}] }] }] }
 // all: tervezet → kuldesre (a Chrome-ra vár) → var (válaszra vár) → kerdes (te döntesz) / kuldesre (új időpont, visszaigazolás) → kesz; kihagyva; lezart
-let MKL = null, MKD = null, MKTP = null, mkFut = false, mkKiv = null;
+let MKL = null, MKD = null, MKTP = null, mkFut = false, mkKiv = null, mkNyitva = false, mkToltes = false, mkHibaSz = '';
+const mkSzerk = {}, mkDet = new Set();   // a chat újrarajzolásakor se vesszen el, amit a mezőkbe írtál
 const mkLogika = () => MKL || (MKL = import('./mkor-logika.js?v=' + QUICK_VER));
 const mkUjId = () => 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 async function mkBetolt(){ await fbBetolt(); MKD = (await olvas('privat', 'mkor')) || { korok: [] }; if(!Array.isArray(MKD.korok)) MKD.korok = []; return MKD; }
@@ -2337,20 +2338,30 @@ const mkEvUj = (s, cim, tid, vegso) => gFetch('/calendars/primary/events', { met
 async function mkChat(cim, sz){ const u = { id: 'k' + mkUjId(), d: MA, ido: mostIdo(), ts: Date.now(), cim, sz, forras: 'Messenger-kör', link: '', f: 1, mkor: 1 };
     await modosit('privat', 'gyorsvar', d => { d.uzen = [...(Array.isArray(d.uzen) ? d.uzen : []), u].slice(-30); return true; }).catch(() => {}); }
 
-function mkNyit(){ lapNyit('<div id="mkW" class="mk"><p class="mk-tolt">Betöltés…</p></div>'); mkFrissit(); }
-async function mkFrissit(){ try { await mkBetolt(); } catch(e){ const w = $('mkW'); if(w) w.innerHTML = `<p class="mk-hiba">Nem sikerült betölteni: ${esc(e.message || e)}</p>`; return; } mkRajz(); }
-function mkRajz(){
-    const w = $('mkW'); if(!w || !MKD) return;
+// a panel a csevegésben jelenik meg (a chat végén, mint a Mai rutinok), nem felugró lapon
+function mkNyit(){ mkNyitva = true; gyMenu = false; rtChat = false; ['gyVill', 'gyVill2'].forEach(id => { const g = $(id); if(g){ g.classList.remove('on'); g.setAttribute('aria-pressed', 'false'); } });
+    if(!nagyNezet && typeof nlapNyit === 'function') nlapNyit(); nlAnimal._sajat = true; mkRajz(); mkFrissit(); }
+async function mkFrissit(){ mkToltes = !MKD; mkHibaSz = ''; try { await mkBetolt(); } catch(e){ mkHibaSz = 'Nem sikerült betölteni: ' + (e.message || e); } mkToltes = false; mkRajz(); }
+function mkChatHtml(){
+    if(!mkNyitva) return '';
+    return `<div class="nl-k nl-kp mk-chat"><div id="mkW" class="mk">${mkToltes || !MKD ? (mkHibaSz ? `<p class="mk-hiba">${esc(mkHibaSz)}</p>` : '<p class="mk-tolt">💬 Messenger-kör betöltése…</p>') : mkHtml()}</div><div class="cs"><button type="button" class="ch kp-x" data-mkzar>Bezár</button></div></div>`;
+}
+function mkRajz(){ rajzNaplo(); }
+document.addEventListener('input', e => { const t = e.target.closest('#mkW textarea'); if(!t) return; const k = ['mksz', 'mkvj', 'mkq', 'mkj'].find(x => t.dataset[x] != null); if(k) mkSzerk[k + ':' + t.dataset[k]] = t.value; });
+document.addEventListener('toggle', e => { const d = e.target; if(!d.matches || !d.matches('#mkW details[data-mkdet]')) return; d.open ? mkDet.add(d.dataset.mkdet) : mkDet.delete(d.dataset.mkdet); }, true);
+document.addEventListener('click', e => { if(e.target.closest('[data-mkzar]')){ mkNyitva = false; rajzNaplo(); } });
+function mkHtml(){
+    const sz = (k, id, alap) => esc(mkSzerk[k + ':' + id] != null ? mkSzerk[k + ':' + id] : (alap || ''));
     const ido = k => { const d = new Date(k); return `${['V', 'H', 'K', 'Sze', 'Cs', 'P', 'Szo'][d.getDay()]} ${p2(d.getMonth() + 1)}.${p2(d.getDate())}. ${d.getHours()}:${p2(d.getMinutes())}`; };
     const minden = MKD.korok.flatMap(k => (k.t || []).map(t => ({ k, t })));
     const terv = MKD.korok.find(k => (k.t || []).some(t => t.all === 'tervezet'));
     const cs = a => minden.filter(x => x.t.all === a);
-    let h = `<div class="lap-fej"><div><h2>💬 Messenger-kör</h2><span class="mf">Szerviz-időpontok a 3-2-1 lista SZ-es ügyfeleinek</span></div><button type="button" class="ch" data-mkfris>↻</button></div>`;
+    let h = `<div class="mk-fej"><div><b>💬 Messenger-kör</b><span class="mf">Szerviz-időpontok a 3-2-1 lista SZ-es ügyfeleinek</span></div><button type="button" class="ch" data-mkfris aria-label="Frissítés">↻</button></div>`;
     if(terv){
         h += `<p class="mk-cim">Tervezet · ${esc(terv.tol.slice(5).replace('-', '.'))}.–${esc(terv.ig.slice(5).replace('-', '.'))}.</p><p class="mf">Nézd át az üzeneteket, bármelyiket átírhatod. A jóváhagyás után a javasolt időpontok halványan bekerülnek a naptáradba, és a Chrome-os Claude kiküldi őket.</p>`;
         h += terv.t.filter(t => t.all === 'tervezet').map(t => `<div class="mk-k" data-mkt="${esc(t.id)}"><div class="mk-kf"><b>${esc(t.nev)}</b><button type="button" class="mk-x" data-mkki="${esc(t.id)}" aria-label="Kiveszem">✕</button></div>
             ${t.ido.length ? `<div class="mk-ido">${t.ido.map(s => `<span>${ido(s.k)}</span>`).join('')}</div>` : '<p class="mk-hiba">Nincs szabad időpont erre a hétre – kiveszem, vagy próbáld később.</p>'}
-            <textarea class="mk-sz" data-mksz="${esc(t.id)}" rows="9">${esc(t.sz || '')}</textarea></div>`).join('');
+            <textarea class="mk-sz" data-mksz="${esc(t.id)}" rows="9">${sz('mksz', t.id, t.sz)}</textarea></div>`).join('');
         h += `<div class="mk-gs"><button type="button" class="ch ok" data-mkjo="${esc(terv.id)}">✓ Jóváhagyom – mehet a Chrome-nak</button><button type="button" class="ch" data-mkelvet="${esc(terv.id)}">Elvetem</button></div>`;
     }
     const kuld = cs('kuldesre');
@@ -2361,15 +2372,15 @@ function mkRajz(){
             <div class="mk-gs mk-kis"><span>Kihagyom:</span><button type="button" class="ch" data-mkkihagy="${esc(t.id)}|nincs korábbi OVB-s beszélgetés">nincs előzmény</button><button type="button" class="ch" data-mkkihagy="${esc(t.id)}|több találat, nem egyértelmű">több találat</button><button type="button" class="ch" data-mkkihagy="${esc(t.id)}|nem találom a Messengerben">nem találom</button></div></div>`).join('');
     const kerd = cs('kerdes');
     if(kerd.length) h += `<p class="mk-cim" id="mk-kerdes">🙋 Döntésre vár · ${kerd.length}</p>` + kerd.map(({ t }) => `<div class="mk-k mk-figy" data-mkt="${esc(t.id)}" data-mkall="kerdes"><div class="mk-kf"><b class="mk-nev">${esc(t.nev)}</b></div>
-            <p class="mk-q">„${esc((t.kerdes || {}).q || '')}”</p><label class="mf">Javasolt válasz (átírhatod):</label><textarea class="mk-sz" data-mkvj="${esc(t.id)}" rows="4">${esc((t.kerdes || {}).j || '')}</textarea>
+            <p class="mk-q">„${esc((t.kerdes || {}).q || '')}”</p><label class="mf">Javasolt válasz (átírhatod):</label><textarea class="mk-sz" data-mkvj="${esc(t.id)}" rows="4">${sz('mkvj', t.id, (t.kerdes || {}).j)}</textarea>
             <div class="mk-gs"><button type="button" class="ch ok" data-mkvalasz="${esc(t.id)}">Küldje el így</button><button type="button" class="ch" data-mklezar="${esc(t.id)}">Lezárom</button></div></div>`).join('');
     const vr = cs('var');
     if(vr.length) h += `<p class="mk-cim" id="mk-var">⏳ Válaszra vár · ${vr.length}</p><p class="mf">Chrome-os Claude: nézd meg a beszélgetést. Ha válaszolt, jelöld, mit választott, vagy mit kér.</p>`
         + vr.map(({ t }) => `<div class="mk-k" data-mkt="${esc(t.id)}" data-mkall="var"><div class="mk-kf"><b class="mk-nev">${esc(t.nev)}</b><span class="mk-tip">elküldve ${esc(t.kuldve ? new Date(t.kuldve).toLocaleDateString('hu-HU', { month: 'short', day: 'numeric' }) : '')}</span></div>
             <div class="mk-gs">${t.ido.map((s, i) => `<button type="button" class="ch ok" data-mkvalaszt="${esc(t.id)}|${i}">✓ Ezt választotta: ${ido(s.k)}</button>`).join('')}</div>
             <div class="mk-gs mk-kis"><span>Más időpontot kér:</span><button type="button" class="ch" data-mkmas="${esc(t.id)}|de">délelőtt</button><button type="button" class="ch" data-mkmas="${esc(t.id)}|du">délután</button><button type="button" class="ch" data-mkmas="${esc(t.id)}|barmi">másik nap</button><button type="button" class="ch" data-mkmas="${esc(t.id)}|kovhet">következő hét</button></div>
-            <details class="mk-det"><summary>Mást írt (kérdés, egyéb téma)</summary><label class="mf">Az ügyfél üzenete:</label><textarea class="mk-sz" data-mkq="${esc(t.id)}" rows="3"></textarea>
-                <label class="mf">Javasolt válasz – a tulajdonos hagyja jóvá:</label><textarea class="mk-sz" data-mkj="${esc(t.id)}" rows="3"></textarea>
+            <details class="mk-det" data-mkdet="${esc(t.id)}"${mkDet.has(t.id) ? ' open' : ''}><summary>Mást írt (kérdés, egyéb téma)</summary><label class="mf">Az ügyfél üzenete:</label><textarea class="mk-sz" data-mkq="${esc(t.id)}" rows="3">${sz('mkq', t.id)}</textarea>
+                <label class="mf">Javasolt válasz – a tulajdonos hagyja jóvá:</label><textarea class="mk-sz" data-mkj="${esc(t.id)}" rows="3">${sz('mkj', t.id)}</textarea>
                 <div class="mk-gs"><button type="button" class="ch ok" data-mkkerd="${esc(t.id)}">Döntésre küldöm</button></div></details>
             <div class="mk-gs mk-kis"><button type="button" class="ch" data-mklezar="${esc(t.id)}">Lezárom (nem válaszolt / nem kér)</button></div></div>`).join('');
     const kesz = cs('kesz'), kih = cs('kihagyva');
@@ -2385,8 +2396,8 @@ function mkRajz(){
             h += jo.length ? `<p class="mf">A 3-2-1 Pénzem lista SZ-jelölésű ügyfelei. Akit nem akarsz, vedd ki.</p><div class="mk-lista">${jo.map(u => `<button type="button" class="sor${mkKiv.has(u.id) ? ' on' : ''}" data-mkval="${esc(u.id)}"><span class="pip">✓</span><div><b>${esc(u.nev)}</b><small>${u.res === 'ok' ? 'már lebeszélve' : esc(u.tel)}</small></div></button>`).join('')}</div>
                 <div class="mk-gs"><button type="button" class="ch ok" data-mkuj${mkKiv.size ? '' : ' disabled'}>Időpontok és üzenetek (${mkKiv.size}) →</button></div>` : `<p class="mf">Nincs (új) SZ-jelölésű ügyfél a 3-2-1 listán. A Heti tervben jelöld SZ-szel, akivel szervizt szeretnél.</p>`; }
     }
-    w.innerHTML = h;
-    if(!terv && !MKTP) mkTpUgyfelek().then(() => mkRajz()).catch(e => { const x = $('mkW'); if(x) x.insertAdjacentHTML('beforeend', `<p class="mk-hiba">Az ügyfelek betöltése nem sikerült: ${esc(e.message || e)}</p>`); });
+    if(!terv && !MKTP && !mkHtml._tolt){ mkHtml._tolt = 1; mkTpUgyfelek().then(() => { mkHtml._tolt = 0; mkRajz(); }).catch(e => { mkHtml._tolt = 0; mkHibaSz = 'Az ügyfelek betöltése nem sikerült: ' + (e.message || e); MKTP = []; mkRajz(); }); }
+    return h;
 }
 // új időpontok egy ügyfélnek (más időpontot kér / újra): a régieket és a foglaltakat kihagyva
 async function mkUjIdopont(t, k, pref){
@@ -2417,7 +2428,7 @@ document.addEventListener('click', async e => {
         else if(D.mkelvet){ await mkMent(d => { d.korok = d.korok.filter(k => k.id !== D.mkelvet); return true; }); }
         else if(D.mkjo){   // jóváhagyás: a szerkesztett szövegek, halvány „javasolt” események a naptárba, kiküldésre
             const k = MKD.korok.find(x => x.id === D.mkjo); if(!k) throw new Error('A kör nem található.');
-            const szov = {}; document.querySelectorAll('[data-mksz]').forEach(x => { szov[x.dataset.mksz] = x.value.trim(); });
+            const szov = {}; k.t.forEach(t => { const v = mkSzerk['mksz:' + t.id]; if(v != null) szov[t.id] = v.trim(); }); document.querySelectorAll('[data-mksz]').forEach(x => { szov[x.dataset.mksz] = x.value.trim(); });
             const evek = {};
             for(const t of k.t.filter(t => t.all === 'tervezet' && t.ido.length)){ evek[t.id] = [];
                 for(const s of t.ido){ const r = await mkEvUj(s, `❔ javasolt – ${t.nev} (szerviz)`, t.id, false); evek[t.id].push(r && r.id || ''); } }
@@ -2467,6 +2478,7 @@ document.addEventListener('click', async e => {
             await mkMent(d => { const { t } = mkTetel(d, D.mkvalasz); if(!t) return false; t.all = 'kuldesre'; t.kov = { sz: j, tip: 'valasz' }; t.kerdes = null; return true; });
         } else if(D.mklezar){ const { t } = mkTetel(MKD, D.mklezar); if(t) for(const x of t.ido || []) await mkEvTorol(x.ev);
             await mkMent(d => { const { t } = mkTetel(d, D.mklezar); if(!t) return false; t.all = 'lezart'; t.kov = null; t.ido = []; return true; }); }
+        Object.keys(mkSzerk).forEach(k => { if(D.mkjo || k.endsWith(':' + (D.mkkerd || D.mkvalasz || ''))) delete mkSzerk[k]; });
         rezeg(12); mkRajz();
     } catch(err){ console.warn('Quick: Messenger-kör', err); g.disabled = false; g.textContent = regiSz; felHibaToast('Nem sikerült', err); }
     mkFut = false;
@@ -4245,7 +4257,7 @@ function gyMenuValt(v){
     rajzNaplo();
 }
 function rajzNaplo(){
-    const el = $('nl'), lat = naplo.filter(b => b.all !== 'torolt'), varH = varChatHtml() + gyMenuHtml() + rtChatHtml() + edzChatHtml();
+    const el = $('nl'), lat = naplo.filter(b => b.all !== 'torolt'), varH = varChatHtml() + gyMenuHtml() + rtChatHtml() + edzChatHtml() + mkChatHtml();
     nlAllapot = nlAllapotMent(el);
     const gyH = el.scrollTop, gyAlj = el.scrollHeight - el.scrollTop - el.clientHeight < 90;
     if(!lat.length && varH){ el.innerHTML = '<i class="nl-m" data-m="_v" hidden></i>' + varH; nlGorget(el, gyH, gyAlj, nlAnimal(el)); rajzPakli(); allapot(); toastRajz(); return; }
@@ -5066,7 +5078,7 @@ document.addEventListener('click', e => {
     window.gyDiktal = indul;
     // fejlesztői próba (csak ha a helyi jelző be van kapcsolva): szöveg a lapra mikrofon nélkül
     try { if(localStorage.getItem('sf_gyors_teszt')) window.gyHangTeszt = (t, hall) => { torol(); szoveg = t; megy = !!hall; nyit(); gombAll(); }; } catch(_){}
-    try { if(localStorage.getItem('sf_gyors_teszt')) window.gyEdzTeszt = { mkTeszt: (d, tp) => { MKD = d; MKTP = tp; mkKiv = null; lapNyit('<div id="mkW" class="mk"></div>'); mkRajz(); }, mkLogika, uzenGombok, miBecsles, miPelda: p => { MIA.pelda = p; }, csapatKerdes, kerdesE, uzenHtml, utalKeres, autoUzen, szokTevek, okosHatarido, kerAllit: l => { kerTranz = l; }, kerNyit, kerSzavak, rtChatValt: v => rtChatValt(v), allit: o => { if(o.MAI) MAI = o.MAI; if(o.NAP) NAP = o.NAP; }, nqIndit, szokIllo, tobb, nqTevSzok, rogzit, kpIndit, ipIndit, fqIndit, naplo: () => naplo, rajzNaplo, nqTeszt: f => { NQ_TESZT = f; }, felismer, szoHtml, szoProba, logoUrl, helyTiszta, nlKartya, tudSet: o => Object.assign(tud, o), edzesLap, lapZar, mai: m => { MAI = m; }, st: o => { STRAVA = { all: 'ok', akt: [], uz: 'x', ...o, ido: Date.now() }; }, info: () => ({ nyitva: $('lap').classList.contains('ny'), st: MAI && MAI.edz.map(e => e.st), utolso: naplo.slice(-2).map(x => x.sz).join(' | '), opA: (sor.slice(-1)[0] || {}).a, kerd: (document.querySelector('.ed-kerd') || {}).innerText }) }; } catch(_){}
+    try { if(localStorage.getItem('sf_gyors_teszt')) window.gyEdzTeszt = { mkTeszt: (d, tp) => { MKD = d; MKTP = tp; mkKiv = null; mkNyitva = true; mkRajz(); }, mkLogika, uzenGombok, miBecsles, miPelda: p => { MIA.pelda = p; }, csapatKerdes, kerdesE, uzenHtml, utalKeres, autoUzen, szokTevek, okosHatarido, kerAllit: l => { kerTranz = l; }, kerNyit, kerSzavak, rtChatValt: v => rtChatValt(v), allit: o => { if(o.MAI) MAI = o.MAI; if(o.NAP) NAP = o.NAP; }, nqIndit, szokIllo, tobb, nqTevSzok, rogzit, kpIndit, ipIndit, fqIndit, naplo: () => naplo, rajzNaplo, nqTeszt: f => { NQ_TESZT = f; }, felismer, szoHtml, szoProba, logoUrl, helyTiszta, nlKartya, tudSet: o => Object.assign(tud, o), edzesLap, lapZar, mai: m => { MAI = m; }, st: o => { STRAVA = { all: 'ok', akt: [], uz: 'x', ...o, ido: Date.now() }; }, info: () => ({ nyitva: $('lap').classList.contains('ny'), st: MAI && MAI.edz.map(e => e.st), utolso: naplo.slice(-2).map(x => x.sz).join(' | '), opA: (sor.slice(-1)[0] || {}).a, kerd: (document.querySelector('.ed-kerd') || {}).innerText }) }; } catch(_){}
     try { if(localStorage.getItem('sf_gyors_teszt')) window.gyStravaTeszt = o => { STRAVA = { all: 'ok', akt: [], uz: '', ...o, ido: Date.now() }; window.dispatchEvent(new Event('sf-strava')); }; } catch(_){}
     // ha az app háttérbe kerül, a felvétel leáll
     document.addEventListener('visibilitychange', () => {
@@ -5294,7 +5306,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261230-49';
+const QUICK_VER = '20261230-50';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
