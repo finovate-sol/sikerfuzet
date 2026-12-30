@@ -897,6 +897,89 @@ const gyPont = (v, max) => { const n = gySzam(String(v == null ? '' : v).split('
 // a hibaüzenetbe: mit kaptunk ténylegesen (a beállítás javításához)
 const gyMinta = v => { try { const s = typeof v === 'string' ? v : JSON.stringify(v); return s == null ? '(hiányzik)' : (s === '' ? '(üres)' : s.slice(0, 120)); } catch(_){ return typeof v; } };
 
+// ---- Egészség visszatöltése: korábbi napok értékei dátummal ----
+// Két mód: (1) a mezők mellé egy dátumlista (lepD, allD, allOraD, kcalD, vo2D, kgD) – az i. érték az i. dátum napjára kerül,
+// egy napon belül a lépés / állás / kalória összeadódik, a VO2 max, az álló órák és a súly az utolsó érték; (2) egy d mező: minden érték arra a napra.
+// A dátum lehet ISO 8601 (2026-12-15, 2026-12-15T08:00:00+01:00) vagy magyar / angol formátum (2026. dec. 15., 2026. 12. 15., Dec 15, 2026).
+const GY_HO3 = { jan: 1, feb: 2, mar: 3, apr: 4, maj: 5, may: 5, jun: 6, jul: 7, aug: 8, sze: 9, sep: 9, okt: 10, oct: 10, nov: 11, dec: 12 };
+function gyNapOf(v){
+    if(v && typeof v === 'object') v = gyObjErtek(v, /^(startDate|start|kezd|kezdes|kezdés|date|datum|dátum|d)$/i);
+    const s = String(v == null ? '' : v).trim(); if(!s) return null;
+    const pad = n => String(n).padStart(2, '0'), jo = (y, m, d) => m >= 1 && m <= 12 && d >= 1 && d <= 31 ? `${y}-${pad(m)}-${pad(d)}` : null;
+    let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if(m){ if(/[T ]\d{1,2}:\d{2}.*(Z|[+-]\d{2}:?\d{2})$/.test(s)){ const t = Date.parse(s); if(t) return bpNapOf(t); } return jo(m[1], +m[2], +m[3]); }
+    m = s.match(/^(\d{4})\.\s*([^\s.]+)\.?\s*(\d{1,2})\./);
+    if(m){ const h = /^\d+$/.test(m[2]) ? +m[2] : GY_HO3[m[2].normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().slice(0, 3)]; return h ? jo(m[1], h, +m[3]) : null; }
+    const t = Date.parse(s.replace(/\s(at|-kor)\s/i, ' ').replace(/\s\d{1,2}:\d{2}(:\d{2})?.*$/, ''));
+    return t ? bpNapOf(t + 12 * 3600000) : null;   // dél: a helyi éjfél ne csússzon át az előző napra
+}
+async function gyVisszatolt(b, uid, ma, ido, id, varRef, valasz){
+    const VAN = k => b[k] != null && b[k] !== '';
+    const egyNap = VAN('d') ? gyNapOf(b.d) : null;
+    if(VAN('d') && !egyNap) return valasz(400, { hiba: `A d mezőből nem olvasható ki dátum: ${gyMinta(b.d)}` });
+    const min = bpNapOf(Date.now() - 1100 * 864e5)   /* kb. 3 év visszamenőleg */, napok = {}, gond = [], db0 = {};
+    const OSSZEG = { lep: 1, all: 1, kcal: 1 };
+    for(const mz of ['lep', 'all', 'allOra', 'kcal', 'vo2', 'kg']){
+        if(!VAN(mz)) continue;
+        const ert = gyElemek(b[mz]), dat = VAN(mz + 'D') ? gyElemek(b[mz + 'D']) : null;
+        if(dat && dat.length !== ert.length){ gond.push(`${mz}: ${ert.length} érték, de ${dat.length} dátum`); continue; }
+        let olv = 0;
+        ert.forEach((x, i) => {
+            const nap0 = (dat ? gyNapOf(dat[i]) : (x && typeof x === 'object' ? gyNapOf(x) : null)) || (dat ? null : egyNap);
+            if(!nap0 || nap0 < min || nap0 > ma) return;
+            const n = gySzam(x && typeof x === 'object' ? gyObjErtek(x, /^(value|quantity|ertek|érték|count|steps)$/i) : x); if(!(n > 0)) return;
+            const o = napok[nap0] || (napok[nap0] = {}); o[mz] = OSSZEG[mz] ? (o[mz] || 0) + n : n; olv++;
+        });
+        db0[mz] = olv;
+        if(!olv) gond.push(`${mz}: egy értéket sem tudtam dátumhoz kötni (minta: ${gyMinta(dat ? dat[0] : b[mz])})`);
+    }
+    // értékhatárok, mint a mai adatnál
+    for(const [nap0, o] of Object.entries(napok)){
+        if(o.lep != null){ o.lep = Math.round(o.lep); if(!(o.lep < 200000)) delete o.lep; }
+        if(o.all != null){ o.all = Math.round(o.all); if(!(o.all <= 1440)) delete o.all; }
+        if(o.allOra != null){ o.allOra = Math.round(o.allOra); if(!(o.allOra <= 24)) delete o.allOra; }
+        if(o.kcal != null){ o.kcal = Math.round(o.kcal); if(!(o.kcal < 15000)) delete o.kcal; }
+        if(o.vo2 != null){ o.vo2 = Math.round(o.vo2 * 10) / 10; if(!(o.vo2 >= 10 && o.vo2 <= 95)) delete o.vo2; }
+        if(o.kg != null){ o.kg = Math.round(o.kg * 10) / 10; if(!(o.kg >= 25 && o.kg <= 300)) delete o.kg; }
+        if(!Object.keys(o).length) delete napok[nap0];
+    }
+    const lista = Object.keys(napok).sort();
+    if(!lista.length) return valasz(400, { hiba: 'Egy napra sem jött használható adat.' + (gond.length ? ' ' + gond.join('; ') : ''), mezok: 'lep, all, allOra, kcal, vo2, kg + a hozzájuk tartozó lepD, allD, allOraD, kcalD, vo2D, kgD dátumlista (vagy egy d mező)' });
+    let irt = 0;
+    await db.runTransaction(async tx => {
+        irt = 0;
+        const evek = [...new Set(lista.map(n => n.slice(0, 4)))], refek = evek.map(y => db.doc(`privat/${uid}_nl${y}`)), tRef = db.doc(`edzes/${uid}_torzs`);
+        const [t, ...nlek] = await Promise.all([tx.get(tRef), ...refek.map(r => tx.get(r))]);
+        const kgNapok = lista.filter(n => napok[n].kg != null);
+        evek.forEach((y, i) => {
+            const nd = nlek[i].exists ? nlek[i].data() : {}, eg = nd.eg || {}, u = {};
+            for(const n of lista.filter(n => n.startsWith(y))){
+                const o = napok[n], x = { ...(eg[n] || {}) }; let v = false;
+                if(o.lep != null && x.lep !== o.lep){ x.lep = o.lep; v = true; }
+                if(o.all != null && x.all !== o.all){ x.all = o.all; v = true; }
+                if(o.allOra != null && x.allO !== o.allOra){ x.allO = o.allOra; v = true; }
+                if(o.kcal != null && x.kcal !== o.kcal){ x.kcal = o.kcal; v = true; }
+                if(o.vo2 != null && x.vo2 !== o.vo2){ x.vo2 = o.vo2; v = true; }
+                if(v){ u[n] = x; irt++; }
+            }
+            if(Object.keys(u).length){ const w = { eg: u }; if(!Array.isArray(nd.bej)) w.bej = []; tx.set(refek[i], w, { merge: true }); }
+        });
+        if(kgNapok.length){
+            let l = Array.isArray((t.data() || {}).meresek) ? t.data().meresek : [], valt = false;
+            for(const n of kgNapok){ const reg = l.find(m => m.d === n);
+                if(!reg || (reg.auto && reg.kg !== napok[n].kg)){ l = [...l.filter(m => m.d !== n), { ...(reg || {}), d: n, kg: napok[n].kg, auto: true }]; valt = true; irt++; } }
+            if(valt) tx.set(tRef, { meresek: l.sort((a, c) => a.d.localeCompare(c.d)) }, { merge: true });
+        }
+        if(irt){
+            const v = await tx.get(varRef), info = Array.isArray((v.data() || {}).info) ? v.data().info : [];
+            const mik = Object.entries({ lep: 'lépés', all: 'állás', allOra: 'álló órák', kcal: 'aktív kcal', vo2: 'VO2 max', kg: 'testsúly' }).filter(([kk]) => db0[kk]).map(([, n]) => n);
+            tx.set(varRef, { info: [...info, { id, d: ma, ido, sz: `Apple Egészség · visszatöltés: ${lista.length} nap (${lista[0]} – ${lista[lista.length - 1]}) · ${mik.join(', ')}`, mit: {} }].slice(-20) }, { merge: true });
+        }
+    });
+    return valasz(200, { ok: true, uzenet: `Visszatöltve: ${lista.length} nap (${lista[0]} – ${lista[lista.length - 1]})${irt ? '' : ', de minden érték már így volt eltárolva'}.` + (gond.length ? ' Figyelem: ' + gond.join('; ') + '.' : ''),
+        napok: lista.length, mezok: db0 });
+}
+
 exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
     const valasz = (kod, o) => res.status(kod).json(o);
     if(req.method !== 'POST' && req.method !== 'GET') return valasz(405, { hiba: 'Csak POST.' });
@@ -937,6 +1020,7 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
     //            kcal (aktív energia, kcal – a minták összege)
     //  · állóképesség: vo2 (VO2 max, ml/kg/perc – a legutolsó minta)
     //  · test:   kg (testsúly)
+    if(tip === 'egeszseg' && Object.keys(b).some(kk => /^(lep|all|allOra|kcal|vo2|kg)D$|^d$/.test(kk) && b[kk] != null && b[kk] !== '')) return gyVisszatolt(b, uid, nap, ido, id, varRef, valasz);
     if(tip === 'egeszseg'){
         const VAN = k => b[k] != null && b[k] !== '';
         const MEZOK = ['alv', 'fazis', 'kezd', 'veg', 'atlagLe', 'pont', 'pIdo', 'pLef', 'pMeg', 'lep', 'kg', 'all', 'allOra', 'kcal', 'vo2'];
