@@ -1345,11 +1345,25 @@ function fbBetolt(){
         const user = await new Promise(ok => { const off = au.onAuthStateChanged(auth, u => { off(); ok(u); }); });
         F = { fs, db, app };
         belepve = !!user;
-        if(user){ if(uid && uid !== user.uid){ sor = []; sorMent(); tud = {}; ls.set(K_TUD, tud); } uid = user.uid; ls.set('sf_gyors_uid', uid); }
+        if(user){ if(uid && uid !== user.uid){ sor = []; sorMent(); tud = {}; ls.set(K_TUD, tud); } uid = user.uid; ls.set('sf_gyors_uid', uid);
+            // a Quick csak a tulajdonos (fő admin) fiókjával használható: az allowlistát szűrés nélkül csak ő listázhatja
+            if(ls.get('sf_gy_tulaj', '') !== user.uid){
+                try { await fs.getDocs(fs.query(fs.collection(db, 'allowed_users'), fs.limit(1))); ls.set('sf_gy_tulaj', user.uid); }
+                catch(e){ if(e && e.code === 'permission-denied'){ quickZar(); throw new Error('A Quick ezzel a fiókkal nem érhető el.'); } }
+            } }
         return F;
     })();
     fbP.catch(() => { fbP = null; });
     return fbP;
+}
+// más fiók: a Quick helyi adatai törlődnek, és csak egy tájékoztató marad
+function quickZar(){
+    if(window._quickZarva) return; window._quickZarva = 1;
+    try { Object.keys(localStorage).filter(k => /^sf_gy/.test(k)).forEach(k => localStorage.removeItem(k)); } catch(_){}
+    document.body.innerHTML = '<main style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;font-family:system-ui,sans-serif;background:#eef2f8;color:#1b2a4a">'
+        + '<div style="max-width:380px;text-align:center;background:#fff;border-radius:22px;padding:32px 26px;box-shadow:0 10px 30px rgba(15,23,42,.08)"><div style="font-size:40px">🔒</div>'
+        + '<h1 style="font-size:20px;margin:10px 0 8px">A Quick nem érhető el</h1><p style="margin:0 0 20px;color:#5b6680;line-height:1.5">Ez egy személyes eszköz, ezzel a fiókkal nem használható.</p>'
+        + '<a href="index.html" style="display:inline-block;padding:11px 20px;border-radius:999px;background:#2f55a4;color:#fff;font-weight:700;text-decoration:none">Vissza a Sikerfüzetbe</a></div></main>';
 }
 const dRef = (col, k) => F.fs.doc(F.db, col, uid + '_' + k);
 async function olvas(col, k){ const s = await F.fs.getDoc(dRef(col, k)); return s.exists() ? s.data() : null; }
@@ -5093,7 +5107,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261230-46';
+const QUICK_VER = '20261230-47';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
