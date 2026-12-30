@@ -1503,6 +1503,7 @@ async function naptarFrissit(eroltet){
         NAP = { d: MA, ido: Date.now(), e: per.flat().filter(e => { const k = e.c + '|' + e.k; if(volt.has(k)) return false; volt.add(k); return true; })
             .sort((a, b) => (b.egesz - a.egesz) || a.k.localeCompare(b.k)) };
         ls.set('sf_gyors_nap', NAP); napHiba = '';
+        setTimeout(felRegiAtalakit, 0);
     } catch(e){ console.warn('Quick: naptár', e); napHiba = /fetch|network|offline|import/i.test(String(e && (e.message || e.code))) ? 'nincs kapcsolat' : String(e && e.message || 'nem sikerült'); }
     napFut = false; naptarRajz();
 }
@@ -1536,7 +1537,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-rlap
 addEventListener('resize', () => { racsLapoz(0); clearTimeout(naptarRajz._t); naptarRajz._t = setTimeout(() => { try { naptarRajz(); } catch(_){} }, 150); });
 function naptarRajz(){
     const W = $('gyNapW'); if(!W) return;
-    const l = NAP.d === MA ? (NAP.e || []) : [], most = Date.now(), egesz = l.filter(e => e.egesz), idos = l.filter(e => !e.egesz && e.k);
+    const l = napE(), most = Date.now(), egesz = l.filter(e => e.egesz), idos = l.filter(e => !e.egesz && e.k);
     $('gyNapDb').textContent = l.length;
     $('gyNap').innerHTML = napirendHtml(egesz, idos, most);
     if(nagyNezet){ const N = $('gyNap'), inn = $('gyNrIn'), eg = N.querySelector('.nr-eg');
@@ -1568,7 +1569,7 @@ function napirendHtml(egesz, idos, most){
         const st = /^✅/.test(e.c) ? 'yes' : /^❌/.test(e.c) ? 'no' : '', cim = String(e.c).replace(/^[✅❌]\s*/, ''), m = new Date(e.v || e.k).getTime() <= most;
         const top = y(e._k) + 1, h = Math.max(22, y(e._v) - y(e._k) - 3), bal = `calc(58px + (100% - 62px) * ${e._sav / e._n})`, sz = `calc((100% - 62px) / ${e._n} - 4px)`;
         const al = [`${hhmm(e.k)}–${hhmm(e.v)}`, e.h ? '📍 ' + e.h : '', e.r ? `👥 ${e.r}` : ''].filter(Boolean).join(' · ');
-        return `<a class="nr-b sz${h < 36 ? ' kis' : ''}${e.f ? ' f' : ''}${m ? ' mult' : ''}${st ? ' st-' + st : ''}" href="${esc(e.u || '#')}" target="_blank" rel="noopener"${e._hiba ? '' : ` draggable="true" data-ehuz="${esc(e.id)}"`} style="top:${top}px;height:${h}px;left:${bal};width:${sz};background:${blokkSzin(e)}">`
+        return `<a class="nr-b sz${h < 36 ? ' kis' : ''}${e.f ? ' f' : ''}${m ? ' mult' : ''}${st ? ' st-' + st : ''}" ${e.tf ? `role="button" tabindex="0" data-fszerk="${esc(e.f)}"` : `href="${esc(e.u || '#')}" target="_blank" rel="noopener"`}${e._hiba ? '' : ` draggable="true" data-ehuz="${esc(e.id)}"`} style="top:${top}px;height:${h}px;left:${bal};width:${sz};background:${blokkSzin(e)}">`
             + `<span class="pr-pip ${st}" role="button" tabindex="0" data-ppip="${esc(e.id)}" aria-label="Esemény állapota">${st === 'yes' ? '✓' : st === 'no' ? '✕' : ''}</span>`
             + `<div><b>${esc(cim)}</b>${e._hiba ? `<span class="pr-hiba">${esc(e._hiba)}</span>` : ''}${h >= 36 ? `<small>${esc(al)}</small>` : ''}${h >= 70 && e.l ? `<span class="leir">${esc(e.l)}</span>` : ''}</div>`
             + `${e.m && h >= 36 ? `<span class="pr-meet" role="button" tabindex="0" data-meet="${esc(e.m)}">Csatlakozás</span>` : ''}</a>`;
@@ -1578,8 +1579,45 @@ function napirendHtml(egesz, idos, most){
     const eg = egesz.length ? `<div class="nr-eg">${egesz.map(e => { const st = /^✅/.test(e.c) ? 'yes' : /^❌/.test(e.c) ? 'no' : ''; return `<a class="pr-e" href="${esc(e.u || '#')}" target="_blank" rel="noopener"><span class="pr-pip ${st}" role="button" tabindex="0" data-ppip="${esc(e.id)}" style="width:18px;height:18px">${st === 'yes' ? '✓' : st === 'no' ? '✕' : ''}</span>${esc(String(e.c).replace(/^[✅❌]\s*/, ''))}<small style="color:var(--hal);font-weight:700">egész nap</small></a>`; }).join('')}</div>` : '';
     return eg + `<div class="nr-in" id="gyNrIn" style="height:${(H1 - H0) * HP + 4}px">${orak}${s.map(blokk).join('')}${jav.map(x => { const k = ora(x.k), v = ora(x.v), h = Math.max(22, y(v) - y(k) - 3); return `<div class="nr-b jav${h < 36 ? ' kis' : ''}" style="top:${y(k) + 1}px;height:${h}px;left:58px;width:calc(100% - 62px)"><div><b>✨ ${esc(x.t.c)}</b>${h >= 36 ? `<small>${hhmm(x.k)}–${hhmm(x.v)} · javaslat</small>` : ''}</div></div>`; }).join('')}${mh >= H0 && mh <= H1 ? `<div class="nr-most" style="top:${y(mh)}px"></div>` : ''}${!s.length ? `<p class="nr-ures">${napHiba ? esc(napHiba) : felSav ? 'Nincs mára időpontos program. Húzz ide egy feladatot a bal oldali listából.' : 'Nincs mára időpontos program.'}</p>` : ''}</div>`;
 }
-// melyik feladat van ma időpontra téve (naptáresemény sfFeladat jelöléssel)
-function napBeosztas(id){ return NAP.d === MA ? (NAP.e || []).find(e => e.f === id && !e.egesz) : null; }
+// a feladat időpontja a feladaté (task_meta hm/ho) – a napirendben a feladatból rajzolt blokk, nem naptáresemény
+const isoHelyi = d => { const z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}:00`; };
+function felBlokkok(){
+    return FEL.t.filter(t => t.d === MA && t.hm).map(t => { const k = new Date(MA + 'T' + t.hm + ':00');
+        return { id: 'f:' + t.id, c: (felKesz.has(t.id) ? '✅ ' : '') + t.c, k: isoHelyi(k), v: isoHelyi(new Date(k.getTime() + (t.ho || 60) * 60000)), f: t.id, tf: 1, u: '', _hiba: t._hiba || '' }; });
+}
+// a régi (feladatból készült) naptáresemények kimaradnak: azokat a felRegiAtalakit egyszer feladat-időponttá alakítja
+function napE(){ return (NAP.d === MA ? (NAP.e || []).filter(e => !e.f || !FEL.t.some(t => t.id === e.f)) : []).concat(felBlokkok()); }
+function napBeosztas(id){ return felBlokkok().find(e => e.f === id) || null; }
+// a feladat időpontjának mentése (hm: 'HH:MM' vagy '' = nincs; perc: hossz) – ha időpontot kap, a határideje is ma lesz
+async function felIdoMent(t, hm, perc){
+    const regi = { hm: t.hm, ho: t.ho, d: t.d }, ujD = hm && t.d !== MA ? MA : t.d;
+    Object.assign(t, { hm: hm || '', ho: hm ? (perc || t.ho || 60) : 0, d: ujD }); ls.set('sf_gyors_fel', FEL); naptarRajz(); feladatRajz();
+    try {
+        await fbBetolt(); if(!belepve) throw new Error('belépés kell');
+        await F.fs.setDoc(F.fs.doc(F.db, 'task_meta', uid), { [t.id]: { hm: t.hm, ho: t.ho } }, { merge: true });
+        if(ujD !== regi.d && t.l) await gFetch(`/lists/${t.l}/tasks/${t.id}`, { method: 'PATCH', body: JSON.stringify({ due: ujD + 'T00:00:00.000Z' }) });
+        return true;
+    } catch(e){
+        Object.assign(t, regi); ls.set('sf_gyors_fel', FEL); naptarRajz(); feladatRajz();
+        const ts = $('gyToast'); ts.hidden = false; ts.className = 'tst'; ts.innerHTML = `<span>Nem sikerült menteni az időpontot: ${esc(e.message || e)}</span>`; setTimeout(toastRajz, 4500);
+        return false;
+    }
+}
+// egyszeri átalakítás: a korábban feladatból készült naptáreseményből a feladat időpontja lesz, az esemény törlődik
+let felAtalakitFut = false;
+async function felRegiAtalakit(){
+    if(felAtalakitFut || NAP.d !== MA) return; felAtalakitFut = true;
+    try {
+        for(const e of (NAP.e || []).filter(x => x.f && x.ci && !x.egesz && x.k && !/^[✅❌]/.test(x.c || ''))){
+            const t = FEL.t.find(x => x.id === e.f); if(!t) continue;
+            const k = new Date(e.k), perc = Math.max(15, Math.round((new Date(e.v || e.k) - k) / 60000));
+            if(!t.hm || t.d !== MA){ if(!(await felIdoMent(t, hhmm(e.k), perc))) continue; }
+            try { await gFetch(`/calendars/${encodeURIComponent(e.ci)}/events/${encodeURIComponent(e.id)}`, { method: 'DELETE' }, CAL_API); } catch(err){ if(err.status !== 404 && err.status !== 410) continue; }
+            NAP.e = NAP.e.filter(x => x !== e); ls.set('sf_gyors_nap', NAP);
+        }
+    } catch(err){ console.warn('Quick: átalakítás', err); }
+    felAtalakitFut = false; naptarRajz();
+}
 // a blokk színe: a naptár színéből színátmenet, a feladat-blokk narancs
 function blokkSzin(e){
     if(e.f) return 'linear-gradient(135deg,#ffd98a,#f7b84d)';
@@ -1602,7 +1640,7 @@ function napTervez(){
     const most = new Date(); most.setSeconds(0, 0); most.setMinutes(Math.ceil((most.getMinutes() + 5) / 15) * 15);
     const vege = new Date(); vege.setHours(21, 0, 0, 0);
     const kezd = new Date(); kezd.setHours(8, 0, 0, 0); let t0 = most < kezd ? kezd : most;
-    const fogl = (NAP.d === MA ? NAP.e : []).filter(e => !e.egesz && e.k).map(e => [new Date(e.k).getTime(), new Date(e.v || e.k).getTime()]);
+    const fogl = napE().filter(e => !e.egesz && e.k).map(e => [new Date(e.k).getTime(), new Date(e.v || e.k).getTime()]);
     const ki = [], nem = [];
     for(const t of l){
         const perc = rovidFel(t.c) ? 30 : 60; let k = t0.getTime(), ok = false;
@@ -1633,25 +1671,17 @@ document.addEventListener('click', async e => {
         for(const x of l) await felUtemez(x.t, new Date(x.k), x.perc);
         return; }
 });
-// ---- feladat időpontra: naptáresemény a fő naptárban + a feladat határideje mára
-async function felUtemez(t, kezd, perc = 60){
-    // egy feladat csak egyszer lehet a napirendben: ha már be van osztva, az időpontját helyezzük át
-    const mar = napBeosztas(t.id); if(mar) return esemenyAthelyez(mar, kezd);
-    const k = new Date(kezd), v = new Date(k.getTime() + perc * 60000), iso = d => { const z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}:00`; };
-    const ideig = { id: 'uj_' + Date.now(), c: t.c, k: iso(k), v: iso(v), ci: 'primary', f: t.id, u: '', _hiba: 'mentés…' };
-    if(NAP.d !== MA) NAP = { d: MA, e: [], ido: 0 }; NAP.e.push(ideig); naptarRajz(); feladatRajz();
-    try {
-        const r = await gFetch('/calendars/primary/events', { method: 'POST', body: JSON.stringify({ summary: t.c, start: { dateTime: iso(k), timeZone: 'Europe/Budapest' }, end: { dateTime: iso(v), timeZone: 'Europe/Budapest' }, extendedProperties: { private: { sfFeladat: t.id, sfLista: t.l || '' } } }) }, CAL_API);
-        Object.assign(ideig, { id: r.id, u: r.htmlLink || '', k: (r.start && r.start.dateTime) || ideig.k, v: (r.end && r.end.dateTime) || ideig.v }); delete ideig._hiba;
-        ls.set('sf_gyors_nap', NAP); naptarRajz(); feladatRajz();
-        if(t.l && t.d !== MA){ t.d = MA; ls.set('sf_gyors_fel', FEL); feladatRajz(); gFetch(`/lists/${t.l}/tasks/${t.id}`, { method: 'PATCH', body: JSON.stringify({ due: MA + 'T00:00:00.000Z' }) }).catch(() => null); }
-    } catch(e){ NAP.e = NAP.e.filter(x => x !== ideig); naptarRajz(); feladatRajz(); const ts = $('gyToast'); ts.hidden = false; ts.className = 'tst'; ts.innerHTML = `<span>Nem sikerült időpontra tenni: ${esc(e.message || e)}</span>`; setTimeout(toastRajz, 4500); }
+// ---- feladat időpontra: a feladat saját időpontja (task_meta), a határideje mára
+async function felUtemez(t, kezd, perc){
+    const mar = napBeosztas(t.id);
+    return felIdoMent(t, hhmm(kezd), perc || (mar ? Math.round(evHossz(mar) * 60) : 60));
 }
 // napirend-esemény áthelyezése: a hossza marad, a Google Naptárban is átíródik
 async function esemenyAthelyez(ev, kezd){
     const iso = d => { const z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}:00`; };
     const hossz = Math.max(15 * 60000, new Date(ev.v || ev.k).getTime() - new Date(ev.k).getTime()), k = new Date(kezd), v = new Date(k.getTime() + hossz);
     const regi = [ev.k, ev.v]; if(iso(k) === String(ev.k).slice(0, 19)) return;
+    if(ev.tf){ const t = FEL.t.find(x => x.id === ev.f); if(t) await felIdoMent(t, hhmm(k), Math.round(hossz / 60000)); return; }
     ev.k = iso(k); ev.v = iso(v); ls.set('sf_gyors_nap', NAP); naptarRajz(); feladatRajz();
     try {
         await gFetch(`/calendars/${encodeURIComponent(ev.ci || 'primary')}/events/${encodeURIComponent(ev.id)}`, { method: 'PATCH', body: JSON.stringify({ start: { dateTime: iso(k), timeZone: 'Europe/Budapest' }, end: { dateTime: iso(v), timeZone: 'Europe/Budapest' } }) }, CAL_API);
@@ -1664,7 +1694,7 @@ async function esemenyAthelyez(ev, kezd){
 // gépen: húzd a feladatot (vagy egy napirend-eseményt) a napirendbe
 var huzId = '', huzEv = null, huzEltol = 0;
 document.addEventListener('dragstart', e => { const b = e.target.closest && e.target.closest('[data-ehuz]'); if(!b) return;
-    huzEv = (NAP.e || []).find(x => x.id === b.dataset.ehuz) || null; if(!huzEv) return;
+    huzEv = napE().find(x => x.id === b.dataset.ehuz) || null; if(!huzEv) return;
     huzEltol = e.clientY - b.getBoundingClientRect().top;   // ahol megfogtad a blokkot, ott maradjon a kurzor alatt
     b.classList.add('huz'); try { e.dataTransfer.setData('text/plain', huzEv.id); e.dataTransfer.effectAllowed = 'move'; } catch(_){} });
 document.addEventListener('dragend', () => { document.querySelectorAll('.nr-b.huz').forEach(x => x.classList.remove('huz')); huzEv = null; });
@@ -1775,7 +1805,8 @@ setInterval(naptarRajz, 60000);
 // Esemény kipipálása: a Sikerfüzettel azonos jelölés – ✅ (megtörtént) / ❌ (elmaradt) a cím elején, a Google Naptárban is
 document.addEventListener('click', async e => {
     const b = e.target.closest('[data-ppip]'); if(!b) return; e.preventDefault(); e.stopPropagation();
-    const ev = (NAP.e || []).find(x => x.id === b.dataset.ppip); if(!ev) return;
+    const ev = napE().find(x => x.id === b.dataset.ppip); if(!ev) return;
+    if(ev.tf){ feladatPipal(ev.f); return; }
     if(!ev.ci){ ev._hiba = 'Frissítés…'; naptarRajz(); await naptarFrissit(true).catch(() => null); return; }
     const regi = ev.c, tiszta = String(regi).replace(/^[✅❌]\s*/, ''), st = /^✅/.test(regi) ? 'yes' : /^❌/.test(regi) ? 'no' : '';
     const uj = st === '' ? '✅ ' + tiszta : st === 'yes' ? '❌ ' + tiszta : tiszta;
@@ -1984,6 +2015,8 @@ const pgJson = n => { try { const o = JSON.parse(n || ''); return o && typeof o 
 function felPrio(t, meta){
     const j = t.pg ? pgJson(t.nr) : null;
     t.p = (j ? j.p : (meta && meta[t.id] && meta[t.id].p)) || '';
+    // időpont és hossz: a task_meta-ban (ugyanaz, mint a Sikerfüzet Feladatoknál); eseményt nem hozunk létre
+    { const m = (meta && meta[t.id]) || {}; t.hm = /^\d{1,2}:\d{2}$/.test(m.hm || '') ? m.hm.padStart(5, '0') : ''; t.ho = +m.ho > 0 ? +m.ho : 0; }
     t.n = (j ? String(j.note || '') : t.nr).slice(0, 2000);
     if(!j) delete t.nr; else t.pgj = 1;
     return t;
@@ -2068,6 +2101,7 @@ function felSzerk(id){
       <div class="fszk">
         <label>Cím<textarea id="fsCim" rows="2" maxlength="500">${esc(t.c)}</textarea></label>
         <label>Határidő<span class="fsd"><input type="date" id="fsDat" value="${esc(t.d || '')}"><button type="button" data-fsd="${MA}">Ma</button><button type="button" data-fsd="${H}">Holnap</button><button type="button" data-fsd="">Nincs</button></span></label>
+        <label>Időpont<span class="fsd"><input type="time" id="fsIdo" step="900" value="${esc(t.hm || '')}"><select id="fsHossz">${[15, 30, 45, 60, 90, 120, 180].map(m => `<option value="${m}"${(t.ho || 60) === m ? ' selected' : ''}>${m < 60 ? m + ' perc' : (m / 60 + ' óra').replace('.5', ',5')}</option>`).join('')}</select><button type="button" data-fsido>Nincs</button></span></label>
         <label>Prioritás<span class="fsp" id="fsPrio">${['', ...PRIO].map(x => `<button type="button" class="${(t.p || '') === x ? 'a' : ''} p${PRIO_SZ[x] || 0}" data-fsp="${x}">${x || 'Nincs'}</button>`).join('')}</span></label>
         <label>Lista<select id="fsLis"${t.pgj ? ' disabled title="A PG Modul feladata a saját listáján marad"' : ''}>${opc(false) ? `<optgroup label="Céges">${opc(false)}</optgroup>` : ''}${opc(true) ? `<optgroup label="Magán">${opc(true)}</optgroup>` : ''}</select></label>
         <label>Megjegyzés<textarea id="fsMegj" rows="3" maxlength="2000" placeholder="Részletek, link, telefonszám…">${esc(t.n || '')}</textarea></label>
@@ -2076,6 +2110,7 @@ function felSzerk(id){
       <div class="gombsor"><button type="button" class="gs2" data-lapzar>Mégse</button><button type="button" class="gs1" data-fsment>Mentés</button></div>`);
     $('lapB').onclick = async e => {
         const d = e.target.closest('[data-fsd]'); if(d){ $('fsDat').value = d.dataset.fsd; return; }
+        if(e.target.closest('[data-fsido]')){ $('fsIdo').value = ''; return; }
         const pb = e.target.closest('[data-fsp]'); if(pb){ $('fsPrio').querySelectorAll('button').forEach(b => b.classList.toggle('a', b === pb)); return; }
         if(e.target.closest('[data-fstor]')){
             if(!confirm('Biztosan törlöd ezt a feladatot a Google Feladatokból?')) return;
@@ -2087,13 +2122,11 @@ function felSzerk(id){
         if(!e.target.closest('[data-fsment]')) return;
         const c = $('fsCim').value.replace(/\s+/g, ' ').trim(), dd = $('fsDat').value, li = t.pgj ? t.l : $('fsLis').value, n = $('fsMegj').value.trim();
         const pr = ($('fsPrio').querySelector('button.a') || {}).dataset?.fsp || '';
+        const ujHm = dd ? ($('fsIdo').value || '') : '', ujHo = ujHm ? (+$('fsHossz').value || 60) : 0;
         if(!c){ $('fsCim').focus(); return; }
         lapZar();
         const regi = { ...t }, l = lk.find(x => x.id === li);
-        // a mára beosztott feladat másik napra kerül: a naptáreseménye is vele megy (ugyanarra az időre), határidő nélkül törlődik
-        const be = dd !== MA ? napBeosztas(t.id) : null;
-        if(be){ NAP.e = NAP.e.filter(x => x !== be); ls.set('sf_gyors_nap', NAP); naptarRajz(); }
-        Object.assign(t, { c, d: dd, n, p: pr, l: li || t.l, ln: l ? l.n : t.ln, m: l ? l.m : t.m }); ls.set('sf_gyors_fel', FEL); feladatRajz();
+        Object.assign(t, { c, d: dd, n, p: pr, hm: ujHm, ho: ujHo, l: li || t.l, ln: l ? l.n : t.ln, m: l ? l.m : t.m }); ls.set('sf_gyors_fel', FEL); feladatRajz();
         // PG listán a jegyzet és a prioritás a notes-beli JSON-ban marad (a PG Modul onnan olvassa)
         let notes = n; if(t.pgj){ const j = pgJson(regi.nr) || {}; j.p = pr || j.p || 'Alacsony'; j.note = n; notes = JSON.stringify(j); t.nr = notes; }
         try {
@@ -2104,13 +2137,8 @@ function felSzerk(id){
             }
             await gFetch(`/lists/${t.l}/tasks/${tid}`, { method: 'PATCH', body: JSON.stringify({ title: c, notes, due: dd ? dd + 'T00:00:00.000Z' : null }) });
             if(!t.pgj && pr !== (regi.p || '')){ await fbBetolt(); if(belepve) await F.fs.setDoc(F.fs.doc(F.db, 'task_meta', uid), { [tid]: { p: pr } }, { merge: true }); }
-            if(be){
-                const eu = `/calendars/${encodeURIComponent(be.ci || 'primary')}/events/${encodeURIComponent(be.id)}`;
-                try {
-                    if(dd){ const at = x => dd + String(x).slice(10, 19); await gFetch(eu, { method: 'PATCH', body: JSON.stringify({ start: { dateTime: at(be.k), timeZone: 'Europe/Budapest' }, end: { dateTime: at(be.v || be.k), timeZone: 'Europe/Budapest' } }) }, CAL_API); }
-                    else await gFetch(eu, { method: 'DELETE' }, CAL_API);
-                } catch(e2){ console.warn('Quick: naptáresemény', e2); naptarFrissit(true); }
-            }
+            // időpont: a task_meta-ban (határidő nélkül nincs időpont)
+            if(ujHm !== (regi.hm || '') || ujHo !== (regi.ho || 0)){ await fbBetolt(); if(belepve) await F.fs.setDoc(F.fs.doc(F.db, 'task_meta', uid), { [tid]: { hm: ujHm, ho: ujHo } }, { merge: true }); }
             ls.set('sf_gyors_fel', FEL); feladatRajz();
         } catch(err){ Object.keys(t).forEach(k => delete t[k]); Object.assign(t, regi); ls.set('sf_gyors_fel', FEL); feladatRajz(); felHibaToast('A mentés nem sikerült', err); }
     };
@@ -4034,7 +4062,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261229-29';
+const QUICK_VER = '20261230-1';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;

@@ -3011,6 +3011,36 @@
         // a gyorsítótárban még ott vannak a levágott alkalmak – újratöltés a Google-ből
         calCache = []; statsUtolso.t = 0;
     }
+    // ===== Feladatból készült naptáresemények (régi Quick-beosztás) =====
+    // A feladat időpontja a feladaté (task_meta hm/ho). A korábban feladatból létrehozott eseményt
+    // (sfFeladat jelöléssel) egyszer átalakítjuk: az időpontja a feladathoz kerül, az esemény törlődik.
+    const calFelId = ev => (((ev && ev.extendedProperties) || {}).private || {}).sfFeladat || "";
+    const calFelAktiv = id => id && (gtTasks || []).concat(gtMaganTasks || []).find(t => t.id === id && !taskIsDone(t));
+    function calFelKapcsolt(ev){ return !!(calFelId(ev) && !/^[✅❌]/.test(ev.summary || "") && ev.start && ev.start.dateTime && calFelAktiv(calFelId(ev))); }
+    const calFelKesz = new Set(); let calFelFut = false;
+    async function calFelAtalakit(items){
+        if (calFelFut) return;
+        const l = (items || []).filter(ev => calFelKapcsolt(ev) && !calFelKesz.has(ev.id) && (!ev.organizer || ev.organizer.self));
+        if (!l.length) return;
+        calFelFut = true; let volt = 0;
+        for (const ev of l){
+            calFelKesz.add(ev.id);
+            const t = calFelAktiv(calFelId(ev)); if (!t) continue;
+            try {
+                const k = new Date(ev.start.dateTime), v = new Date((ev.end && ev.end.dateTime) || ev.start.dateTime), z = n => String(n).padStart(2, "0");
+                const ymd = `${k.getFullYear()}-${z(k.getMonth() + 1)}-${z(k.getDate())}`, hm = `${z(k.getHours())}:${z(k.getMinutes())}`;
+                await taskMetaSet(t.id, { hm, ho: Math.max(15, Math.round((v - k) / 60000)) });
+                if (String(t.due || "").slice(0, 10) !== ymd){
+                    await tasksFetch(`/lists/${t.listId}/tasks/${t.id}`, { method:"PATCH", body: JSON.stringify({ due: ymd + "T00:00:00.000Z" }) }, true);
+                    t.due = ymd + "T00:00:00.000Z";
+                }
+                await deleteCalendarEvent(ev.id).catch(() => null);
+                volt++;
+            } catch(e){ console.warn("Feladat-esemény átalakítása", e); }
+        }
+        calFelFut = false;
+        if (volt){ try { refreshPGViews(); } catch(_){} try { initCalendar(); } catch(_){} }
+    }
     async function deleteCalendarEvent(id){
         let token = getCalendarToken();
         const doDel = tok => fetch(
@@ -4858,7 +4888,9 @@
                 const sD = new Date(a.dateTime || (a.date + "T00:00:00")), eD = new Date(b.dateTime || (b.date + "T00:00:00"));
                 return eD > rangeStart && sD < rangeEnd || (+sD === +eD && sD >= rangeStart && sD < rangeEnd); };
             const rajzol = adat => {
-            const events = adat.main.filter(atfoz), tasks = adat.tasks, kulsok = adat.kulsok.map(l => (l || []).filter(atfoz));
+            // a feladatból készült (Quick) naptáresemény nem jelenik meg külön: a feladat a saját időpontjával látszik
+            if (sajatNezet) setTimeout(() => calFelAtalakit(adat.main), 0);
+            const events = adat.main.filter(atfoz).filter(ev => !(sajatNezet && calFelKapcsolt(ev))), tasks = adat.tasks, kulsok = adat.kulsok.map(l => (l || []).filter(atfoz));
             eventsById = {};
             events.forEach(ev => { if (ev.id) eventsById[ev.id] = ev; });
             // Ugyanaz a meghívó több naptárban is szerepelhet – csak egyszer rajzoljuk. Az ismétlődő esemény
