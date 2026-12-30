@@ -773,6 +773,11 @@ html:not(.nagy) .komp{box-shadow:0 1px 3px rgba(15,23,42,.10),0 8px 24px rgba(15
 .nl-v,.nl-kar,.nl-kar[class*=" t-"],.nl-k,.nl-q,.nl-kp,.gy-menu,.nl-val,.nl-gond,.nq-box{background:#fff!important;border:1px solid #d5dbe6!important;box-shadow:0 1px 3px rgba(15,23,42,.08)!important}
 .nl-kar .kbe .nl-k{border:0!important;background:none!important;box-shadow:none!important}
 .nr-b.mult{opacity:.82!important;filter:saturate(.65)}
+.el-c{font-size:15px;font-weight:800;color:var(--szov);margin-top:4px}.el-al{display:block;font-size:12px;color:var(--hal);font-weight:700;margin-top:2px}
+.el-cs{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.el-cs a.ch{text-decoration:none;display:inline-flex;align-items:center;gap:4px;padding:6px 12px;font-size:13px;font-weight:800;line-height:1.2;color:var(--szov)}
+.el-j{flex-basis:100%}.el-j summary{display:inline-flex;cursor:pointer;list-style:none;font-size:13px;font-weight:800;color:var(--kek,#2f5bd3);padding:6px 12px;border:1px solid #d5dbe6;border-radius:999px;background:#fff}
+.el-j summary::-webkit-details-marker{display:none}.el-j[open] summary{background:#eef2f8}
+.el-j div{margin-top:8px;font-size:13px;line-height:1.45;color:var(--szov);white-space:pre-wrap;background:#f6f8fb;border-radius:12px;padding:10px 12px}
 .sz-w{opacity:0;animation:szw .22s ease-out forwards}
 @keyframes szw{from{opacity:0;filter:blur(2px)}to{opacity:1;filter:none}}
 .nl-gond{align-items:center}.nl-gond span{font-size:12px;font-weight:700;color:var(--hal);margin-left:4px}
@@ -1623,6 +1628,32 @@ function nrFokusz(eroltet){
 }
 document.addEventListener('visibilitychange', () => { if(!document.hidden){ nrKezi = 0; nrFokusz(true); } });
 setInterval(() => { if(!document.hidden) nrFokusz(); }, 60000);
+// ===================== időpont előtti jelzés a csevegésben =====================
+// 15 perccel a naptár-esemény / időpontos feladat előtt egy kártya: mikor, mi, és ami kéznél kell (jegyzet, hívás link, hely)
+function elotteJelez(){
+    if(typeof naplo === 'undefined' || !Array.isArray(naplo)) return;
+    const most = Date.now(), K = 'sf_gy_elore_' + MA; let volt = ls.get(K, []); if(!Array.isArray(volt)) volt = [];
+    const jon = napE().filter(e => e && e.k && String(e.k).length > 10 && !/^✅/.test(e.c || '') && !volt.includes(e.id))
+        .map(e => ({ e, p: Math.round((new Date(e.k).getTime() - most) / 60000) })).filter(x => x.p >= 0 && x.p <= 15);
+    if(!jon.length) return;
+    jon.forEach(({ e, p }) => {
+        volt.push(e.id);
+        const t = e.f ? (FEL.t || []).find(x => x.id === e.f) : null;
+        const jegyz = String((t ? t.nr : e.l) || '').trim(), jegyzOk = jegyz && !/^\s*\{/.test(jegyz);
+        const ora = String(e.k).slice(11, 16);
+        const gomb = [jegyzOk ? `<details class="el-j" data-k="${esc(e.id)}"><summary>📝 Megnyitom a jegyzeteit</summary><div>${esc(jegyz)}</div></details>` : '',
+            e.m ? `<a class="ch" href="${esc(e.m)}" target="_blank" rel="noopener">🎥 Csatlakozás</a>` : '',
+            e.h ? `<a class="ch" href="https://maps.apple.com/?q=${encodeURIComponent(e.h)}" target="_blank" rel="noopener">📍 ${esc(e.h.slice(0, 40))}</a>` : '',
+            e.u ? `<a class="ch" href="${esc(e.u)}" target="_blank" rel="noopener">📅 Naptárban</a>` : ''].filter(Boolean).join('');
+        naplo.push({ id: ujId('g'), u: '', ido: mostIdo(), tip: 'valasz', all: 'valasz', elo: e.id,
+            vh: `<b class="vt">⏰ ${p <= 1 ? 'Most kezdődik' : p + ' perc múlva'} · ${esc(ora)}</b><div class="el-c">${esc((e.c || '').replace(/^✅\s*/, ''))}</div>${e.f ? '<small class="el-al">Feladat</small>' : ''}${gomb ? `<div class="cs el-cs">${gomb}</div>` : ''}` });
+        rezeg([10, 60, 10]);
+    });
+    ls.set(K, volt.slice(-80)); naploMent(); rajzNaplo();
+}
+setInterval(() => { if(!document.hidden) elotteJelez(); }, 30000);
+document.addEventListener('visibilitychange', () => { if(!document.hidden) setTimeout(elotteJelez, 1500); });
+setTimeout(elotteJelez, 5000);
 // rutinok gépen: legfeljebb 3 sor (3 oszlop × 3), a többi lapozással
 let racsLap = 0;
 function racsLapoz(d){
@@ -3565,6 +3596,8 @@ function gyMenuValt(v){
 }
 function rajzNaplo(){
     const el = $('nl'), lat = naplo.filter(b => b.all !== 'torolt'), varH = varChatHtml() + gyMenuHtml() + rtChatHtml() + edzChatHtml();
+    const nyitD = [...el.querySelectorAll('details[open][data-k]')].map(d => d.dataset.k);
+    setTimeout(() => nyitD.forEach(k => { const d = el.querySelector(`details[data-k="${CSS.escape(k)}"]`); if(d) d.open = true; }), 0);
     const gyH = el.scrollTop, gyAlj = el.scrollHeight - el.scrollTop - el.clientHeight < 90;
     if(!lat.length && varH){ el.innerHTML = '<i class="nl-m" data-m="_v" hidden></i>' + varH; nlGorget(el, gyH, gyAlj, nlAnimal(el)); rajzPakli(); allapot(); toastRajz(); return; }
     if(!lat.length){ nlElso = false; el.innerHTML = `<div class="nl-ures"><b>Írd vagy mondd, mi történt.</b><br>„spar 2100” · „94,2 kg” · „víz” · „futás 30 perc” · „nézd meg az edzést” · „olvasás kész” · „napló: …”</div>`; rajzPakli(); allapot(); toastRajz(); return; }
@@ -3613,7 +3646,7 @@ function nlLeGomb(kell){
 document.addEventListener('scroll', e => { const el = e.target; if(el && el.id === 'nl' && el.scrollHeight - el.scrollTop - el.clientHeight < 90) nlLeGomb(false); }, true);
 // az MI-válasz szavanként jelenik meg, mint egy igazi chatben (legfeljebb ~1,5 mp alatt)
 function szavankent(c){
-    const tn = [], w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT, { acceptNode: n => n.nodeValue.trim() && !n.parentNode.closest('button,.nl-mi') ? 1 : 3 });
+    const tn = [], w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT, { acceptNode: n => n.nodeValue.trim() && !n.parentNode.closest('button,a,details,.nl-mi') ? 1 : 3 });
     while(w.nextNode()) tn.push(w.currentNode);
     const db = tn.reduce((a, n) => a + n.nodeValue.split(/\s+/).filter(Boolean).length, 0); if(db < 3) return;
     const lep = Math.min(45, 1500 / db); let k = 0;
@@ -4586,7 +4619,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261230-28';
+const QUICK_VER = '20261230-29';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
