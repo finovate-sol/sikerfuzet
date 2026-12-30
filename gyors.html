@@ -1969,9 +1969,15 @@ function varAuto(){
     uj.forEach(x => {
         kesz.push(x.id);
         const w = tarcaKartyabol(x.kartya); if(w) kovTarca = { p: w.id };
-        const id = rogzit(`${helyTiszta(x.hely) || 'Kártyás fizetés'} ${x.o}`, 'koltes', true);
+        // a kereskedő nevéből minden számot tartalmazó szó kimarad (posta-, bolt-, terminálszám, irányítószám),
+        // az összeg pedig mindig a fizetés saját összege – nem a szövegből kitalált szám
+        const nev = helyTiszta(x.hely).split(' ').filter(w => !/\d/.test(w)).join(' ').replace(/[,;:]+$/, '').trim() || 'Kártyás fizetés';
+        const fr = felismer(`${nev} ${x.o}`, 'koltes');
+        if(fr && fr.tip === 'koltes' && fr.o !== x.o){ fr.o = x.o; fr.cim = `Költés · ${nev} · ${ft(x.o)} Ft`; }
+        const id = rogzit(`${nev} ${x.o}`, 'koltes', true, null, fr && fr.tip === 'koltes' ? fr : null);
         const b = id && naplo.find(y => y.id === id);
-        if(b){ b.u = `💳 Kártyás fizetés${x.kartya ? ' · ' + x.kartya : ''}${x.ido ? ' · ' + x.ido : ''}`; naploMent(); }
+        const nyersE = x.nyers && String(x.nyers).replace(/\D/g, '') !== String(x.o);
+        if(b){ b.u = `💳 Kártyás fizetés${x.kartya ? ' · ' + x.kartya : ''}${x.ido ? ' · ' + x.ido : ''}${x.hely ? ' · „' + x.hely + '”' : ''}${nyersE ? ' · küldött összeg: „' + x.nyers + '”' : ''}`; naploMent(); }
     });
     ls.set('sf_gyors_varkesz', kesz.slice(-200));
     const ids = uj.map(x => x.id);
@@ -4453,7 +4459,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261230-19';
+const QUICK_VER = '20261230-20';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
