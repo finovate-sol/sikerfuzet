@@ -700,6 +700,11 @@ html:not(.nagy) .gy-fej .st[title="Szokások"]{display:none}
 .nl-kar .akt.ob{display:flex;gap:8px}
 .nl-kar .akt.ob button{flex:1;min-width:0;white-space:nowrap;font-size:13.5px!important;border:0;border-radius:12px;padding:11px 6px!important;height:auto!important;min-height:44px;line-height:1.2!important;font:inherit;font-weight:700;font-size:14px;background:#fff;cursor:pointer}
 .nl-kar .akt.ob button.p{color:#5b3fd6}.nl-kar .akt.ob button.v{color:#c0263b}
+/* gépen a középső rész is egy dobozban, mint a két oldalsó */
+.nagy .gy::before{content:"";grid-column:fej-start / fej-end;grid-row:fej-start / tst-end;background:#fff;border-radius:24px;box-shadow:0 10px 30px rgba(99,102,241,.10);pointer-events:none}
+.nagy .gy > .gy-fej,.nagy .gy > #gyBe,.nagy .gy > .pk,.nagy .gy > .gy-tart,.nagy .gy > .tst{position:relative;z-index:1;margin-left:20px!important;margin-right:20px!important}
+.nagy .gy > .gy-fej{margin-top:16px!important}
+.nagy .gy > .gy-tart{margin-bottom:18px!important}
 </style>
 </head>
 <body>
@@ -1528,12 +1533,16 @@ function racsLapoz(d){
     N.querySelector('[data-rlap="-1"]').disabled = racsLap === 0; N.querySelector('[data-rlap="1"]').disabled = racsLap === db - 1;
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-rlap]'); if(b) racsLapoz(+b.dataset.rlap); });
-addEventListener('resize', () => racsLapoz(0));
+addEventListener('resize', () => { racsLapoz(0); clearTimeout(naptarRajz._t); naptarRajz._t = setTimeout(() => { try { naptarRajz(); } catch(_){} }, 150); });
 function naptarRajz(){
     const W = $('gyNapW'); if(!W) return;
     const l = NAP.d === MA ? (NAP.e || []) : [], most = Date.now(), egesz = l.filter(e => e.egesz), idos = l.filter(e => !e.egesz && e.k);
     $('gyNapDb').textContent = l.length;
     $('gyNap').innerHTML = napirendHtml(egesz, idos, most);
+    if(nagyNezet){ const N = $('gyNap'), inn = $('gyNrIn'), eg = N.querySelector('.nr-eg');
+        if(N && inn && N.clientHeight){ const orak = Math.max(1, Math.round((inn.offsetHeight - 4) / nrHpN));
+            const uj = Math.max(38, Math.floor((N.clientHeight - (eg ? eg.offsetHeight : 0) - 10) / orak));
+            if(uj !== nrHpN){ nrHpN = uj; N.innerHTML = napirendHtml(egesz, idos, most); } } }
     const perc = idos.reduce((a, e) => a + Math.max(0, (new Date(e.v || e.k) - new Date(e.k)) / 60000), 0), most2 = idos.find(e => new Date(e.k).getTime() <= most && new Date(e.v || e.k).getTime() > most);
     const kov = idos.filter(e => new Date(e.k).getTime() > most).sort((a, b) => a.k.localeCompare(b.k))[0];
     $('gyNapOssz').innerHTML = (perc ? `${perc >= 60 ? Math.floor(perc / 60) + ' ó ' : ''}${Math.round(perc % 60) ? Math.round(perc % 60) + ' p ' : ''}tervezve` : 'Még nincs időpontos program')
@@ -1543,7 +1552,8 @@ function naptarRajz(){
     nrFokusz();
     feladatRajz && $('gyFel2') && felSav && flapRajz();
 }
-const NR_HP = () => nagyNezet ? 38 : 40;
+let nrHpN = 38;   // gépen az óra magassága a doboz szabad helyéhez igazodik
+const NR_HP = () => nagyNezet ? nrHpN : 40;
 var nrH0 = 7;
 function napirendHtml(egesz, idos, most){
     const jav = (JAV && JAV.l) || [];
@@ -4011,7 +4021,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261229-25';
+const QUICK_VER = '20261229-27';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
