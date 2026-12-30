@@ -112,15 +112,17 @@ async function renderMiNaplo(friss){
     const lista = mnCache, q = mnKer.trim().toLowerCase(), ma = mnIsoMa();
     const latszik = lista.filter(x => (mnSzuro === 'mind' || x.all === mnSzuro) && (!q || [x.cim, x.ossz, x.maradt, x.feladat, x.igeny].join(' ').toLowerCase().includes(q)));
     const db = k => lista.filter(x => x.all === k).length;
-    const tab = (k, n) => `<button type="button" class="${mnSzuro === k ? 'on' : ''}" data-mnszuro="${k}">${n}</button>`;
+    const tab = (k, n) => `<button type="button" data-mnszuro="${k}"${mnSzuro === k ? ' class="on"' : ''}>${n}</button>`;
     const napok = []; latszik.forEach(x => { const u = napok[napok.length - 1]; if(u && u.d === x.d) u.l.push(x); else napok.push({ d: x.d, l: [x] }); });
     const sorok = napok.map(n => { const [y, m, dd] = String(n.d || '').split('-').map(Number), dt = new Date(y, m - 1, dd);
         return `<div class="nl-tv-sor${n.d === ma ? ' ma' : ''}"><div class="nl-tv-d"><b>${dd || '–'}</b><small>${n.d === ma ? 'MA' : y ? MN_NAP[dt.getDay()] : ''}</small></div>
             <div class="nl-tv-v"><i style="background:${MN_SZ[n.l[0].all] || MN_SZ.kesz}"></i></div><div class="nl-tv-k">${n.l.map(mnKartya).join('')}</div></div>`; }).join('');
     const utolso = lista[0] && lista[0].d, ota = utolso ? Math.round((new Date(ma) - new Date(utolso)) / 864e5) : null;
-    host.innerHTML = `<div class="mn-fej"><div class="mn-cim"><h2>MI napló</h2><span>amit az MI elvégzett helyetted</span></div>
-            <div class="mn-tabok">${tab('mind', 'Mind')}${tab('kesz', 'Elkészült' + (db('kesz') ? ` <em>${db('kesz')}</em>` : ''))}${tab('felig', 'Előkészítve' + (db('felig') ? ` <em>${db('felig')}</em>` : ''))}${tab('jovahagyva', 'Jóváhagyva' + (db('jovahagyva') ? ` <em>${db('jovahagyva')}</em>` : ''))}${db('javitas') ? tab('javitas', `Javításra <em>${db('javitas')}</em>`) : ''}${db('nem') ? tab('nem', `Nem sikerült <em>${db('nem')}</em>`) : ''}</div>
-            <button type="button" class="mn-kerg${mnKerNyit || mnKer ? ' on' : ''}" data-mnkerg aria-label="Keresés"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 11m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0M21 21l-5-5"/></svg></button></div>
+    // a többi magán oldal szabványos fejléce: hős blokk (gépen a fejléc címe alatti sor lesz), fülek és kereső a Napló mintájára (gépen a fejlécbe kerülnek)
+    const het7 = lista.filter(x => Date.now() - (x.ts || 0) < 7 * 864e5 && x.all !== 'nem').length;
+    host.innerHTML = `<div class="sf-hos"><span class="c">MI napló</span><b>${lista.length}</b><span class="s">${lista.length ? `az elmúlt héten ${het7} feladatot vett le rólad az MI` : 'amit az MI elvégzett helyetted'}</span></div>
+        <div class="mn-vez"><div class="pz-seg2 nl-tabok">${tab('mind', 'Mind')}${tab('kesz', 'Elkészült')}${tab('felig', 'Előkészítve')}${tab('jovahagyva', 'Jóváhagyva')}${db('javitas') ? tab('javitas', 'Javításra') : ''}${db('nem') ? tab('nem', 'Nem sikerült') : ''}</div>
+            <div class="nl-fej mn-nlfej"><button type="button" class="nl-ker-g${mnKerNyit || mnKer ? ' on' : ''}" data-mnkerg aria-label="Keresés"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 11m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0M21 21l-5-5"/></svg></button></div></div>
         ${mnKerNyit || mnKer ? `<input type="search" class="nl-ker mn-ker" data-mnker value="${esc(mnKer)}" placeholder="Keresés a feladatokban, összefoglalókban…" autocomplete="off">` : ''}
         <div class="mn-ket"><div class="mn-bal">${mnSzuro === 'mind' && !mnKer ? `<div class="mn-heti-mob">${mnHeti(lista)}</div>` : ''}${lista.length ? `<p class="nl-ota mn-ota">${ota === 0 ? 'Ma is dolgozott helyetted az MI ✓' : ota != null ? `${ota} napja volt az utolsó MI-munka` : ''}</p>` : ''}
             ${sorok ? `<div class="nl-tv">${sorok}</div>` : lista.length ? '<div class="card pv-ures">Nincs találat.</div>'

@@ -5356,7 +5356,7 @@ function stFejAdat(lap){
 }
 // ===== Magán – egységes gépes fejléc (mint a Sikerfüzet Feladatoknál): bal oldalt cím + alcím, jobbra a gombok, alatta a tartalom =====
 // A lap saját középre zárt hős blokkjából (sf-hos) veszi az alcímet és a gombokat; gépen a hős blokk elrejtődik. Telefonon nincs.
-const PV_FEJ_LAPOK = ['szokasok', 'egeszseg', 'konyvek', 'kiszemelt', 'gardrob', 'emberek', 'mentesek', 'celok', 'onismeret', 'enaplo', 'edzes'];
+const PV_FEJ_LAPOK = ['szokasok', 'egeszseg', 'konyvek', 'kiszemelt', 'gardrob', 'emberek', 'mentesek', 'celok', 'onismeret', 'enaplo', 'edzes', 'minaplo'];
 const PV_FEJ_UJ = { szokasok: 'Új szokás', edzes: 'Új edzés', egeszseg: 'Új egészségadat', celok: 'Új cél', enaplo: 'Új bejegyzés', konyvek: 'Új könyv', emberek: 'Új esemény' };
 function pvFejFrissit(){
     const gep = !matchMedia('(max-width:760px)').matches, priv = szTer() === 'priv';
@@ -5398,7 +5398,7 @@ function pvFejFrissit(){
 // a fejlécben a másolatuk áll, ami az eredetit nyomja meg (az eredeti a lapon rejtve marad, a lap
 // saját kezelői így változatlanul működnek). A „sor” lapokon sok a vezérlő: ott a cím alatti sorba kerülnek.
 const PV_FEJ_VE = { celok: ['.cl-tabs'], gardrob: ['.gdr-szem', '.gdr-ful'], onismeret: ['.nl-tabok'], enaplo: ['.nl-tabok', '.nl-fej'],
-    edzes: ['.ez-tabok'], egeszseg: ['.ez-tabok'], emberek: ['.em-szuro'], kiszemelt: ['.ksz-chipek'], mentesek: ['.mt-szur'] };
+    edzes: ['.ez-tabok'], egeszseg: ['.ez-tabok'], emberek: ['.em-szuro'], kiszemelt: ['.ksz-chipek'], mentesek: ['.mt-szur'], minaplo: ['.nl-tabok', '.nl-fej'] };
 const PV_FEJ_SOR = [];
 const PV_FEJ_LENY = { celok: { '.cl-tabs': 'Nézet' } };   // ezek a fejlécben lenyíló választók, hogy minden egy sorba férjen
 // Célok: a terület és a státusz a Szűrő gomb paneljében van (a többi szűrővel együtt)
