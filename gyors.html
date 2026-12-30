@@ -773,6 +773,11 @@ html:not(.nagy) .komp{box-shadow:0 1px 3px rgba(15,23,42,.10),0 8px 24px rgba(15
 .nl-v,.nl-kar,.nl-kar[class*=" t-"],.nl-k,.nl-q,.nl-kp,.gy-menu,.nl-val,.nl-gond,.nq-box{background:#fff!important;border:1px solid #d5dbe6!important;box-shadow:0 1px 3px rgba(15,23,42,.08)!important}
 .nl-kar .kbe .nl-k{border:0!important;background:none!important;box-shadow:none!important}
 .nr-b.mult{opacity:.82!important;filter:saturate(.65)}
+.uz-f{font-size:11.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--hal);margin-bottom:4px}
+.uz-c{display:block;margin-bottom:4px}
+.uz-t{font-size:14px;line-height:1.45;color:var(--szov)}.uz-t p{margin:0 0 6px}.uz-t ul{margin:0 0 6px;padding-left:18px}.uz-t li{margin:2px 0}
+.uz-t.hosszu:not(.nyitva){max-height:9.5em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent)}
+.nl .uz-tov{display:inline-block!important;width:auto!important;min-height:0!important;box-shadow:none!important;border:0!important;background:none!important;margin:2px 0 0!important;padding:4px 0 0!important;font:inherit;font-size:13px;font-weight:800;color:var(--kek,#2f5bd3);cursor:pointer}
 .gy-ker{width:34px;height:34px;border:0;border-radius:99px;background:#fff;display:grid;place-items:center;padding:0;color:var(--szov);cursor:pointer;flex:none;box-shadow:0 1px 2px rgba(15,23,42,.08),0 4px 12px rgba(15,23,42,.06)}
 .gy-ker svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
 .nagy .gy-fej .gy-ker{width:30px;height:30px;box-shadow:none}.nagy .ker-lap{padding-top:70px}
@@ -2081,6 +2086,15 @@ async function gyorsvarFrissit(){
             await modosit('privat', 'gyorsvar', d => { d.info = (d.info || []).filter(x => !ids.includes(x.id)); return true; });
             GV.info = []; adatFrissit && setTimeout(() => adatFrissit(), 800);
         }
+        // automatizmus (pl. Claude ütemezett feladat) üzenete: kártya a csevegésben, nem rögzít semmit, egyszer
+        const uzen = Array.isArray(d.uzen) ? d.uzen : [];
+        if(uzen.length){
+            const ids = uzen.map(x => x.id);
+            await modosit('privat', 'gyorsvar', d => { d.uzen = (d.uzen || []).filter(x => !ids.includes(x.id)); return true; });
+            uzen.forEach(x => { if(naplo.some(b => b.id === x.id)) return;
+                naplo.push({ id: x.id, u: '', ido: x.ido || mostIdo(), tip: 'valasz', all: 'valasz', auto: 1, vh: uzenHtml(x) }); });
+            naploMent(); rajzNaplo(); rezeg([10, 60, 10]);
+        }
         // Action gombbal / Parancsokkal diktált szöveg: úgy rögzítjük, mintha beírtad volna, egyszer
         const szov = Array.isArray(d.szov) ? d.szov : [];
         if(szov.length){
@@ -2092,6 +2106,24 @@ async function gyorsvarFrissit(){
     } catch(e){ console.warn('Quick: gyorsvar', e); }
     varRajz();
 }
+// automatizmus üzenetének kártyája: forrás, cím, szöveg (egyszerű formázással: **félkövér**, „- ” felsorolás), link
+function uzenHtml(x){
+    const sor = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+    const l = String(x.sz || '').split('\n');
+    let h = '', lista = false;
+    l.forEach(t => { const m = t.match(/^\s*[-•*]\s+(.*)$/);
+        if(m){ if(!lista){ h += '<ul>'; lista = true; } h += `<li>${sor(m[1])}</li>`; return; }
+        if(lista){ h += '</ul>'; lista = false; }
+        h += t.trim() ? `<p>${sor(t)}</p>` : ''; });
+    if(lista) h += '</ul>';
+    const hosszu = l.length > 7 || String(x.sz || '').length > 420;
+    return `<div class="uz-f">🤖 ${esc(x.forras || 'Claude')}${x.d && x.d !== MA ? ' · ' + esc(x.d.slice(5).replace('-', '.') + '.') : ''}</div>`
+        + (x.cim ? `<b class="vt uz-c">${esc(x.cim)}</b>` : '')
+        + (h ? `<div class="uz-t${hosszu ? ' hosszu' : ''}">${h}</div>${hosszu ? '<button type="button" class="uz-tov" data-uztov>Tovább ▾</button>' : ''}` : '')
+        + (x.link ? `<div class="cs el-cs"><a class="ch" href="${esc(x.link)}" target="_blank" rel="noopener">↗ Megnyitás</a></div>` : '');
+}
+document.addEventListener('click', e => { const g = e.target.closest('[data-uztov]'); if(!g) return; const t = g.previousElementSibling; if(!t) return;
+    const ny = t.classList.toggle('nyitva'); g.textContent = ny ? 'Kevesebb ▴' : 'Tovább ▾'; });
 function figyRajz(){
     const W = $('gyFigySor'); if(!W) return; const l = (tud.figy || []).slice().sort((a, b) => (a.szint === 'piros' ? 0 : 1) - (b.szint === 'piros' ? 0 : 1));
     const este = typeof esteVan === 'function' && esteVan(); $('gyZarB').hidden = !este; W.querySelector('.fsor-b').hidden = !l.length;
@@ -4465,7 +4497,7 @@ document.addEventListener('click', e => {
     window.gyDiktal = indul;
     // fejlesztői próba (csak ha a helyi jelző be van kapcsolva): szöveg a lapra mikrofon nélkül
     try { if(localStorage.getItem('sf_gyors_teszt')) window.gyHangTeszt = (t, hall) => { torol(); szoveg = t; megy = !!hall; nyit(); gombAll(); }; } catch(_){}
-    try { if(localStorage.getItem('sf_gyors_teszt')) window.gyEdzTeszt = { kerAllit: l => { kerTranz = l; }, kerNyit, kerSzavak, rtChatValt: v => rtChatValt(v), allit: o => { if(o.MAI) MAI = o.MAI; if(o.NAP) NAP = o.NAP; }, nqIndit, szokIllo, tobb, nqTevSzok, rogzit, kpIndit, ipIndit, fqIndit, naplo: () => naplo, rajzNaplo, nqTeszt: f => { NQ_TESZT = f; }, felismer, szoHtml, szoProba, logoUrl, helyTiszta, nlKartya, tudSet: o => Object.assign(tud, o), edzesLap, lapZar, mai: m => { MAI = m; }, st: o => { STRAVA = { all: 'ok', akt: [], uz: 'x', ...o, ido: Date.now() }; }, info: () => ({ nyitva: $('lap').classList.contains('ny'), st: MAI && MAI.edz.map(e => e.st), utolso: naplo.slice(-2).map(x => x.sz).join(' | '), opA: (sor.slice(-1)[0] || {}).a, kerd: (document.querySelector('.ed-kerd') || {}).innerText }) }; } catch(_){}
+    try { if(localStorage.getItem('sf_gyors_teszt')) window.gyEdzTeszt = { uzenHtml, kerAllit: l => { kerTranz = l; }, kerNyit, kerSzavak, rtChatValt: v => rtChatValt(v), allit: o => { if(o.MAI) MAI = o.MAI; if(o.NAP) NAP = o.NAP; }, nqIndit, szokIllo, tobb, nqTevSzok, rogzit, kpIndit, ipIndit, fqIndit, naplo: () => naplo, rajzNaplo, nqTeszt: f => { NQ_TESZT = f; }, felismer, szoHtml, szoProba, logoUrl, helyTiszta, nlKartya, tudSet: o => Object.assign(tud, o), edzesLap, lapZar, mai: m => { MAI = m; }, st: o => { STRAVA = { all: 'ok', akt: [], uz: 'x', ...o, ido: Date.now() }; }, info: () => ({ nyitva: $('lap').classList.contains('ny'), st: MAI && MAI.edz.map(e => e.st), utolso: naplo.slice(-2).map(x => x.sz).join(' | '), opA: (sor.slice(-1)[0] || {}).a, kerd: (document.querySelector('.ed-kerd') || {}).innerText }) }; } catch(_){}
     try { if(localStorage.getItem('sf_gyors_teszt')) window.gyStravaTeszt = o => { STRAVA = { all: 'ok', akt: [], uz: '', ...o, ido: Date.now() }; window.dispatchEvent(new Event('sf-strava')); }; } catch(_){}
     // ha az app háttérbe kerül, a felvétel leáll
     document.addEventListener('visibilitychange', () => {
@@ -4693,7 +4725,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261230-30';
+const QUICK_VER = '20261230-31';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;

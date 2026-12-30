@@ -985,7 +985,8 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
     const valasz = (kod, o) => res.status(kod).json(o);
     if(req.method !== 'POST' && req.method !== 'GET') return valasz(405, { hiba: 'Csak POST.' });
     const b = (req.method === 'POST' && req.body && typeof req.body === 'object') ? req.body : (req.query || {});
-    const k = String(req.get('x-gyors-kulcs') || b.k || '').trim();
+    // a kulcs jöhet fejlécben (x-gyors-kulcs vagy Authorization: Bearer …) vagy a törzsben (k)
+    const k = String(req.get('x-gyors-kulcs') || String(req.get('authorization') || '').replace(/^Bearer\s+/i, '') || b.k || '').trim();
     if(!k || k.length > 100) return valasz(401, { hiba: 'Hiányzik a kulcs.' });
     const ks = await db.doc(`gyors_kulcs/${kulcsHash(k)}`).get();
     if(!ks.exists) return valasz(401, { hiba: 'Érvénytelen kulcs – kérj újat a Quick Kapcsolatok lapján.' });
@@ -1124,5 +1125,22 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
         });
         return valasz(200, { ok: true, uzenet: `Elküldve a Quicknek: „${sz}”` });
     }
-    return valasz(400, { hiba: 'Ismeretlen tip (fizetes / egeszseg / szoveg).' });
+    // Üzenet egy automatizmustól (pl. Claude ütemezett feladat): a Quick csevegésében kártyaként jelenik meg,
+    // nem rögzít semmit. cim: rövid cím, szoveg: a tartalom (több sor is lehet), forras: ki küldte, link: opcionális.
+    if(tip === 'uzenet'){
+        const tisz = (v, n) => String(v == null ? '' : v).replace(/\r\n?/g, '\n').replace(/[\u202f\u2009\u00a0]/g, ' ').trim().slice(0, n);
+        const sz = tisz(b.szoveg || b.sz || b.t, 4000), cim = tisz(b.cim || b.title, 120).replace(/\s+/g, ' ');
+        if(!sz && !cim) return valasz(400, { hiba: 'Üres üzenet (cim / szoveg).' });
+        const forras = tisz(b.forras || b.source || 'Claude', 60).replace(/\s+/g, ' ');
+        const link = /^https:\/\/\S+$/i.test(String(b.link || '').trim()) ? String(b.link).trim().slice(0, 500) : '';
+        await db.runTransaction(async tx => {
+            const s = await tx.get(varRef), d = s.exists ? s.data() : {};
+            let l = Array.isArray(d.uzen) ? d.uzen : [];
+            if(l.some(x => x.sz === sz && x.cim === cim && Math.abs(Date.now() - (x.ts || 0)) < 120000)) return;   // dupla futás
+            l = [...l, { id, d: nap, ido, ts: Date.now(), cim, sz, forras, link }].slice(-30);
+            tx.set(varRef, { uzen: l }, { merge: true });
+        });
+        return valasz(200, { ok: true, uzenet: 'Elküldve a Quick csevegésébe.' });
+    }
+    return valasz(400, { hiba: 'Ismeretlen tip (fizetes / egeszseg / szoveg / uzenet).' });
 });
