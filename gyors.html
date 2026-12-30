@@ -733,6 +733,9 @@ html:not(.nagy) .gy-fej .st[title="Szokások"]{display:none}
 .nagy .gy > .gy-fej,.nagy .gy > #gyBe,.nagy .gy > .pk,.nagy .gy > .gy-tart,.nagy .gy > .tst{position:relative;z-index:1;margin-left:20px!important;margin-right:20px!important}
 .nagy .gy > .gy-fej{margin-top:16px!important}
 .nagy .gy > .gy-tart{margin-bottom:18px!important}
+/* egyszerűbb beviteli sor: a „+” és az „Automatikus” helyett a villám (gyors választó); a Feladatok lapon nincs „Új feladat” gomb */
+#gyPlusz,#gyPill,#fUj{display:none!important}
+#gyVill2 svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round}
 /* kontrasztosabb színek (B): sötétebb szöveg, fehér kártyák árnyékkal, olvashatóbb elmúlt időpontok */
 :root{--szov:#0f1b33;--hal:#4b5670;--vonal:#d6dce6}
 html.nagy,html.nagy body{background:#e4e8ef!important}
@@ -766,6 +769,7 @@ html.nagy,html.nagy body{background:#e4e8ef!important}
     <label for="gyIn" class="sr">Mit rögzítesz?</label>
     <textarea id="gyIn" rows="1" enterkeyhint="send" placeholder="Írd vagy mondd… pl. spar 2100" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
     <div class="komp-al">
+      <button type="button" class="komp-k gy-vill" id="gyVill2" aria-label="Gyors választó: rutinok, víz, edzés" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></button>
       <button type="button" class="komp-k" id="gyPlusz" aria-label="Gyors műveletek"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
       <button type="button" class="komp-pill" id="gyPill" aria-label="Felismert típus és kategória – koppints a módosításhoz"><b>Automatikus</b><span>felismerés</span></button>
       <span class="komp-hely"></span>
@@ -3473,12 +3477,12 @@ function rtChatHtml(){
 }
 function rtChatValt(v){
     rtChat = v === undefined ? !rtChat : !!v;
-    if(rtChat){ gyMenu = false; const g = $('gyVill'); if(g){ g.classList.remove('on'); g.setAttribute('aria-pressed', 'false'); } if(!nagyNezet) nlapNyit(); }
+    if(rtChat){ gyMenu = false; ['gyVill', 'gyVill2'].forEach(id => { const g = $(id); if(g){ g.classList.remove('on'); g.setAttribute('aria-pressed', 'false'); } }); if(!nagyNezet) nlapNyit(); }
     rajzNaplo();
 }
 function gyMenuValt(v){
     gyMenu = v === undefined ? !gyMenu : !!v; if(gyMenu) rtChat = false;
-    const g = $('gyVill'); if(g){ g.classList.toggle('on', gyMenu); g.setAttribute('aria-pressed', gyMenu ? 'true' : 'false'); }
+    ['gyVill', 'gyVill2'].forEach(id => { const g = $(id); if(g){ g.classList.toggle('on', gyMenu); g.setAttribute('aria-pressed', gyMenu ? 'true' : 'false'); } });
     if(gyMenu && !nagyNezet) nlapNyit();
     rajzNaplo();
 }
@@ -4384,6 +4388,7 @@ document.addEventListener('click', e => {
 if(sor.some(x => x.d !== MA)){ sor = sor.filter(x => x.d === MA); sorMent(); }
 $('gyIr').addEventListener('click', irNyit);
 $('gyVill').addEventListener('click', () => gyMenuValt());
+$('gyVill2').addEventListener('click', () => gyMenuValt());
 document.addEventListener('click', e => { if(e.target.closest('[data-gymzar]')) gyMenuValt(false); });
 // a választóból indított művelet után a választó eltűnik (a víz +1 után marad: többször is koppintható)
 document.addEventListener('click', e => { const b = e.target.closest('.gy-menu [data-gyors], .gy-menu [data-szokk], .gy-menu [data-sugk]'); if(b && b.dataset.gyors !== 'viz') gyMenuValt(false); }, true);
@@ -4444,7 +4449,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261230-17';
+const QUICK_VER = '20261230-18';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
