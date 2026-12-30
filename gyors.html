@@ -3242,9 +3242,20 @@ function valaszol(v){
     const cq = csapatKerdes(v);
     const bej = { id: ujId('g'), u: v, ido: mostIdo(), tip: 'valasz', all: 'valasz', vh: cq ? '<b class="vt">✨ Számolok…</b>' : valaszHtml(v), _gond: Date.now() + (cq ? 30000 : 500) };
     naplo.push(bej); naploMent(); rajzNaplo(); if(!nagyNezet) nlapNyit();
-    if(cq) csapatValasz(cq).catch(e => { console.warn('Quick: csapat-kérdés', e); return `<b class="vt">✨ Nem sikerült lekérdezni</b><p class="vp">${esc(String((e && e.message) || e).slice(0, 160))}</p>`; })
-        .then(h => { bej.vh = h; bej._gond = 0; naploMent(); rajzNaplo(); });
+    if(cq) csFuttat(bej, cq);
 }
+// a csapat-válasz kiszámolása: legfeljebb 25 mp, utána „próbáld újra” (nem marad örökre „Számolok…”)
+let csFolyik = {};
+function csFuttat(bej, cq){
+    if(csFolyik[bej.id]) return; csFolyik[bej.id] = 1;
+    const ido = new Promise((_, nem) => setTimeout(() => nem(new Error('Túl sokáig tartott – lehet, hogy gyenge a net.')), 25000));
+    const lep = []; cq._lep = x => lep.push(x);
+    Promise.race([csapatValasz(cq), ido]).catch(e => { console.warn('Quick: csapat-kérdés', lep, e);
+        return `<b class="vt">✨ Nem sikerült lekérdezni</b><p class="vp">${esc(String((e && e.message) || e).slice(0, 160))}</p><div class="cs"><button type="button" class="ch" data-sugk="${esc(bej.u)}">↻ Újra</button></div>`; })
+        .then(h => { delete csFolyik[bej.id]; const b = naplo.find(x => x.id === bej.id) || bej; b.vh = h; b._gond = 0; naploMent(); rajzNaplo(); });
+}
+// újratöltés után a félbemaradt „Számolok…” válaszok újraindulnak
+setTimeout(() => { naplo.filter(b => b.tip === 'valasz' && /Számolok…/.test(b.vh || '') && b.u).forEach(b => { const cq = csapatKerdes(b.u); if(cq) csFuttat(b, cq); else { b.vh = valaszHtml(b.u); b._gond = 0; } }); naploMent(); rajzNaplo(); }, 2500);
 // ===================== csapat-kérdések: a Sikerfüzet statisztika-pillanatképeiből (activity_timers/{uid}_stat_{YYYY-MM}) =====================
 // „Siliga Ádám mai napja: főállás, mellékállás, egyéb” · „X ügyfél-időpontjai a héten” · „a csapat elemzései a héten emberre bontva”
 // A látható munkatársak listáját a Sikerfüzet menti (privat/{uid}_gyorscsapat) – ugyanaz a kör, mint a Statisztikában.
@@ -3399,12 +3410,13 @@ function csIdoCsapHtml(q, rl){
     return h + csChipek(q);
 }
 async function csapatValasz(q){
-    await fbBetolt(); if(!belepve) return '<b class="vt">✨ Ehhez be kell lépned</b><p class="vp">A csapat adatai csak belépve látszanak.</p>';
+    const L = q._lep || (() => {}); L('fb');
+    await fbBetolt(); L('lista'); if(!belepve) return '<b class="vt">✨ Ehhez be kell lépned</b><p class="vp">A csapat adatai csak belépve látszanak.</p>';
     const lista = await csLista();
     if(q.ki && !q.ki.en){ const x = lista.find(y => y.uid === q.ki.uid); if(x) q.ki.n = x.n; }
     if(!q.ki && !lista.length) return '<b class="vt">✨ Még nem látom a csapatodat</b><p class="vp">Nyisd meg egyszer a Sikerfüzetet (az új verziót): onnan tudja meg a Quick, kiknek az adatait láthatod.</p>';
     if(!q.ki && lista.length <= 1) q.ki = { uid, n: (lista[0] || {}).n || 'Te', en: 1 };
-    const emberek = q.ki ? [{ uid: q.ki.uid, n: q.ki.n }] : lista, rl = await csAdat(q, emberek);
+    L('adat'); const emberek = q.ki ? [{ uid: q.ki.uid, n: q.ki.n }] : lista, rl = await csAdat(q, emberek); L('rajz');
     if(q.ki) return q.mit === 'ido' ? csIdoHtml(q, rl[0]) : csIdopEgyHtml(q, rl[0]);
     return q.mit === 'ido' ? csIdoCsapHtml(q, rl) : csIdopCsapHtml(q, rl);
 }
@@ -4424,7 +4436,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261230-13';
+const QUICK_VER = '20261230-14';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
