@@ -3083,11 +3083,12 @@ const EZ_CS_IK = { edz: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6
 function ezCsopFulHtml(akt, tabok){   // tabok: [[kulcs, név, aktív], …] – az Edzés fülei
     const gomb = (k, n, cls) => `<button type="button" data-eztab="${k}"${cls ? ` class="${cls}"` : ''}>${n}</button>`;
     const edz = akt === 'edz'
-        ? `<span class="ez-fcs akt"><span class="ez-cs-nev">${EZ_CS_IK.edz}Edzés</span>${tabok.map(([k, n, on]) => gomb(k, n, on ? 'on' : '')).join('')}</span>`
+        // a címke maga a „Ma” nézet: rányomva az Edzés mai lapja nyílik
+        ? `<span class="ez-fcs akt"><button type="button" class="ez-cs-nev${tabok[0][2] ? ' on' : ''}" data-eztab="${tabok[0][0]}">${EZ_CS_IK.edz}Edzés</button>${tabok.slice(1).map(([k, n, on]) => gomb(k, n, on ? 'on' : '')).join('')}</span>`
         : `<span class="ez-fcs"><button type="button" class="ez-cs-nev" data-eztab="${tabok[0][0]}">${EZ_CS_IK.edz}Edzés</button>${tabok.slice(1).map(([k, n]) => gomb(k, n, 'ez-cs-rejt')).join('')}</span>`;
     const eg = akt === 'eg'
-        ? `<span class="ez-fcs akt"><span class="ez-cs-nev">${EZ_CS_IK.eg}Egészség</span>${[['ma', 'Ma'], ['vissza', 'Visszatekintés']].map(([k, n]) =>
-            `<button type="button" data-egnezet="${k}"${egNezet === k ? ' class="on"' : ''}>${n}</button>`).join('')}</span>`
+        ? `<span class="ez-fcs akt"><button type="button" class="ez-cs-nev${egNezet === 'ma' ? ' on' : ''}" data-egnezet="ma">${EZ_CS_IK.eg}Egészség</button>`
+            + `<button type="button" data-egnezet="vissza"${egNezet === 'vissza' ? ' class="on"' : ''}>Visszatekintés</button></span>`
         : `<span class="ez-fcs"><button type="button" class="ez-cs-nev" data-eztab="eg">${EZ_CS_IK.eg}Egészség</button></span>`;
     return `<div class="pz-seg2 ez-tabok ez-csop">${edz}${eg}</div>`;
 }
