@@ -2313,6 +2313,38 @@ async function kulcsKer(uj){
     } catch(e){ kulcsHiba = /not-found|internal/i.test(String(e.code || '')) ? 'A szerveroldali rész még nincs telepítve (gyorsKulcs).' : /fetch|network|import/i.test(String(e.message || '')) ? 'Nincs internetkapcsolat – próbáld újra.' : String(e.message || e); }
     klapRajz();
 }
+// ===== értesítések (Web Push): az automatizmusok üzenetei és feladatai a telefonra / gépre =====
+const PUSH_TAM = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && location.protocol === 'https:';
+let pushBe = false, pushHiba = '';
+const b64u = s => { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+async function pushMent(sub){
+    await fbBetolt(); if(!belepve) throw new Error('lépj be');
+    const j = sub.toJSON(), uj = { endpoint: j.endpoint, keys: j.keys, ua: (navigator.userAgent.match(/iPhone|iPad|Macintosh|Android|Windows/) || ['?'])[0], ts: Date.now() };
+    await modosit('privat', 'push', d => { const l = (Array.isArray(d.subs) ? d.subs : []).filter(x => x.endpoint !== uj.endpoint); d.subs = [...l, uj].slice(-10); return true; });
+}
+async function pushAllapot(){
+    if(!PUSH_TAM || Notification.permission !== 'granted'){ pushBe = false; return; }
+    try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); pushBe = !!sub; if(sub) pushMent(sub).catch(() => {}); } catch(_){ pushBe = false; }
+}
+async function pushBekapcs(){
+    pushHiba = '';
+    try {
+        if(!PUSH_TAM) throw new Error(/iPhone|iPad/.test(navigator.userAgent) ? 'iPhone-on előbb tedd a Quicket a kezdőképernyőre (Megosztás → Főképernyőhöz adás), és onnan nyisd meg.' : 'Ez a böngésző nem tud értesítést fogadni.');
+        const engedely = await Notification.requestPermission();
+        if(engedely !== 'granted') throw new Error('Az értesítést nem engedélyezted – a Beállításokban (Értesítések → Quick) bekapcsolhatod.');
+        const kr = await fetch(GYORS_BE + '?vapid=1').then(x => x.json());
+        if(!kr.kulcs) throw new Error(kr.hiba || 'A szerveren még nincs beállítva az értesítés.');
+        const reg = await navigator.serviceWorker.ready;
+        let sub = await reg.pushManager.getSubscription();
+        if(sub && sub.options && sub.options.applicationServerKey){ const regi = new Uint8Array(sub.options.applicationServerKey), uj = b64u(kr.kulcs); if(regi.length !== uj.length || regi.some((v, i) => v !== uj[i])){ await sub.unsubscribe(); sub = null; } }
+        if(!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(kr.kulcs) });
+        await pushMent(sub); pushBe = true; rezeg(12);
+    } catch(e){ pushHiba = String(e && e.message || e); pushBe = false; }
+    try { klapRajz(); } catch(_){} try { rajzNaplo(); } catch(_){}
+    if(pushHiba) alert(pushHiba);
+}
+document.addEventListener('click', e => { const g = e.target.closest('[data-pushbe]'); if(g){ e.preventDefault(); g.disabled = true; pushBekapcs().finally(() => { g.disabled = false; }); } });
+setTimeout(() => pushAllapot().then(() => { try { rajzNaplo(); } catch(_){} }), 2500);
 function masolSor(ertek, id){ return `<div class="masol"><input readonly id="${id}" value="${esc(ertek)}"><button type="button" data-masol="${id}">Másolás</button></div>`; }
 function klapRajz(){
     const L = $('kLista'); if(!L || $('klap').hidden) return;
@@ -2323,6 +2355,8 @@ function klapRajz(){
     ${telepBlokk()}
     <section class="kk"><h3>📅 Google Naptár<span class="all ${napOk ? 'on' : napHiba ? 'off' : 'var'}">${napOk ? 'kapcsolva' : napHiba ? 'hiba' : 'ellenőrzés…'}</span></h3>
       <p>${napOk ? `A mai programjaid a Ma képernyőn, a feladatok fölött látszanak (${NAP.e.length} ma). A kijelölt naptáraidat mutatja.` : napHiba === 'nincs kapcsolat' ? 'Most nincs internetkapcsolat, később újrapróbálja.' : napHiba ? esc(napHiba) + ' – a Sikerfüzetben a Naptár oldalon kösd össze újra a Google-fiókodat.' : 'Ugyanazt a Google-kapcsolatot használja, mint a Sikerfüzet naptára.'}</p></section>
+    <section class="kk"><h3>🔔 Értesítések<span class="all ${pushBe ? 'on' : 'off'}">${pushBe ? 'bekapcsolva' : 'ki'}</span></h3><p>Ha egy automatizmus (pl. Mail inbox) üzenetet vagy feladatot küld, értesítés jön erre az eszközre – a Quick zárva is lehet.${/iPhone|iPad/.test(navigator.userAgent) ? ' iPhone-on csak a kezdőképernyőre tett Quickkel működik.' : ''}</p>
+      ${pushHiba ? `<p>${esc(pushHiba)}</p>` : ''}<p><button type="button" class="gomb${pushBe ? ' m' : ''}" data-pushbe>${pushBe ? 'Újra feliratkozás ezen az eszközön' : 'Értesítések bekapcsolása'}</button></p></section>
     <section class="kk"><h3>🔑 Személyes kulcs</h3><p>Az iPhone Parancsok ezzel küldi a fizetéseket és az egészségadatokat a háttérben – a Quicket meg sem kell nyitnia.</p>${kulcsBlokk}
       <p style="margin-top:10px">Cím (mindkét automatizáláshoz):</p>${masolSor(GYORS_BE, 'kCim')}</section>
     <section class="kk"><h3>💳 Apple Pay fizetés</h3><p>Kártyás fizetés után a költés ide, a „Jóváhagyásra vár” sorba kerül – egy koppintással rögzíted, a kategóriát a szokott módon felismeri.</p>
@@ -3790,6 +3824,7 @@ function gyMenuHtml(){
     if(!M.suly) r += ch('data-gyors="suly"', '⚖️ Súly');
     if(!M.alv) r += ch('data-gyors="alvas"', '😴 Alvás');
     if(!r && !szN.length) r = '<small class="gm-ures">Mára minden megvan ✓</small>';
+    if(!pushBe && PUSH_TAM && Notification.permission !== 'denied') r += ch('data-pushbe', '🔔 Értesítések bekapcsolása');
     for(const x of szN) r += ch(`data-szokk="${esc(x.id)}"`, '✅ ' + x.n);
     const k = ch('data-sugk="Mennyit költöttem ma?"', '💳 Ma mennyit költöttem?') + ch('data-sugk="Mennyit költöttem ebben a hónapban?"', '📊 Havi költés')
         + ch('data-sugk="Mi van még hátra ma?"', '📋 Mi van hátra?') + '<button type="button" class="ch kp-x" data-gymzar>Bezár</button>';
@@ -4838,7 +4873,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261230-36';
+const QUICK_VER = '20261230-37';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;

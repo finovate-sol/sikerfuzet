@@ -63,3 +63,21 @@ self.addEventListener('fetch', e => {
         })());
     }
 });
+
+// Web Push: az automatizmusok (Mail inbox…) üzenetei és feladatai – a Quick zárva is lehet
+self.addEventListener('push', e => {
+    let d = {}; try { d = e.data ? e.data.json() : {}; } catch(_){ d = { szoveg: e.data ? e.data.text() : '' }; }
+    e.waitUntil(self.registration.showNotification(d.cim || 'Quick', {
+        body: d.szoveg || '', tag: d.tag || 'quick', renotify: true,
+        icon: 'icons/gyors/icon-192.png', badge: 'icons/gyors/icon-192.png', data: { url: d.url || 'gyors.html' } }));
+});
+self.addEventListener('notificationclick', e => {
+    e.notification.close();
+    const cel = new URL((e.notification.data && e.notification.data.url) || 'gyors.html', self.registration.scope).href;
+    e.waitUntil((async () => {
+        const l = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        const q = l.find(c => c.url.includes('gyors.html')) || l[0];
+        if(q){ await q.focus(); if(!q.url.includes('gyors.html') && q.navigate) await q.navigate(cel); return; }
+        await self.clients.openWindow(cel);
+    })());
+});

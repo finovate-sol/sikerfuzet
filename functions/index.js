@@ -743,7 +743,30 @@ exports.szamlaOlvas = onCall(SZAMLA_OPTS, async req => {
 // egy „info” bejegyzés a gyorsvar-ba, hogy a Quick megmutassa, mi jött be.
 // ============================================================================
 const crypto = require('node:crypto');
-const GYORS_OPTS = { region: 'europe-west1', maxInstances: 2, timeoutSeconds: 20 };
+// Web Push (a Quick értesítései): a privát kulcs titok (VAPID_PRIVATE, base64url, P-256), a nyilvános kulcs ebből számolódik
+const VAPID_PRIVATE = defineSecret('VAPID_PRIVATE');
+const GYORS_OPTS = { region: 'europe-west1', maxInstances: 2, timeoutSeconds: 20, secrets: [VAPID_PRIVATE] };
+function vapidKulcsok(){
+    const priv = String(VAPID_PRIVATE.value() || '').trim(); if(!priv) return null;
+    const e = crypto.createECDH('prime256v1'); e.setPrivateKey(Buffer.from(priv, 'base64url'));
+    return { pub: e.getPublicKey().toString('base64url'), priv };
+}
+// értesítés a felhasználó összes feliratkozott eszközére (privat/{uid}_push.subs); a lejárt feliratkozásokat törli
+async function pushKuld(uid, { cim, szoveg, url, tag }){
+    try {
+        const v = vapidKulcsok(); if(!v) return 0;
+        const ref = db.doc(`privat/${uid}_push`), s = await ref.get(), subs = (s.exists && Array.isArray(s.data().subs)) ? s.data().subs : [];
+        if(!subs.length) return 0;
+        const webpush = require('web-push');
+        webpush.setVapidDetails('https://github.com/finovate-sol/sikerfuzet', v.pub, v.priv);
+        const adat = JSON.stringify({ cim: String(cim || 'Quick').slice(0, 120), szoveg: String(szoveg || '').slice(0, 300), url: url || 'gyors.html', tag: tag || 'quick' });
+        const rossz = [];
+        const ok = await Promise.all(subs.map(x => webpush.sendNotification({ endpoint: x.endpoint, keys: x.keys }, adat, { TTL: 86400, urgency: 'high' })
+            .then(() => 1).catch(err => { if(err && (err.statusCode === 404 || err.statusCode === 410)) rossz.push(x.endpoint); else console.warn('push', err && err.statusCode, err && err.body); return 0; })));
+        if(rossz.length) await ref.set({ subs: subs.filter(x => !rossz.includes(x.endpoint)) }, { merge: true });
+        return ok.reduce((a, c) => a + c, 0);
+    } catch(e){ console.warn('pushKuld', e); return 0; }
+}
 const kulcsHash = k => crypto.createHash('sha256').update(String(k)).digest('hex');
 const bpNap = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Budapest' }).format(new Date());
 const bpIdo = () => new Intl.DateTimeFormat('hu-HU', { timeZone: 'Europe/Budapest', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
@@ -984,6 +1007,8 @@ async function gyVisszatolt(b, uid, ma, ido, id, varRef, valasz){
 exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
     const valasz = (kod, o) => res.status(kod).json(o);
     if(req.method !== 'POST' && req.method !== 'GET') return valasz(405, { hiba: 'Csak POST.' });
+    // a Web Push nyilvános kulcsa (nem titok) – a Quick ezzel iratkozik fel az értesítésekre
+    if(req.method === 'GET' && req.query && req.query.vapid != null){ res.set('Access-Control-Allow-Origin', '*'); const v = vapidKulcsok(); return v ? valasz(200, { ok: true, kulcs: v.pub }) : valasz(503, { hiba: 'Az értesítések még nincsenek beállítva (VAPID_PRIVATE).' }); }
     const b = (req.method === 'POST' && req.body && typeof req.body === 'object') ? req.body : (req.query || {});
     // a kulcs jöhet fejlécben (x-gyors-kulcs vagy Authorization: Bearer …) vagy a törzsben (k)
     const k = String(req.get('x-gyors-kulcs') || String(req.get('authorization') || '').replace(/^Bearer\s+/i, '') || b.k || '').trim();
@@ -1140,7 +1165,8 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
             l = [...l, { id, d: nap, ido, ts: Date.now(), cim, sz, forras, link }].slice(-30);
             tx.set(varRef, { uzen: l }, { merge: true });
         });
-        return valasz(200, { ok: true, uzenet: 'Elküldve a Quick csevegésébe.' });
+        const pk = await pushKuld(uid, { cim: `🤖 ${forras}${cim ? ': ' + cim : ''}`, szoveg: sz.replace(/\*\*/g, '').replace(/\s+/g, ' '), tag: 'uz-' + id });
+        return valasz(200, { ok: true, push: pk, uzenet: 'Elküldve a Quick csevegésébe.' });
     }
     // automatizmus (pl. Mail inbox) feladatai: új feladat állandó kulccsal (duplázás nélkül), illetve egy korábbi kipipálása bizonyítékkal.
     // A Google Feladatokba a Quick veszi fel (ott van a Google-hozzáférés); itt csak sorba állnak.
@@ -1174,7 +1200,10 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
                 l.push({ ...f, id: 'f' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex'), d: nap, ido, ts: Date.now() }); kipipal++; });
             tx.set(varRef, { fel: l.slice(-60) }, { merge: true });
         });
-        return valasz(200, { ok: true, felvett, kipipal, mar, uzenet: `Feladat: ${felvett} új, ${kipipal} kipipálás${mar ? `, ${mar} már megvolt / ismeretlen` : ''}.` });
+        let pk = 0;
+        if(felvett || kipipal) pk = await pushKuld(uid, { cim: `🤖 ${forras}: ${felvett ? felvett + ' új feladat' : ''}${felvett && kipipal ? ', ' : ''}${kipipal ? kipipal + ' kipipálva' : ''}`,
+            szoveg: [...ujak.map(f => '• ' + f.c + (f.due ? ' (' + f.due.slice(5).replace('-', '.') + '.)' : '')), ...keszek.map(f => '✓ ' + f.kulcs)].slice(0, 6).join('\n'), tag: 'fel-' + id });
+        return valasz(200, { ok: true, felvett, kipipal, mar, push: pk, uzenet: `Feladat: ${felvett} új, ${kipipal} kipipálás${mar ? `, ${mar} már megvolt / ismeretlen` : ''}.` });
     }
     return valasz(400, { hiba: 'Ismeretlen tip (fizetes / egeszseg / szoveg / uzenet / feladat).' });
 });
