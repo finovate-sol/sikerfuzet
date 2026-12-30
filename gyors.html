@@ -808,7 +808,8 @@ html:not(.nagy) .komp{box-shadow:0 1px 3px rgba(15,23,42,.10),0 8px 24px rgba(15
 @keyframes szw{from{opacity:0;filter:blur(2px)}to{opacity:1;filter:none}}
 .nl-gond{align-items:center}.nl-gond span{font-size:12px;font-weight:700;color:var(--hal);margin-left:4px}
 @media (prefers-reduced-motion:reduce){.sz-w{animation:none;opacity:1}}
-.nl-le{position:sticky;align-self:center;margin:-46px auto 8px;z-index:5;border:0;border-radius:999px;padding:8px 16px;font:inherit;font-size:13px;font-weight:800;color:#fff;background:var(--kek,#2f5bd3);box-shadow:0 4px 14px rgba(15,23,42,.22);cursor:pointer;animation:beB .3s cubic-bezier(.2,1.2,.35,1)}
+.nl-le{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:6;min-width:40px;height:40px;border:0;border-radius:999px;padding:0 14px;font:inherit;font-size:13px;font-weight:800;color:#fff;background:var(--kek,#2f5bd3);box-shadow:0 4px 14px rgba(15,23,42,.22);cursor:pointer;animation:nlLeBe .25s cubic-bezier(.2,1.2,.35,1)}
+@keyframes nlLeBe{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translateX(-50%)}}
 .nl-le[hidden]{display:none}
 /* időbélyeg a csevegésben: középen pirula, két oldalt vékony vonal */
 .nl > .nl-ido{align-self:stretch;display:flex;align-items:center;gap:12px;margin:8px 4px 2px;font-size:12px;font-weight:800;color:var(--szov)}
@@ -3993,8 +3994,7 @@ function gyMenuValt(v){
 }
 function rajzNaplo(){
     const el = $('nl'), lat = naplo.filter(b => b.all !== 'torolt'), varH = varChatHtml() + gyMenuHtml() + rtChatHtml() + edzChatHtml();
-    const nyitD = [...el.querySelectorAll('details[open][data-k]')].map(d => d.dataset.k);
-    setTimeout(() => nyitD.forEach(k => { const d = el.querySelector(`details[data-k="${CSS.escape(k)}"]`); if(d) d.open = true; }), 0);
+    nlAllapot = nlAllapotMent(el);
     const gyH = el.scrollTop, gyAlj = el.scrollHeight - el.scrollTop - el.clientHeight < 90;
     if(!lat.length && varH){ el.innerHTML = '<i class="nl-m" data-m="_v" hidden></i>' + varH; nlGorget(el, gyH, gyAlj, nlAnimal(el)); rajzPakli(); allapot(); toastRajz(); return; }
     if(!lat.length){ nlElso = false; el.innerHTML = `<div class="nl-ures"><b>Írd vagy mondd, mi történt.</b><br>„spar 2100” · „94,2 kg” · „víz” · „futás 30 perc” · „nézd meg az edzést” · „olvasás kész” · „napló: …”</div>`; rajzPakli(); allapot(); toastRajz(); return; }
@@ -4027,20 +4027,44 @@ var nlLatott = new Set(), nlElso = true, nlIndul = Date.now();
 // és az új üzenetről egy „↓ Új üzenet” gomb szól
 function nlGorget(el, regi, alj, _){
     const uj = nlAnimal._db || 0, sajat = nlAnimal._sajat; nlAnimal._db = 0; nlAnimal._sajat = false;
+    nlAllapotVissza(el, nlAllapot); const st = nlAllapot; nlAllapot = null;
     if(alj || sajat || nlElsoGorg){ el.scrollTop = el.scrollHeight; nlElsoGorg = false; nlLeGomb(false); return; }
-    el.scrollTop = regi;
-    if(uj) nlLeGomb(true);
+    // feljebb olvasol: ugyanaz az üzenet maradjon ugyanott (nem a nyers görgetési érték – fölötte változhatott a tartalom)
+    const h = st && st.hor && el.querySelector(`.nl-m[data-m="${CSS.escape(st.hor)}"]`), hn = h && nlHorgonyEl(h);
+    if(hn) el.scrollTop += hn.getBoundingClientRect().top - el.getBoundingClientRect().top - st.elt; else el.scrollTop = regi;
+    nlLeGomb(true, uj);
+}
+// újrarajzolás előtt: melyik üzenet van a képernyő tetején, és mi van kinyitva (Tovább ▾, lenyíló részletek)
+var nlAllapot = null;
+const nlHorgonyEl = m => { let n = m.nextElementSibling; while(n && (n.hidden || n.classList.contains('nl-m'))) n = n.nextElementSibling; return n; };
+function nlCsoportok(el, fn){ let id = '', idx = {}; [...el.children].forEach(c => { if(c.classList.contains('nl-m')){ id = c.dataset.m; return; }
+    c.querySelectorAll('details, [data-uztov]').forEach(x => { const k = id + ':' + (idx[id] = (idx[id] || 0) + 1); fn(k, x); }); }); }
+function nlAllapotMent(el){
+    const nyit = new Set(); nlCsoportok(el, (k, x) => { if(x.tagName === 'DETAILS' ? x.open : x.previousElementSibling && x.previousElementSibling.classList.contains('nyitva')) nyit.add(k); });
+    const top = el.getBoundingClientRect().top; let hor = '', elt = 0;
+    for(const m of el.querySelectorAll('.nl-m')){ const n = nlHorgonyEl(m); if(!n) continue; const r = n.getBoundingClientRect(); if(r.bottom > top + 4){ hor = m.dataset.m; elt = r.top - top; break; } }
+    return { nyit, hor, elt };
+}
+function nlAllapotVissza(el, st){
+    if(!st || !st.nyit.size) return;
+    nlCsoportok(el, (k, x) => { if(!st.nyit.has(k)) return;
+        if(x.tagName === 'DETAILS') x.open = true; else if(x.previousElementSibling){ x.previousElementSibling.classList.add('nyitva'); x.textContent = 'Kevesebb ▴'; } });
 }
 var nlElsoGorg = true;
-function nlLeGomb(kell){
-    let g = document.getElementById('nlLe');
-    if(!g && kell){ g = document.createElement('button'); g.type = 'button'; g.id = 'nlLe'; g.className = 'nl-le'; g.textContent = '↓ Új üzenet';
-        g.addEventListener('click', () => { const el = $('nl'); el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' }); nlLeGomb(false); }); }
+// ↓ gomb középen, amíg feljebb vagy görgetve; ha közben új üzenet jött, „↓ Új üzenet” felirattal
+function nlLeGomb(kell, uj){
+    const el = $('nl'); let g = document.getElementById('nlLe');
+    if(kell && el.scrollHeight - el.scrollTop - el.clientHeight < 160 && !uj) kell = false;
+    if(!g && kell){ g = document.createElement('button'); g.type = 'button'; g.id = 'nlLe'; g.className = 'nl-le'; g.setAttribute('aria-label', 'Ugrás a legújabbra');
+        g.addEventListener('click', () => { const n = $('nl'); n.scrollTo({ top: n.scrollHeight, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); nlLeGomb(false); }); }
     if(!g) return;
-    const el = $('nl'); if(kell && g.parentNode !== el.parentNode) el.parentNode.insertBefore(g, el.nextSibling);
+    if(kell && g.parentNode !== el.parentNode){ el.parentNode.insertBefore(g, el.nextSibling); if(getComputedStyle(el.parentNode).position === 'static') el.parentNode.style.position = 'relative'; }
+    if(uj) g.classList.add('uj'); else if(!kell) g.classList.remove('uj');
+    g.textContent = g.classList.contains('uj') ? '↓ Új üzenet' : '↓';
     g.hidden = !kell;
 }
-document.addEventListener('scroll', e => { const el = e.target; if(el && el.id === 'nl' && el.scrollHeight - el.scrollTop - el.clientHeight < 90) nlLeGomb(false); }, true);
+document.addEventListener('scroll', e => { const el = e.target; if(!el || el.id !== 'nl') return;
+    const tav = el.scrollHeight - el.scrollTop - el.clientHeight; if(tav < 90) nlLeGomb(false); else if(tav > 240) nlLeGomb(true); }, true);
 // az MI-válasz szavanként jelenik meg, mint egy igazi chatben (legfeljebb ~1,5 mp alatt)
 function szavankent(c){
     const tn = [], w = document.createTreeWalker(c, NodeFilter.SHOW_TEXT, { acceptNode: n => n.nodeValue.trim() && !n.parentNode.closest('button,a,details,.nl-mi') ? 1 : 3 });
@@ -5018,7 +5042,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261230-42';
+const QUICK_VER = '20261230-43';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
