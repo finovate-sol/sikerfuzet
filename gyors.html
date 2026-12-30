@@ -773,6 +773,10 @@ html:not(.nagy) .komp{box-shadow:0 1px 3px rgba(15,23,42,.10),0 8px 24px rgba(15
 .nl-v,.nl-kar,.nl-kar[class*=" t-"],.nl-k,.nl-q,.nl-kp,.gy-menu,.nl-val,.nl-gond,.nq-box{background:#fff!important;border:1px solid #d5dbe6!important;box-shadow:0 1px 3px rgba(15,23,42,.08)!important}
 .nl-kar .kbe .nl-k{border:0!important;background:none!important;box-shadow:none!important}
 .nr-b.mult{opacity:.82!important;filter:saturate(.65)}
+/* időbélyeg a csevegésben: középen pirula, két oldalt vékony vonal */
+.nl > .nl-ido{align-self:stretch;display:flex;align-items:center;gap:12px;margin:8px 4px 2px;font-size:12px;font-weight:800;color:var(--szov)}
+.nl > .nl-ido::before,.nl > .nl-ido::after{content:"";flex:1;height:1px;background:#cdd4e1}
+.nl-ido-p{background:#dce2ec;border-radius:999px;padding:4px 12px;line-height:1.2}
 /* egységes doboz-fejlécek (gépen): mindhárom doboz tetején halványkék sáv, azonos magasság és betű */
 .nagy .gy-fel2>.gy-csev-fej,.nagy .gy-csev>.gy-csev-fej{margin:-16px -16px 10px;padding:0 18px;min-height:52px;box-sizing:border-box;background:#eef2f8;border-bottom:1px solid #dde3ed;border-radius:24px 24px 0 0}
 .nagy .gy > .gy-fej{margin:0 0 12px!important;padding:0 14px 0 18px;gap:6px;min-height:52px;box-sizing:border-box;background:#eef2f8;border-bottom:1px solid #dde3ed;border-radius:24px 24px 0 0;align-items:center}
@@ -3548,7 +3552,7 @@ function rajzNaplo(){
     el.innerHTML = lat.map(b => {
         let h = '';
         h += `<i class="nl-m" data-m="${esc(b.id)}" hidden></i>`;
-        if(b.ido && b.ido.slice(0, 4) !== ut.slice(0, 4)){ h += `<span class="nl-ido">${esc(b.ido)}</span>`; } ut = b.ido || ut;
+        if(b.ido && b.ido.slice(0, 4) !== ut.slice(0, 4)){ h += `<span class="nl-ido"><span class="nl-ido-p">${esc(b.ido)}</span></span>`; } ut = b.ido || ut;
         if(b.u) h += `<div class="nl-u">${esc(b.u)}</div>`;
         if(b._gond && b._gond > Date.now()){ h += '<div class="nl-gond" aria-label="Gondolkodom…"><i></i><i></i><i></i></div>'; clearTimeout(rajzNaplo._t); rajzNaplo._t = setTimeout(rajzNaplo, b._gond - Date.now() + 20); }
         else if(b.vh){ h += `<div class="nl-v nl-kar nl-val">${b.vh}</div>`; }
@@ -4523,7 +4527,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261230-24';
+const QUICK_VER = '20261230-25';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
