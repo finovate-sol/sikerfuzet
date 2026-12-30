@@ -1599,11 +1599,11 @@ function napirendHtml(egesz, idos, most){
 // a feladat időpontja a feladaté (task_meta hm/ho) – a napirendben a feladatból rajzolt blokk, nem naptáresemény
 const isoHelyi = d => { const z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}:00`; };
 function felBlokkok(){
-    return FEL.t.filter(t => t.d === MA && t.hm).map(t => { const k = new Date(MA + 'T' + t.hm + ':00');
-        return { id: 'f:' + t.id, c: (felKesz.has(t.id) ? '✅ ' : '') + t.c, k: isoHelyi(k), v: isoHelyi(new Date(k.getTime() + (t.ho || 60) * 60000)), f: t.id, tf: 1, u: '', _hiba: t._hiba || '' }; });
+    return FEL.t.filter(t => t.d === MA && t.hm).concat((FEL.kesz || []).filter(t => t.hm && (!t.d || t.d === MA))).map(t => { const k = new Date(MA + 'T' + t.hm + ':00');
+        return { id: 'f:' + t.id, c: (felKesz.has(t.id) || t.kd ? '✅ ' : '') + t.c, k: isoHelyi(k), v: isoHelyi(new Date(k.getTime() + (t.ho || 60) * 60000)), f: t.id, tf: 1, u: '', _hiba: t._hiba || '' }; });
 }
 // a régi (feladatból készült) naptáresemények kimaradnak: azokat a felRegiAtalakit egyszer feladat-időponttá alakítja
-function napE(){ return (NAP.d === MA ? (NAP.e || []).filter(e => !e.f || !FEL.t.some(t => t.id === e.f)) : []).concat(felBlokkok()); }
+function napE(){ return (NAP.d === MA ? (NAP.e || []).filter(e => !e.f || !(FEL.t.some(t => t.id === e.f) || (FEL.kesz || []).some(t => t.id === e.f))) : []).concat(felBlokkok()); }
 function napBeosztas(id){ return felBlokkok().find(e => e.f === id) || null; }
 // a feladat időpontjának mentése (hm: 'HH:MM' vagy '' = nincs; perc: hossz) – ha időpontot kap, a határideje is ma lesz
 async function felIdoMent(t, hm, perc){
@@ -2054,7 +2054,12 @@ async function feladatFrissit(eroltet){
             .then(d => (d.items || []).filter(t => !t.deleted && t.status !== 'completed' && String(t.title || '').trim())
                 .map(t => felPrio({ id: t.id, l: l.id, c: String(t.title).trim(), d: t.due ? t.due.slice(0, 10) : '', m: magan.has(l.id) ? 1 : 0, ln: String(l.title || '').trim(), nr: String(t.notes || ''), pg: l.title === PG_LISTA ? 1 : 0 }, meta)))
             .catch(() => [])));
-        FEL = { t: per.flat(), ido: Date.now(), lk: (listak.items || []).map(l => ({ id: l.id, n: String(l.title || '').trim(), m: magan.has(l.id) ? 1 : 0 })) }; ls.set('sf_gyors_fel', FEL); felHiba = '';
+        // a ma kipipáltak (a Sikerfüzetben vagy itt): áthúzva látszanak a Ma listában és a napirendben
+        const ma0 = new Date(MA + 'T00:00:00'), kl = await Promise.all((listak.items || []).map(l => gFetch(`/lists/${l.id}/tasks?showCompleted=true&showHidden=true&completedMin=${encodeURIComponent(ma0.toISOString())}&maxResults=100`, { method: 'GET' })
+            .then(d => (d.items || []).filter(t => !t.deleted && t.status === 'completed' && t.completed && new Date(t.completed) >= ma0 && String(t.title || '').trim())
+                .map(t => felPrio({ id: t.id, l: l.id, c: String(t.title).trim(), d: t.due ? t.due.slice(0, 10) : '', m: magan.has(l.id) ? 1 : 0, ln: String(l.title || '').trim(), nr: String(t.notes || ''), pg: l.title === PG_LISTA ? 1 : 0, kd: t.completed }, meta)))
+            .catch(() => [])));
+        FEL = { t: per.flat(), kesz: kl.flat(), ido: Date.now(), lk: (listak.items || []).map(l => ({ id: l.id, n: String(l.title || '').trim(), m: magan.has(l.id) ? 1 : 0 })) }; ls.set('sf_gyors_fel', FEL); felHiba = '';
     } catch(e){ console.warn('Quick: feladatok', e); felHiba = String(e && e.message || 'nem sikerült'); }
     felFut = false; feladatRajz();
 }
@@ -2105,7 +2110,10 @@ function flapRajz(){
         const g = [...cs2.entries()].sort((a, b) => a[0][0] - b[0][0] || b[1].length - a[1].length || a[0].localeCompare(b[0], 'hu'));
         return `<p class="fcsop${c ? ' ' + c : ''}">${n} · ${x.length}</p>${g.map(([k, tl]) => { const m = k[0] === '1', ln = k.slice(2);
             return `<div class="fgr"><div class="fgr-f"><span class="fgr-b ${m ? 'm' : 'c'}">${m ? 'Magán' : 'Céges'}</span><b>${esc(ln)}</b><i>${tl.length}</i></div><div class="felad fgr-l">${tl.map(t => felSorC(t, n)).join('')}</div></div>`; }).join('')}`; }).join('');
-    $('fLista').innerHTML = h || (felFut ? '<p class="fures">Betöltés…</p>' : felHiba ? `<p class="fures">${esc(felHiba)}</p>` : '<p class="fures">Nincs nyitott feladat 🎉</p>');
+    // ma kész (itt vagy a Sikerfüzetben pipálva): a lista alján, áthúzva – a körre koppintva visszanyitható
+    const kz = (FEL.kesz || []).filter(t => felSzur === 'mind' || felSzur === 'ma' || (felSzur === 'magan' ? t.m : !t.m)).sort((a, b) => String(b.kd || '').localeCompare(String(a.kd || '')));
+    const kH = kz.length ? `<p class="fcsop">Ma kész · ${kz.length}</p><div class="felad fgr-l">${kz.map(t => `<div class="fs fsc kesz" title="${esc(t.c)} · kész – a körre koppintva visszanyitod"><span class="kor" data-fpip="${esc(t.id)}" title="Visszanyitás">✓</span><b>${esc(felSzep(t.c))}</b>${t.hm ? `<span class="fpill fpn">${esc(t.hm)}</span>` : ''}</div>`).join('')}</div>` : '';
+    $('fLista').innerHTML = (h + kH) || (felFut ? '<p class="fures">Betöltés…</p>' : felHiba ? `<p class="fures">${esc(felHiba)}</p>` : '<p class="fures">Nincs nyitott feladat 🎉</p>');
 }
 function flapNyit(){ felSzur = 'ma'; if(felSav){ flapRajz(); feladatFrissit(); return; } const l = $('flap'); l.hidden = false; flapRajz(); requestAnimationFrame(() => l.classList.add('ny')); feladatFrissit(); }
 function flapZar(){ const l = $('flap'); l.classList.remove('ny'); setTimeout(() => { if(!l.classList.contains('ny')) l.hidden = true; }, 300); }
@@ -2163,6 +2171,13 @@ function felSzerk(id){
 }
 function felHibaToast(mit, e){ const ts = $('gyToast'); ts.hidden = false; ts.className = 'tst'; ts.innerHTML = `<span>${esc(mit)}: ${esc(e && e.message || e)}</span>`; setTimeout(toastRajz, 4500); }
 async function feladatPipal(id){
+    const kt = (FEL.kesz || []).find(x => x.id === id);
+    if(kt && !FEL.t.some(x => x.id === id)){   // ma kész → visszanyitás
+        FEL.kesz = FEL.kesz.filter(x => x.id !== id); delete kt.kd; FEL.t.push(kt); ls.set('sf_gyors_fel', FEL); rezeg(); feladatRajz(); naptarRajz();
+        try { await gFetch(`/lists/${kt.l}/tasks/${kt.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'needsAction', completed: null }) }); }
+        catch(e){ FEL.t = FEL.t.filter(x => x.id !== id); kt.kd = new Date().toISOString(); FEL.kesz.push(kt); ls.set('sf_gyors_fel', FEL); feladatRajz(); naptarRajz(); }
+        return;
+    }
     const t = FEL.t.find(x => x.id === id); if(!t) return;
     const vissza = felKesz.has(id);
     if(vissza) felKesz.delete(id); else felKesz.add(id);
@@ -2170,7 +2185,7 @@ async function feladatPipal(id){
     if(typeof zarLapNyitva === 'function' && zarLapNyitva()) zarLap(true);
     try {
         await gFetch(`/lists/${t.l}/tasks/${t.id}`, { method: 'PATCH', body: JSON.stringify(vissza ? { status: 'needsAction', completed: null } : { status: 'completed' }) });
-        if(!vissza) setTimeout(() => { if(felKesz.has(id)){ felKesz.delete(id); FEL.t = FEL.t.filter(x => x.id !== id); ls.set('sf_gyors_fel', FEL); feladatRajz(); } }, 4000);
+        if(!vissza) setTimeout(() => { if(felKesz.has(id)){ felKesz.delete(id); FEL.t = FEL.t.filter(x => x.id !== id); t.kd = new Date().toISOString(); FEL.kesz = [...(FEL.kesz || []).filter(x => x.id !== id), t]; ls.set('sf_gyors_fel', FEL); feladatRajz(); naptarRajz(); } }, 4000);
     } catch(e){
         if(vissza) felKesz.add(id); else felKesz.delete(id); feladatRajz();
         const ts = $('gyToast'); ts.hidden = false; ts.className = 'tst'; ts.innerHTML = `<span>A pipálás nem sikerült: ${esc(e.message || e)}</span>`; setTimeout(toastRajz, 4500);
@@ -4377,7 +4392,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261230-6';
+const QUICK_VER = '20261230-7';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
