@@ -1018,6 +1018,7 @@ const nlAlvMOszt = q => q >= 75 ? 'jo' : q >= 50 ? 'kozep' : 'gyenge';
 const nlAlvMSzo = q => q >= 85 ? 'kiváló' : q >= 75 ? 'jó' : q >= 50 ? 'közepes' : q >= 30 ? 'gyenge' : 'rossz';
 const nlNapViz = s => nlEg(s).viz || 0;
 // Apple Egészségből (Parancsok): állási idő (perc) vagy állási órák, aktív kalória (kcal), VO2 max (ml/kg/perc)
+const nlNapLep = s => nlEg(s).lep || 0;
 const nlNapAll = s => nlEg(s).all || 0, nlNapAllO = s => nlEg(s).allO || 0, nlNapKcal = s => nlEg(s).kcal || 0;
 const nlNapVo2 = s => { const v = nlEg(s).vo2; return typeof v === 'number' && v > 0 ? v : null; };
 const nlOraSzo = m => m ? nlSzam(m / 60) + ' ó' : '—';
@@ -2946,9 +2947,19 @@ function egDobozokHtml(){
     </section>${egMozgasHtml()}`;
 }
 // ---- Állás, aktív kalória, VO2 max (Apple Egészség → Parancsok → gyorsBe) ----
-const EG_ALL_CEL = 12, EG_KCAL_CEL = 500;
+const EG_ALL_CEL = 12, EG_KCAL_CEL = 500, EG_LEP_CEL = 8000;
+const EG_LEP_IK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16v-2.4C4 11.5 3 10.5 3 8c0-2.7 1.5-6 4.5-6C9.4 2 10 3.8 10 5.5c0 3.1-2 5.7-2 8.7V16a2 2 0 1 1-4 0"/><path d="M20 20v-2.4c0-2.1 1-3.1 1-5.6 0-2.7-1.5-6-4.5-6C14.6 6 14 7.8 14 9.5c0 3.1 2 5.7 2 8.7V20a2 2 0 1 0 4 0"/><path d="M16 17h4M4 13h4"/></svg>';
 function egMozgasHtml(){
-    const ma = ezMa(), allP = nlNapAll(ma), allO = nlNapAllO(ma), kcal = nlNapKcal(ma);
+    const ma = ezMa(), allP = nlNapAll(ma), allO = nlNapAllO(ma), kcal = nlNapKcal(ma), lep = nlNapLep(ma);
+    const hL = egHet(nlNapLep), lL = hL.map(h => h.v).filter(Boolean);
+    const lepHtml = `
+    <section class="card eg-d eg-lepes">
+        <div class="eg-d-fej"><i style="color:#7c3aed">${EG_LEP_IK}</i><b>Lépés</b><em>ma</em></div>
+        <div class="eg-nagy"><b>${lep ? lep.toLocaleString('hu-HU') : '—'}</b><small> / ${EG_LEP_CEL.toLocaleString('hu-HU')}</small></div>
+        <span class="ma-csik kicsi"><i style="width:${Math.min(100, lep / EG_LEP_CEL * 100).toFixed(0)}%" class="${lep >= EG_LEP_CEL ? 'kesz' : ''}"></i></span>
+        ${lL.length ? egMini(hL, Math.max(EG_LEP_CEL, ...lL), v => v >= EG_LEP_CEL ? 'lepes meg' : 'lepes', v => v.toLocaleString('hu-HU') + ' lépés', false) : '<p class="eg-mozg-u">Az Apple Egészségből a Parancs küldi – amíg nem jön adat, itt üres.</p>'}
+        <div class="eg-d-lab"><span>7 nap átlag <b>${lL.length ? Math.round(nlAtlag(lL)).toLocaleString('hu-HU') : '—'}</b></span><span>${hL.filter(h => h.v >= EG_LEP_CEL).length}/7 napon ${EG_LEP_CEL.toLocaleString('hu-HU')}+</span></div>
+    </section>`;
     const oraE = egHet(nlNapAllO).some(h => h.v), hAll = oraE ? egHet(nlNapAllO) : egHet(nlNapAll), hK = egHet(nlNapKcal);
     const aL = hAll.map(h => h.v).filter(Boolean), kL = hK.map(h => h.v).filter(Boolean);
     // VO2 max: ritkán mér az óra, ezért a legutolsó érték az elmúlt 90 napból, és a változás 30 nappal korábbihoz képest
@@ -2958,7 +2969,7 @@ function egMozgasHtml(){
     const kul = vo2 != null && regi != null ? Math.round((vo2 - regi) * 10) / 10 : null;
     const allSzo = oraE ? (v => v + ' óra') : (v => egPm(v));
     const ures = '<p class="eg-mozg-u">Az Apple Egészségből a Parancs küldi – amíg nem jön adat, itt üres.</p>';
-    return `
+    return lepHtml + `
     <section class="card eg-d eg-all">
         <div class="eg-d-fej"><i style="color:#0e7c68">${sfIkon('ember')}</i><b>Állás</b><em>ma</em></div>
         <div class="eg-nagy"><b>${oraE ? (allO || '—') : (allP ? egPm(allP) : '—')}</b>${oraE ? `<small> / ${EG_ALL_CEL} óra</small>` : ''}</div>
@@ -3103,6 +3114,7 @@ const egVtTart = (off = egVtOff) => { const ig = ezPlusz(ezMa(), -off * egVtIdo)
 const egSulyMap = () => { const m = {}; (ezAdat.torzs ? ezMeresek() : []).forEach(x => { if(x.kg) m[x.d] = x.kg; }); return m; };
 const EG_VT_M = () => { const sm = egSulyMap(), k = v => Math.round(v).toLocaleString('hu-HU');
     return {
+        lep: { n: 'Lépés', svg: EG_LEP_IK, f: s => nlNapLep(s) || null, szo: v => k(v) + ' lépés', cel: EG_LEP_CEL, celSzo: `${k(EG_LEP_CEL)}+ lépés` },
         alv: { n: 'Alvás', ik: 'hold', f: s => nlNapAlv(s) || null, szo: v => egPm(Math.round(v)), cel: 420, celSzo: '7+ óra', alvNap: true },
         min: { n: 'Alvásminőség', ik: 'csillogas', f: s => nlNapAlvM(s), szo: v => Math.round(v) + '', cel: 75, celSzo: '75+ pont', max: 100, alvNap: true },
         viz: { n: 'Víz', ik: 'csepp', f: s => nlNapViz(s) || null, szo: v => nlSzam(Math.round(v * 10) / 10) + ' pohár', cel: NL_VIZ_CEL, celSzo: `${NL_VIZ_CEL}+ pohár` },
@@ -3138,14 +3150,14 @@ function egVtHtml(){
         ...(m.cel ? [['Cél: ' + m.celSzo, van.length ? `${van.filter(x => x.v >= m.cel).length} nap` : '—', van.length ? `${Math.round(van.filter(x => x.v >= m.cel).length / van.length * 100)}% az adatos napokból` : '']] : [])];
     const lista = van.slice().reverse().slice(0, 120), lmx = Math.max(...ertek, 1);
     return `<div class="eg-vt">
-        <div class="eg-vt-fej"><div class="eg-vt-m">${Object.entries(M).map(([k, x]) => `<button type="button" data-egvtm="${k}" class="${k === egVtM ? 'on' : ''}">${sfIkon(x.ik)}${x.n}</button>`).join('')}</div>
+        <div class="eg-vt-fej"><div class="eg-vt-m">${Object.entries(M).map(([k, x]) => `<button type="button" data-egvtm="${k}" class="${k === egVtM ? 'on' : ''}">${x.svg || sfIkon(x.ik)}${x.n}</button>`).join('')}</div>
             <div class="eg-vt-ido"><div class="pz-seg2">${[[7, '7 nap'], [30, '30 nap'], [90, '90 nap'], [365, '1 év']].map(([v, n]) => `<button type="button" data-egvtido="${v}"${egVtIdo === v ? ' class="on"' : ''}>${n}</button>`).join('')}</div>
                 <button type="button" class="ez-lep" data-egvtlep="1" aria-label="Korábbi időszak">‹</button><b>${esc(idoSzo)}</b><button type="button" class="ez-lep" data-egvtlep="-1" aria-label="Későbbi időszak"${egVtOff ? '' : ' disabled'}>›</button></div></div>
         <div class="eg-vt-t">
-            <section class="card eg-vt-k"><h4 class="pv-cim">${sfIkon(m.ik)} ${m.n}<span class="pv-megj">${egVtIdo > 90 ? 'heti átlagok' : 'naponta'}</span></h4>
+            <section class="card eg-vt-k"><h4 class="pv-cim">${m.svg || sfIkon(m.ik)} ${m.n}<span class="pv-megj">${egVtIdo > 90 ? 'heti átlagok' : 'naponta'}</span></h4>
                 <div class="eg-vt-kpi">${kpi.map(([c, v, a]) => `<span><em>${c}</em><b>${esc(v)}</b><small>${esc(a)}</small></span>`).join('')}</div>
                 ${van.length ? `<div class="eg-vt-g">${vonal(atl, 'atl', 'átlag ' + (atl != null ? m.szo(atl) : ''))}${m.cel ? vonal(m.cel, 'cel', 'cél') : ''}${oszlop}</div>`
-                    : `<p class="pv-megj eg-vt-ures">Ebben az időszakban nincs ${esc(m.n.toLowerCase())}-adat.${['all', 'allO', 'kcal', 'vo2'].includes(egVtM) ? ' Ezt az Apple Egészségből a Parancs küldi.' : ''}</p>`}
+                    : `<p class="pv-megj eg-vt-ures">Ebben az időszakban nincs ${esc(m.n.toLowerCase())}-adat.${['lep', 'all', 'allO', 'kcal', 'vo2'].includes(egVtM) ? ' Ezt az Apple Egészségből a Parancs küldi.' : ''}</p>`}
             </section>
             <aside class="card eg-vt-l"><h4 class="pv-cim">Napok<span class="pv-megj">${van.length} bejegyzés</span></h4>
                 <div class="eg-vt-ls">${lista.length ? lista.map(x => `<div class="eg-vt-sor"${m.alvNap ? ` data-alvnap="${x.s}" role="button" tabindex="0"` : ''}><span>${esc(prvDatumSzo(x.s))}</span>
