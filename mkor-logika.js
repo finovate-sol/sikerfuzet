@@ -17,8 +17,8 @@ export function mkUnnep(nap){
     const y = +nap.slice(0, 4), h = husvet(y), elt = n => { const x = new Date(h); x.setDate(h.getDate() + n); return napStr(x); };
     return [elt(-2), elt(1), elt(50)].includes(nap);   // nagypéntek, húsvéthétfő, pünkösdhétfő
 }
-// munkaidő: hétköznap 9–18, szombat 9–14 (az utolsó 1 órás szerviz 17:00-kor, illetve 13:00-kor kezdődhet)
-export const MK_ALAP = { het: [9, 18], szo: [9, 14], max: 4, puffer: 15, perc: 60 };
+// munkaidő: hétköznap 9–21, szombat 9–16 (az utolsó 1 órás szerviz 20:00-kor, illetve 15:00-kor kezdődhet)
+export const MK_ALAP = { het: [9, 21], szo: [9, 16], max: 4, puffer: 15, perc: 60 };
 
 // melyik napokra ajánlunk: péntek–vasárnap → a következő hét H–Szo; hétfő → ez a hét K–Szo;
 // kedd–csütörtök → a hét hátralévő része (holnaptól szombatig), ha legalább 2 nap marad, különben a következő hét. Vasárnap soha.
