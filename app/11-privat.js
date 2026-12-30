@@ -104,6 +104,22 @@ function szValt(d, id, s){
     try { if(i < 0 && navigator.vibrate) navigator.vibrate(12); } catch(e){}
     // új mérföldkő a pipával → ünneplés
     if(h && i < 0){ const uj = szMkLista(d, h).filter(m => m.meg && !elotte.has(m.k)); if(uj.length) szMkToast(h, uj[uj.length - 1]); }
+    if(h) szNaploba(h, s, i < 0).catch(() => {});
+}
+// szokás → napló: ha az adott napra már van napló-bejegyzés, a szokáshoz illő tevékenység bekerül (pipa levételekor kikerül, ha mi tettük be)
+async function szNaploba(h, s, be){
+    const y = s.slice(0, 4); await nlEv(y);
+    const kulcs = nlEvKulcs(y), doc = PRV[kulcs]; if(!doc || !Array.isArray(doc.bej)) return;
+    const l = doc.bej.filter(b => b.d === s); if(!l.length) return;
+    const b = l.sort((p, q) => String(q.ido || '').localeCompare(String(p.ido || '')))[0];
+    if(!Array.isArray(b.tev)) b.tev = [];
+    if(!be){ const auto = (b.tevSz || {})[h.id]; if(!auto) return; b.tev = b.tev.filter(t => t !== auto); delete b.tevSz[h.id]; if(!Object.keys(b.tevSz).length) delete b.tevSz; prvMent(kulcs); try { if(typeof renderNaplo === 'function') renderNaplo(); } catch(e){} return; }
+    const B = await nlBeall(), hn = nlNorm(h.n || '');
+    const fo = hn.split(' ').filter(w => w.length >= 4 && !/^(perc|napi|heti|liter|minden|legalabb|darab|oldal|lepes)$/.test(w));
+    const t = (B.tev || []).filter(x => !x.arch && x.n).find(x => { const tn = nlNorm(x.n); return tn.length >= 3 && (tn === hn || (fo.length && fo.every(w => tn.includes(w.slice(0, Math.max(4, w.length - 3)))))); });
+    if(!t || b.tev.includes(t.id)) return;
+    b.tev.push(t.id); b.tevSz = { ...(b.tevSz || {}), [h.id]: t.id }; prvMent(kulcs);
+    try { if(typeof renderNaplo === 'function') renderNaplo(); } catch(e){}
 }
 // ===================== MÉRFÖLDKŐ-JELVÉNYEK =====================
 // Két sáv: a valaha elért leghosszabb sorozat (így a megszakadt sorozat sem veszi el a

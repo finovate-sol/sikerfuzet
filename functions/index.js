@@ -1179,7 +1179,9 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
             const k = kul(f && (f.kulcs || f.key)), c = tisz(f && (f.cim || f.title), 200).replace(/\s+/g, ' ');
             if(!k || !c) return null;
             const u = f.utalas && Number(f.utalas.osszeg) > 0 ? { o: Math.round(Number(f.utalas.osszeg)), q: tisz(f.utalas.kulcsszo || f.utalas.kedvezmenyezett, 60), tol: datum(f.utalas.tol), n: Math.min(12, Math.max(1, Math.round(Number(f.utalas.darab) || 1))) } : null;
-            return { k: 'uj', kulcs: k, c, due: datum(f.hatarido || f.due), megj: tisz(f.megj || f.notes, 1500), forras: tisz(f.forras, 60) || forras, ...(u ? { ut: u } : {}) };
+            // válaszvázlat (Gmail / Outlook) linkje, ha az automatizmus megírta
+            const vzN = f.vazlat && (typeof f.vazlat === 'string' ? f.vazlat : f.vazlat.link), vz = /^https:\/\/\S+$/i.test(String(vzN || '').trim()) ? String(vzN).trim().slice(0, 500) : '';
+            return { k: 'uj', kulcs: k, c, due: datum(f.hatarido || f.due), megj: tisz(f.megj || f.notes, 1500), forras: tisz(f.forras, 60) || forras, ...(u ? { ut: u } : {}), ...(vz ? { vz } : {}) };
         }).filter(Boolean);
         const keszek = (Array.isArray(b.kesz) ? b.kesz : []).slice(0, 20).map(f => {
             const k = kul(typeof f === 'string' ? f : f && (f.kulcs || f.key)); if(!k) return null;
@@ -1206,4 +1208,72 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
         return valasz(200, { ok: true, felvett, kipipal, mar, push: pk, uzenet: `Feladat: ${felvett} új, ${kipipal} kipipálás${mar ? `, ${mar} már megvolt / ismeretlen` : ''}.` });
     }
     return valasz(400, { hiba: 'Ismeretlen tip (fizetes / egeszseg / szoveg / uzenet / feladat).' });
+});
+
+// ============================================================================
+//  UTALÁS-FIGYELÉS (naponta 8:10): az automatizmus pénzes feladatai (gyorsvar.felReg[*].ut) ↔ a tranzakciók (pz_tranz)
+//  Megvan az utalás → a Google-feladat kipipálva + értesítés; holnap esedékes → emlékeztető; lejárt és nincs meg → figyelmeztetés.
+// ============================================================================
+const { onSchedule } = require('firebase-functions/v2/scheduler');
+const napPluszS = (d, n) => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+const ftS = n => Math.round(Number(n || 0)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+const datS = d => { const H = ['jan.', 'febr.', 'márc.', 'ápr.', 'máj.', 'jún.', 'júl.', 'aug.', 'szept.', 'okt.', 'nov.', 'dec.']; const [, m, n] = String(d).split('-').map(Number); return `${H[m - 1]} ${n}.`; };
+// ugyanaz a szabály, mint a Quickben: összeg ±0,2%, legalább „n” darab, a „tol” naptól (alapból a felvétel előtti 60 nap), a kulcsszóval egyezők előnyben
+function utalKeresS(r, tr, ma){
+    const u = r.ut, n = u.n || 1, tol = u.tol || napPluszS(r.d || ma, -60);
+    const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const szavak = norm(u.q).split(/[^a-z0-9]+/).filter(w => w.length > 2);
+    const jo = tr.filter(t => t && t.t !== 'bev' && (t.d || '') >= tol && Math.abs(Number(t.o || 0) - u.o) <= Math.max(1, u.o * 0.002));
+    const pont = jo.filter(t => szavak.some(w => norm([t.m, t.k, t.a, t.megj, t.n].join(' ')).includes(w)));
+    const l = (pont.length >= n ? pont : jo).slice(0, n);
+    return l.length >= n ? l : null;
+}
+async function utalasEllUid(uid, ma){
+    const varRef = db.doc(`privat/${uid}_gyorsvar`), s = await varRef.get();
+    const reg = (s.exists && s.data().felReg) || {};
+    const nyit = Object.entries(reg).filter(([, r]) => r && r.ut && r.id && !r.kesz);
+    if(!nyit.length) return 0;
+    // a szükséges hónapok tranzakciói (a legkorábbi „tol”-tól máig, legfeljebb 14 hónap)
+    const tol = nyit.map(([, r]) => r.ut.tol || napPluszS(r.d || ma, -60)).sort()[0];
+    const hok = []; for(let h = tol.slice(0, 7); h <= ma.slice(0, 7) && hok.length < 14; ){ hok.push(h); const [y, m] = h.split('-').map(Number); h = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`; }
+    const tr = (await Promise.all(hok.map(h => db.doc(`pz_tranz/${uid}_${h}`).get().then(x => (x.exists && Array.isArray(x.data().tetelek)) ? x.data().tetelek : []).catch(() => [])))).flat();
+    let tok;
+    const gTok = () => tok || (tok = db.doc(`gcal_token/${uid}`).get().then(t => t.exists ? googleToken({ grant_type: 'refresh_token', refresh_token: t.data().refresh_token }).then(x => x.access_token) : null).catch(() => null));
+    const holnap = napPluszS(ma, 1), ido = bpIdo(), ujReg = {}, uz = [], push = [];
+    const uzen = (cim, sz, forras, ak) => ({ id: 'u' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex'), d: ma, ido, ts: Date.now(), cim, sz, forras: forras || 'Feladatok', link: '', f: 1, ...(ak ? { ak } : {}) });
+    for(const [k, r] of nyit){
+        const u = r.ut, hat = r.vegso || r.due || '', osszeg = `${u.n > 1 ? u.n + ' × ' : ''}${ftS(u.o)} Ft`;
+        const talal = utalKeresS(r, tr, ma);
+        if(talal){
+            let gt = 0; const t = await gTok();
+            if(t){ const v = await fetch(`https://tasks.googleapis.com/tasks/v1/lists/${encodeURIComponent(r.l)}/tasks/${encodeURIComponent(r.id)}`, { method: 'PATCH', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'completed' }) }).catch(() => null);
+                gt = v && (v.ok || v.status === 404) ? 1 : 0; }
+            const biz = `utalás megtalálva: ${talal.map(x => `${datS(x.d)} ${ftS(x.o)} Ft${x.m ? ' (' + x.m + ')' : ''}`).join(', ')}`;
+            ujReg[k] = { ...r, kesz: ma, biz, gt };
+            uz.push(uzen('✓ Kipipáltam: ' + r.c, biz, r.forras)); push.push(['✓ Kipipáltam: ' + r.c, biz]);
+        } else if(hat && hat < ma && r.figy !== ma){
+            ujReg[k] = { ...r, figy: ma };
+            const sz = `${osszeg}${u.q ? ' · ' + u.q : ''} · a határidő ${datS(hat)} volt.`;
+            uz.push(uzen('⚠️ Nem látom az utalást: ' + r.c, sz + '\nHa más számláról fizetted, nyomd meg: ✓ Megvolt.', r.forras, k)); push.push(['⚠️ Nem látom az utalást: ' + r.c, sz]);
+        } else if(hat === holnap && r.emlek !== ma){
+            ujReg[k] = { ...r, emlek: ma };
+            const sz = `${osszeg}${u.q ? ' · ' + u.q : ''} – holnap (${datS(hat)}) a határidő, még nem látom az utalást.`;
+            uz.push(uzen('⏰ Holnap esedékes: ' + r.c, sz, r.forras)); push.push(['⏰ Holnap esedékes: ' + r.c, sz]);
+        }
+    }
+    if(!uz.length) return 0;
+    await db.runTransaction(async tx => {
+        const x = await tx.get(varRef), d = x.exists ? x.data() : {}, fr = d.felReg || {};
+        for(const k in ujReg) if(fr[k] && !fr[k].kesz) fr[k] = ujReg[k];
+        tx.set(varRef, { felReg: fr, uzen: [...(Array.isArray(d.uzen) ? d.uzen : []), ...uz].slice(-30) }, { merge: true });
+    });
+    // egy értesítés, ha egy van; összesítő, ha több
+    if(push.length === 1) await pushKuld(uid, { cim: push[0][0], szoveg: push[0][1], tag: 'utal-' + ma });
+    else await pushKuld(uid, { cim: `💸 Utalások: ${push.length} változás`, szoveg: push.map(p => p[0]).join('\n'), tag: 'utal-' + ma });
+    return uz.length;
+}
+exports.utalasFigy = onSchedule({ schedule: '10 8 * * *', timeZone: 'Europe/Budapest', region: 'europe-west1', secrets: [GOOGLE_CLIENT_SECRET, VAPID_PRIVATE], timeoutSeconds: 120, maxInstances: 1 }, async () => {
+    const ma = bpNap();
+    const uids = [...new Set((await db.collection('gyors_kulcs').get()).docs.map(d => d.data().uid).filter(Boolean))];
+    for(const uid of uids){ try { await utalasEllUid(uid, ma); } catch(e){ console.warn('utalasFigy', uid, e); } }
 });
