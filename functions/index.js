@@ -1142,5 +1142,39 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
         });
         return valasz(200, { ok: true, uzenet: 'Elküldve a Quick csevegésébe.' });
     }
-    return valasz(400, { hiba: 'Ismeretlen tip (fizetes / egeszseg / szoveg / uzenet).' });
+    // automatizmus (pl. Mail inbox) feladatai: új feladat állandó kulccsal (duplázás nélkül), illetve egy korábbi kipipálása bizonyítékkal.
+    // A Google Feladatokba a Quick veszi fel (ott van a Google-hozzáférés); itt csak sorba állnak.
+    if(tip === 'feladat'){
+        const tisz = (v, n) => String(v == null ? '' : v).replace(/\r\n?/g, '\n').replace(/[\u202f\u2009\u00a0]/g, ' ').trim().slice(0, n);
+        const kul = v => tisz(v, 80).toLowerCase().replace(/[^a-z0-9áéíóöőúüű_.-]+/g, '-').replace(/^-+|-+$/g, '');
+        const datum = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '';
+        const forras = tisz(b.forras || b.source || 'Claude', 60).replace(/\s+/g, ' ');
+        const ujak = (Array.isArray(b.feladatok) ? b.feladatok : []).slice(0, 20).map(f => {
+            const k = kul(f && (f.kulcs || f.key)), c = tisz(f && (f.cim || f.title), 200).replace(/\s+/g, ' ');
+            if(!k || !c) return null;
+            const u = f.utalas && Number(f.utalas.osszeg) > 0 ? { o: Math.round(Number(f.utalas.osszeg)), q: tisz(f.utalas.kulcsszo || f.utalas.kedvezmenyezett, 60), tol: datum(f.utalas.tol), n: Math.min(12, Math.max(1, Math.round(Number(f.utalas.darab) || 1))) } : null;
+            return { k: 'uj', kulcs: k, c, due: datum(f.hatarido || f.due), megj: tisz(f.megj || f.notes, 1500), forras: tisz(f.forras, 60) || forras, ...(u ? { ut: u } : {}) };
+        }).filter(Boolean);
+        const keszek = (Array.isArray(b.kesz) ? b.kesz : []).slice(0, 20).map(f => {
+            const k = kul(typeof f === 'string' ? f : f && (f.kulcs || f.key)); if(!k) return null;
+            return { k: 'kesz', kulcs: k, biz: tisz(f && (f.bizonyitek || f.miert), 300), forras };
+        }).filter(Boolean);
+        if(!ujak.length && !keszek.length) return valasz(400, { hiba: 'Nincs feladat (feladatok: [{kulcs, cim, hatarido}]) és kipipálandó (kesz: [{kulcs, bizonyitek}]) sem.' });
+        let felvett = 0, kipipal = 0, mar = 0;
+        await db.runTransaction(async tx => {
+            const s = await tx.get(varRef), d = s.exists ? s.data() : {};
+            const reg = d.felReg && typeof d.felReg === 'object' ? d.felReg : {};
+            let l = Array.isArray(d.fel) ? d.fel : [];
+            felvett = 0; kipipal = 0; mar = 0;
+            ujak.forEach(f => { if(reg[f.kulcs] || l.some(x => x.k === 'uj' && x.kulcs === f.kulcs)){ mar++; return; }
+                l.push({ ...f, id: 'f' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex'), d: nap, ido, ts: Date.now() }); felvett++; });
+            keszek.forEach(f => { const r = reg[f.kulcs];
+                if((r && r.kesz) || l.some(x => x.k === 'kesz' && x.kulcs === f.kulcs)){ mar++; return; }
+                if(!r && !l.some(x => x.k === 'uj' && x.kulcs === f.kulcs)){ mar++; return; }   // ismeretlen kulcs: nincs mit kipipálni
+                l.push({ ...f, id: 'f' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex'), d: nap, ido, ts: Date.now() }); kipipal++; });
+            tx.set(varRef, { fel: l.slice(-60) }, { merge: true });
+        });
+        return valasz(200, { ok: true, felvett, kipipal, mar, uzenet: `Feladat: ${felvett} új, ${kipipal} kipipálás${mar ? `, ${mar} már megvolt / ismeretlen` : ''}.` });
+    }
+    return valasz(400, { hiba: 'Ismeretlen tip (fizetes / egeszseg / szoveg / uzenet / feladat).' });
 });

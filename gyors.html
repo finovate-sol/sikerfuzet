@@ -2108,9 +2108,102 @@ async function gyorsvarFrissit(){
             szov.filter(x => !kesz.includes(x.id) && x.sz).forEach(x => { if(kerdesE(x.sz)) return valaszol(x.sz); const tb = tobb(x.sz); csevegRogzit(x.sz, () => { if(tb) toastMutat(tb.map(y => rogzit(y.sz, '', false, null, y.r)).filter(Boolean)); else rogzit(x.sz); }); });
             ls.set('sf_gyors_szov_kesz', [...kesz, ...ids].slice(-100));
         }
+        // automatizmus (Mail inbox…) feladatai: felvétel a Google Feladatokba / kipipálás; utána az utalások ellenőrzése
+        if(Array.isArray(d.fel) && d.fel.length) autoFelFeldolgoz().catch(err => console.warn('Quick: auto feladat', err));
+        else if(d.felReg) autoUtalEll(d.felReg).catch(err => console.warn('Quick: utalás-ellenőrzés', err));
     } catch(e){ console.warn('Quick: gyorsvar', e); }
     varRajz();
 }
+// ===== automatizmus feladatai =====
+// gyorsvar.fel: sorba állított parancsok (a gyorsBe tip:'feladat' teszi be); gyorsvar.felReg: kulcs → { l, id, c, due, ut, kesz, biz, figy }
+const autoUzen = (cim, sz, forras, ak) => ({ id: 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), d: MA, ido: mostIdo(), ts: Date.now(), cim, sz, forras: forras || 'Feladatok', f: 1, ...(ak ? { ak } : {}) });
+const ftSz = n => Number(n || 0).toLocaleString('hu-HU');
+const felDatSz = d => d ? felDat(d) : '';
+let autoFelFut = false;
+async function autoFelFeldolgoz(){
+    if(autoFelFut) return; autoFelFut = true;
+    try {
+        await fbBetolt(); if(!belepve) return;
+        // a parancsok elvétele tranzakcióban: két eszköz közül csak az egyik veszi fel (nincs dupla feladat)
+        let fogott = [];
+        await modosit('privat', 'gyorsvar', d => { fogott = Array.isArray(d.fel) ? d.fel.slice() : []; if(!fogott.length) return false; d.fel = []; return true; });
+        if(!fogott.length) return;
+        const lista = await gLista(), ujReg = {}, uj = [], kesz = [], vissza = [];
+        const s0 = await F.fs.getDoc(dRef('privat', 'gyorsvar')); const reg0 = (s0.exists() && s0.data().felReg) || {};
+        for(const x of fogott){
+            try {
+                if(x.k === 'uj'){
+                    if(reg0[x.kulcs] || ujReg[x.kulcs]) continue;
+                    const body = { title: x.c, notes: `${x.megj ? x.megj + '\n\n' : ''}🤖 ${x.forras || 'automatizmus'} · #${x.kulcs}` }; if(x.due) body.due = x.due + 'T00:00:00.000Z';
+                    const t = await gFetch(`/lists/${lista}/tasks`, { method: 'POST', body: JSON.stringify(body) });
+                    ujReg[x.kulcs] = tiszta({ l: t.listId || lista, id: t.id, c: x.c, due: x.due || '', ut: x.ut || null, forras: x.forras, d: MA });
+                    uj.push(x);
+                } else if(x.k === 'kesz'){
+                    const r = ujReg[x.kulcs] || reg0[x.kulcs]; if(!r || r.kesz || !r.id) continue;
+                    await gFetch(`/lists/${r.l}/tasks/${r.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'completed' }) }).catch(e => { if(e.status !== 404) throw e; });
+                    ujReg[x.kulcs] = { ...r, kesz: MA, biz: x.biz || '' }; kesz.push({ ...x, c: r.c });
+                }
+            } catch(err){ console.warn('Quick: auto feladat', x, err); vissza.push(x); }
+        }
+        const uz = [];
+        if(uj.length) uz.push(autoUzen(uj.length === 1 ? 'Új feladat a levelekből' : `${uj.length} új feladat a levelekből`,
+            uj.map(x => `- **${x.c}**${x.due ? ' · ' + felDatSz(x.due) : ''}${x.ut ? ` · 💸 ${x.ut.n > 1 ? x.ut.n + ' × ' : ''}${ftSz(x.ut.o)} Ft – az utalást figyelem` : ''}`).join('\n'), uj[0].forras));
+        if(kesz.length) uz.push(autoUzen(kesz.length === 1 ? '✓ Kipipáltam egy feladatot' : `✓ Kipipáltam ${kesz.length} feladatot`,
+            kesz.map(x => `- **${x.c}**${x.biz ? ' – ' + x.biz : ''}`).join('\n'), kesz[0].forras));
+        await modosit('privat', 'gyorsvar', d => {
+            d.felReg = { ...(d.felReg || {}), ...ujReg };
+            // a régi, lezárt bejegyzések törlése (a kulcs 120 napig véd a duplázás ellen)
+            const hatar = napStr(new Date(Date.now() - 120 * 864e5)); for(const k in d.felReg){ const r = d.felReg[k]; if(r && r.kesz && r.kesz < hatar) delete d.felReg[k]; }
+            if(vissza.length) d.fel = [...vissza, ...(d.fel || [])];
+            if(uz.length) d.uzen = [...(Array.isArray(d.uzen) ? d.uzen : []), ...uz].slice(-30);
+            return true; });
+        if(uj.length || kesz.length) setTimeout(() => feladatFrissit(true), 800);
+        setTimeout(() => gyorsvarFrissit(), 400);
+    } finally { autoFelFut = false; }
+}
+// pénzes feladat: ha a tranzakciók közt megvan az utalás (összeg, darabszám, opcionálisan kulcsszó), kipipálja; lejárt határidőnél naponta egyszer szól
+const UTELL_K = 'sf_gy_utell';
+async function autoUtalEll(reg, eroltet){
+    const nyit = Object.entries(reg || {}).filter(([, r]) => r && r.ut && r.id && !r.kesz);
+    if(!nyit.length) return;
+    if(!eroltet && Date.now() - (ls.get(UTELL_K, 0) || 0) < 15 * 60000) return;
+    ls.set(UTELL_K, Date.now());
+    kerTranz = null; const tr = await kerTranzBetolt();
+    const ujReg = {}, uz = [];
+    for(const [k, r] of nyit){
+        const u = r.ut, talal = utalKeres(r, tr);
+        if(talal){
+            await gFetch(`/lists/${r.l}/tasks/${r.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'completed' }) }).catch(e => { if(e.status !== 404) throw e; });
+            const biz = `utalás megtalálva: ${talal.map(t => `${felDat(t.d)} ${ftSz(t.o)} Ft${t.m ? ' (' + t.m + ')' : ''}`).join(', ')}`;
+            ujReg[k] = { ...r, kesz: MA, biz }; uz.push(autoUzen('✓ Kipipáltam: ' + r.c, biz, r.forras));
+        } else if(r.due && r.due < MA && r.figy !== MA){
+            ujReg[k] = { ...r, figy: MA };
+            uz.push(autoUzen('⚠️ Nem látom az utalást: ' + r.c, `${u.n > 1 ? u.n + ' × ' : ''}**${ftSz(u.o)} Ft**${u.q ? ' · ' + u.q : ''} · a határidő ${felDat(r.due)} volt.\nHa más számláról fizetted, nyomd meg: ✓ Megvolt.`, r.forras, k));
+        }
+    }
+    if(!uz.length) return;
+    await modosit('privat', 'gyorsvar', d => { d.felReg = d.felReg || {}; for(const k in ujReg) if(d.felReg[k] && !d.felReg[k].kesz) d.felReg[k] = ujReg[k];
+        d.uzen = [...(Array.isArray(d.uzen) ? d.uzen : []), ...uz].slice(-30); return true; });
+    setTimeout(() => { feladatFrissit(true); gyorsvarFrissit(); }, 500);
+}
+// a feladat utalásai a tranzakciók közt: összeg (±0,2%), legalább „n” darab, a „tol” naptól (alapból a felvétel előtti 60 nap); a kulcsszóval egyezők előnyben
+function utalKeres(r, tr){
+    const u = r.ut, n = u.n || 1, tol = u.tol || napStr(new Date(new Date((r.d || MA) + 'T12:00:00').getTime() - 60 * 864e5));
+    const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const szavak = norm(u.q).split(/[^a-z0-9]+/).filter(w => w.length > 2);
+    const jo = tr.filter(t => t && t.t !== 'bev' && (t.d || '') >= tol && Math.abs(Number(t.o || 0) - u.o) <= Math.max(1, u.o * 0.002));
+    const pont = jo.filter(t => szavak.some(w => norm([t.m, t.k, t.a, t.megj, t.n].join(' ')).includes(w)));
+    const l = (pont.length >= n ? pont : jo).slice(0, n);
+    return l.length >= n ? l : null;
+}
+// „✓ Megvolt” a figyelmeztető kártyán: kézi kipipálás
+document.addEventListener('click', async e => { const g = e.target.closest('[data-autokesz]'); if(!g || g.disabled) return;
+    g.disabled = true; const k = g.dataset.autokesz;
+    try { await fbBetolt(); const s = await F.fs.getDoc(dRef('privat', 'gyorsvar')); const r = ((s.exists() && s.data().felReg) || {})[k];
+        if(r && r.id && !r.kesz) await gFetch(`/lists/${r.l}/tasks/${r.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'completed' }) }).catch(er => { if(er.status !== 404) throw er; });
+        await modosit('privat', 'gyorsvar', d => { if(!d.felReg || !d.felReg[k]) return false; d.felReg[k] = { ...d.felReg[k], kesz: MA, biz: 'kézzel jelölve' }; return true; });
+        g.textContent = '✓ Kipipálva'; rezeg(12); setTimeout(() => feladatFrissit(true), 600);
+    } catch(err){ g.disabled = false; g.textContent = 'Nem sikerült – újra'; } });
 // automatizmus üzenetének kártyája: forrás, cím, szöveg (egyszerű formázással: **félkövér**, „- ” felsorolás), link
 function uzenHtml(x){
     const sor = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
@@ -2129,8 +2222,8 @@ function uzenHtml(x){
 }
 // a levelezéssel kapcsolatos automatizmusoknál (Mail inbox…) az Outlook alkalmazás nyílik; ha nincs telepítve, a webes Outlook
 function uzenGombok(x){
-    const mail = /mail|levél|level|inbox|outlook|posta/i.test((x.forras || '') + ' ' + (x.cim || ''));
-    const g = [mail ? `<a class="ch" href="ms-outlook://" data-outlook>📧 Outlook</a>` : '',
+    const mail = !x.f && /mail|levél|level|inbox|outlook|posta/i.test((x.forras || '') + ' ' + (x.cim || ''));
+    const g = [x.ak ? `<button type="button" class="ch" data-autokesz="${esc(x.ak)}">✓ Megvolt</button>` : '', mail ? `<a class="ch" href="ms-outlook://" data-outlook>📧 Outlook</a>` : '',
         x.link ? `<a class="ch" href="${esc(x.link)}" target="_blank" rel="noopener">↗ ${mail ? 'Összefoglaló' : 'Megnyitás'}</a>` : ''].filter(Boolean).join('');
     return g ? `<div class="cs el-cs">${g}</div>` : '';
 }
@@ -4517,7 +4610,7 @@ document.addEventListener('click', e => {
     window.gyDiktal = indul;
     // fejlesztői próba (csak ha a helyi jelző be van kapcsolva): szöveg a lapra mikrofon nélkül
     try { if(localStorage.getItem('sf_gyors_teszt')) window.gyHangTeszt = (t, hall) => { torol(); szoveg = t; megy = !!hall; nyit(); gombAll(); }; } catch(_){}
-    try { if(localStorage.getItem('sf_gyors_teszt')) window.gyEdzTeszt = { uzenHtml, kerAllit: l => { kerTranz = l; }, kerNyit, kerSzavak, rtChatValt: v => rtChatValt(v), allit: o => { if(o.MAI) MAI = o.MAI; if(o.NAP) NAP = o.NAP; }, nqIndit, szokIllo, tobb, nqTevSzok, rogzit, kpIndit, ipIndit, fqIndit, naplo: () => naplo, rajzNaplo, nqTeszt: f => { NQ_TESZT = f; }, felismer, szoHtml, szoProba, logoUrl, helyTiszta, nlKartya, tudSet: o => Object.assign(tud, o), edzesLap, lapZar, mai: m => { MAI = m; }, st: o => { STRAVA = { all: 'ok', akt: [], uz: 'x', ...o, ido: Date.now() }; }, info: () => ({ nyitva: $('lap').classList.contains('ny'), st: MAI && MAI.edz.map(e => e.st), utolso: naplo.slice(-2).map(x => x.sz).join(' | '), opA: (sor.slice(-1)[0] || {}).a, kerd: (document.querySelector('.ed-kerd') || {}).innerText }) }; } catch(_){}
+    try { if(localStorage.getItem('sf_gyors_teszt')) window.gyEdzTeszt = { uzenHtml, utalKeres, autoUzen, kerAllit: l => { kerTranz = l; }, kerNyit, kerSzavak, rtChatValt: v => rtChatValt(v), allit: o => { if(o.MAI) MAI = o.MAI; if(o.NAP) NAP = o.NAP; }, nqIndit, szokIllo, tobb, nqTevSzok, rogzit, kpIndit, ipIndit, fqIndit, naplo: () => naplo, rajzNaplo, nqTeszt: f => { NQ_TESZT = f; }, felismer, szoHtml, szoProba, logoUrl, helyTiszta, nlKartya, tudSet: o => Object.assign(tud, o), edzesLap, lapZar, mai: m => { MAI = m; }, st: o => { STRAVA = { all: 'ok', akt: [], uz: 'x', ...o, ido: Date.now() }; }, info: () => ({ nyitva: $('lap').classList.contains('ny'), st: MAI && MAI.edz.map(e => e.st), utolso: naplo.slice(-2).map(x => x.sz).join(' | '), opA: (sor.slice(-1)[0] || {}).a, kerd: (document.querySelector('.ed-kerd') || {}).innerText }) }; } catch(_){}
     try { if(localStorage.getItem('sf_gyors_teszt')) window.gyStravaTeszt = o => { STRAVA = { all: 'ok', akt: [], uz: '', ...o, ido: Date.now() }; window.dispatchEvent(new Event('sf-strava')); }; } catch(_){}
     // ha az app háttérbe kerül, a felvétel leáll
     document.addEventListener('visibilitychange', () => {
@@ -4745,7 +4838,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261230-35';
+const QUICK_VER = '20261230-36';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
