@@ -4852,7 +4852,9 @@
             // mentés után azonnal a meglévő adatból rajzolunk, és a Google-ből csak a háttérben frissítünk.
             const ab = calAblak(rangeStart, rangeEnd);
             const kulcs = [activeCalendarId(), foRejtve ? 1 : 0, ownCal ? 1 : 0, calMaganBe() ? "m" : "", calTobbiBe() ? "t" : "", ...atfedok.map(c => c.id)].join("|");
-            const atfoz = (ev) => { const a = ev.start || {}, b = ev.end || a;
+            // a lemondott (Nem) meghívás nem foglal helyet a naptárban – a Google Naptár is így tesz
+            const atfoz = (ev) => { if ((ev.attendees || []).some(x => x.self && x.responseStatus === "declined")) return false;
+                const a = ev.start || {}, b = ev.end || a;
                 const sD = new Date(a.dateTime || (a.date + "T00:00:00")), eD = new Date(b.dateTime || (b.date + "T00:00:00"));
                 return eD > rangeStart && sD < rangeEnd || (+sD === +eD && sD >= rangeStart && sD < rangeEnd); };
             const rajzol = adat => {
