@@ -677,6 +677,17 @@ html:not(.nagy) .gy-fej .st[title="Szokások"]{display:none}
 .nl-val .vs{display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;margin-top:8px}
 .nl-val .vb{height:7px;border-radius:99px;background:#e9e5ff;margin-top:5px;overflow:hidden}.nl-val .vb i{display:block;height:100%;background:linear-gradient(90deg,#6366f1,#a855f7);border-radius:99px}
 .nl-val .vp{font-size:12.5px;color:var(--hal);font-weight:600;margin-top:6px;line-height:1.4}
+.nl-val .cs-al{font-size:11.5px;color:var(--hal);font-weight:600;margin-bottom:6px}
+.nl-val .cs-kpi{display:flex;gap:6px;margin:4px 0 8px}.nl-val .cs-kpi span{flex:1;min-width:0;background:#fff;border-radius:12px;padding:7px 9px}.nl-val .cs-kpi em{display:block;font-style:normal;font-size:10.5px;color:var(--hal);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nl-val .cs-kpi b{font-size:17px;font-weight:800;white-space:nowrap}
+.nl-val .cs-sav{height:11px;border-radius:99px;display:flex;overflow:hidden;background:#e9e5ff;margin:2px 0 6px}.nl-val .cs-sav i{display:block;height:100%}
+.nl-val .cs-cim{font-size:11.5px;color:var(--hal);font-weight:800;margin-top:9px}
+.nl-val .cs-li{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:700;padding:5px 0;border-top:1px solid #ebe8fb}.nl-val .cs-cim+.cs-li{border-top:0}.nl-val .cs-li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nl-val .cs-li i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px}
+.nl-val .cs-st{flex:none;font-size:11px;font-weight:800;border-radius:99px;padding:2px 7px}.cs-st.ok{background:#dcfce7;color:#15803d}.cs-st.no{background:#fee2e2;color:#b91c1c}.cs-st.elo,.cs-st.jel{background:#f1f5f9;color:#64748b}
+.nl-val .cs-tab{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px;font-weight:700}.nl-val .cs-tab td{padding:4px 2px;border-top:1px solid #ebe8fb}.nl-val .cs-tab td:not(:first-child){text-align:right}.nl-val .cs-tab tr:first-child td{border-top:0}.nl-val .cs-tab .h td{font-size:10.5px;color:var(--hal)}
+.nl-val .cs-sor{display:grid;grid-template-columns:minmax(0,110px) 1fr auto;gap:8px;align-items:center;margin-top:7px;font-size:12.5px;font-weight:700}.nl-val .cs-sor .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nl-val .cs-sor .sv{height:9px;background:#e9e5ff;border-radius:99px;display:flex;overflow:hidden}.nl-val .cs-sor .sv i{display:block;height:100%}.nl-val .cs-sor .d{font-size:11.5px;color:var(--hal);white-space:nowrap}.nl-val .cs-sor .d b{color:var(--szov)}
+.nl-val .cs-napok{display:flex;gap:5px;align-items:flex-end;height:96px;margin-top:8px}.nl-val .cs-napok>div{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px}.nl-val .cs-napok span{width:100%;display:flex;flex-direction:column;border-radius:6px;overflow:hidden;background:#e9e5ff}.nl-val .cs-napok i{display:block}.nl-val .cs-napok b{font-size:10.5px}.nl-val .cs-napok small{font-size:10.5px;color:var(--hal);font-weight:700}
+.nl-val .cs-lab{display:flex;flex-wrap:wrap;gap:10px;font-size:11px;color:var(--hal);font-weight:700;margin-top:9px}.nl-val .cs-lab i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.nl-val .cs-ch{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.nl-val .cs-ch button{font:inherit;font-size:12px;font-weight:800;border:1px solid #e9e5ff;background:#fff;color:#5b21b6;border-radius:99px;padding:5px 10px;cursor:pointer}
 .komp textarea{min-height:37px}
 
 /* Kártya + utókérdés egyben (típus szerinti halvány szín, nagy érték, a kérdés a kártyán belül) */
@@ -3199,11 +3210,178 @@ document.addEventListener('click', e => {
     inp.value = elo; inp.focus(); try { inp.setSelectionRange(elo.length, elo.length); } catch(_){} try { tippFrissit(); } catch(_){}
 });
 // ===================== kérdezz a Quicktől: válasz a helyi adatokból =====================
-function kerdesE(v){ return /\?\s*$/.test(v) || /^(mennyit|mennyi|hány|hany|hol tartok|mi van még|mi maradt)\b/i.test(v); }
+function kerdesE(v){ return /\?\s*$/.test(v) || /^(mennyit|mennyi|hány|hany|hol tartok|mi van még|mi maradt)\b/i.test(v) || !!csapatKerdes(v); }
 function valaszol(v){
-    const bej = { id: ujId('g'), u: v, ido: mostIdo(), tip: 'valasz', all: 'valasz', vh: valaszHtml(v), _gond: Date.now() + 500 };
+    const cq = csapatKerdes(v);
+    const bej = { id: ujId('g'), u: v, ido: mostIdo(), tip: 'valasz', all: 'valasz', vh: cq ? '<b class="vt">✨ Számolok…</b>' : valaszHtml(v), _gond: Date.now() + (cq ? 30000 : 500) };
     naplo.push(bej); naploMent(); rajzNaplo(); if(!nagyNezet) nlapNyit();
+    if(cq) csapatValasz(cq).catch(e => { console.warn('Quick: csapat-kérdés', e); return `<b class="vt">✨ Nem sikerült lekérdezni</b><p class="vp">${esc(String((e && e.message) || e).slice(0, 160))}</p>`; })
+        .then(h => { bej.vh = h; bej._gond = 0; naploMent(); rajzNaplo(); });
 }
+// ===================== csapat-kérdések: a Sikerfüzet statisztika-pillanatképeiből (activity_timers/{uid}_stat_{YYYY-MM}) =====================
+// „Siliga Ádám mai napja: főállás, mellékállás, egyéb” · „X ügyfél-időpontjai a héten” · „a csapat elemzései a héten emberre bontva”
+// A látható munkatársak listáját a Sikerfüzet menti (privat/{uid}_gyorscsapat) – ugyanaz a kör, mint a Statisztikában.
+const CS_TIP = [['E', 'Elemzés'], ['TA', 'Tanácsadás'], ['SZ', 'Szerviz'], ['F1', 'Felvételi 1'], ['F2', 'Felvételi 2']];
+const CS_UGYF = ['E', 'TA', 'SZ'], CS_FELV = ['F1', 'F2'];
+const CS_HO = ['januar', 'februar', 'marcius', 'aprilis', 'majus', 'junius', 'julius', 'augusztus', 'szeptember', 'oktober', 'november', 'december'];
+const CS_SZIN = { ovb: '#2f55a4', fo: '#94a3b8', egy: '#f59e0b' };
+const csListaHelyi = () => { const l = ls.get('sf_gy_csl', []); return Array.isArray(l) ? l : []; };
+function csNev(n, lista){
+    const szavak = n.split(/[^a-z0-9]+/).filter(Boolean); let leg = null, pont = 0;
+    (lista || []).forEach(x => { const t = norm(x.n).split(/\s+/).filter(z => z.length >= 3); if(!t.length) return;
+        const db = t.filter(z => { const st = z.length > 4 ? z.slice(0, -1) : z; return szavak.some(w => w.startsWith(st)); }).length;
+        const p = db + (db === t.length ? 0.5 : 0); if(db && p > pont){ pont = p; leg = x; } });
+    return leg;
+}
+function csIdoszak(n){
+    const most = new Date(), m0 = new Date(most.getFullYear(), most.getMonth(), most.getDate()), nap = (d, k) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + k);
+    const het0 = nap(m0, -((m0.getDay() + 6) % 7)), ho = (y, m) => [new Date(y, m, 1), new Date(y, m + 1, 1)];
+    const rd = d => d.toLocaleDateString('hu-HU', { month: 'short', day: 'numeric' }).replace(/\s/g, ' ');
+    const hetSz = s => `${rd(s)} – ${rd(nap(s, 6))}`;
+    if(/\btegnap/.test(n)){ const s = nap(m0, -1); return { k: 'tegnap', s, e: m0, cim: 'tegnap, ' + rd(s), nap: 1 }; }
+    if(/\bholnap/.test(n)) return { k: 'holnap', s: nap(m0, 1), e: nap(m0, 2), cim: 'holnap, ' + rd(nap(m0, 1)), nap: 1 };
+    if(/\b(ma|mai|mara)\b/.test(n)) return { k: 'ma', s: m0, e: nap(m0, 1), cim: 'ma, ' + rd(m0), nap: 1 };
+    if(/(mult|elozo)\s+het/.test(n)){ const s = nap(het0, -7); return { k: 'mult_het', s, e: het0, cim: hetSz(s) }; }
+    if(/jovo\s+het/.test(n)){ const s = nap(het0, 7); return { k: 'jovo_het', s, e: nap(s, 7), cim: hetSz(s) }; }
+    if(/(mult|elozo)\s+honap/.test(n)){ const [s, e] = ho(m0.getFullYear(), m0.getMonth() - 1); return { k: 'mult_ho', s, e, cim: s.toLocaleDateString('hu-HU', { year: 'numeric', month: 'long' }) }; }
+    const hi = CS_HO.findIndex(h => new RegExp('\\b' + h.slice(0, 4)).test(n) && n.includes(h.slice(0, -1)));
+    if(hi >= 0){ const y = hi > m0.getMonth() ? m0.getFullYear() - 1 : m0.getFullYear(), [s, e] = ho(y, hi); return { k: 'ho_' + hi, s, e, cim: s.toLocaleDateString('hu-HU', { year: 'numeric', month: 'long' }) }; }
+    if(/honap|havi/.test(n)){ const [s, e] = ho(m0.getFullYear(), m0.getMonth()); return { k: 'ho', s, e, cim: s.toLocaleDateString('hu-HU', { year: 'numeric', month: 'long' }) }; }
+    return { k: 'het', s: het0, e: nap(het0, 7), cim: hetSz(het0), alap: !/\bhet/.test(n) };
+}
+// a kérdés felismerése (szinkron, a helyben megjegyzett csapatlistával); null, ha nem csapat-kérdés
+function csapatKerdes(v){
+    const n = norm(v);
+    if(!/idopont|elemzes|tanacsad|szerviz|felveteli|foglalkoz|foall|mellekall|\bovb|\bofub|\bovub|ugyfel/.test(n)) return null;
+    const kerdo = /\?\s*$/.test(v) || /^(szeretn|mutasd|mutass|mennyi|hany|hogy |hogyan|mit |milyen|nezzuk|lassuk|lassam|kerem|kerek|listaz|add |sorold|osszesit|mi volt|kinek|ki )/.test(n);
+    if(!kerdo) return null;
+    const lista = csListaHelyi(), ember = csNev(n, lista.filter(x => x.uid !== uid)) || null;
+    const en = /\b(en|nekem|sajat|enyem|voltam|vagyok)\b|(idopontja?i?m|elemzesei?m|tanacsadasai?m|szervizei?m|felvetelii?m)\b/.test(n);
+    const csapat = /csapat|emberre|munkatars|mindenki|emberenkent|szemelyenkent|kinek|kik\b/.test(n);
+    const ido = /foglalkoz|foall|mellekall|\bovb|\bofub|\bovub|idobeoszt|idofelhasz|mennyi idot|hany orat|egyebbel|egyeb\b/.test(n) && !/idopont/.test(n);
+    let tip = [];
+    if(/elemzes/.test(n)) tip.push('E'); if(/tanacsad/.test(n)) tip.push('TA'); if(/szerviz/.test(n)) tip.push('SZ');
+    if(/felveteli\s*(1|egy)\b|\bf1\b/.test(n)) tip.push('F1'); if(/felveteli\s*(2|ketto)\b|\bf2\b/.test(n)) tip.push('F2');
+    if(/felveteli/.test(n) && !tip.some(t => CS_FELV.includes(t))) tip.push(...CS_FELV);
+    if(/ugyfel/.test(n)) CS_UGYF.forEach(t => { if(!tip.includes(t)) tip.push(t); });
+    if(!tip.length) tip = [...CS_UGYF, ...CS_FELV];
+    if(!ember && !en && !csapat && !lista.length && !/\b(ma|tegnap|het|honap)/.test(n)) return null;
+    const ki = ember ? { uid: ember.uid, n: ember.n } : (csapat || (!en && lista.length > 1)) ? null : { uid, n: (lista.find(x => x.uid === uid) || {}).n || 'Te', en: 1 };
+    return { mit: ido ? 'ido' : 'idop', ki, tip, per: csIdoszak(n), nyers: v };
+}
+const csPillC = {};
+async function csPill(u, ho){
+    const k = u + '_' + ho, c = csPillC[k]; if(c && Date.now() - c.t < 120000) return c.p;
+    const p = F.fs.getDoc(F.fs.doc(F.db, 'activity_timers', `${u}_stat_${ho}`)).then(s => s.exists() ? s.data() : null).catch(() => null);
+    csPillC[k] = { p, t: Date.now() }; return p;
+}
+async function csLista(){
+    const d = await olvas('privat', 'gyorscsapat').catch(() => null), l = d && Array.isArray(d.l) ? d.l : [];
+    if(l.length) ls.set('sf_gy_csl', l); return l.length ? l : csListaHelyi();
+}
+const csPerc = p => { p = Math.round(p || 0); const o = Math.floor(p / 60), m = p % 60; return o && m ? `${o} ó ${m} p` : o ? `${o} ó` : `${m} p`; };
+const csCim = c => String(c || '').replace(/^\s*(✅|❌|✔️?|✖️?)\s*/u, '').replace(/\s*\((E|TA|SZ|F1|F2)\)\s*$/i, '').trim();
+async function csAdat(q, emberek){
+    const hok = []; for(let d = new Date(q.per.s.getFullYear(), q.per.s.getMonth(), 1); d < q.per.e; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) hok.push(napStr(d).slice(0, 7));
+    return Promise.all(emberek.map(async x => { const pl = (await Promise.all(hok.map(h => csPill(x.uid, h)))).filter(Boolean);
+        const ido = {}, ev = [], most = Date.now(); let fr = 0;
+        pl.forEach(p => { fr = Math.max(fr, +p.updatedAt || 0);
+            Object.entries(p.ido || {}).forEach(([d, v]) => { const dt = new Date(d + 'T12:00:00'); if(dt >= q.per.s && dt < q.per.e) ido[d] = v || {}; });
+            (Array.isArray(p.naptar) ? p.naptar : []).forEach(y => { const dt = new Date(y && y.nap); if(!y || !(dt >= q.per.s && dt < q.per.e)) return;
+                ev.push(Object.assign({}, y, { d: dt, all: y.all === 'yes' ? 'ok' : y.all === 'no' ? 'no' : +dt > most ? 'elo' : 'jel' })); }); });
+        ev.sort((a, b) => a.d - b.d);
+        const sz = { ovb: 0, fo: 0, egy: 0, ot: {} };
+        Object.values(ido).forEach(v => { sz.ovb += +v.ovb || 0; sz.fo += +v.munka || 0; sz.egy += (+v.egyeb || 0) + (+v.sport || 0);
+            Object.entries(v.ot || {}).forEach(([t, m]) => { sz.ot[t] = (sz.ot[t] || 0) + (+m || 0); }); });
+        return { x, van: pl.length > 0, ido, ev, sz, fr }; }));
+}
+const csDb = (ev, tip) => { const l = ev.filter(y => tip.includes(y.tip)); return { db: l.length, ok: l.filter(y => y.all === 'ok').length, no: l.filter(y => y.all === 'no').length, elo: l.filter(y => y.all === 'elo').length, jel: l.filter(y => y.all === 'jel').length }; };
+function csTipNev(tip){
+    if(tip.length === 5) return 'ügyfél- és felvételi időpontok'; if(tip.length === 3 && CS_UGYF.every(t => tip.includes(t))) return 'ügyfél-időpontok';
+    if(tip.length === 2 && CS_FELV.every(t => tip.includes(t))) return 'felvételi időpontok';
+    return tip.map(t => (CS_TIP.find(z => z[0] === t) || [, t])[1]).join(', ');
+}
+function csKerdSzov(q, per){
+    const ki = q.ki ? (q.ki.en ? 'saját' : q.ki.n) : 'a csapat', mit = q.mit === 'ido' ? 'foglalkozás OVB főállás egyéb' : csTipNev(q.tip).replace('ügyfél- és felvételi időpontok', 'ügyfél és felvételi időpontok');
+    const P = { ma: 'ma', tegnap: 'tegnap', holnap: 'holnap', het: 'ezen a héten', mult_het: 'múlt héten', jovo_het: 'jövő héten', ho: 'ebben a hónapban', mult_ho: 'múlt hónapban' };
+    return `Mutasd: ${ki} ${mit} ${P[per] || per}${!q.ki ? ' emberre bontva' : ''}`;
+}
+function csChipek(q){
+    const l = q.per.nap ? [['tegnap', '‹ Tegnap'], ['ma', 'Ma'], ['het', 'Ez a hét']] : /ho/.test(q.per.k) ? [['mult_ho', '‹ Múlt hónap'], ['ho', 'Ez a hónap'], ['het', 'Ez a hét']] : [['mult_het', '‹ Múlt hét'], ['het', 'Ez a hét'], ['ho', 'Ez a hónap']];
+    let h = l.filter(([k]) => k !== q.per.k).map(([k, n]) => `<button type="button" data-sugk="${esc(csKerdSzov(q, k))}">${esc(n)}</button>`).join('');
+    if(q.mit === 'idop') h += `<button type="button" data-sugk="${esc(csKerdSzov(Object.assign({}, q, { mit: 'ido' }), q.per.k))}">Időbeosztás</button>`;
+    else h += `<button type="button" data-sugk="${esc(csKerdSzov(Object.assign({}, q, { mit: 'idop', tip: [...CS_UGYF, ...CS_FELV] }), q.per.k))}">Időpontok</button>`;
+    return `<div class="cs-ch">${h}</div>`;
+}
+const csFrissSz = fr => fr ? `frissítve ${new Date(fr).toLocaleString('hu-HU', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` : '';
+const csKpi = l => `<div class="cs-kpi">${l.map(([c, v, sz]) => `<span><em>${esc(c)}</em><b${sz ? ` style="color:${sz}"` : ''}>${esc(v)}</b></span>`).join('')}</div>`;
+const csSav = l => { const o = l.reduce((t, [v]) => t + v, 0) || 1; return `<div class="cs-sav">${l.map(([v, c]) => v ? `<i style="width:${v / o * 100}%;background:${c}"></i>` : '').join('')}</div>`; };
+const CS_OVBCS = [['Ügyfélmunka', '#2f55a4', ['E', 'TA', 'SZ', 'Telefonparty']], ['Csapatépítés', '#f4511e', ['F1', 'F2', 'Munkatársnyerő']], ['Képzés, vezetés', '#039be5', ['PG', 'Oktatás', 'Training', 'Vezetőségi', 'Rendezvény']]];
+function csIdoHtml(q, r){
+    const fej = `<b class="vt">✨ ${esc(q.ki.en ? 'Saját időbeosztás' : q.ki.n)} · ${esc(q.per.cim)}</b>`;
+    const napok = Object.keys(r.ido).sort(), ma = napStr(new Date()), eddig = (r.ido[ma] || {}).eddig;
+    if(!napok.length) return fej + `<p class="vp">Erre az időszakra még nincs naptár-adat${q.ki.en ? '' : ` ${esc(q.ki.n)}-tól/től`}. Akkor jön meg, amikor ${q.ki.en ? 'megnyitod' : 'legközelebb megnyitja'} a Sikerfüzetet összekötött naptárral${r.fr ? ` (utoljára: ${csFrissSz(r.fr).replace('frissítve ', '')})` : ''}.</p>` + csChipek(q);
+    const s = r.sz, ossz = s.ovb + s.fo + s.egy;
+    let h = fej + `<div class="cs-al">${napok.length > 1 ? napok.length + ' nap adatából · ' : ''}${eddig ? `ma ${eddig}-ig · ` : ''}${csFrissSz(r.fr)}</div>`
+        + csKpi([['OVB (mellékállás)', csPerc(s.ovb), CS_SZIN.ovb], ['Főállás', csPerc(s.fo), '#475569'], ['Egyéb', csPerc(s.egy), '#d97706']])
+        + (ossz ? csSav([[s.ovb, CS_SZIN.ovb], [s.fo, CS_SZIN.fo], [s.egy, CS_SZIN.egy]]) : '<p class="vp">Ebben az időszakban üres a naptár.</p>');
+    if(napok.length > 1 && napok.length <= 31){ const NAP = ['V', 'H', 'K', 'Sze', 'Cs', 'P', 'Szo'], t = v => (+v.ovb || 0) + (+v.munka || 0) + (+v.egyeb || 0) + (+v.sport || 0), mx = Math.max(60, ...napok.map(d => t(r.ido[d])));
+        h += `<div class="cs-napok">${napok.map(d => { const v = r.ido[d], o = t(v), dt = new Date(d + 'T12:00:00');
+            return `<div><b>${o ? Math.round(o / 6) / 10 : ''}</b><span style="height:${Math.max(2, o / mx * 100)}%">${[[(+v.egyeb || 0) + (+v.sport || 0), CS_SZIN.egy], [+v.munka || 0, CS_SZIN.fo], [+v.ovb || 0, CS_SZIN.ovb]].map(([m, c]) => m ? `<i style="flex:${m};background:${c}"></i>` : '').join('')}</span><small>${napok.length > 8 ? dt.getDate() : NAP[dt.getDay()]}</small></div>`; }).join('')}</div>`; }
+    const csop = CS_OVBCS.map(([n, c, l]) => [n, c, l.reduce((t, k) => t + (s.ot[k] || 0), 0)]), ism = new Set(CS_OVBCS.flatMap(x => x[2])), mas = Object.entries(s.ot).filter(([k]) => !ism.has(k)).reduce((t, [, m]) => t + m, 0);
+    if(s.ovb) h += `<div class="cs-cim">OVB-n belül</div>` + [...csop, ['Típus nélkül', '#9aa6bd', mas]].filter(x => x[2]).map(([n, c, m]) => `<div class="cs-li"><span><i style="background:${c}"></i>${esc(n)}</span><b>${csPerc(m)}</b></div>`).join('');
+    if(q.per.nap){ const ev = r.ev.filter(y => [...CS_UGYF, ...CS_FELV].includes(y.tip));
+        if(ev.length) h += `<div class="cs-cim">Időpontok</div>` + ev.map(y => csEvSor(y, 1)).join(''); }
+    h += `<div class="cs-lab"><span><i style="background:${CS_SZIN.ovb}"></i>OVB</span><span><i style="background:${CS_SZIN.fo}"></i>Főállás</span><span><i style="background:${CS_SZIN.egy}"></i>Egyéb</span></div>`;
+    return h + csChipek(q);
+}
+const CS_ALL = { ok: ['ok', '✅ megvolt'], no: ['no', '❌ elmaradt'], elo: ['elo', 'még előtte'], jel: ['jel', 'jelöletlen'] };
+function csEvSor(y, mod){   // mod: 1 = egy nap (csak idő), 'het' = a nap neve, különben dátum
+    const NAP = ['V', 'H', 'K', 'Sze', 'Cs', 'P', 'Szo'], d = y.d, ido = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    const elo = mod === 1 ? '' : mod === 'het' ? NAP[d.getDay()] + ' ' : `${d.getMonth() + 1}.${d.getDate()}. `;
+    return `<div class="cs-li"><span>${elo}${ido} · ${esc(y.tip)} · ${esc(csCim(y.cim).slice(0, 60))}</span><span class="cs-st ${CS_ALL[y.all][0]}">${CS_ALL[y.all][1]}</span></div>`;
+}
+function csIdopEgyHtml(q, r){
+    const fej = `<b class="vt">✨ ${esc(q.ki.en ? 'Saját' : q.ki.n)} · ${esc(csTipNev(q.tip))} · ${esc(q.per.cim)}</b>`;
+    if(!r.van) return fej + `<p class="vp">Erre az időszakra még nincs naptár-adat. Akkor jön meg, amikor ${q.ki.en ? 'megnyitod' : 'legközelebb megnyitja'} a Sikerfüzetet összekötött naptárral.</p>` + csChipek(q);
+    const o = csDb(r.ev, q.tip);
+    let h = fej + `<div class="cs-al">${csFrissSz(r.fr)}</div>` + csKpi([['Időpont', o.db], ['Megvolt ✅', o.ok, '#15803d'], ['Elmaradt ❌', o.no, '#b91c1c'], [o.jel ? 'Hátra' : 'Még előtte', o.elo + o.jel, '#64748b']]);
+    if(!o.db) return h + '<p class="vp">Ebben az időszakban nincs ilyen időpont a naptárban.</p>' + csChipek(q);
+    if(q.tip.length > 1) h += `<table class="cs-tab"><tr class="h"><td></td><td>Időpont</td><td>✅</td><td>❌</td><td>hátra</td></tr>${q.tip.map(t => { const x = csDb(r.ev, [t]); return x.db ? `<tr><td>${esc((CS_TIP.find(z => z[0] === t) || [, t])[1])}</td><td>${x.db}</td><td>${x.ok}</td><td>${x.no}</td><td>${x.elo + x.jel}</td></tr>` : ''; }).join('')}</table>`;
+    const l = r.ev.filter(y => q.tip.includes(y.tip));
+    h += `<div class="cs-cim">Időpontok</div>` + l.slice(0, 12).map(y => csEvSor(y, q.per.nap ? 1 : /het/.test(q.per.k) ? 'het' : 0)).join('') + (l.length > 12 ? `<p class="vp">… és még ${l.length - 12} időpont.</p>` : '');
+    return h + csChipek(q);
+}
+function csIdopCsapHtml(q, rl){
+    const sor = rl.map(r => ({ r, o: csDb(r.ev, q.tip) })).filter(y => y.r.van).sort((a, b) => b.o.db - a.o.db || b.o.ok - a.o.ok);
+    const t = sor.reduce((s, { o }) => { Object.keys(s).forEach(k => s[k] += o[k]); return s; }, { db: 0, ok: 0, no: 0, elo: 0, jel: 0 }), mx = Math.max(1, ...sor.map(y => y.o.db));
+    let h = `<b class="vt">✨ ${esc(csTipNev(q.tip)[0].toUpperCase() + csTipNev(q.tip).slice(1))} a csapatban · ${esc(q.per.cim)}</b><div class="cs-al">${sor.length} munkatárs naptárából</div>`
+        + csKpi([['Időpont', t.db], ['Megvolt ✅', t.ok, '#15803d'], ['Elmaradt ❌', t.no, '#b91c1c'], ['Hátra', t.elo + t.jel, '#64748b']]);
+    h += sor.map(({ r, o }) => `<div class="cs-sor"><span class="n">${esc(r.x.n)}</span><span class="sv">${o.db ? `<i style="width:${o.ok / mx * 100}%;background:#16a34a"></i><i style="width:${o.no / mx * 100}%;background:#ef4444"></i><i style="width:${(o.elo + o.jel) / mx * 100}%;background:#cbd5e1"></i>` : ''}</span><span class="d"><b>${o.db}</b> · ${o.ok}✅ ${o.no}❌</span></div>`).join('');
+    const nincs = rl.filter(r => !r.van).map(r => r.x.n);
+    h += `<div class="cs-lab"><span><i style="background:#16a34a"></i>Megvalósult</span><span><i style="background:#ef4444"></i>Elmaradt</span><span><i style="background:#cbd5e1"></i>Hátra / jelöletlen</span></div>`;
+    if(nincs.length) h += `<p class="vp">Nincs még adat: ${esc(nincs.join(', '))}.</p>`;
+    return h + csChipek(q);
+}
+function csIdoCsapHtml(q, rl){
+    const sor = rl.filter(r => Object.keys(r.ido).length).sort((a, b) => b.sz.ovb - a.sz.ovb), mx = Math.max(1, ...sor.map(r => r.sz.ovb + r.sz.fo + r.sz.egy));
+    let h = `<b class="vt">✨ A csapat időbeosztása · ${esc(q.per.cim)}</b><div class="cs-al">OVB · főállás · egyéb, a naptárak alapján</div>`;
+    if(!sor.length) return h + '<p class="vp">Erre az időszakra még nincs naptár-adat.</p>' + csChipek(q);
+    h += sor.map(r => `<div class="cs-sor"><span class="n">${esc(r.x.n)}</span><span class="sv"><i style="width:${r.sz.ovb / mx * 100}%;background:${CS_SZIN.ovb}"></i><i style="width:${r.sz.fo / mx * 100}%;background:${CS_SZIN.fo}"></i><i style="width:${r.sz.egy / mx * 100}%;background:${CS_SZIN.egy}"></i></span><span class="d"><b>${csPerc(r.sz.ovb)}</b> OVB</span></div>`).join('');
+    h += `<div class="cs-lab"><span><i style="background:${CS_SZIN.ovb}"></i>OVB</span><span><i style="background:${CS_SZIN.fo}"></i>Főállás</span><span><i style="background:${CS_SZIN.egy}"></i>Egyéb</span></div>`;
+    return h + csChipek(q);
+}
+async function csapatValasz(q){
+    await fbBetolt(); if(!belepve) return '<b class="vt">✨ Ehhez be kell lépned</b><p class="vp">A csapat adatai csak belépve látszanak.</p>';
+    const lista = await csLista();
+    if(q.ki && !q.ki.en){ const x = lista.find(y => y.uid === q.ki.uid); if(x) q.ki.n = x.n; }
+    if(!q.ki && !lista.length) return '<b class="vt">✨ Még nem látom a csapatodat</b><p class="vp">Nyisd meg egyszer a Sikerfüzetet (az új verziót): onnan tudja meg a Quick, kiknek az adatait láthatod.</p>';
+    if(!q.ki && lista.length <= 1) q.ki = { uid, n: (lista[0] || {}).n || 'Te', en: 1 };
+    const emberek = q.ki ? [{ uid: q.ki.uid, n: q.ki.n }] : lista, rl = await csAdat(q, emberek);
+    if(q.ki) return q.mit === 'ido' ? csIdoHtml(q, rl[0]) : csIdopEgyHtml(q, rl[0]);
+    return q.mit === 'ido' ? csIdoCsapHtml(q, rl) : csIdopCsapHtml(q, rl);
+}
+
 function valaszHtml(v){
     const q = v.toLowerCase(), M = MAI || {}, ftS = n => ft(Math.round(n || 0)) + ' Ft';
     const sav = (n, ert, max) => `<div class="vs"><span>${esc(n)}</span><b>${esc(ert)}</b></div><div class="vb"><i style="width:${max ? Math.max(3, Math.min(100, (parseFloat(String(ert).replace(/\D/g, '')) || 0) / max * 100)) : 0}%"></i></div>`;
@@ -3900,6 +4078,7 @@ document.addEventListener('click', e => {
     function vegeEll(){
         if(megy || fuggo || !nyitva) return;
         if(!szoveg){ if(megj){ rajz(); return; } if(autoMod) return zar(); megj = 'Nem hallottam semmit – koppints a Mondd gombra, és beszélj'; rajz(); zarT = setTimeout(zar, 2200); return; }
+        if(kerdesE(szoveg.trim()) && csapatKerdes(szoveg.trim())){ const t = szoveg.trim(); zar(); valaszol(t); return; }
         if(miSz !== szoveg.trim()){ ertelmez(); return; }
         if(miFut || valNyit >= 0 || Object.keys(felul).length) return;
         if(egyert(elemek()) && !autoT){ autoT = setTimeout(() => { autoT = 0; mindRogzit(); }, 2000); rajz(); }
@@ -4198,7 +4377,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261230-4';
+const QUICK_VER = '20261230-5';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
