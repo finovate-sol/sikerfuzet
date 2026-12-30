@@ -1167,7 +1167,10 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
             l = [...l, { id, d: nap, ido, ts: Date.now(), cim, sz, forras, link }].slice(-30);
             tx.set(varRef, { uzen: l }, { merge: true });
         });
-        const pk = await pushKuld(uid, { cim: `🤖 ${forras}${cim ? ': ' + cim : ''}`, szoveg: sz.replace(/\*\*/g, '').replace(/\s+/g, ' '), tag: 'uz-' + id });
+        // csendes: true → nincs értesítés (pl. a postafiók-összefoglaló, ha nincs benne fontos levél); fontos: az értesítés szövege csak a fontos dolgokról
+        const fontos = tisz(b.fontos, 300).replace(/\s+/g, ' ');
+        const csendes = (b.csendes === true || b.csendes === 'true' || b.csendes === 1) && !fontos;
+        const pk = csendes ? false : await pushKuld(uid, { cim: `🤖 ${forras}${cim ? ': ' + cim : ''}`, szoveg: fontos || sz.replace(/\*\*/g, '').replace(/\s+/g, ' '), tag: 'uz-' + id });
         return valasz(200, { ok: true, push: pk, uzenet: 'Elküldve a Quick csevegésébe.' });
     }
     // automatizmus (pl. Mail inbox) feladatai: új feladat állandó kulccsal (duplázás nélkül), illetve egy korábbi kipipálása bizonyítékkal.
