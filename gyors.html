@@ -672,7 +672,28 @@ html:not(.nagy) .gy-fej .st[title="Szokások"]{display:none}
 .nl-kar.vissza .kt b,.nl-kar.vissza .nagy{text-decoration:line-through;color:var(--hal)}
 .nl-v.nl-kar.var .sz::after{content:none}
 .nl-k{background:#fffbeb !important;border:1px solid #fde68a;animation:nlBe .28s ease-out}
-.nl-k.ed-chat,.nl-k.rt-chat{animation:none}   /* újrarajzoláskor (pipálás, Strava) ne ússzon be újra, fakón */
+.nl-k.ed-chat,.nl-k.rt-chat{animation:none}
+/* csevegés-animációk */
+.nl > *{animation:none!important}
+.nl > .be-u{animation:beU .34s cubic-bezier(.2,1.25,.35,1) both!important;transform-origin:100% 100%}
+.nl > .be-b{animation:beB .42s cubic-bezier(.2,1.2,.35,1) both!important;transform-origin:0 100%}
+.nl > .be-g{animation:beG .25s ease-out both!important;transform-origin:0 100%}
+.nl > .gy-menu.be-b,.nl > .rt-chat.be-b{animation-name:beM!important;animation-duration:.38s!important}
+@keyframes beU{from{opacity:0;transform:translate(18px,8px) scale(.94)}to{opacity:1;transform:none}}
+@keyframes beB{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes beG{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+@keyframes beM{0%{opacity:0;transform:translateY(18px) scale(.9)}60%{opacity:1}to{opacity:1;transform:none}}
+/* villám: koppintásra kis „töltés” */
+.gy-vill svg{transition:transform .25s cubic-bezier(.2,1.4,.35,1)}
+.gy-vill:active svg{transform:scale(.8) rotate(-12deg)}
+.gy-vill.on svg{animation:villan .5s cubic-bezier(.2,1.3,.35,1)}
+@keyframes villan{0%{transform:scale(.7) rotate(-18deg)}55%{transform:scale(1.25) rotate(8deg)}to{transform:none}}
+.kgb,.komp-k,.ch{transition:transform .15s ease,background-color .15s,box-shadow .15s}
+.kgb:active,.komp-k:active,.ch:active{transform:scale(.93)}
+/* nézetváltás (Csevegés / Ma / Feladatok) telefonon: finom áttűnés */
+html:not(.nagy) .gy.csmod .gy-cs,html:not(.nagy) .gy:not(.csmod) .gy-tart,html:not(.nagy) #flap:not([hidden]){animation:nezet .22s ease-out}
+@keyframes nezet{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.nl > *,.gy-vill svg,.gy-cs,.gy-tart,#flap{animation:none!important;transition:none!important}}   /* újrarajzoláskor (pipálás, Strava) ne ússzon be újra, fakón */
 
 .nl-gond{align-self:flex-start;display:flex;gap:5px;padding:13px 16px;background:#fff;border-radius:18px;box-shadow:0 3px 12px rgba(30,41,90,.06)}
 .nl-gond i{width:7px;height:7px;border-radius:99px;background:linear-gradient(135deg,#6366f1,#a855f7);animation:nlPotty 1s infinite ease-in-out}
@@ -3511,12 +3532,13 @@ function gyMenuValt(v){
 }
 function rajzNaplo(){
     const el = $('nl'), lat = naplo.filter(b => b.all !== 'torolt'), varH = varChatHtml() + gyMenuHtml() + rtChatHtml() + edzChatHtml();
-    if(!lat.length && varH){ el.innerHTML = varH; el.scrollTop = el.scrollHeight; rajzPakli(); allapot(); toastRajz(); return; }
-    if(!lat.length){ el.innerHTML = `<div class="nl-ures"><b>Írd vagy mondd, mi történt.</b><br>„spar 2100” · „94,2 kg” · „víz” · „futás 30 perc” · „nézd meg az edzést” · „olvasás kész” · „napló: …”</div>`; rajzPakli(); allapot(); toastRajz(); return; }
+    if(!lat.length && varH){ el.innerHTML = '<i class="nl-m" data-m="_v" hidden></i>' + varH; nlAnimal(el); el.scrollTop = el.scrollHeight; rajzPakli(); allapot(); toastRajz(); return; }
+    if(!lat.length){ nlElso = false; el.innerHTML = `<div class="nl-ures"><b>Írd vagy mondd, mi történt.</b><br>„spar 2100” · „94,2 kg” · „víz” · „futás 30 perc” · „nézd meg az edzést” · „olvasás kész” · „napló: …”</div>`; rajzPakli(); allapot(); toastRajz(); return; }
     let ut = '';
     const utolsoVisszavonhato = new Set(naplo.filter(b => b.all === 'ok' && b.vissza).slice(-3).map(b => b.id));
     el.innerHTML = lat.map(b => {
         let h = '';
+        h += `<i class="nl-m" data-m="${esc(b.id)}" hidden></i>`;
         if(b.ido && b.ido.slice(0, 4) !== ut.slice(0, 4)){ h += `<span class="nl-ido">${esc(b.ido)}</span>`; } ut = b.ido || ut;
         if(b.u) h += `<div class="nl-u">${esc(b.u)}</div>`;
         if(b._gond && b._gond > Date.now()){ h += '<div class="nl-gond" aria-label="Gondolkodom…"><i></i><i></i><i></i></div>'; clearTimeout(rajzNaplo._t); rajzNaplo._t = setTimeout(rajzNaplo, b._gond - Date.now() + 20); }
@@ -3530,9 +3552,25 @@ function rajzNaplo(){
             else h += (b.nq && b.all === 'ok' ? nqBoxHtml(b) : nlKartya(b, `${b.all === 'ok' && b.vissza && utolsoVisszavonhato.has(b.id) && !(b.qVeg && !qNyit(b)) ? `<button type="button" data-vissza="${esc(b.id)}">Visszavonás</button>` : ''}${b.all === 'var' ? `<button type="button" data-megse="${esc(b.id)}">Mégse</button>` : ''}${b.all === 'vissza' ? '<span class="mf" style="color:var(--hal);font-weight:600">visszavonva</span>' : ''}`, b.nq ? '' : kartyaBelso(b))) + (b.nq ? lepHtml(b) : '') + szoHtml(b) + nqHtml(b) + osszHtml(b) + ekfHtml(b);
         }
         return h;
-    }).join('') + varH;
+    }).join('') + `<i class="nl-m" data-m="_v" hidden></i>` + varH;
+    nlAnimal(el);
     el.scrollTop = el.scrollHeight;
     rajzPakli(); allapot(); toastRajz();
+}
+// chat-hatás: csak az ÚJ buborék/kártya animál (a te üzeneted jobbról, a válasz alulról, rugózva) –
+// az újrarajzolt, már látott elemek nem úsznak be újra
+var nlLatott = new Set(), nlElso = true;
+function nlAnimal(el){
+    let m = '', db = 0, k = 0; const uj = [];
+    for(const c of el.children){
+        if(c.classList.contains('nl-m')){ m = c.dataset.m; k = 0; continue; }
+        const kulcs = m + ':' + (k++) + ':' + (m === '_v' ? c.className : (c.className.split(' ')[0] || c.tagName));
+        if(nlLatott.has(kulcs)) continue; nlLatott.add(kulcs);
+        if(nlElso || c.classList.contains('nl-ido')) continue;
+        uj.push(c);
+    }
+    nlElso = false;
+    uj.forEach((c, i) => { c.style.animationDelay = Math.min(i, 3) * 70 + 'ms'; c.classList.add(c.classList.contains('nl-u') ? 'be-u' : c.classList.contains('nl-gond') ? 'be-g' : 'be-b'); });
 }
 
 // ===================== rögzítés =====================
@@ -4472,7 +4510,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261230-21';
+const QUICK_VER = '20261230-22';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
