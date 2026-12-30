@@ -23,22 +23,31 @@ function mnNap(d){
     const [y, m, n] = String(d || '').split('-').map(Number); if(!y) return 'Korábban';
     return new Date(y, m - 1, n).toLocaleDateString('hu-HU', { month: 'long', day: 'numeric', weekday: 'long' });
 }
+function mnIgeny(x, q){
+    const f = x.feladat || (q && q.c) || '', ig = x.igeny || (q && q.utasitas) || '', jv = x.javit || (q && q.javit) || '', auto = x.auto || (q && q.auto);
+    if(!f && !ig && !jv) return '';
+    return `<div class="mn-ig">${f ? `<div><span>📋 Feladat</span>${esc(f)}</div>` : ''}${ig ? `<div><span>💬 Kérés</span>${esc(ig)}</div>` : ''}${jv ? `<div><span>↻ Javítás</span>${esc(jv)}</div>` : ''}
+        <small>${auto ? 'Reggel az MI választotta ki' : 'Te adtad át'}</small></div>`;
+}
 async function renderMiNaplo(friss){
     const host = document.getElementById('mnBody'); if(!host) return;
     if(typeof ezMasNezet === 'function' && ezMasNezet()){ host.innerHTML = `<div class="card pv-ures">Az MI napló privát – ránézés módban nem látszik.</div>`; return; }
     if(!host.innerHTML) host.innerHTML = typeof sfVaz === 'function' ? sfVaz() : '';
     const d = await (friss && typeof prvBetoltSzerverrol === 'function' ? prvBetoltSzerverrol('minaplo') : prvBetolt('minaplo'));
+    // a régebbi bejegyzéseknél a feladat és a kérés az átadási sorból (privat/{uid}_mi) jön
+    const mi = await (friss && typeof prvBetoltSzerverrol === 'function' ? prvBetoltSzerverrol('mi') : prvBetolt('mi')).catch(() => ({}));
+    const sorQ = {}; (Array.isArray(mi && mi.sor) ? mi.sor : []).forEach(x => { if(x.qid) sorQ[x.qid] = x; });
     const lap = document.getElementById('page-minaplo'); if(!lap || lap.hidden) return;
     const lista = (Array.isArray(d.bej) ? d.bej : []).slice().sort((a, b) => (b.ts || 0) - (a.ts || 0));
     const q = mnKer.trim().toLowerCase();
-    const latszik = lista.filter(x => (mnSzuro === 'mind' || x.all === mnSzuro) && (!q || [x.cim, x.ossz, x.maradt].join(' ').toLowerCase().includes(q)));
+    const latszik = lista.filter(x => (mnSzuro === 'mind' || x.all === mnSzuro) && (!q || [x.cim, x.ossz, x.maradt, x.feladat, x.igeny].join(' ').toLowerCase().includes(q)));
     const db = k => lista.filter(x => x.all === k).length;
     const csop = []; latszik.forEach(x => { const g = csop.find(y => y.d === x.d); if(g) g.l.push(x); else csop.push({ d: x.d, l: [x] }); });
     const chip = (k, n) => `<button type="button" class="${mnSzuro === k ? 'on' : ''}" data-mnszuro="${k}">${n}</button>`;
     const het = lista.filter(x => Date.now() - (x.ts || 0) < 7 * 864e5 && x.all !== 'nem').length;
     const kartya = x => { const a = MN_ALL[x.all] || MN_ALL.kesz;
         return `<article class="mn-k mn-${a[2]}"><div class="mn-f"><span class="mn-all">${a[0]} ${a[1]}</span><span class="mn-ido">${esc(x.ido || '')}${x.forras ? ' · ' + esc(x.forras) : ''}</span></div>
-            <h4>${esc(x.cim)}</h4><div class="mn-sz">${mnMd(x.ossz)}</div>
+            <h4>${esc(x.cim)}</h4>${mnIgeny(x, sorQ[x.qid])}<div class="mn-sz">${mnMd(x.ossz)}</div>
             ${(x.linkek || []).length ? `<div class="mn-lk">${x.linkek.map(l => `<a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.n || 'Link')} ↗</a>`).join('')}</div>` : ''}
             ${x.maradt ? `<div class="mn-mar"><b>Rád maradt:</b> ${esc(x.maradt)}</div>` : ''}</article>`; };
     host.innerHTML = `

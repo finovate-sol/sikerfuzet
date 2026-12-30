@@ -1267,7 +1267,10 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
             if(q){ q.all = all; q.kts = Date.now(); tx.set(miRef, { sor }, { merge: true }); }
         });
         const l = tisz(b.l || (q && q.l), 200), tid = tisz(b.id || (q && q.id), 200);
-        const bej = { id: 'n' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex'), d: nap, ido, ts: Date.now(), cim, l, tid, all, ossz, linkek, maradt, forras, qid: q ? q.qid : '' };
+        // mi volt a feladat és a kérés (a sorból, vagy ahogy az automatizmus küldi)
+        const feladat = tisz((q && q.c) || b.feladat, 300), igeny = tisz((q && q.utasitas) || b.igeny, 1000), javit = tisz((q && q.javit) || b.javit, 1000);
+        const bej = { id: 'n' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex'), d: nap, ido, ts: Date.now(), cim, l, tid, all, ossz, linkek, maradt, forras, qid: q ? q.qid : '',
+            feladat, igeny, javit, auto: !!(q && q.auto) };
         await db.runTransaction(async tx => { const s = await tx.get(nlRef), d = s.exists ? s.data() : {}; tx.set(nlRef, { bej: [...(Array.isArray(d.bej) ? d.bej : []), bej].slice(-400) }, { merge: true }); });
         // a Google-feladat jegyzetébe: mit csinált az MI (a teljes leírás az MI naplóban)
         if(l && tid){ const tok = await gTok(); if(tok) try { const t = await gF(tok, `/lists/${encodeURIComponent(l)}/tasks/${encodeURIComponent(tid)}`);
