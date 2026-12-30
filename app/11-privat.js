@@ -3076,10 +3076,24 @@ document.addEventListener('click', e => {
     }
 });
 // az Egészség oldal tetején ugyanaz a fülsor, mint az Edzésen (gépen a fejlécbe kerül)
+// Két csoport egy sorban: az aktív rész (Edzés vagy Egészség) a kék címkéjével és a füleivel, a másik csak a nevével.
+// A gombok sorrendje és száma ugyanaz marad (a telefonos alsó sáv ezekből a gombokból dolgozik), a fölösleges gombok gépen rejtve.
+const EZ_CS_IK = { edz: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12"/></svg>',
+    eg: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>' };
+function ezCsopFulHtml(akt, tabok){   // tabok: [[kulcs, név, aktív], …] – az Edzés fülei
+    const gomb = (k, n, cls) => `<button type="button" data-eztab="${k}"${cls ? ` class="${cls}"` : ''}>${n}</button>`;
+    const edz = akt === 'edz'
+        ? `<span class="ez-fcs akt"><span class="ez-cs-nev">${EZ_CS_IK.edz}Edzés</span>${tabok.map(([k, n, on]) => gomb(k, n, on ? 'on' : '')).join('')}</span>`
+        : `<span class="ez-fcs"><button type="button" class="ez-cs-nev" data-eztab="${tabok[0][0]}">${EZ_CS_IK.edz}Edzés</button>${tabok.slice(1).map(([k, n]) => gomb(k, n, 'ez-cs-rejt')).join('')}</span>`;
+    const eg = akt === 'eg'
+        ? `<span class="ez-fcs akt"><span class="ez-cs-nev">${EZ_CS_IK.eg}Egészség</span>${gomb('eg', 'Egészség', 'on ez-cs-rejt')}</span>`
+        : `<span class="ez-fcs"><button type="button" class="ez-cs-nev" data-eztab="eg">${EZ_CS_IK.eg}Egészség</button></span>`;
+    return `<div class="pz-seg2 ez-tabok ez-csop">${edz}${eg}</div>`;
+}
 function egFulHtml(){
     const stoa = !!(window.stoaAktiv && window.stoaAktiv());
-    return `<div class="card ez-fej"><b class="ez-cim">Edzés és egészség</b><div class="pz-seg2 ez-tabok">${(stoa ? [['ma','Ma'],['terv','Terv'],['naplo','Napló'],['halad','Haladás'],['eg','Egészség']] : [['ma','Ma'],['attek','Áttekintés'],['csucs','Csúcsok'],['verseny','Versenyek'],['sablon','Sablonok'],['eg','Egészség']])
-        .map(([k, n]) => `<button type="button" data-eztab="${k}"${k === 'eg' ? ' class="on"' : ''}>${n}</button>`).join('')}</div></div>`;
+    const t = stoa ? [['ma','Ma'],['terv','Terv'],['naplo','Napló'],['halad','Haladás']] : [['ma','Ma'],['attek','Áttekintés'],['csucs','Csúcsok'],['verseny','Versenyek'],['sablon','Sablonok']];
+    return `<div class="card ez-fej"><b class="ez-cim">Edzés és egészség</b>${ezCsopFulHtml('eg', t)}</div>`;
 }
 document.addEventListener('click', e => {
     const t = e.target.closest('#page-egeszseg [data-eztab]'); if(!t) return;

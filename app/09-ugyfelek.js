@@ -5312,8 +5312,8 @@ async function renderEdz(){
 function ezFejHtml(){
     const stoa = !!(window.stoaAktiv && window.stoaAktiv());
     // az Egészség (alvás, víz, testsúly) is itt van egy fülként – a saját oldalára visz
-    const tabok = (stoa ? [['ma','Ma'],['terv','Terv'],['naplo','Napló'],['halad','Haladás'],['eg','Egészség']] : [['ma','Ma'],['attek','Áttekintés'],['csucs','Csúcsok'],['verseny','Versenyek'],['sablon','Sablonok'],['eg','Egészség']]).map(([k, n]) =>
-        `<button type="button" data-eztab="${k}"${(stoa && typeof ezFulCsop === 'function' ? ezFulCsop() === k : ezTab === k) ? ' class="on"' : ''}>${n}</button>`).join('');
+    const tabok = ezCsopFulHtml('edz', (stoa ? [['ma','Ma'],['terv','Terv'],['naplo','Napló'],['halad','Haladás']] : [['ma','Ma'],['attek','Áttekintés'],['csucs','Csúcsok'],['verseny','Versenyek'],['sablon','Sablonok']])
+        .map(([k, n]) => [k, n, (stoa && typeof ezFulCsop === 'function' ? ezFulCsop() === k : ezTab === k)]));
     let lep = '';
     if(ezTab === 'ma' && !(window.stoaAktiv && window.stoaAktiv())) lep = `<button type="button" class="ez-lep" data-ezlep="-1" aria-label="Előző hét">‹</button><b>${ezHetCim(ezHet)}</b>
         <button type="button" class="ez-lep" data-ezlep="1" aria-label="Következő hét">›</button>
@@ -5323,7 +5323,7 @@ function ezFejHtml(){
         ${ezHo !== ezMa().slice(0, 7) ? '<button type="button" class="ez-mahet" data-ezlep="0">Ez a hónap</button>' : ''}`;
     if(ezTab === 'csucs') lep = `<div class="pz-seg2 ez-cs-ido">${[['mind','Mindenkori'],['iden','Idén'],['90','Utolsó 90 nap']].map(([k, n]) =>
         `<button type="button" data-ezcsido="${k}"${ezCsIdo === k ? ' class="on"' : ''}>${n}</button>`).join('')}</div>`;
-    return `<div class="card ez-fej"><b class="ez-cim">Edzés</b><div class="pz-seg2 ez-tabok">${tabok}</div>
+    return `<div class="card ez-fej"><b class="ez-cim">Edzés</b>${tabok}
         <span class="ez-hely"></span>${ezTab === 'ma' ? '' : ezStravaKapcs()
             ? `<button type="button" class="ez-strava on" data-ezsvszink title="Szinkron most">Strava · ${esc(ezSzinkIdo())}</button>`
             : `<button type="button" class="ez-strava" data-ezsvcsat>Strava összekötése</button>`}
