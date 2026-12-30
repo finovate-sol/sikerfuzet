@@ -184,7 +184,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-of
 @media (min-width:700px){html:not(.nagy) body{background:#e6ebf2}html:not(.nagy) .gy{background:var(--hatter);box-shadow:0 0 0 1px rgba(15,23,42,.04),0 10px 40px rgba(15,23,42,.08)}}
 /* ===== Nagy nézet (gépen, széles ablakban): felül számlálók és kártyák, jobbra a csevegés, alul a rögzítő mező ===== */
 .gy-csev{display:none}
-.nagy .gy{max-width:1880px;display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr) minmax(380px,560px);grid-template-rows:auto auto auto minmax(0,1fr) auto;grid-template-areas:"fel csev fej" "fel csev be" "fel csev pk" "fel csev tart" "fel csev tst";column-gap:20px;row-gap:0;padding:20px 24px 22px}
+.nagy .gy{max-width:1880px;display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr) minmax(280px,360px);grid-template-rows:auto auto auto minmax(0,1fr) auto;grid-template-areas:"fel csev fej" "fel csev be" "fel csev pk" "fel csev tart" "fel csev tst";column-gap:20px;row-gap:0;padding:20px 24px 22px}
 .nagy .gy-fej{grid-area:fej;margin-bottom:14px}.nagy .gy-fej h1{font-size:26px}
 .nagy .gy-fej .gy-datum{font-size:15px;font-weight:700;color:var(--hal);margin-right:auto;margin-left:12px}
 .nagy #gyBe{grid-area:be;margin-bottom:12px}.nagy .pk{grid-area:pk;margin-bottom:12px;max-width:560px}
@@ -223,7 +223,7 @@ html.nagy:not(.felsav) #gyFelW:not([hidden]){flex:0 1 auto;max-height:32%;min-he
 .nagy .t3k .t3.ures:only-child{max-width:none;flex:1}
 .nagy .nlap{max-width:560px;left:auto;right:0;box-shadow:-10px 0 40px rgba(15,23,42,.12)}
 .gy-fel2{display:none}
-html.nagy:not(.felsav) .gy{grid-template-columns:minmax(0,1fr) minmax(380px,560px);grid-template-areas:"csev fej" "csev be" "csev pk" "csev tart" "csev tst"}
+html.nagy:not(.felsav) .gy{grid-template-columns:minmax(0,1fr) minmax(280px,360px);grid-template-areas:"csev fej" "csev be" "csev pk" "csev tart" "csev tst"}
 .felsav .gy-fel2{grid-area:fel;display:flex;flex-direction:column;gap:10px;min-height:0;background:#f7f9fc;border:1px solid var(--vonal);border-radius:24px;padding:16px 16px 12px}
 .nagy .gy-fel2 .flista{margin:0 -8px;padding:0 8px 8px}
 .nagy .gy-fel2 .fcsop{margin-left:4px}
@@ -256,6 +256,9 @@ html.nagy:not(.felsav) .gy{grid-template-columns:minmax(0,1fr) minmax(380px,560p
 .st .mini{width:30px;height:4px;border-radius:9px;background:#eef1f6;overflow:hidden;display:block}.st .mini i{display:block;height:100%;background:var(--kek);border-radius:9px}
 .nagy .gy-fej .stat{margin-left:auto;margin-right:10px;flex-wrap:nowrap}.nagy .gy-fej .gy-datum{margin-right:0;white-space:nowrap}.nagy .gy-fej .st{white-space:nowrap}
 @media (max-width:1499px){.nagy .gy-fej .st small{display:none}.nagy .gy-fej .gy-all span{display:none}}
+/* a jobb oldali, keskeny Ma oszlop: a fejléc és a napirend-fej tördelődik */
+.nagy .gy-fej{flex-wrap:wrap;row-gap:8px}.nagy .gy-fej .gy-datum{margin-right:auto}.nagy .gy-fej .stat{margin-left:0;margin-right:auto;order:5;flex-basis:100%}
+.nagy .nfej{flex-wrap:wrap;row-gap:6px}.nagy .nfej-c{flex:1 1 100%}.nagy .nfej h2{white-space:nowrap}.nagy .nfej .plan{margin-left:auto}
 .nagy .racs .tl .uj{display:none}.nagy .racs .tl.vilagit .uj{display:block;position:static;grid-column:2;justify-self:start}
 .napi{margin-top:14px}.napi .lbl{margin-top:0}
 .t3k{background:#fff;border-radius:18px;padding:4px 6px}
@@ -599,6 +602,12 @@ html:not(.nagy) .gy.csmod .gy-cs .nl{border-top:0}
 .rt-chat .rt-racs .tl.kesz{background:#f0fdf4!important;box-shadow:inset 0 0 0 2px #22a559!important}
 .rt-chat .rt-racs .tl.kesz b{color:#15803d}
 .rt-chat .rt-racs .tl .uj{display:none}
+/* vékonyabb rutin-dobozok a csevegésben */
+.nl .rt-chat .rt-racs .tl,.nagy .nl .rt-chat .rt-racs .tl{min-height:40px;padding:6px 10px;border-radius:12px;gap:7px;row-gap:0}
+.nl .rt-chat .rt-racs .tl .ik{width:24px;height:24px;border-radius:8px}.nl .rt-chat .rt-racs .tl .ik svg{width:14px;height:14px}
+.nl .rt-chat .rt-racs .tl.kesz{box-shadow:inset 0 0 0 1.5px #22a559!important}
+.nl .rt-chat .rt-racs .tl:is([data-szokk],[aria-disabled]) b{-webkit-line-clamp:2}
+.nl .rt-chat .rt-racs{gap:6px}
 .rt-chat .gm-i{font-style:normal;font-weight:600;color:var(--hal);font-size:12.5px;margin-left:4px}
 html:not(.nagy) .gy-fej .st[title="Szokások"]{display:none}
 .rch{border:0;font:inherit;cursor:pointer;color:inherit}
@@ -4188,7 +4197,7 @@ document.addEventListener('click', e => {
     window.gyDiktal = indul;
     // fejlesztői próba (csak ha a helyi jelző be van kapcsolva): szöveg a lapra mikrofon nélkül
     try { if(localStorage.getItem('sf_gyors_teszt')) window.gyHangTeszt = (t, hall) => { torol(); szoveg = t; megy = !!hall; nyit(); gombAll(); }; } catch(_){}
-    try { if(localStorage.getItem('sf_gyors_teszt')) window.gyEdzTeszt = { allit: o => { if(o.MAI) MAI = o.MAI; if(o.NAP) NAP = o.NAP; }, nqIndit, szokIllo, tobb, nqTevSzok, rogzit, kpIndit, ipIndit, fqIndit, naplo: () => naplo, rajzNaplo, nqTeszt: f => { NQ_TESZT = f; }, felismer, szoHtml, szoProba, logoUrl, helyTiszta, nlKartya, tudSet: o => Object.assign(tud, o), edzesLap, lapZar, mai: m => { MAI = m; }, st: o => { STRAVA = { all: 'ok', akt: [], uz: 'x', ...o, ido: Date.now() }; }, info: () => ({ nyitva: $('lap').classList.contains('ny'), st: MAI && MAI.edz.map(e => e.st), utolso: naplo.slice(-2).map(x => x.sz).join(' | '), opA: (sor.slice(-1)[0] || {}).a, kerd: (document.querySelector('.ed-kerd') || {}).innerText }) }; } catch(_){}
+    try { if(localStorage.getItem('sf_gyors_teszt')) window.gyEdzTeszt = { rtChatValt: v => rtChatValt(v), allit: o => { if(o.MAI) MAI = o.MAI; if(o.NAP) NAP = o.NAP; }, nqIndit, szokIllo, tobb, nqTevSzok, rogzit, kpIndit, ipIndit, fqIndit, naplo: () => naplo, rajzNaplo, nqTeszt: f => { NQ_TESZT = f; }, felismer, szoHtml, szoProba, logoUrl, helyTiszta, nlKartya, tudSet: o => Object.assign(tud, o), edzesLap, lapZar, mai: m => { MAI = m; }, st: o => { STRAVA = { all: 'ok', akt: [], uz: 'x', ...o, ido: Date.now() }; }, info: () => ({ nyitva: $('lap').classList.contains('ny'), st: MAI && MAI.edz.map(e => e.st), utolso: naplo.slice(-2).map(x => x.sz).join(' | '), opA: (sor.slice(-1)[0] || {}).a, kerd: (document.querySelector('.ed-kerd') || {}).innerText }) }; } catch(_){}
     try { if(localStorage.getItem('sf_gyors_teszt')) window.gyStravaTeszt = o => { STRAVA = { all: 'ok', akt: [], uz: '', ...o, ido: Date.now() }; window.dispatchEvent(new Event('sf-strava')); }; } catch(_){}
     // ha az app háttérbe kerül, a felvétel leáll
     document.addEventListener('visibilitychange', () => {
@@ -4415,7 +4424,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261230-11';
+const QUICK_VER = '20261230-13';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
