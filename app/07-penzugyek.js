@@ -6137,12 +6137,14 @@ async function renderPzNaplo(){
 // (egyenleg / cash-flow · keresés · szűrő). A lap tetején újra a teljes fejléc látszik.
 function pzMiniFrissit(){
     const mini = document.getElementById('pzMini'), fej = document.querySelector('#pzNaplo .pz-kereso'); if(!mini || !fej) return;
-    const felul = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sf-felul')) || 0;
-    const on = window.innerWidth <= 760 && fej.getBoundingClientRect().bottom < felul + 8;
-    mini.classList.toggle('on', on); mini.setAttribute('aria-hidden', on ? 'false' : 'true');
+    const kicsi = window.innerWidth <= 760;
+    const on = kicsi && fej.getBoundingClientRect().bottom < (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sf-felul')) || 0) + 8;
+    if(mini.classList.contains('on') !== on){ mini.classList.toggle('on', on); mini.setAttribute('aria-hidden', on ? 'false' : 'true'); }
+    if(!kicsi) return;
     const b = document.querySelector('#pzNaplo .pz-mcf .bal b'), sz = document.querySelector('#pzNaplo .pz-mcf .bal span');
-    if(b) mini.querySelector('.pz-mini-o b').textContent = b.textContent;
-    if(sz) mini.querySelector('.pz-mini-o span').textContent = sz.textContent;
+    const mb = mini.querySelector('.pz-mini-o b'), ms = mini.querySelector('.pz-mini-o span');
+    if(b && mb && mb.textContent !== b.textContent) mb.textContent = b.textContent;
+    if(sz && ms && ms.textContent !== sz.textContent) ms.textContent = sz.textContent;
 }
 document.addEventListener('click', e => {
     const g = e.target.closest('[data-pzmini]'); if(!g) return;
@@ -6151,17 +6153,24 @@ document.addEventListener('click', e => {
 });
 // Melyik hónapnál jár a görgetés: az utolsó hónap-jelölő, ami már a fejléc alá ért.
 let pzGorgOssz = {}, pzHoAkt = '', pzNapEgyl = {};
-function pzHoKovet(){
+// görgetéskor képkockánként legfeljebb egyszer mérünk (a sok getBoundingClientRect akadást okozott)
+let pzHoKovetVar = 0;
+function pzHoKovetUtem(){ if(!pzHoKovetVar) pzHoKovetVar = requestAnimationFrame(() => { pzHoKovetVar = 0; pzHoKovetMost(); }); }
+function pzHoKovet(){ pzHoKovetUtem(); }
+function pzHoKovetMost(){
     if(pzView !== 'naplo') return;
     if(!document.querySelector('#pzNaplo [data-pzhojel]')){ pzMiniFrissit(); return; }
     const fej = document.querySelector('#pzNaplo .pz-kereso'), mini = document.getElementById('pzMini');
     const hatar = Math.max(fej ? fej.getBoundingClientRect().bottom : 0, mini && mini.classList.contains('on') ? mini.getBoundingClientRect().bottom : 0) + 8;
     let m = pzTHo;
-    document.querySelectorAll('#pzNaplo [data-pzhojel]').forEach(j => { if(j.getBoundingClientRect().top <= hatar) m = j.dataset.pzhojel; });
+    const jel = document.querySelectorAll('#pzNaplo [data-pzhojel]');
+    for(let lo = 0, hi = jel.length - 1; lo <= hi;){ const k = (lo + hi) >> 1; if(jel[k].getBoundingClientRect().top <= hatar){ m = jel[k].dataset.pzhojel; lo = k + 1; } else hi = k - 1; }
     // ha a lista már a fejléc alá görgött: a legfelső látható nap végi egyenleg
-    const napok = [...document.querySelectorAll('#pzNaplo .pz-nap-sorok[data-pznap]')];
+    const napok = document.querySelectorAll('#pzNaplo .pz-nap-sorok[data-pznap]');
     let nap = '';
-    if(napok.length && napok[0].getBoundingClientRect().top < hatar){ const x = napok.find(n => n.getBoundingClientRect().bottom > hatar); if(x) nap = x.dataset.pznap; }
+    if(napok.length && napok[0].getBoundingClientRect().top < hatar){
+        let x = null; for(let lo = 0, hi = napok.length - 1; lo <= hi;){ const k = (lo + hi) >> 1; if(napok[k].getBoundingClientRect().bottom > hatar){ x = napok[k]; hi = k - 1; } else lo = k + 1; }
+        if(x) nap = x.dataset.pznap; }
     if(nap && pzNapEgyl[nap] == null) nap = '';
     if(m + '|' + nap === pzHoAkt){ pzMiniFrissit(); return; }
     pzHoAkt = m + '|' + nap;

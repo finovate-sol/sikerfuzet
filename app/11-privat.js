@@ -5343,7 +5343,9 @@ function stFejFrissit(){
     const main = document.querySelector('.main'); if(!main) return;
     let fej = document.getElementById('stFej'), hos = document.getElementById('stHos');
     const stoa = szTer() === 'priv' && matchMedia('(max-width:760px)').matches;
-    if(!stoa){ if(fej) fej.hidden = true; if(hos) hos.hidden = true; document.body.classList.remove('st-retegek'); delete document.body.dataset.stfej;
+    if(!stoa){ if(fej && !fej.hidden) fej.hidden = true; if(hos && !hos.hidden) hos.hidden = true;
+        // csak ha tényleg rajta van: a remove() változás nélkül is az egész oldal stílusát újraszámoltatja (görgetéskor akadt)
+        if(document.body.classList.contains('st-retegek')) document.body.classList.remove('st-retegek'); if('stfej' in document.body.dataset) delete document.body.dataset.stfej;
         const sor = document.getElementById('szFulSor'), mb = main.querySelector(':scope > .mobile-bar');
         if(sor && mb && sor.parentElement !== main) mb.after(sor);
         return; }
