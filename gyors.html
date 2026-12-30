@@ -1437,7 +1437,7 @@ const OP = {
         if(a.nap === MA) setTimeout(() => naptarFrissit(true), 400);
         return { sz: a.cim, vissza: { ci: 'primary', id: r.id } };
     },
-    async idopontVissza(v){ await gFetch(`/calendars/${encodeURIComponent(v.ci)}/events/${encodeURIComponent(v.id)}`, { method: 'DELETE' }, CAL_API); if(v.fel) gFetch(`/lists/${v.fel.l}/tasks/${v.fel.id}`, { method: 'DELETE' }).catch(() => {}); setTimeout(() => naptarFrissit(true), 400); },
+    async idopontVissza(v){ await gFetch(`/calendars/${encodeURIComponent(v.ci)}/events/${encodeURIComponent(v.id)}${v.meg ? '?sendUpdates=all' : ''}`, { method: 'DELETE' }, CAL_API); if(v.fel) gFetch(`/lists/${v.fel.l}/tasks/${v.fel.id}`, { method: 'DELETE' }).catch(() => {}); setTimeout(() => naptarFrissit(true), 400); },
     // mai időpont lezárása: ✅ megtörtént / ❌ elmaradt a címben (ahogy az app jelöli)
     async esKesz(a){
         const uj = (a.ok ? '✅ ' : '❌ ') + a.c;
@@ -3002,9 +3002,12 @@ function ipHtml(b){
         g = [30, 60, 90, 120, 180].map(m => ch(String(m), ipPercSz(m) + (m === jav && q.et ? ' · ajánlott' : ''), q.perc === m)).join(''); }
     else if(l === 'hely'){ k = '📍 Hol lesz?'; g = ipHelyek().map(([v, n]) => ch(v, n, false)).join(''); }
     else if(l === 'tobb'){ k = 'Még valami?';
-        g = ch('rem', '🔔 15 perccel előtte', q.rem) + ch('meet', '🎥 Meet link', q.meet) + ch('utaz', '🚗 Utazási idő', q.utaz) + ch('__fel', '☑️ Feladat hozzá', !!q.fel) + ch('__jegyz', '✏️ Jegyzet', !!q.jegyz) + ch('__ism', '🔁 Ismétlődés', !!q.ism);
+        g = ch('rem', '🔔 15 perccel előtte', q.rem) + ch('meet', '🎥 Meet link', q.meet) + ch('utaz', '🚗 Utazási idő', q.utaz) + ch('__fel', '☑️ Feladat hozzá', !!q.fel) + ch('__meg', '✉️ Meghívó', !!(q.meg && q.meg.length)) + ch('__jegyz', '✏️ Jegyzet', !!q.jegyz) + ch('__ism', '🔁 Ismétlődés', !!q.ism);
         if(b.ipIsm) g += '<div class="ip-grp">Ismétlődés</div>' + Object.entries(IP_ISM).map(([v, [n]]) => ch('ism:' + v, n, q.ism === v)).join('') + (q.ism ? ch('ism:', 'Nincs', false) : '');
-        if(b.ipMj) g += `<form class="kp-mj" data-ipmj="${esc(b.id)}|${b.ipMj}"><input type="text" maxlength="200" placeholder="${b.ipMj === 'fel' ? 'pl. ajánlat előkészítése' : 'pl. hozza a szerződést'}" value="${esc(b.ipMj === 'fel' ? '' : q.jegyz || '')}" autocomplete="off"><button type="submit">Mentés</button></form>`; }
+        if(b.ipMj === 'meg'){ const volt = (ls.get('sf_gyors_meghiv', []) || []).filter(x => !(q.meg || []).includes(x)).slice(0, 6);
+            g += `<form class="kp-mj" data-ipmj="${esc(b.id)}|meg"><input type="text" inputmode="email" autocapitalize="off" maxlength="400" placeholder="e-mail címek" value="${esc((q.meg || []).join(', '))}" autocomplete="email"><button type="submit">Küldés</button></form>`
+                + (volt.length ? '<div class="ip-grp">Korábban meghívott</div>' + volt.map(x => ch('meg:' + x, x, false, '✉️ ')).join('') : ''); }
+        else if(b.ipMj) g += `<form class="kp-mj" data-ipmj="${esc(b.id)}|${b.ipMj}"><input type="text" maxlength="200" placeholder="${b.ipMj === 'fel' ? 'pl. ajánlat előkészítése' : 'pl. hozza a szerződést'}" value="${esc(b.ipMj === 'fel' ? '' : q.jegyz || '')}" autocomplete="off"><button type="submit">Mentés</button></form>`; }
     return `<div class="nl-k nl-kp"${b.ipHiba ? ' data-hiba' : ''}><span>${k}</span><div class="cs">${g}${tovabb}</div>${b.ipHiba ? `<small class="kp-hiba">${esc(b.ipHiba)}</small>` : ''}</div>`;
 }
 const ipSzo = b => { const q = b.ip, t = q.et && ipTip(q.et);
@@ -3020,11 +3023,16 @@ async function ipValt(b, mit, kov){
     if('utaz' in mit){ q.utaz = mit.utaz; body.extendedProperties = { private: { sfTravelMin: mit.utaz ? '30' : '' } }; }
     if('ism' in mit){ q.ism = mit.ism; body.recurrence = mit.ism ? [IP_ISM[mit.ism][1]] : []; }
     if('jegyz' in mit){ q.jegyz = mit.jegyz; body.description = mit.jegyz; }
+    // meghívó: a vendégek a Google-től kapják meg (sendUpdates=all), a visszavonáskor a lemondást is
+    let kuld = false;
+    if('meg' in mit){ q.meg = mit.meg; kuld = true; body.attendees = mit.meg.map(email => ({ email })); }
+    const par = [meet ? 'conferenceDataVersion=1' : '', kuld || (q.meg && q.meg.length) ? 'sendUpdates=all' : ''].filter(Boolean).join('&');
     try {
-        if(Object.keys(body).length) await gFetch(`/calendars/${encodeURIComponent(v.ci)}/events/${encodeURIComponent(v.id)}${meet ? '?conferenceDataVersion=1' : ''}`, { method: 'PATCH', body: JSON.stringify(body) }, CAL_API);
+        if(Object.keys(body).length) await gFetch(`/calendars/${encodeURIComponent(v.ci)}/events/${encodeURIComponent(v.id)}${par ? '?' + par : ''}`, { method: 'PATCH', body: JSON.stringify(body) }, CAL_API);
         if('fel' in mit && mit.fel){
             const lista = await gLista(), r = await gFetch(`/lists/${lista}/tasks`, { method: 'POST', body: JSON.stringify({ title: mit.fel, due: q.nap + 'T00:00:00.000Z' }) });
             q.fel = mit.fel; b.vissza = { ...b.vissza, fel: { l: r.listId || lista, id: r.id } }; setTimeout(() => feladatFrissit(true), 800); }
+        if(kuld){ b.vissza = { ...b.vissza, meg: q.meg.length ? 1 : 0 }; if(q.meg.length) ls.set('sf_gyors_meghiv', [...new Set([...q.meg, ...(ls.get('sf_gyors_meghiv', []) || [])])].slice(0, 20)); }
         if(kov !== undefined){ b.ipl = kov; if(!kov) qVege(b); }
         b.sz = ipSzo(b); naploMent(); rajzNaplo(); if(q.nap === MA) setTimeout(() => naptarFrissit(true), 600);
     } catch(err){ b.ip = regi; b.ipHiba = 'Nem sikerült menteni: ' + String(err && err.message || err).slice(0, 80); naploMent(); rajzNaplo(); }
@@ -3039,7 +3047,8 @@ document.addEventListener('click', e => {
     if(l === 'hossz'){ const m = +v; const qq = { ...q, perc: m }; qLep(b, IK_IP.hossz, ipPercSz(m), `${q.ido}–${ipVege(qq)}`); return ipValt(b, { perc: m }, ipKov(b, 'hossz')); }
     if(l === 'hely'){ const h = ipHelyek().find(x => x[0] === v); if(!h) return; const n = h[1].replace(/^[^\p{L}]+/u, ''); qLep(b, IK_IP.hely, n, 'Helyszín: ' + n); return ipValt(b, { hely: h[2], helyN: n }, ipKov(b, 'hely')); }
     if(l === 'tobb'){
-        if(v === '__fel' || v === '__jegyz'){ b.ipMj = b.ipMj === v.slice(2) ? '' : v.slice(2); b.ipIsm = 0; rajzNaplo(); setTimeout(() => { const i = document.querySelector(`[data-ipmj="${CSS.escape(id + '|' + b.ipMj)}"] input`); if(i) i.focus(); }, 30); return; }
+        if(v.startsWith('meg:')){ const m = v.slice(4), l2 = [...new Set([...(q.meg || []), m])]; b.ipMj = ''; qLep(b, 'Meghívó', m, 'Meghívó elküldve: ' + l2.join(', ')); return ipValt(b, { meg: l2 }); }
+        if(v === '__fel' || v === '__jegyz' || v === '__meg'){ b.ipMj = b.ipMj === v.slice(2) ? '' : v.slice(2); b.ipIsm = 0; rajzNaplo(); setTimeout(() => { const i = document.querySelector(`[data-ipmj="${CSS.escape(id + '|' + b.ipMj)}"] input`); if(i) i.focus(); }, 30); return; }
         if(v === '__ism'){ b.ipIsm = !b.ipIsm; b.ipMj = ''; rajzNaplo(); return; }
         if(v.startsWith('ism:')){ const k = v.slice(4); b.ipIsm = 0; qLep(b, 'Ismétlődés', k ? IP_ISM[k][0] : 'Nincs', k ? 'Ismétlődés: ' + IP_ISM[k][0].toLowerCase() : 'Ismétlődés törölve'); return ipValt(b, { ism: k }); }
         const be = !q[v], N = { rem: ['Emlékeztető', 'Emlékeztető: 15 perccel előtte'], meet: ['Meet link', 'Meet link a meghívóban'], utaz: ['Utazási idő', 'Utazási idő: 30 perc'] }[v]; if(!N) return;
@@ -3050,6 +3059,11 @@ document.addEventListener('submit', e => {
     const f = e.target.closest('[data-ipmj]'); if(!f) return; e.preventDefault();
     const [id, mit] = f.dataset.ipmj.split('|'), b = naplo.find(x => x.id === id); if(!b || !b.ip) return;
     const t = f.querySelector('input').value.trim(); b.ipMj = '';
+    if(mit === 'meg'){
+        const l2 = [...new Set(t.split(/[\s,;]+/).map(x => x.trim().toLowerCase()).filter(Boolean))], rossz = l2.filter(x => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
+        if(rossz.length){ b.ipMj = 'meg'; b.ipHiba = 'Nem e-mail cím: ' + rossz.join(', '); rajzNaplo(); return; }
+        const regi = (q.meg || []).join(','); if(l2.join(',') === regi){ rajzNaplo(); return; }
+        qLep(b, 'Meghívó', l2.length ? l2.join(', ') : 'Vendégek törölve', l2.length ? 'Meghívó elküldve: ' + l2.join(', ') : 'Meghívó visszavonva'); return ipValt(b, { meg: l2 }); }
     if(mit === 'fel'){ if(!t){ rajzNaplo(); return; } qLep(b, 'Feladat hozzá', t, 'Feladat felvéve: ' + t); return ipValt(b, { fel: t }); }
     qLep(b, 'Jegyzet', t || 'Jegyzet törlése', t ? 'Jegyzet hozzáadva' : 'Jegyzet törölve'); ipValt(b, { jegyz: t });
 });
@@ -4068,7 +4082,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261230-2';
+const QUICK_VER = '20261230-3';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
