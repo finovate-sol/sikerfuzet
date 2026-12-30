@@ -1877,6 +1877,7 @@ async function gyorsvarFrissit(){
             const ids = GV.info.map(x => x.id);
             GV.info.forEach(x => { if(!naplo.some(b => b.id === x.id)) naplo.push({ id: x.id, u: '', ido: x.ido || mostIdo(), tip: /alvás|alvási/.test(x.sz) && !/lépés|\d kg/.test(x.sz) ? 'alvas' : /\d kg/.test(x.sz) && !/lépés|alvás/.test(x.sz) ? 'suly' : 'edzes', sz: x.sz, all: 'ok', op: 'egeszseg', vissza: { d: x.d || MA, ...(x.mit || egMit(x.sz)) } }); });
             naploMent(); rajzNaplo(); toastMutat([ids[ids.length - 1]]);
+            GV.info.forEach(x => { const bj = naplo.find(b => b.id === x.id); if(bj && /alvás/.test(bj.sz || '')) uqIndit(bj, 'egeszseg').catch(() => {}); });
             await modosit('privat', 'gyorsvar', d => { d.info = (d.info || []).filter(x => !ids.includes(x.id)); return true; });
             GV.info = []; adatFrissit && setTimeout(() => adatFrissit(), 800);
         }
@@ -2217,7 +2218,7 @@ async function sorFeldolgoz(){
             try {
                 const e = await OP[x.op](x.a);
                 try { const sa = await szokAutoPipa(x.op, x.a); if(sa){ e.sz = `${e.sz} · szokás is ✓ ${sa.nevek.join(', ')}`; e.vissza = { ...(e.vissza || {}), szokAuto: sa.ids }; } } catch(_){}
-                if(bej){ bej.all = 'ok'; bej.sz = e.sz; bej.vissza = e.vissza || null; if(x.op === 'tranz' && e.tr) kpIndit(bej, e.tr, x.a); if(x.op === 'feladat') fqIndit(bej, e.vissza, x.a); if(x.op === 'idopont') ipIndit(bej, e.vissza, x.a); if(x.op === 'naplo') nqIndit(bej, e.vissza, x.a); if(x.op === 'esKesz') bej.ekf = 1; }
+                if(bej){ bej.all = 'ok'; bej.sz = e.sz; bej.vissza = e.vissza || null; if(x.op === 'tranz' && e.tr) kpIndit(bej, e.tr, x.a); if(x.op === 'feladat') fqIndit(bej, e.vissza, x.a); if(x.op === 'idopont') ipIndit(bej, e.vissza, x.a); if(x.op === 'naplo') nqIndit(bej, e.vissza, x.a); if(x.op === 'esKesz') bej.ekf = 1; if(['alvas', 'edzesJelol', 'jegyzet', 'kiszemelt', 'esemeny'].includes(x.op)) uqIndit(bej, x.op, x.a, e).catch(() => {}); }
                 sor.shift(); sorMent(); naploMent(); rajzNaplo();
             } catch(err){
                 const halo = !navigator.onLine || /unavailable|network|offline|deadline|failed-precondition|internal/i.test(String(err && (err.code || err.message)));
@@ -2429,7 +2430,7 @@ function reszletek(c){
 // A kártya alá tartozó utókérdések (számla, kategória, lista, időpont típusa) a kártyán belül:
 // fent a már megválaszolt lépések kis sorokban, alattuk a szaggatott vonal után az aktuális kérdés a chipekkel.
 function kartyaBelso(b){
-    const kerd = (kpHtml(b) + fqHtml(b) + ipHtml(b)).replace(/(<span>)[\p{Extended_Pictographic}\uFE0F\s]+/gu, '$1');
+    const kerd = (kpHtml(b) + fqHtml(b) + ipHtml(b) + uqHtml(b)).replace(/(<span>)[\p{Extended_Pictographic}\uFE0F\s]+/gu, '$1');
     const lep = b.all === 'ok' && (b.lep || []).length ? `<div class="kb-lep">${b.lep.map(x => `<span><i>✓</i>${esc(String(x.k).replace(/[\p{Extended_Pictographic}\uFE0F]/gu, '').trim().replace(/\?$/, ''))}: <b>${esc(x.v)}</b></span>`).join('')}</div>` : '';
     return lep + kerd;
 }
@@ -2973,7 +2974,7 @@ document.addEventListener('submit', e => {
 // ===================== időpont pontosítása a csevegésben =====================
 // Az időpont azonnal a naptárba kerül (1 óra, saját naptár), utána a csevegés sorban rákérdez:
 // típus (az app Új esemény ablakának típusai), hossz, helyszín, végül az extrák. Minden válasz azonnal átíródik a naptárban.
-const qNyit = b => b.fq ? b.fql : b.ip ? b.ipl : b.nq ? b.nql : b.kpl;
+const qNyit = b => b.uq ? b.uql : b.fq ? b.fql : b.ip ? b.ipl : b.nq ? b.nql : b.kpl;
 const ipIso = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T${p2(d.getHours())}:${p2(d.getMinutes())}:00`;
 const ipVege = q => { const d = new Date(`${q.nap}T${q.ido}:00`); d.setMinutes(d.getMinutes() + (q.perc || 60)); return `${p2(d.getHours())}:${p2(d.getMinutes())}`; };
 const ipPercSz = m => m < 60 ? m + ' perc' : (m / 60).toString().replace('.', ',') + ' óra';
@@ -3066,6 +3067,121 @@ document.addEventListener('submit', e => {
         qLep(b, 'Meghívó', l2.length ? l2.join(', ') : 'Vendégek törölve', l2.length ? 'Meghívó elküldve: ' + l2.join(', ') : 'Meghívó visszavonva'); return ipValt(b, { meg: l2 }); }
     if(mit === 'fel'){ if(!t){ rajzNaplo(); return; } qLep(b, 'Feladat hozzá', t, 'Feladat felvéve: ' + t); return ipValt(b, { fel: t }); }
     qLep(b, 'Jegyzet', t || 'Jegyzet törlése', t ? 'Jegyzet hozzáadva' : 'Jegyzet törölve'); ipValt(b, { jegyz: t });
+});
+// ===================== utókérdések: alvás, edzés, jegyzet, kiszemelt, esemény =====================
+// Közös motor: b.uq = { tip, ...adat }, b.uql = az aktuális lépés. Amit a bemondásból (vagy az automatából) már tudunk, azt nem kérdezzük.
+const UQ_ALV = [[20, 'Szörnyű'], [40, 'Rossz'], [60, 'Közepes'], [80, 'Jó'], [100, 'Kiváló']];
+const UQ_ERZ = [['😫', 'Nagyon nehéz'], ['😓', 'Nehéz'], ['🙂', 'Rendben'], ['😀', 'Jó'], ['🤩', 'Kiváló']];
+const UQ_KSZ = [['otthon', 'Otthon'], ['ruha', 'Ruha'], ['illat', 'Illat, ápolás'], ['tech', 'Tech'], ['sport', 'Sport'], ['egyeb', 'Egyéb']];
+const UQ_KSZP = [['kell', 'Kell'], ['szeretnem', 'Szeretném'], ['raer', 'Ráér']];
+const UQ_EMT = [['szul', '🎂 Születésnap'], ['nevnap', '🏷️ Névnap'], ['evf', '❤️ Évforduló'], ['unnep', '⭐ Ünnep'], ['prog', '📅 Program'], ['egyeb', 'Egyéb']];
+const UQ_ELORE = [[0, 'Aznap'], [1, '1 nappal előtte'], [3, '3 nappal előtte'], [7, '1 héttel előtte'], [14, '2 héttel előtte']];
+const UQ_SOR = { alvas: ['min'], edzes: ['erz'], jegyzet: ['hova'], kiszemelt: ['kat', 'ar', 'prio'], esemeny: ['tipus', 'ki', 'elore'] };
+let uqCimkek = null, uqEmberek = null;
+async function uqCimkeBetolt(){
+    if(uqCimkek) return uqCimkek;
+    try { const q = await F.fs.getDocs(F.fs.query(F.fs.collection(F.db, 'notes'), F.fs.where('ownerUid', '==', uid), F.fs.limit(400)));
+        const db = {}; q.forEach(d => (d.data().tags || []).forEach(t => { t = String(t).trim(); if(t) db[t] = (db[t] || 0) + 1; }));
+        uqCimkek = Object.entries(db).sort((a, b) => b[1] - a[1]).map(x => x[0]).slice(0, 10);
+    } catch(e){ console.warn('Quick: jegyzet-gyűjtemények', e); uqCimkek = []; }
+    return uqCimkek;
+}
+async function uqEmberBetolt(){
+    if(uqEmberek) return uqEmberek;
+    try { const s2 = await F.fs.getDoc(dRef('privat', 'emberek')); const d = s2.exists() ? s2.data() : {};
+        uqEmberek = [...new Set([...(d.lista || []).map(x => String(x.n || '').trim()), ...(d.esem || []).map(x => String(x.ki || '').trim())].filter(Boolean))];
+    } catch(e){ uqEmberek = []; }
+    return uqEmberek;
+}
+function uqKov(b, utan){
+    const q = b.uq, sor = UQ_SOR[q.tip] || [];
+    for(let i = utan ? sor.indexOf(utan) + 1 : 0; i < sor.length; i++){
+        const l = sor[i];
+        if(l === 'kat' && q.kat && q.kat !== 'egyeb') continue;     // a névből felismert kategória
+        if(l === 'ar' && q.ar) continue;
+        if(l === 'tipus' && q.et && q.et !== 'prog') continue;    // szülinap / névnap / évforduló a mondatból
+        if(l === 'ki' && q.ki) continue;
+        if(l === 'hova' && !(uqCimkek || []).length) continue;
+        return l;
+    }
+    return null;
+}
+async function uqIndit(b, tip, a, e){
+    a = a || {}; const v = (e && e.vissza) || b.vissza || {};
+    if(tip === 'alvas' || tip === 'egeszseg'){
+        if(tip === 'egeszseg' && !/alvás/.test(b.sz || '')) return;
+        // az automata (Apple) pontszámát nem kérdezzük újra
+        try { const s2 = await F.fs.getDoc(dRef('privat', 'nl' + EV)); const x = ((s2.exists() ? s2.data() : {}).eg || {})[MA] || {}; if(typeof x.alvM === 'number' || !x.alv) return; } catch(_){ return; }
+        b.uq = { tip: 'alvas' };
+    } else if(tip === 'edzesJelol'){
+        const ids = Object.keys(v.regi || {}); if(!ids.length || !/· kész/.test(b.sz || '')) return;
+        try { const s2 = await F.fs.getDoc(dRef('edzes', EV)); const l = (((s2.exists() ? s2.data() : {}).napok || {})[MA] || []).filter(x => ids.includes(x.id));
+            if(!l.length || l.every(x => x.erz)) return; } catch(_){ return; }
+        b.uq = { tip: 'edzes', ids };
+    } else if(tip === 'jegyzet'){ await uqCimkeBetolt(); b.uq = { tip: 'jegyzet', id: v.id };
+    } else if(tip === 'kiszemelt'){ b.uq = { tip: 'kiszemelt', id: v.id, kat: kszTipp(a.n || ''), ar: a.ar || 0, n: a.n || '' };
+    } else if(tip === 'esemeny'){
+        const emb = await uqEmberBetolt(), nn = norm(a.n || ''), ki = emb.find(x => norm(x).length >= 3 && nn.includes(norm(x))) || '';
+        b.uq = { tip: 'esemeny', id: v.id, et: a.et || '', ki };
+        if(ki) uqMent(b, { ki }).catch(() => {});
+    } else return;
+    b.uql = uqKov(b); if(!b.uql){ delete b.uq; return; }
+    naploMent(); rajzNaplo();
+}
+async function uqMent(b, mit){
+    const q = b.uq;
+    if(q.tip === 'alvas') await modosit('privat', 'nl' + EV, d => { const eg = d.eg || (d.eg = {}), x = eg[MA] || (eg[MA] = {}); x.alvM = mit.alvM; delete x.alvMAuto; return true; });
+    else if(q.tip === 'edzes') await modosit('edzes', EV, d => { const napok = d.napok || (d.napok = {}); napok[MA] = (napok[MA] || []).map(x => q.ids.includes(x.id) ? { ...x, erz: mit.erz } : x); return true; });
+    else if(q.tip === 'jegyzet') await F.fs.setDoc(F.fs.doc(F.db, 'notes', q.id), { tags: mit.tags, updated: new Date().toISOString() }, { merge: true });
+    else if(q.tip === 'kiszemelt') await modosit('privat', 'kiszemelt', d => { const x = (d.lista || []).find(y => y.id === q.id); if(!x) return false; Object.assign(x, mit); return true; });
+    else if(q.tip === 'esemeny') await modosit('privat', 'emberek', d => { const x = (d.esem || []).find(y => y.id === q.id); if(!x) return false;
+        Object.assign(x, mit); if('t' in mit){ x.ism = ['szul', 'nevnap', 'evf', 'unnep'].includes(mit.t); if(x.ism) delete x.ev; } return true; });
+}
+function uqHtml(b){
+    const q = b.uq, l = b.uql; if(!q || !l || b.all !== 'ok') return '';
+    const ch = (v, n, on) => `<button type="button" class="ch${on ? ' uj' : ''}" data-uq="${esc(b.id)}|${l}|${esc(v)}">${esc(n)}</button>`;
+    const tovabb = `<button type="button" class="ch kp-x" data-uq="${esc(b.id)}|${l}|__tovabb">Kihagyom</button>`;
+    const urlap = (ph, mod) => `<form class="kp-mj" data-uqf="${esc(b.id)}|${l}"><input type="text"${mod ? ` inputmode="${mod}"` : ''} maxlength="60" placeholder="${esc(ph)}" autocomplete="off"><button type="submit">Mentés</button></form>`;
+    let k = '', g = '';
+    if(l === 'min'){ k = 'Milyen volt az alvás?'; g = UQ_ALV.map(([v, n]) => ch(v, n)).join(''); }
+    else if(l === 'erz'){ k = 'Hogy ment az edzés?'; g = UQ_ERZ.map(([ik, n], i) => ch(i + 1, ik + ' ' + n)).join(''); }
+    else if(l === 'hova'){ k = 'Melyik gyűjteménybe?'; g = (uqCimkek || []).map(t => ch(t, t)).join('') + urlap('új gyűjtemény'); }
+    else if(l === 'kat'){ k = 'Milyen kategória?'; g = UQ_KSZ.map(([v, n]) => ch(v, n, q.kat === v)).join(''); }
+    else if(l === 'ar'){ k = 'Mennyibe kerül?'; g = urlap('pl. 24 990', 'numeric'); }
+    else if(l === 'prio'){ k = 'Mennyire kell?'; g = UQ_KSZP.map(([v, n]) => ch(v, n)).join(''); }
+    else if(l === 'tipus'){ k = 'Milyen esemény?'; g = UQ_EMT.map(([v, n]) => ch(v, n, q.et === v)).join(''); }
+    else if(l === 'ki'){ k = 'Kihez kötődik?'; g = (uqEmberek || []).slice(0, 8).map(n => ch(n, n)).join('') + urlap('név'); }
+    else if(l === 'elore'){ k = 'Mikor szóljak?'; g = UQ_ELORE.map(([v, n]) => ch(v, n, v === 1)).join(''); }
+    return `<div class="nl-k nl-kp"${b.uqHiba ? ' data-hiba' : ''}><span>${k}</span><div class="cs">${g}${tovabb}</div>${b.uqHiba ? `<small class="kp-hiba">${esc(b.uqHiba)}</small>` : ''}</div>`;
+}
+async function uqValasz(b, l, v, cimke){
+    const q = b.uq; b.uqHiba = '';
+    const mit = l === 'min' ? { alvM: +v } : l === 'erz' ? { erz: +v } : l === 'hova' ? { tags: [v] } : l === 'kat' ? { kat: v } : l === 'ar' ? { ar: +v }
+        : l === 'prio' ? { prio: v } : l === 'tipus' ? { t: v } : l === 'ki' ? { ki: v } : l === 'elore' ? { elore: +v } : {};
+    const K = { min: 'Alvás', erz: 'Érzet', hova: 'Gyűjtemény', kat: 'Kategória', ar: 'Ár', prio: 'Mennyire kell', tipus: 'Típus', ki: 'Kihez', elore: 'Emlékeztető' };
+    try {
+        await uqMent(b, mit);
+        if(l === 'kat') q.kat = v; if(l === 'ar') q.ar = +v; if(l === 'tipus') q.et = v; if(l === 'ki') q.ki = v;
+        if(l === 'ar' && !/Ft/.test(b.sz || '')) b.sz = `${b.sz} · ${ft(+v)} Ft`;
+        qLep(b, K[l], cimke);
+        b.uql = uqKov(b, l); if(!b.uql) qVege(b);
+    } catch(err){ b.uqHiba = 'Nem sikerült menteni: ' + String(err && err.message || err).slice(0, 80); }
+    naploMent(); rajzNaplo();
+}
+document.addEventListener('click', e => {
+    const c = e.target.closest('[data-uq]'); if(!c) return;
+    const [id, l, v] = c.dataset.uq.split('|'), b = naplo.find(x => x.id === id); if(!b || !b.uq) return;
+    if(v === '__tovabb'){ b.uql = uqKov(b, l); if(!b.uql) qVege(b); naploMent(); rajzNaplo(); return; }
+    uqValasz(b, l, v, c.textContent.replace(/^[^\p{L}\d]+/u, '').trim());
+});
+document.addEventListener('submit', e => {
+    const f = e.target.closest('[data-uqf]'); if(!f) return; e.preventDefault();
+    const [id, l] = f.dataset.uqf.split('|'), b = naplo.find(x => x.id === id); if(!b || !b.uq) return;
+    let t = f.querySelector('input').value.trim(); if(!t) return;
+    if(l === 'ar'){ const o = Math.round(+t.replace(/[\s\u00a0]/g, '').replace(/ft$/i, '').replace(',', '.')); if(!(o > 0)){ f.querySelector('input').focus(); return; } return uqValasz(b, l, o, ft(o) + ' Ft'); }
+    if(l === 'ki' && uqEmberek && !uqEmberek.includes(t)) uqEmberek.unshift(t);
+    if(l === 'hova' && uqCimkek && !uqCimkek.includes(t)) uqCimkek.unshift(t);
+    uqValasz(b, l, t, t);
 });
 // lezárt időpont után: rögzítsünk hozzá valamit? (következő lépés, újabb időpont, jegyzet)
 function ekfHtml(b){
@@ -4082,7 +4198,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261230-3';
+const QUICK_VER = '20261230-4';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
