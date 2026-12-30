@@ -7,7 +7,7 @@
 <script>(function(){ var t = function(e){ e.preventDefault(); };
   document.addEventListener('gesturestart', t, { passive:false }); document.addEventListener('gesturechange', t, { passive:false });
   document.addEventListener('touchmove', function(e){ if(e.touches && e.touches.length > 1) e.preventDefault(); }, { passive:false }); })();</script>
-<meta name="theme-color" content="#f6f1ff">
+<meta name="theme-color" content="#e4e8ef">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Quick">
@@ -786,6 +786,13 @@ html:not(.nagy) .komp{box-shadow:0 1px 3px rgba(15,23,42,.10),0 8px 24px rgba(15
 .nagy .gy-fej h1 a{color:var(--szov)}
 .nagy .gy-fej .gy-datum{font-size:12px!important;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--hal);margin-left:6px!important}
 .nagy .gy-fej .gy-datum::before{content:"· "}
+/* a fejléc számlálói kompaktak, hogy a dátum és a link gomb is kiférjen */
+.nagy .gy-fej .stat{gap:4px!important;margin:0 2px 0 auto!important;flex:none}
+.nagy .gy-fej .st{padding:2px 8px 2px 2px!important;gap:4px!important;box-shadow:none!important;border:1px solid #dde3ed;min-height:0!important;height:28px;box-sizing:border-box}
+.nagy .gy-fej .st>:first-child{width:22px!important;height:22px!important;min-width:0!important;flex:none}
+.nagy .gy-fej .st b{font-size:12.5px!important}.nagy .gy-fej .st small{display:none!important}
+.nagy .gy-fej .gy-all{flex:none}.nagy .gy-fej .gy-fj{flex:none;display:flex;align-items:center;gap:6px}
+.nagy .gy-fej .gy-kap{width:30px!important;height:30px!important}
 .gy-csev-fej h2{color:var(--szov)}
 html:not(.nagy) .gy-fej h1{font-size:20px}
 </style>
@@ -1966,7 +1973,7 @@ async function gyorsvarFrissit(){
         if(szov.length){
             const ids = szov.map(x => x.id), kesz = ls.get('sf_gyors_szov_kesz', []) || [];
             await modosit('privat', 'gyorsvar', d => { d.szov = (d.szov || []).filter(x => !ids.includes(x.id)); return true; });
-            szov.filter(x => !kesz.includes(x.id) && x.sz).forEach(x => { if(kerdesE(x.sz)) return valaszol(x.sz); const tb = tobb(x.sz); csevegRogzit(x.sz, () => { if(tb) toastMutat(tb.map(y => rogzit(y.sz, '', false, null, y.r))); else rogzit(x.sz); }); });
+            szov.filter(x => !kesz.includes(x.id) && x.sz).forEach(x => { if(kerdesE(x.sz)) return valaszol(x.sz); const tb = tobb(x.sz); csevegRogzit(x.sz, () => { if(tb) toastMutat(tb.map(y => rogzit(y.sz, '', false, null, y.r)).filter(Boolean)); else rogzit(x.sz); }); });
             ls.set('sf_gyors_szov_kesz', [...kesz, ...ids].slice(-100));
         }
     } catch(e){ console.warn('Quick: gyorsvar', e); }
@@ -2573,7 +2580,8 @@ async function miBont(t){
 }
 const miKell = (v, r) => !(r && (r.tip === 'felKesz' || r.fkK || r.tip === 'idopont' || r.tip === 'esKesz' || r.ekK)) && !kerdesE(v) && (v.trim().split(/\s+/).length > 3 || /\s(és|meg|illetve|valamint|továbbá|tovabba|aztán|majd|plusz)\s|[,;]/i.test(v) || !r || r.tip === 'kerdes');
 async function csevegRogzit(v, helyiFn){
-    const r0 = felismer(v);
+    const r0 = felismer(v), tb0 = tobb(v);
+    if(tb0 && tb0.length > 1 && tb0.every(x => x.r && x.r.tip !== 'kerdes')) return helyiFn();
     if(!miKell(v, r0) || !navigator.onLine){ return helyiFn(); }
     const gond = { id: ujId('g'), u: v, ido: mostIdo(), tip: 'valasz', all: 'gond', _gond: Date.now() + 25000 };
     naplo.push(gond); rajzNaplo();
@@ -2583,7 +2591,8 @@ async function csevegRogzit(v, helyiFn){
         hiba = /not-found/.test(k) ? 'az MI-függvény nincs kitelepítve' : /failed-precondition/.test(k) ? 'hibás vagy hiányzó Gemini-kulcs'
             : /resource-exhausted/.test(k) ? 'elfogyott a mai ingyenes keret' : /deadline/.test(k) ? 'túl lassan válaszolt' : /nincs belépve/.test(uz) ? 'nem vagy belépve' : (uz || k || 'ismeretlen hiba').slice(0, 120); }
     naplo = naplo.filter(x => x !== gond);
-    if(!l || !l.length){ helyiFn();
+    if(l && tb0 && tb0.length > l.length) l = null, hiba = '';
+    if(!l || !l.length){ helyiFn(); if(!hiba){ naploMent(); rajzNaplo(); return; }
         naplo.push({ id: ujId('g'), u: '', ido: mostIdo(), tip: 'valasz', all: 'valasz', vh: `<span class="nl-mi nl-mi-x">⚠ MI</span> Az MI most nem ellenőrizte (${esc(hiba)}), a helyi felismeréssel rögzítettem.` });
         naploMent(); rajzNaplo(); return; }
     const ids = l.map((x, i) => rogzit(x.sz, '', i > 0, null, x.r));
@@ -3680,17 +3689,25 @@ const SZABAD = ['feladat', 'jegyzet', 'naplo', 'esemeny', 'kiszemelt', 'link'];
 function tobb(v, kenyszer){
     if(kenyszer) return null;
     const egesz = felismer(v); if(egesz && SZABAD.includes(egesz.tip) && !/\s(illetve|valamint|továbbá|tovabba)\s|[;\n]/i.test(v)) return null;
-    const d = v.split(/\s*[;\n]\s*|,\s+|\s+(?:és|meg|plusz|valamint|illetve|továbbá|tovabba|aztán|aztan|utána|utana|majd)\s+/i).map(x => x.trim().replace(/^(?:(?:aztán|aztan|utána|utana|majd|először|eloszor|elsőnek|végül|vegul|még|pedig)\s+)+/i, '')).filter(Boolean);
+    let d = v.split(/\s*[;\n]\s*|,\s+|(?<=\D)[.!]\s+|(?<=\d)\.\s+(?=\p{L}{3})|\s+(?:és|meg|plusz|valamint|illetve|továbbá|tovabba|aztán|aztan|utána|utana|majd)\s+/iu).map(x => x.trim().replace(/^(?:(?:aztán|aztan|utána|utana|majd|először|eloszor|elsőnek|végül|vegul|még|pedig)\s+)+/i, '').replace(/[.!]+$/, '')).filter(Boolean);
+    // elválasztó nélkül is: „spar 2100 ittam 2 pohár vizet megvolt a futás” – az ige / szám utáni új tétel elején vágunk,
+    // de csak ha minden darab biztosan felismerhető
+    const VAG = /\s+(?=(?:ittam|ettem|megvolt|megcsináltam|megcsinaltam|elvégeztem|elvegeztem|futottam|lefutottam|edzettem|úsztam|usztam|bicikliztem|sétáltam|setaltam|aludtam|mértem|mertem|vettem|fizettem|költöttem|koltottem|olvastam|meditáltam|meditaltam)(?=\s|$))|(?<=\d)\s+(?=(?:ittam|ettem|megvolt|\d+(?:[.,]\d+)?\s*(?:kg|kiló|kilo|pohár|pohar|l|liter|perc|óra|ora)\b))/iu;
+    const szigoru = [];
+    d = d.flatMap(x => { const t = x.split(VAG).map(y => y.trim()).filter(Boolean); if(t.length > 1) szigoru.push(...t); return t.length > 1 ? t : [x]; });
     // „víz bevettem a vitaminokat” – az elején álló víz külön tétel, ha a maradék is felismerhető
     for(let i = 0; i < d.length; i++){ const m = d[i].match(/^((?:\+?\d+\s*)?(?:pohár\s+)?víz|vizet ittam|ittam egy (?:pohár )?vizet)\s+(.{4,})$/i);
         if(m){ const q = felismer(m[2]); if(q && q.tip !== 'kerdes' && q.tip !== 'viz') d.splice(i, 1, m[1], m[2]); } }
     if(d.length < 2) return null;
     const r = d.map(x => felismer(x));
+    // az elválasztó nélkül vágott darabok mind biztosak kell legyenek – különben marad egyben
+    if(szigoru.length && d.some((x, i) => szigoru.includes(x) && (!r[i] || r[i].tip === 'kerdes' || SZABAD.includes(r[i].tip)))) return null;
     // erős elválasztó (illetve, valamint, továbbá, ;, új sor) után a feladat / jegyzet is külön tétel lehet
     if(/\s(illetve|valamint|továbbá|tovabba)\s|[;\n]/i.test(v) && r.every(x => x && x.tip !== 'kerdes')) return d.map((x, i) => ({ sz: x, r: r[i] }));
     // a felismert részek rögzülnek, a bizonytalan részre (legfeljebb annyira, ahány felismert van) külön rákérdezünk
     const ker = r.filter(x => x && x.tip === 'kerdes').length;
-    if(r.some(x => !x || SZABAD.includes(x.tip) || (x.tip === 'edzes' && x.mod === 'valid')) || ker > r.length - ker) return null;
+    // a „megvolt a futás” (edzés jelölése) is lehet az egyik tétel: a mai edzés kártyáját nyitja a csevegésben
+    if(r.some(x => !x || SZABAD.includes(x.tip)) || ker > r.length - ker) return null;
     return d.map((x, i) => ({ sz: x, r: r[i] }));
 }
 // ===================== egy koppintásos chipek =====================
@@ -4014,7 +4031,7 @@ inp.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey && !e
 $('gyForm').addEventListener('submit', e => { e.preventDefault(); autoMegse(); const v = inp.value.trim(); if(!v) return;
     if(kerdesE(v)){ inp.value = ''; kTip = ''; kKat = null; tippFrissit(); valaszol(v); inp.blur(); return; }
     const t = kTip, k = kKat, tb = !k && tobb(v, t); inp.value = ''; kTip = ''; kKat = null; inp.placeholder = 'Írd vagy mondd… pl. spar 2100'; tippFrissit();
-    const helyi = () => { if(tb) toastMutat(tb.map(x => rogzit(x.sz, '', false, null, x.r))); else rogzit(v, t, false, k); };
+    const helyi = () => { if(tb) toastMutat(tb.map(x => rogzit(x.sz, '', false, null, x.r)).filter(Boolean)); else rogzit(v, t, false, k); };
     if(t || k) helyi(); else csevegRogzit(v, helyi);
     inp.blur(); setTimeout(irZar, 60); });
 // diktálás után: ha egyértelmű, 1,6 mp múlva magától rögzít (gépelés vagy koppintás leállítja)
@@ -4541,14 +4558,14 @@ function nagyAll(){
     else { $('nlap').appendChild(nl); $('gyForm').hidden = true; $('gy').classList.remove('ir'); }
     if(typeof csAll === 'function') csAll(csMod);
     const d = document.querySelector('.gy-datum');
-    if(kell && !d){ const s = document.createElement('span'); s.className = 'gy-datum'; const n = new Date(); s.textContent = `${['JAN', 'FEB', 'MÁR', 'ÁPR', 'MÁJ', 'JÚN', 'JÚL', 'AUG', 'SZEP', 'OKT', 'NOV', 'DEC'][n.getMonth()]} ${n.getDate()}., ${n.toLocaleDateString('hu-HU', { weekday: 'long' })}`; document.querySelector('.gy-fej h1').after(s); }
+    if(kell && !d){ const s = document.createElement('span'); s.className = 'gy-datum'; const n = new Date(); s.textContent = `${['JAN', 'FEB', 'MÁR', 'ÁPR', 'MÁJ', 'JÚN', 'JÚL', 'AUG', 'SZEP', 'OKT', 'NOV', 'DEC'][n.getMonth()]} ${n.getDate()}., ${['V', 'H', 'K', 'SZE', 'CS', 'P', 'SZO'][n.getDay()]}`; s.title = n.toLocaleDateString('hu-HU', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }); document.querySelector('.gy-fej h1').after(s); }
 }
 document.querySelector('.gy-fej .gy-fj').before($('gyStat'));   // a számlálók mindig a fejlécben, a szinkronjelző mellett
 nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261230-26';
+const QUICK_VER = '20261230-27';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
