@@ -772,6 +772,7 @@ html:not(.nagy) .komp{box-shadow:0 1px 3px rgba(15,23,42,.10),0 8px 24px rgba(15
 .nl-v,.nl-kar,.nl-kar[class*=" t-"],.nl-k,.nl-q,.nl-kp,.gy-menu,.nl-val,.nl-gond,.nq-box{background:#fff!important;border:1px solid #d5dbe6!important;box-shadow:0 1px 3px rgba(15,23,42,.08)!important}
 .nl-kar .kbe .nl-k{border:0!important;background:none!important;box-shadow:none!important}
 .nr-b.mult{opacity:.82!important;filter:saturate(.65)}
+.fs-mi{margin-top:4px;border:1px solid #d9d2fb;background:#f4f1ff;color:#5b21b6;border-radius:12px;padding:11px;font:inherit;font-weight:700;cursor:pointer}
 .gm-ures{font-size:13px;font-weight:700;color:#15803d;padding:4px 2px}
 .uz-f{font-size:11.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--hal);margin-bottom:4px}
 .uz-c{display:block;margin-bottom:4px}
@@ -2233,6 +2234,34 @@ function utalKeres(r, tr){
     const l = (pont.length >= n ? pont : jo).slice(0, n);
     return l.length >= n ? l : null;
 }
+// ===== „MI megoldja”: feladat átadása a Claude-automatizmusnak (privat/{uid}_mi.sor) =====
+async function miAtad(f){
+    try {
+        await fbBetolt(); if(!belepve) throw new Error('lépj be');
+        const ok = await modosit('privat', 'mi', d => { const sor = Array.isArray(d.sor) ? d.sor : [];
+            const van = sor.find(x => x.id === f.id && ['kert', 'folyamatban'].includes(x.all)); if(van){ if(f.utasitas) van.utasitas = f.utasitas; d.sor = sor; return 'van'; }
+            sor.push(tiszta({ qid: 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), l: f.l, id: f.id, c: f.c, notes: (f.notes || '').slice(0, 800), utasitas: f.utasitas || '', javit: f.javit || '', b: f.b || '', all: 'kert', ts: Date.now(), d: MA }));
+            d.sor = sor.slice(-200); return 'uj'; });
+        naplo.push({ id: ujId('g'), u: '', ido: mostIdo(), tip: 'valasz', all: 'valasz', vh: `<b class="vt">🤖 ${ok === 'van' ? 'Már az MI-nél van' : 'Átadtam az MI-nek'}: ${esc(f.c)}</b><p class="vp">${f.javit ? 'Javítás: ' + esc(f.javit) + '. ' : f.utasitas ? esc(f.utasitas) + '. ' : ''}A következő futásnál (óránként) megcsinálja, és értesítést küld.</p>` });
+        naploMent(); rajzNaplo(); rezeg(12);
+    } catch(e){ felHibaToast('Az átadás nem sikerült', e); }
+}
+// a kész MI-munka jóváhagyása (a feladat kipipálva) / javítás kérése
+document.addEventListener('click', async e => {
+    const jo = e.target.closest('[data-mijo]'), jv = e.target.closest('[data-mijav]'); if(!jo && !jv) return;
+    const g = jo || jv; if(g.disabled) return; const [b, l, id] = g.dataset[jo ? 'mijo' : 'mijav'].split('|');
+    if(jv){ const t = prompt('Mit javítson az MI?', ''); if(!t || !t.trim()) return; g.disabled = true;
+        await miAtad({ l, id, c: g.dataset.mic || 'feladat', javit: t.trim(), b });
+        modosit('privat', 'minaplo', d => { const x = (d.bej || []).find(y => y.id === b); if(!x) return false; x.all = 'javitas'; return true; }).catch(() => {});
+        g.textContent = '↻ Javításra átadva'; return; }
+    g.disabled = true;
+    try {
+        if(l && id) await gFetch(`/lists/${l}/tasks/${id}`, { method: 'PATCH', body: JSON.stringify({ status: 'completed' }) }).catch(er => { if(er.status !== 404) throw er; });
+        await modosit('privat', 'minaplo', d => { const x = (d.bej || []).find(y => y.id === b); if(!x) return false; x.all = 'jovahagyva'; x.jts = Date.now(); return true; }).catch(() => {});
+        await modosit('privat', 'mi', d => { (d.sor || []).forEach(x => { if(x.id === id) x.all = 'jovahagyva'; }); return true; }).catch(() => {});
+        g.textContent = '✓ Jóváhagyva, kipipálva'; rezeg(12); setTimeout(() => feladatFrissit(true), 600);
+    } catch(err){ g.disabled = false; g.textContent = 'Nem sikerült – újra'; }
+});
 // „✓ Megvolt” a figyelmeztető kártyán: kézi kipipálás
 document.addEventListener('click', async e => { const g = e.target.closest('[data-autokesz]'); if(!g || g.disabled) return;
     g.disabled = true; const k = g.dataset.autokesz;
@@ -2260,7 +2289,9 @@ function uzenHtml(x){
 // a levelezéssel kapcsolatos automatizmusoknál (Mail inbox…) az Outlook alkalmazás nyílik; ha nincs telepítve, a webes Outlook
 function uzenGombok(x){
     const mail = !x.f && /mail|levél|level|inbox|outlook|posta/i.test((x.forras || '') + ' ' + (x.cim || ''));
-    const g = [x.ak ? `<button type="button" class="ch" data-autokesz="${esc(x.ak)}">✓ Megvolt</button>` : '', mail ? `<a class="ch" href="ms-outlook://" data-outlook>📧 Outlook</a>` : '',
+    const mi = x.mi ? `${esc(x.mi.b)}|${esc(x.mi.l || '')}|${esc(x.mi.id || '')}` : '';
+    const g = [mi ? `<button type="button" class="ch" data-mijo="${mi}">✓ Jó, kipipálom</button><button type="button" class="ch" data-mijav="${mi}" data-mic="${esc(String(x.cim || '').replace(/^[^:]+:\s*/, ''))}">↻ Javítsd…</button>` : '',
+        x.ak ? `<button type="button" class="ch" data-autokesz="${esc(x.ak)}">✓ Megvolt</button>` : '', mail ? `<a class="ch" href="ms-outlook://" data-outlook>📧 Outlook</a>` : '',
         x.link ? `<a class="ch" href="${esc(x.link)}" target="_blank" rel="noopener">↗ ${mail ? 'Összefoglaló' : 'Megnyitás'}</a>` : ''].filter(Boolean).join('');
     return g ? `<div class="cs el-cs">${g}</div>` : '';
 }
@@ -2552,12 +2583,15 @@ function felSzerk(id){
         <label>Prioritás<span class="fsp" id="fsPrio">${['', ...PRIO].map(x => `<button type="button" class="${(t.p || '') === x ? 'a' : ''} p${PRIO_SZ[x] || 0}" data-fsp="${x}">${x || 'Nincs'}</button>`).join('')}</span></label>
         <label>Lista<select id="fsLis"${t.pgj ? ' disabled title="A PG Modul feladata a saját listáján marad"' : ''}>${opc(false) ? `<optgroup label="Céges">${opc(false)}</optgroup>` : ''}${opc(true) ? `<optgroup label="Magán">${opc(true)}</optgroup>` : ''}</select></label>
         <label>Megjegyzés<textarea id="fsMegj" rows="3" maxlength="2000" placeholder="Részletek, link, telefonszám…">${esc(t.n || '')}</textarea></label>
+        <button type="button" class="fs-mi" data-fsmi>🤖 MI megoldja – add át</button>
         <button type="button" class="fs-tor" data-fstor>Feladat törlése</button>
       </div>
       <div class="gombsor"><button type="button" class="gs2" data-lapzar>Mégse</button><button type="button" class="gs1" data-fsment>Mentés</button></div>`);
     $('lapB').onclick = async e => {
         const d = e.target.closest('[data-fsd]'); if(d){ $('fsDat').value = d.dataset.fsd; return; }
         if(e.target.closest('[data-fsido]')){ $('fsIdo').value = ''; return; }
+        if(e.target.closest('[data-fsmi]')){ const ut = prompt('Mit csináljon az MI? (nem kötelező – pl. „írj válaszvázlatot Kónya Anettnek”)', ''); if(ut === null) return;
+            lapZar(); miAtad({ l: t.l, id: t.id, c: t.c, notes: t.n || '', utasitas: ut.trim() }); return; }
         const pb = e.target.closest('[data-fsp]'); if(pb){ $('fsPrio').querySelectorAll('button').forEach(b => b.classList.toggle('a', b === pb)); return; }
         if(e.target.closest('[data-fstor]')){
             if(!confirm('Biztosan törlöd ezt a feladatot a Google Feladatokból?')) return;
@@ -4722,7 +4756,7 @@ document.addEventListener('click', e => {
     window.gyDiktal = indul;
     // fejlesztői próba (csak ha a helyi jelző be van kapcsolva): szöveg a lapra mikrofon nélkül
     try { if(localStorage.getItem('sf_gyors_teszt')) window.gyHangTeszt = (t, hall) => { torol(); szoveg = t; megy = !!hall; nyit(); gombAll(); }; } catch(_){}
-    try { if(localStorage.getItem('sf_gyors_teszt')) window.gyEdzTeszt = { csapatKerdes, kerdesE, uzenHtml, utalKeres, autoUzen, szokTevek, okosHatarido, kerAllit: l => { kerTranz = l; }, kerNyit, kerSzavak, rtChatValt: v => rtChatValt(v), allit: o => { if(o.MAI) MAI = o.MAI; if(o.NAP) NAP = o.NAP; }, nqIndit, szokIllo, tobb, nqTevSzok, rogzit, kpIndit, ipIndit, fqIndit, naplo: () => naplo, rajzNaplo, nqTeszt: f => { NQ_TESZT = f; }, felismer, szoHtml, szoProba, logoUrl, helyTiszta, nlKartya, tudSet: o => Object.assign(tud, o), edzesLap, lapZar, mai: m => { MAI = m; }, st: o => { STRAVA = { all: 'ok', akt: [], uz: 'x', ...o, ido: Date.now() }; }, info: () => ({ nyitva: $('lap').classList.contains('ny'), st: MAI && MAI.edz.map(e => e.st), utolso: naplo.slice(-2).map(x => x.sz).join(' | '), opA: (sor.slice(-1)[0] || {}).a, kerd: (document.querySelector('.ed-kerd') || {}).innerText }) }; } catch(_){}
+    try { if(localStorage.getItem('sf_gyors_teszt')) window.gyEdzTeszt = { uzenGombok, csapatKerdes, kerdesE, uzenHtml, utalKeres, autoUzen, szokTevek, okosHatarido, kerAllit: l => { kerTranz = l; }, kerNyit, kerSzavak, rtChatValt: v => rtChatValt(v), allit: o => { if(o.MAI) MAI = o.MAI; if(o.NAP) NAP = o.NAP; }, nqIndit, szokIllo, tobb, nqTevSzok, rogzit, kpIndit, ipIndit, fqIndit, naplo: () => naplo, rajzNaplo, nqTeszt: f => { NQ_TESZT = f; }, felismer, szoHtml, szoProba, logoUrl, helyTiszta, nlKartya, tudSet: o => Object.assign(tud, o), edzesLap, lapZar, mai: m => { MAI = m; }, st: o => { STRAVA = { all: 'ok', akt: [], uz: 'x', ...o, ido: Date.now() }; }, info: () => ({ nyitva: $('lap').classList.contains('ny'), st: MAI && MAI.edz.map(e => e.st), utolso: naplo.slice(-2).map(x => x.sz).join(' | '), opA: (sor.slice(-1)[0] || {}).a, kerd: (document.querySelector('.ed-kerd') || {}).innerText }) }; } catch(_){}
     try { if(localStorage.getItem('sf_gyors_teszt')) window.gyStravaTeszt = o => { STRAVA = { all: 'ok', akt: [], uz: '', ...o, ido: Date.now() }; window.dispatchEvent(new Event('sf-strava')); }; } catch(_){}
     // ha az app háttérbe kerül, a felvétel leáll
     document.addEventListener('visibilitychange', () => {
@@ -4950,7 +4984,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261230-40';
+const QUICK_VER = '20261230-41';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;

@@ -745,7 +745,7 @@ exports.szamlaOlvas = onCall(SZAMLA_OPTS, async req => {
 const crypto = require('node:crypto');
 // Web Push (a Quick értesítései): a privát kulcs titok (VAPID_PRIVATE, base64url, P-256), a nyilvános kulcs ebből számolódik
 const VAPID_PRIVATE = defineSecret('VAPID_PRIVATE');
-const GYORS_OPTS = { region: 'europe-west1', maxInstances: 2, timeoutSeconds: 20, secrets: [VAPID_PRIVATE] };
+const GYORS_OPTS = { region: 'europe-west1', maxInstances: 2, timeoutSeconds: 40, secrets: [VAPID_PRIVATE, GOOGLE_CLIENT_SECRET] };
 function vapidKulcsok(){
     const priv = String(VAPID_PRIVATE.value() || '').trim(); if(!priv) return null;
     const e = crypto.createECDH('prime256v1'); e.setPrivateKey(Buffer.from(priv, 'base64url'));
@@ -1207,7 +1207,78 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
             szoveg: [...ujak.map(f => '• ' + f.c + (f.due ? ' (' + f.due.slice(5).replace('-', '.') + '.)' : '')), ...keszek.map(f => '✓ ' + f.kulcs)].slice(0, 6).join('\n'), tag: 'fel-' + id });
         return valasz(200, { ok: true, felvett, kipipal, mar, push: pk, uzenet: `Feladat: ${felvett} új, ${kipipal} kipipálás${mar ? `, ${mar} már megvolt / ismeretlen` : ''}.` });
     }
-    return valasz(400, { hiba: 'Ismeretlen tip (fizetes / egeszseg / szoveg / uzenet / feladat).' });
+    // ===== „MI megoldja”: a Claude-automatizmus elvégzi a feladatokat, amiket lehet (semmit nem küld el / fizet ki – vázlatot, előkészítést ad) =====
+    // privat/{uid}_mi: { sor: [{ qid, l, id, c, all: kert|folyamatban|kesz|felig|nem|jovahagyva, auto, utasitas, javit, ts, fts, b }], jel: { [nap]: [...] } }
+    // privat/{uid}_minaplo: { bej: [{ id, d, ido, ts, cim, l, tid, all, ossz, linkek, maradt, forras, qid }] }  → a Sikerfüzet Magán › Quick › MI napló
+    if(tip === 'mi_lista' || tip === 'mi_jelol' || tip === 'mi_kesz'){
+        const tisz = (v, n) => String(v == null ? '' : v).replace(/\r\n?/g, '\n').replace(/[\u202f\u2009\u00a0]/g, ' ').trim().slice(0, n);
+        const miRef = db.doc(`privat/${uid}_mi`), nlRef = db.doc(`privat/${uid}_minaplo`);
+        const forras = tisz(b.forras || 'MI', 60).replace(/\s+/g, ' ');
+        const gTok = async () => { const t = await db.doc(`gcal_token/${uid}`).get(); if(!t.exists) return null; try { return (await googleToken({ grant_type: 'refresh_token', refresh_token: t.data().refresh_token })).access_token; } catch(e){ return null; } };
+        const gF = async (tok, ut, opt) => { const r = await fetch('https://tasks.googleapis.com/tasks/v1' + ut, { ...(opt || {}), headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' } }); if(!r.ok) throw new Error('Google Tasks ' + r.status); return r.status === 204 ? {} : r.json(); };
+        if(tip === 'mi_lista'){
+            // a mai (és lejárt) nyitott feladatok + az MI-nek átadottak (ezeket „folyamatban”-ra veszi; 3 óra után újra kiadja)
+            const tok = await gTok(), feladatok = [];
+            if(tok){ try { const ls = await gF(tok, '/users/@me/lists?maxResults=100');
+                const l = await Promise.all((ls.items || []).map(x => gF(tok, `/lists/${x.id}/tasks?showCompleted=false&showHidden=false&maxResults=100`).then(d => (d.items || []).map(t => ({ l: x.id, lista: x.title || '', id: t.id, c: String(t.title || '').trim(), due: t.due ? t.due.slice(0, 10) : '', notes: String(t.notes || '').slice(0, 800) }))).catch(() => [])));
+                l.flat().filter(t => t.c && t.due && t.due <= nap).forEach(t => feladatok.push(t)); } catch(e){ console.warn('mi_lista tasks', e); } }
+            let kert = [];
+            await db.runTransaction(async tx => {
+                const s = await tx.get(miRef), d = s.exists ? s.data() : {}, sor = Array.isArray(d.sor) ? d.sor : [];
+                kert = [];
+                sor.forEach(x => { if(x.all === 'kert' || (x.all === 'folyamatban' && Date.now() - (x.fts || 0) > 3 * 3600e3)){ x.all = 'folyamatban'; x.fts = Date.now(); kert.push(x); } });
+                if(kert.length) tx.set(miRef, { sor }, { merge: true });
+            });
+            const jel = ((await miRef.get()).data() || {}).jel || {};
+            return valasz(200, { ok: true, ma: nap, feladatok, jelolve: jel[nap] || [], kert: kert.map(x => ({ qid: x.qid, l: x.l, id: x.id, c: x.c, notes: x.notes || '', utasitas: x.utasitas || '', javit: x.javit || '', auto: !!x.auto })) });
+        }
+        if(tip === 'mi_jelol'){
+            const jl = (Array.isArray(b.jelolesek) ? b.jelolesek : []).slice(0, 40).map(x => ({ l: tisz(x.l, 200), id: tisz(x.id, 200), c: tisz(x.c || x.cim, 200), szint: ['mi', 'felig', 'te'].includes(x.szint) ? x.szint : 'te', miert: tisz(x.miert, 200) })).filter(x => x.id && x.c);
+            if(!jl.length) return valasz(400, { hiba: 'Üres jelölés (jelolesek: [{l, id, c, szint: mi|felig|te, miert}]).' });
+            let uj = 0;
+            await db.runTransaction(async tx => {
+                const s = await tx.get(miRef), d = s.exists ? s.data() : {}, sor = Array.isArray(d.sor) ? d.sor : [], jel = d.jel || {};
+                uj = 0;
+                jl.filter(x => x.szint !== 'te').forEach(x => { if(sor.some(y => y.id === x.id && !['nem', 'jovahagyva'].includes(y.all))) return;
+                    sor.push({ qid: 'q' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex'), l: x.l, id: x.id, c: x.c, all: 'kert', auto: 1, szint: x.szint, ts: Date.now(), d: nap }); uj++; });
+                jel[nap] = jl; Object.keys(jel).sort().slice(0, -7).forEach(k => delete jel[k]);
+                tx.set(miRef, { sor: sor.slice(-200), jel }, { merge: true });
+            });
+            const mi = jl.filter(x => x.szint === 'mi'), fe = jl.filter(x => x.szint === 'felig');
+            if(mi.length || fe.length){
+                const sz = [...mi.map(x => `- 🤖 **${x.c}**${x.miert ? ' – ' + x.miert : ''}`), ...fe.map(x => `- 🤝 **${x.c}** (előkészítem)${x.miert ? ' – ' + x.miert : ''}`)].join('\n');
+                const u = { id: 'm' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex'), d: nap, ido, ts: Date.now(), cim: `Ma ${mi.length + fe.length} feladaton dolgozom helyetted`, sz, forras, link: '', f: 1 };
+                await db.runTransaction(async tx => { const s = await tx.get(varRef), d = s.exists ? s.data() : {}; tx.set(varRef, { uzen: [...(Array.isArray(d.uzen) ? d.uzen : []), u].slice(-30) }, { merge: true }); });
+                await pushKuld(uid, { cim: `🤖 Ma ${mi.length + fe.length} feladaton dolgozom helyetted`, szoveg: [...mi, ...fe].map(x => '• ' + x.c).slice(0, 6).join('\n'), tag: 'mi-' + nap });
+            }
+            return valasz(200, { ok: true, sorba: uj, uzenet: `Jelölve: ${jl.length}, sorba állítva: ${uj}.` });
+        }
+        // mi_kesz: az eredmény → MI napló + a feladat jegyzetébe egy sor + kártya a csevegésbe jóváhagyás / javítás gombbal
+        const all = ['kesz', 'felig', 'nem'].includes(b.allapot) ? b.allapot : 'kesz';
+        const cim = tisz(b.cim || b.c, 200).replace(/\s+/g, ' '), ossz = tisz(b.osszefoglalo || b.szoveg, 6000), maradt = tisz(b.maradt, 1500);
+        const linkek = (Array.isArray(b.linkek) ? b.linkek : []).slice(0, 10).map(x => ({ n: tisz(x && (x.n || x.nev || x.cim), 80) || 'Link', u: String((x && (x.u || x.link || x.url)) || '').trim().slice(0, 500) })).filter(x => /^https:\/\/\S+$/i.test(x.u));
+        if(!cim || !ossz) return valasz(400, { hiba: 'Hiányzik a cím vagy az összefoglaló (cim, osszefoglalo).' });
+        let q = null;
+        await db.runTransaction(async tx => {
+            const s = await tx.get(miRef), d = s.exists ? s.data() : {}, sor = Array.isArray(d.sor) ? d.sor : [];
+            q = sor.find(x => (b.qid && x.qid === b.qid) || (b.id && x.id === b.id && !['jovahagyva'].includes(x.all))) || null;
+            if(q){ q.all = all; q.kts = Date.now(); tx.set(miRef, { sor }, { merge: true }); }
+        });
+        const l = tisz(b.l || (q && q.l), 200), tid = tisz(b.id || (q && q.id), 200);
+        const bej = { id: 'n' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex'), d: nap, ido, ts: Date.now(), cim, l, tid, all, ossz, linkek, maradt, forras, qid: q ? q.qid : '' };
+        await db.runTransaction(async tx => { const s = await tx.get(nlRef), d = s.exists ? s.data() : {}; tx.set(nlRef, { bej: [...(Array.isArray(d.bej) ? d.bej : []), bej].slice(-400) }, { merge: true }); });
+        // a Google-feladat jegyzetébe: mit csinált az MI (a teljes leírás az MI naplóban)
+        if(l && tid){ const tok = await gTok(); if(tok) try { const t = await gF(tok, `/lists/${encodeURIComponent(l)}/tasks/${encodeURIComponent(tid)}`);
+            const sor1 = `🤖 MI (${nap.slice(5).replace('-', '.')}.): ${all === 'kesz' ? 'elkészült' : all === 'felig' ? 'előkészítve' : 'nem tudtam megcsinálni'} – ${ossz.split('\n')[0].replace(/\*\*/g, '').slice(0, 160)}${linkek[0] ? '\n' + linkek[0].n + ': ' + linkek[0].u : ''}${maradt ? '\nRád maradt: ' + maradt.slice(0, 200) : ''}\n(részletek: Sikerfüzet › Quick › MI napló)`;
+            await gF(tok, `/lists/${encodeURIComponent(l)}/tasks/${encodeURIComponent(tid)}`, { method: 'PATCH', body: JSON.stringify({ notes: (t.notes ? t.notes + '\n\n' : '') + sor1 }) }); } catch(e){ console.warn('mi_kesz notes', e); } }
+        const fej = all === 'kesz' ? '🤖 Elkészült: ' : all === 'felig' ? '🤝 Előkészítettem: ' : '🙋 Nem tudtam megcsinálni: ';
+        const sz = ossz + (linkek.length ? '\n' + linkek.map(x => `- [${x.n}](${x.u})`).join('\n') : '') + (maradt ? `\n**Rád maradt:** ${maradt}` : '');
+        const u = { id: 'm' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex'), d: nap, ido, ts: Date.now(), cim: fej + cim, sz, forras, link: '', f: 1, ...(all !== 'nem' ? { mi: { b: bej.id, l, id: tid } } : {}) };
+        await db.runTransaction(async tx => { const s = await tx.get(varRef), d = s.exists ? s.data() : {}; tx.set(varRef, { uzen: [...(Array.isArray(d.uzen) ? d.uzen : []), u].slice(-30) }, { merge: true }); });
+        const pk = await pushKuld(uid, { cim: fej + cim, szoveg: ossz.replace(/\*\*/g, '').replace(/\s+/g, ' ').slice(0, 200), tag: 'mik-' + bej.id });
+        return valasz(200, { ok: true, naplo: bej.id, push: pk, uzenet: 'Bekerült az MI naplóba.' });
+    }
+    return valasz(400, { hiba: 'Ismeretlen tip (fizetes / egeszseg / szoveg / uzenet / feladat / mi_lista / mi_jelol / mi_kesz).' });
 });
 
 // ============================================================================

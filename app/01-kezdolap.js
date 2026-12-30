@@ -1451,6 +1451,7 @@ window.addEventListener('popstate', e => {
         if(p === 'szokasok' && typeof window.sfShowSzokasok === 'function') window.sfShowSzokasok();
         if(p === 'egeszseg' && typeof window.sfShowEgeszseg === 'function') window.sfShowEgeszseg();
         if(p === 'mentesek' && typeof window.sfShowMentesek === 'function') window.sfShowMentesek();
+        if(p === 'minaplo' && typeof window.sfShowMiNaplo === 'function') window.sfShowMiNaplo();
         if(p === 'kiszemelt' && typeof window.sfShowKiszemelt === 'function') window.sfShowKiszemelt();
         if(p === 'gardrob' && typeof window.sfShowGardrob === 'function') window.sfShowGardrob();
         if(p === 'teendok' && typeof window.tdMaNezet === 'function') window.tdMaNezet();
