@@ -3559,16 +3559,20 @@ function rajzNaplo(){
 }
 // chat-hatás: csak az ÚJ buborék/kártya animál (a te üzeneted jobbról, a válasz alulról, rugózva) –
 // az újrarajzolt, már látott elemek nem úsznak be újra
-var nlLatott = new Set(), nlElso = true;
+var nlLatott = new Set(), nlElso = true, nlIndul = Date.now();
 function nlAnimal(el){
-    let m = '', db = 0, k = 0; const uj = [];
+    let m = '', db = 0, k = 0; const uj = [], most = new Set();
+    // betöltés után 2,5 mp-ig (amíg a Firebase / Strava / naptár adatai beérkeznek) nincs beúszás – különben „hullámzik” a lap
+    if(Date.now() - nlIndul < 2500) nlElso = true;
     for(const c of el.children){
         if(c.classList.contains('nl-m')){ m = c.dataset.m; k = 0; continue; }
         const kulcs = m + ':' + (k++) + ':' + (m === '_v' ? c.className : (c.className.split(' ')[0] || c.tagName));
-        if(nlLatott.has(kulcs)) continue; nlLatott.add(kulcs);
+        most.add(kulcs);
+        if(nlLatott.has(kulcs)) continue;
         if(nlElso || c.classList.contains('nl-ido')) continue;
         uj.push(c);
     }
+    nlLatott = most;      // ami eltűnt (pl. bezárt villám-menü), újra megjelenve megint animál
     nlElso = false;
     uj.forEach((c, i) => { c.style.animationDelay = Math.min(i, 3) * 70 + 'ms'; c.classList.add(c.classList.contains('nl-u') ? 'be-u' : c.classList.contains('nl-gond') ? 'be-g' : 'be-b'); });
 }
@@ -4510,7 +4514,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261230-22';
+const QUICK_VER = '20261230-23';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
@@ -4519,10 +4523,14 @@ async function verzioNez(){
         const t = await r.clone().text(), m = t.match(/const QUICK_VER = '([^']+)'/); if(!m || m[1] === QUICK_VER) return;
         if('caches' in window) for(const k of await caches.keys()){ const c = await caches.open(k); await c.put(new Request(u), new Response(t, { headers: { 'Content-Type': 'text/html; charset=utf-8' } })); }
         const ir = document.getElementById('gyIn'), irsz = document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
-        if(!irsz && !(ir && ir.value)) location.reload();
+        // ne a szemed előtt töltsön újra: ha épp nézed, a következő elhagyáskor (háttérbe tétel) frissül
+        if(document.hidden){ location.reload(); return; }
+        verUj = true;
+        if(!irsz && !(ir && ir.value) && Date.now() - nlIndul < 1500) location.reload();
     } catch(e){}
 }
-document.addEventListener('visibilitychange', () => { if(!document.hidden) verzioNez(); });
+let verUj = false;
+document.addEventListener('visibilitychange', () => { if(document.hidden){ if(verUj) location.reload(); else verzioNez(); } else verzioNez(); });
 setTimeout(verzioNez, 4000);
 // a Firebase a felület kirajzolása után indul
 requestAnimationFrame(() => setTimeout(() => { sorFeldolgoz(); adatFrissit(); }, 0));
