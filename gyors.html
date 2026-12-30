@@ -3253,7 +3253,7 @@ function csIdoszak(n){
 function csapatKerdes(v){
     const n = norm(v);
     if(!/idopont|elemzes|tanacsad|szerviz|felveteli|foglalkoz|foall|mellekall|\bovb|\bofub|\bovub|ugyfel/.test(n)) return null;
-    const kerdo = /\?\s*$/.test(v) || /^(szeretn|mutasd|mutass|mennyi|hany|hogy |hogyan|mit |milyen|nezzuk|lassuk|lassam|kerem|kerek|listaz|add |sorold|osszesit|mi volt|kinek|ki )/.test(n);
+    const kerdo = /\?\s*$/.test(v) || /\b(hany|mennyi|mennyit|mennyire|hanyszor|hogyan alakult|milyen volt)\b/.test(n) || /^(szeretn|mutasd|mutass|mennyi|hany|hogy |hogyan|mit |milyen|nezzuk|lassuk|lassam|kerem|kerek|listaz|add |sorold|osszesit|mi volt|kinek|ki )/.test(n);
     if(!kerdo) return null;
     const lista = csListaHelyi(), ember = csNev(n, lista.filter(x => x.uid !== uid)) || null;
     const en = /\b(en|nekem|sajat|enyem|voltam|vagyok)\b|(idopontja?i?m|elemzesei?m|tanacsadasai?m|szervizei?m|felvetelii?m)\b/.test(n);
@@ -4377,7 +4377,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261230-5';
+const QUICK_VER = '20261230-6';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
