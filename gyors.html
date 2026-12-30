@@ -2357,6 +2357,7 @@ async function adatFrissit(){
             MAI = { koltK: katOssz(kiT.filter(x => x.d === MA)), hoKolt: kiT.reduce((a, x) => a + (x.o || 0), 0), hoKoltK: katOssz(kiT), viz: eg.viz || 0, suly: !!mm, alv: !!eg.alv, kolt: ((ho || {}).tetelek || []).filter(x => x.d === MA && x.t === 'ki' && !x.kh).reduce((s2, x) => s2 + (x.o || 0), 0), sulyKg: mm ? mm.kg : 0, sulyElo: elo ? elo.kg : 0, szok: es.map(h => ({ id: h.id, n: h.n, kesz: kesz.includes(h.id), heti: szHeti(h) })), edz: el, gyak: Object.fromEntries(((torzs || {}).gyakorlatok || []).map(g => [g.id, g.n])) };
             ls.set('sf_gyors_mai_' + MA, MAI);
             rajzPakli(); allapot(); rajzGyors();
+            setTimeout(stravaSzokEll, 1500);
         } catch(e){ console.warn('Gyors: a mai adatok frissítése sikertelen', e); }
         finally { adatFut = null; }
     })();
@@ -3727,6 +3728,19 @@ async function szokAutoPipa(op, a){
     if(MAI) (MAI.szok || []).forEach(h => { if(be.includes(h.id)) h.kesz = true; });
     return { ids: be, nevek: ill.filter(h => be.includes(h.id)).map(h => h.n) };
 }
+// ha a Strava mutat mai sportot, a sport-szokás (pl. „Sport 🏃”) magától kipipálódik – naponta egyszer (ha visszaveszed, nem pipálja újra)
+async function stravaSzokPipa(){
+    const k = 'sf_gy_svszok_' + MA; if(localStorage.getItem(k)) return;
+    const sa = await szokAutoPipa('edzesJelol', {}); localStorage.setItem(k, '1'); if(!sa) return;
+    naplo.push({ id: ujId('g'), u: '', ido: mostIdo(), tip: 'szokas', sz: `Strava: volt mai sport · szokás is ✓ ${sa.nevek.join(', ')}`, all: 'ok' }); naploMent(); rajzNaplo(); try { rajzGyors(); } catch(_){}
+}
+// betöltéskor: ha van még ki nem pipált sport-szokás, 10 percenként egyszer megnézzük a Stravát
+function stravaSzokEll(){
+    if(!belepve || localStorage.getItem('sf_gy_svszok_' + MA)) return;
+    if(!((MAI && MAI.szok) || []).some(h => !h.kesz && SPORT_SZOK.test(h.n || ''))) return;
+    const k = 'sf_gy_svell', t = +localStorage.getItem(k) || 0; if(Date.now() - t < 600000) return;
+    localStorage.setItem(k, String(Date.now())); stravaMa();
+}
 const stravaKell = r => r && (r.tip === 'edzes' || (r.tip === 'szokas' && SPORT_SZOK.test(r.cim || r.n || '')));
 async function stravaMa(eroltet){
     if(STRAVA.all === 'fut' || (!eroltet && STRAVA.all && Date.now() - STRAVA.ido < 90000)) return;
@@ -3739,6 +3753,7 @@ async function stravaMa(eroltet){
         await modosit('edzes', 'sv' + EV, d => { const napok = d.napok || (d.napok = {}); const regi = new Map((napok[MA] || []).map(a => [a.id, a]));
             napok[MA] = l.map(a => ({ ...(regi.get(a.id) || {}), ...a })); d.frissitve = new Date().toISOString(); return true; });
         STRAVA = { all: 'ok', akt: l, ido: Date.now(), uz: '' };
+        if(l.length) stravaSzokPipa().catch(() => null);
     } catch(e){
         console.warn('Quick: Strava', e);
         STRAVA = { all: 'hiba', akt: [], ido: Date.now(), uz: e && e.code === 'x' ? e.message : /^functions\/(failed-precondition|resource-exhausted|unavailable)/.test(String(e && e.code)) ? String(e.message || '').replace(/\.$/, '').replace(/^A /, 'a ') : 'most nem érhető el' };
@@ -4400,7 +4415,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261230-10';
+const QUICK_VER = '20261230-11';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
