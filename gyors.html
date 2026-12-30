@@ -1483,7 +1483,7 @@ async function gLista(){
 const CAL_API = 'https://www.googleapis.com/calendar/v3';
 let NAP = ls.get('sf_gyors_nap', null) || { d: '', e: [], ido: 0 }, napFut = false, napHiba = '';
 async function naptarFrissit(eroltet){
-    if(napFut || (!eroltet && NAP.d === MA && Date.now() - NAP.ido < 300000)) return;
+    if(napFut || (!eroltet && NAP.d === MA && Date.now() - NAP.ido < 60000)) return;
     napFut = true;
     try {
         await fbBetolt(); if(!belepve) throw new Error('belépés kell');
@@ -2130,6 +2130,9 @@ document.addEventListener('click', e => {
 });
 $('fUj').addEventListener('click', () => { flapZar(); setTimeout(() => $('gyMondd').click(), 320); });
 document.addEventListener('visibilitychange', () => { if(!document.hidden){ feladatFrissit(); naptarFrissit(); gyorsvarFrissit(); napiFrissit(); } });
+// máshol (Google Naptár, a fő app, telefon) áthelyezett időpont: az ablakra visszakattintva és percenként is frissül a napirend
+addEventListener('focus', () => { naptarFrissit(); feladatFrissit(); });
+setInterval(() => { if(!document.hidden) naptarFrissit(); }, 60000);
 // nyitott Quicknél is hamar megjelenjen az Action gombbal diktált szöveg
 setInterval(() => { if(!document.hidden) gyorsvarFrissit(); }, 30000);
 setTimeout(() => { naptarRajz(); feladatRajz(); napiRajz(); varRajz(); figyRajz(); feladatFrissit(true); naptarFrissit(true); gyorsvarFrissit(); napiFrissit(); }, 600);
@@ -4021,7 +4024,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261229-27';
+const QUICK_VER = '20261229-28';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
