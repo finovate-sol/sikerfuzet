@@ -2041,7 +2041,8 @@ naplo.forEach(b => { if(!b.op && /^Apple Egészség · /.test(b.sz || '') && b.a
 const NL_SZINK = ['ok', 'vissza', 'kerdes', 'kesz', 'torolt'], NL_LEZART = ['vissza', 'kesz', 'torolt'];
 const naploKozos = b => ({ id: b.id, u: b.u || '', ido: b.ido || '', tip: b.tip || '', sz: b.sz || '', all: b.all, ...(b.mi ? { mi: 1 } : {}),
     ...(b.kerdes ? { kerdes: b.kerdes, opc: b.opc || null, nyers: b.nyers || '' } : {}),
-    ...(b.all === 'ok' && b.op && b.vissza ? { op: b.op, vissza: b.vissza } : {}) });
+    ...(b.all === 'ok' && b.op && b.vissza ? { op: b.op, vissza: b.vissza } : {}),
+    ...(b.nq && b.all === 'ok' ? { nq: b.nq, nqSzov: b.nqSzov || '' } : {}) });
 async function naploSzinkKi(){
     try {
         await fbBetolt(); if(!belepve) return;
@@ -2052,7 +2053,7 @@ async function naploSzinkKi(){
             if(d.d !== MA){ d.d = MA; d.l = []; }
             const l = Array.isArray(d.l) ? d.l : []; let valt = false;
             sajat.forEach(x => { const i = l.findIndex(y => y.id === x.id);
-                if(i < 0){ l.push(x); valt = true; } else if(l[i].all !== x.all || l[i].sz !== x.sz || (x.all === 'ok' && !!x.vissza !== !!l[i].vissza)){ l[i] = x; valt = true; } });
+                if(i < 0){ l.push(x); valt = true; } else if(l[i].all !== x.all || l[i].sz !== x.sz || (x.all === 'ok' && !!x.vissza !== !!l[i].vissza) || JSON.stringify(x.nq || null) !== JSON.stringify(l[i].nq || null)){ l[i] = x; valt = true; } });
             vissza.forEach(([id, all]) => { const y = l.find(z => z.id === id); if(y && y.all !== all){ y.all = all; valt = true; } });
             d.l = l.slice(-150); return valt;
         });
@@ -2067,6 +2068,7 @@ async function naploSzinkBe(){
         d.l.forEach(x => { if(!x || !x.id) return; const b = naplo.find(y => y.id === x.id);
             if(!b){ const u = { ...x, tav: 1 }; naplo.push(u); if(x.op === 'feladat' && x.all === 'ok' && x.vissza) fqIndit(u, x.vissza); if(x.op === 'idopont' && x.all === 'ok' && x.vissza && x.ipA && !x.ip) ipIndit(u, x.vissza, x.ipA); valt = true; }
             else if(NL_LEZART.includes(x.all) && (b.all === 'ok' || b.all === 'kerdes')){ b.all = x.all; if(x.all === 'vissza') b.vissza = null; valt = true; }
+            else if(b.tav && x.nq && x.all === 'ok' && JSON.stringify(x.nq) !== JSON.stringify(b.nq || null)){ b.nq = x.nq; b.nqSzov = x.nqSzov || ''; if(x.op && x.vissza){ b.op = x.op; b.vissza = x.vissza; } valt = true; }
             else if(b.tav && b.all === 'ok' && !b.vissza && x.op && x.vissza){ b.op = x.op; b.vissza = x.vissza; if(x.op === 'feladat' && !b.fq) fqIndit(b, x.vissza); valt = true; } });
         if(valt){ naplo.sort((a, c) => String(a.ido || '').localeCompare(String(c.ido || ''))); ls.set(K_NAPLO, naplo.slice(-120)); rajzNaplo(); allapot(); }
         naploSzinkKi();   // ami csak itt van (pl. egy korábbi kérdés), az is menjen át
@@ -2089,11 +2091,13 @@ async function gyorsvarFrissit(){
         }
         // automatizmus (pl. Claude ütemezett feladat) üzenete: kártya a csevegésben, nem rögzít semmit, egyszer
         const uzen = Array.isArray(d.uzen) ? d.uzen : [];
-        if(uzen.length){
-            const ids = uzen.map(x => x.id);
-            await modosit('privat', 'gyorsvar', d => { d.uzen = (d.uzen || []).filter(x => !ids.includes(x.id)); return true; });
-            uzen.forEach(x => { if(naplo.some(b => b.id === x.id)) return;
-                naplo.push({ id: x.id, u: '', ido: x.ido || mostIdo(), tip: 'valasz', all: 'valasz', auto: 1, vh: uzenHtml(x) }); });
+        // a dokumentumban marad (a szerver az utolsó 30-at tartja), így a telefon és a gép is megkapja; eszközönként egyszer
+        const uzLat = new Set(ls.get('sf_gy_uzlat', []) || []);
+        const ujUz = uzen.filter(x => x && x.id && !uzLat.has(x.id) && (!x.d || x.d === MA) && !naplo.some(b => b.id === x.id));
+        if(ujUz.length){
+            ujUz.forEach(x => { uzLat.add(x.id); naplo.push({ id: x.id, u: '', ido: x.ido || mostIdo(), tip: 'valasz', all: 'valasz', auto: 1, vh: uzenHtml(x) }); });
+            ls.set('sf_gy_uzlat', [...uzLat].slice(-80));
+            naplo.sort((a, c) => String(a.ido || '').localeCompare(String(c.ido || '')));
             naploMent(); rajzNaplo(); rezeg([10, 60, 10]);
         }
         // Action gombbal / Parancsokkal diktált szöveg: úgy rögzítjük, mintha beírtad volna, egyszer
@@ -2121,8 +2125,19 @@ function uzenHtml(x){
     return `<div class="uz-f">🤖 ${esc(x.forras || 'Claude')}${x.d && x.d !== MA ? ' · ' + esc(x.d.slice(5).replace('-', '.') + '.') : ''}</div>`
         + (x.cim ? `<b class="vt uz-c">${esc(x.cim)}</b>` : '')
         + (h ? `<div class="uz-t${hosszu ? ' hosszu' : ''}">${h}</div>${hosszu ? '<button type="button" class="uz-tov" data-uztov>Tovább ▾</button>' : ''}` : '')
-        + (x.link ? `<div class="cs el-cs"><a class="ch" href="${esc(x.link)}" target="_blank" rel="noopener">↗ Megnyitás</a></div>` : '');
+        + uzenGombok(x);
 }
+// a levelezéssel kapcsolatos automatizmusoknál (Mail inbox…) az Outlook alkalmazás nyílik; ha nincs telepítve, a webes Outlook
+function uzenGombok(x){
+    const mail = /mail|levél|level|inbox|outlook|posta/i.test((x.forras || '') + ' ' + (x.cim || ''));
+    const g = [mail ? `<a class="ch" href="ms-outlook://" data-outlook>📧 Outlook</a>` : '',
+        x.link ? `<a class="ch" href="${esc(x.link)}" target="_blank" rel="noopener">↗ ${mail ? 'Összefoglaló' : 'Megnyitás'}</a>` : ''].filter(Boolean).join('');
+    return g ? `<div class="cs el-cs">${g}</div>` : '';
+}
+// Outlook: az alkalmazás megnyitása; ha 1,2 mp alatt nem vált el a Quick (nincs telepítve), a webes Outlook nyílik
+document.addEventListener('click', e => { const a = e.target.closest('[data-outlook]'); if(!a) return;
+    let elment = false; const fig = () => { elment = true; }; window.addEventListener('blur', fig, { once: true }); document.addEventListener('visibilitychange', fig, { once: true });
+    setTimeout(() => { window.removeEventListener('blur', fig); if(!elment && !document.hidden) window.open('https://outlook.office.com/mail/', '_blank', 'noopener'); }, 1200); });
 document.addEventListener('click', e => { const g = e.target.closest('[data-uztov]'); if(!g) return; const t = g.previousElementSibling; if(!t) return;
     const ny = t.classList.toggle('nyitva'); g.textContent = ny ? 'Kevesebb ▴' : 'Tovább ▾'; });
 function figyRajz(){
@@ -4730,7 +4745,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261230-33';
+const QUICK_VER = '20261230-35';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;

@@ -1187,8 +1187,19 @@ async function nlSzerk(id, alap){
         }
     }
     rajz();
-    document.body.appendChild(ov); document.body.classList.add('nlw-nyitva');
-    new MutationObserver((_, m) => { if(!ov.isConnected){ document.body.classList.remove('nlw-nyitva'); m.disconnect(); } }).observe(document.body, { childList: true });
+    // gépen, ha a jobb oldali részletek-panel látszik, a szerkesztő annak a helyén nyílik (mint a Szokásoknál), nem középen
+    const panel = window.innerWidth >= 1061 ? document.querySelector('#enaploBody .nl-ket-p') : null;
+    const dokk = !!(panel && panel.offsetParent && panel.getBoundingClientRect().width > 200);
+    let dokkIgazit = null;
+    if(dokk){
+        document.querySelectorAll('.nlw-ov.nlw-dokk').forEach(o => o.remove());   // egyszerre egy szerkesztő a panel helyén
+        ov.classList.add('nlw-dokk');
+        dokkIgazit = () => { const p = document.querySelector('#enaploBody .nl-ket-p'); if(!p || !ov.isConnected) return; const r = p.getBoundingClientRect();
+            ov.style.setProperty('--dx', r.left + 'px'); ov.style.setProperty('--dy', r.top + 'px'); ov.style.setProperty('--dw', r.width + 'px'); ov.style.setProperty('--dh', r.height + 'px'); };
+        window.addEventListener('resize', dokkIgazit);
+    }
+    document.body.appendChild(ov); if(dokkIgazit) dokkIgazit(); if(!dokk) document.body.classList.add('nlw-nyitva');
+    new MutationObserver((_, m) => { if(!ov.isConnected){ document.body.classList.remove('nlw-nyitva'); if(dokkIgazit) window.removeEventListener('resize', dokkIgazit); m.disconnect(); } }).observe(document.body, { childList: true });
     const megse = () => { ujKep.forEach(k => window.sfNlKep && window.sfNlKep.del(k)); ov.remove(); };
     ov.addEventListener('click', async ev => {
         if(ev.target === ov || ev.target.closest('[data-nlx]')) return megse();
