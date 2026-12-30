@@ -949,7 +949,8 @@ async function gyVisszatolt(b, uid, ma, ido, id, varRef, valasz){
     await db.runTransaction(async tx => {
         irt = 0;
         const evek = [...new Set(lista.map(n => n.slice(0, 4)))], refek = evek.map(y => db.doc(`privat/${uid}_nl${y}`)), tRef = db.doc(`edzes/${uid}_torzs`);
-        const [t, ...nlek] = await Promise.all([tx.get(tRef), ...refek.map(r => tx.get(r))]);
+        // minden olvasás az írások előtt (a Firestore-tranzakció ezt megköveteli)
+        const [t, v, ...nlek] = await Promise.all([tx.get(tRef), tx.get(varRef), ...refek.map(r => tx.get(r))]);
         const kgNapok = lista.filter(n => napok[n].kg != null);
         evek.forEach((y, i) => {
             const nd = nlek[i].exists ? nlek[i].data() : {}, eg = nd.eg || {}, u = {};
@@ -971,7 +972,7 @@ async function gyVisszatolt(b, uid, ma, ido, id, varRef, valasz){
             if(valt) tx.set(tRef, { meresek: l.sort((a, c) => a.d.localeCompare(c.d)) }, { merge: true });
         }
         if(irt){
-            const v = await tx.get(varRef), info = Array.isArray((v.data() || {}).info) ? v.data().info : [];
+            const info = Array.isArray((v.data() || {}).info) ? v.data().info : [];
             const mik = Object.entries({ lep: 'lépés', all: 'állás', allOra: 'álló órák', kcal: 'aktív kcal', vo2: 'VO2 max', kg: 'testsúly' }).filter(([kk]) => db0[kk]).map(([, n]) => n);
             tx.set(varRef, { info: [...info, { id, d: ma, ido, sz: `Apple Egészség · visszatöltés: ${lista.length} nap (${lista[0]} – ${lista[lista.length - 1]}) · ${mik.join(', ')}`, mit: {} }].slice(-20) }, { merge: true });
         }
@@ -1020,7 +1021,10 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
     //            kcal (aktív energia, kcal – a minták összege)
     //  · állóképesség: vo2 (VO2 max, ml/kg/perc – a legutolsó minta)
     //  · test:   kg (testsúly)
-    if(tip === 'egeszseg' && Object.keys(b).some(kk => /^(lep|all|allOra|kcal|vo2|kg)D$|^d$/.test(kk) && b[kk] != null && b[kk] !== '')) return gyVisszatolt(b, uid, nap, ido, id, varRef, valasz);
+    if(tip === 'egeszseg' && Object.keys(b).some(kk => /^(lep|all|allOra|kcal|vo2|kg)D$|^d$/.test(kk) && b[kk] != null && b[kk] !== '')){
+        try { return await gyVisszatolt(b, uid, nap, ido, id, varRef, valasz); }
+        catch(e){ console.error('gyorsBe visszatöltés', e); return valasz(500, { hiba: 'Visszatöltési hiba: ' + String(e && e.message || e).slice(0, 300) }); }
+    }
     if(tip === 'egeszseg'){
         const VAN = k => b[k] != null && b[k] !== '';
         const MEZOK = ['alv', 'fazis', 'kezd', 'veg', 'atlagLe', 'pont', 'pIdo', 'pLef', 'pMeg', 'lep', 'kg', 'all', 'allOra', 'kcal', 'vo2'];
