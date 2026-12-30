@@ -940,7 +940,9 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
     if(tip === 'egeszseg'){
         const VAN = k => b[k] != null && b[k] !== '';
         const MEZOK = ['alv', 'fazis', 'kezd', 'veg', 'atlagLe', 'pont', 'pIdo', 'pLef', 'pMeg', 'lep', 'kg', 'all', 'allOra', 'kcal', 'vo2'];
-        const kapott = () => { const o = {}; for(const kk of MEZOK) if(VAN(kk)) o[kk] = gyMinta(b[kk]);
+        // a válaszban minden beküldött mező látszik – az üres is („(üres)”), és az ismeretlen nevű is (elírás keresésére)
+        const kapott = () => { const o = {}; for(const kk of MEZOK) if(kk in b) o[kk] = gyMinta(b[kk]);
+            for(const kk of Object.keys(b)) if(!MEZOK.includes(kk) && kk !== 'tip' && kk !== 'k') o['ismeretlen: ' + kk.slice(0, 30)] = gyMinta(b[kk]);
             if(VAN('fazis') || VAN('kezd') || VAN('veg')) o.sorok = `fazis ${gyElemek(b.fazis).length} · kezd ${gyElemek(b.kezd).length} · veg ${gyElemek(b.veg).length}`;
             return o; };
         // a minták több éjszakát is lefedhetnek: a mai (vagy a legutolsó) éjszaka az alvás, a korábbiak csak a lefekvési szokáshoz kellenek
