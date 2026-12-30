@@ -741,7 +741,13 @@ html:not(.nagy) .gy-fej .st[title="Szokások"]{display:none}
 html,body{background:#e8ecf2!important}html.nagy,html.nagy body{background:#e4e8ef!important}
 html:not(.nagy) .kgb{border-color:#d3dae5;box-shadow:0 1px 2px rgba(15,23,42,.08),0 4px 12px rgba(15,23,42,.08)}
 html:not(.nagy) .gy-fej .st{box-shadow:0 1px 2px rgba(15,23,42,.08),0 4px 12px rgba(15,23,42,.06)}
-html:not(.nagy) .nlap,html:not(.nagy) .gy{background:transparent}
+html:not(.nagy) .gy{background:transparent}html:not(.nagy) .nlap{background:#e8ecf2}
+/* telefonon a Feladatok sima nézetváltás (mint a Csevegés): a fejléc és az alsó sáv marad, nincs X, nincs felcsúszás */
+html:not(.nagy) #flap{top:var(--fej-h,72px);bottom:var(--also-h,96px);padding-top:4px;padding-bottom:8px;transform:none!important;transition:none!important;z-index:14}
+html:not(.nagy) #flap .nlap-fej{display:none}
+html:not(.nagy) .gy.felmod .gy-fej h1 a{visibility:hidden}html:not(.nagy) .gy.felmod .gy-fej h1{position:relative}
+html:not(.nagy) .gy.felmod .gy-fej h1::after{content:"Feladatok";position:absolute;left:0;top:0}
+html:not(.nagy) .gy.felmod #gyFelGomb{background:var(--kek-h);border-color:var(--kek);color:var(--kek)}
 html:not(.nagy) .komp{box-shadow:0 1px 3px rgba(15,23,42,.10),0 8px 24px rgba(15,23,42,.10)}
 .nl-v,.nl-kar,.nl-kar[class*=" t-"],.nl-k,.nl-q,.nl-kp,.gy-menu,.nl-val,.nl-gond,.nq-box{background:#fff!important;border:1px solid #d5dbe6!important;box-shadow:0 1px 3px rgba(15,23,42,.08)!important}
 .nl-kar .kbe .nl-k{border:0!important;background:none!important;box-shadow:none!important}
@@ -2148,8 +2154,15 @@ function flapRajz(){
     const kH = kz.length ? `<p class="fcsop">Ma kész · ${kz.length}</p><div class="felad fgr-l">${kz.map(t => `<div class="fs fsc kesz" title="${esc(t.c)} · kész – a körre koppintva visszanyitod"><span class="kor" data-fpip="${esc(t.id)}" title="Visszanyitás">✓</span><b>${esc(felSzep(t.c))}</b>${t.hm ? `<span class="fpill fpn">${esc(t.hm)}</span>` : ''}</div>`).join('')}</div>` : '';
     $('fLista').innerHTML = (h + kH) || (felFut ? '<p class="fures">Betöltés…</p>' : felHiba ? `<p class="fures">${esc(felHiba)}</p>` : '<p class="fures">Nincs nyitott feladat 🎉</p>');
 }
-function flapNyit(){ felSzur = 'ma'; if(felSav){ flapRajz(); feladatFrissit(); return; } const l = $('flap'); l.hidden = false; flapRajz(); requestAnimationFrame(() => l.classList.add('ny')); feladatFrissit(); }
-function flapZar(){ const l = $('flap'); l.classList.remove('ny'); setTimeout(() => { if(!l.classList.contains('ny')) l.hidden = true; }, 300); }
+function flapMeret(){ const f = document.querySelector('.gy-fej'), a = $('gyAlso'), st = document.documentElement.style;
+    if(f) st.setProperty('--fej-h', Math.round(f.getBoundingClientRect().bottom + 6) + 'px'); if(a) st.setProperty('--also-h', Math.round(innerHeight - a.getBoundingClientRect().top + 8) + 'px'); }
+function flapNyit(){ felSzur = 'ma'; if(felSav){ flapRajz(); feladatFrissit(); return; } const l = $('flap');
+    if(!nagyNezet && !l.hidden){ flapZar(); return; }     // telefonon a gomb ki-be kapcsol
+    if(!nagyNezet){ flapMeret(); $('gy').classList.add('felmod'); }
+    l.hidden = false; flapRajz(); requestAnimationFrame(() => l.classList.add('ny')); feladatFrissit(); }
+function flapZar(){ const l = $('flap'); l.classList.remove('ny'); $('gy').classList.remove('felmod'); if(!nagyNezet){ l.hidden = true; return; } setTimeout(() => { if(!l.classList.contains('ny')) l.hidden = true; }, 300); }
+// telefonon a többi alsó gomb (csevegés/Ma, villám, beírás, mondd) a Feladatok nézetből is kivezet
+['gyLista', 'gyVill', 'gyIr', 'gyMondd'].forEach(id => { const b = document.getElementById(id); if(b) b.addEventListener('click', () => { if(!nagyNezet && !$('flap').hidden) flapZar(); }, true); });
 // ===================== feladat szerkesztése (cím, határidő, megjegyzés, lista, törlés) → Google Feladatok =====================
 function felSzerk(id){
     const t = FEL.t.find(x => x.id === id); if(!t) return;
@@ -4459,7 +4472,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261230-20';
+const QUICK_VER = '20261230-21';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
