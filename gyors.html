@@ -465,6 +465,19 @@ html:not(.nagy) .jav-sav{position:fixed;left:12px;right:12px;bottom:calc(env(saf
 .lap.ny{background:rgba(27,42,74,.45)}
 .lap-b{background:#fff;border-radius:28px 28px 0 0;padding:10px 16px calc(env(safe-area-inset-bottom) + 16px);display:flex;flex-direction:column;gap:12px;max-height:86dvh;overflow-y:auto;transform:translateY(100%);transition:transform .3s cubic-bezier(.2,.8,.2,1);max-width:520px;width:100%;margin:0 auto}
 .lap.ny .lap-b{transform:none}
+.mk{display:flex;flex-direction:column;gap:10px}.mk .mf{margin:0}.mk-tolt{color:var(--hal);margin:8px 0}.mk-hiba{color:#b42318;font-size:13px;margin:4px 0}
+.mk-cim{margin:10px 0 0;font-size:13px;font-weight:800;color:var(--szov);text-transform:none}
+.mk-k{border:1px solid var(--vonal);border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:8px;background:#fff}.mk-k.mk-figy{border-color:#fbbf24;background:#fffbeb}
+.mk-kf{display:flex;align-items:center;gap:8px}.mk-kf b{flex:1;font-size:15px}.mk-tip{font-size:11.5px;color:var(--hal);font-weight:700}
+.mk-x{border:0;background:var(--hatter);border-radius:99px;width:28px;height:28px;font-weight:800;color:var(--hal)}
+.mk-ido{display:flex;flex-wrap:wrap;gap:6px}.mk-ido span{font-size:12px;font-weight:700;background:var(--kek-h);color:var(--kek);border-radius:99px;padding:4px 10px}
+.mk-sz{width:100%;box-sizing:border-box;border:1px solid var(--vonal);border-radius:12px;padding:9px 10px;font:inherit;font-size:14px;line-height:1.4;resize:vertical;color:var(--szov)}
+.mk-uz{margin:0;white-space:pre-wrap;font:inherit;font-size:14px;line-height:1.45;background:var(--hatter);border-radius:12px;padding:10px 12px}
+.mk-q{margin:0;font-size:14px;font-style:italic}
+.mk-gs{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.mk-gs .ch.ok{background:var(--szov);color:#fff;border-color:var(--szov)}.mk-kis span{font-size:12px;color:var(--hal);font-weight:700}
+.mk-det summary{cursor:pointer;font-size:12.5px;font-weight:700;color:var(--kek)}.mk-det{display:flex;flex-direction:column;gap:6px}
+.mk-sor{display:flex;align-items:center;gap:10px;font-size:13.5px;padding:4px 0}.mk-sor b{flex:1}.mk-sor span{color:var(--hal);font-size:12.5px}
+.mk-lista .sor small{font-size:12px;color:var(--hal)}
 .lap-fog{align-self:center;width:40px;height:5px;border-radius:99px;background:var(--vonal);flex:none}
 .lap h2{margin:0;font-size:18px;font-weight:800}
 .lap .mf{font-size:12.5px;color:var(--hal)}
@@ -854,7 +867,7 @@ html:not(.nagy) .gy-fej h1{font-size:20px}
   <div class="tst" id="gyToast" role="status" hidden></div>
   <div class="fsor" id="gyFigySor" hidden><div class="fsor-l" id="gyFigyL" hidden></div><button type="button" class="fsor-b" data-fsor aria-expanded="false"><span class="db" id="gyFigyDb">0</span><span class="sz" id="gyFigySz"></span><span class="ny" aria-hidden="true">⌃</span></button><button type="button" class="fsor-z" id="gyZarB" data-zarnyit hidden>🌙 <span id="gyZarSz">Nap zárása</span></button></div>
   <form class="komp" id="gyForm" autocomplete="off" hidden>
-    <div class="sug" id="gySug"><button type="button" data-gyors="viz">💧 +1 víz</button><button type="button" data-sugk="Mennyit költöttem ma?">💳 Mennyit költöttem ma?</button><button type="button" data-sugk="Mi van még hátra ma?">✅ Mi van még hátra?</button><button type="button" data-sugk="Mennyit költöttem ebben a hónapban?">📅 Havi költés</button><button type="button" data-gyors="naplo">📔 Napló…</button></div>
+    <div class="sug" id="gySug"><button type="button" data-gyors="viz">💧 +1 víz</button><button type="button" data-sugk="Mennyit költöttem ma?">💳 Mennyit költöttem ma?</button><button type="button" data-sugk="Mi van még hátra ma?">✅ Mi van még hátra?</button><button type="button" data-sugk="Mennyit költöttem ebben a hónapban?">📅 Havi költés</button><button type="button" data-gyors="naplo">📔 Napló…</button><button type="button" data-mkornyit>💬 Messenger-kör</button></div>
     <label for="gyIn" class="sr">Mit rögzítesz?</label>
     <textarea id="gyIn" rows="1" enterkeyhint="send" placeholder="Írd vagy mondd… pl. spar 2100" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
     <div class="komp-al">
@@ -2289,6 +2302,179 @@ document.addEventListener('click', async e => { const g = e.target.closest('[dat
         await modosit('privat', 'gyorsvar', d => { if(!d.felReg || !d.felReg[k]) return false; d.felReg[k] = { ...d.felReg[k], kesz: MA, biz: 'kézzel jelölve' }; return true; });
         g.textContent = '✓ Kipipálva'; rezeg(12); setTimeout(() => feladatFrissit(true), 600);
     } catch(err){ g.disabled = false; g.textContent = 'Nem sikerült – újra'; } });
+// ===================== Messenger-kör: szerviz-időpontok egyeztetése (csak a Quickből; a Chrome-os Claude ezen a panelen dolgozik) =====================
+// privat/{uid}_mkor: { korok: [{ id, ts, tol, ig, kovHet, osszeg, t: [{ id, cid, nev, ido:[{k,v,ev}], regi:[k], all, sz, kov:{sz,tip}, kerdes:{q,j}, vegso:{k,v,ev}, ok, log:[{ts,sz}] }] }] }
+// all: tervezet → kuldesre (a Chrome-ra vár) → var (válaszra vár) → kerdes (te döntesz) / kuldesre (új időpont, visszaigazolás) → kesz; kihagyva; lezart
+let MKL = null, MKD = null, MKTP = null, mkFut = false, mkKiv = null;
+const mkLogika = () => MKL || (MKL = import('./mkor-logika.js?v=' + QUICK_VER));
+const mkUjId = () => 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+async function mkBetolt(){ await fbBetolt(); MKD = (await olvas('privat', 'mkor')) || { korok: [] }; if(!Array.isArray(MKD.korok)) MKD.korok = []; return MKD; }
+async function mkMent(fn){ await fbBetolt(); await modosit('privat', 'mkor', d => { if(!Array.isArray(d.korok)) d.korok = []; const r = fn(d); MKD = JSON.parse(JSON.stringify(d)); return r; }); }
+const mkTetel = (d, tid) => { for(const k of d.korok) for(const t of (k.t || [])) if(t.id === tid) return { k, t }; return {}; };
+// a 3-2-1 Pénzem lista SZ-jelölésű ügyfelei (a TP-s ügyfeleid közül)
+async function mkTpUgyfelek(){
+    await fbBetolt();
+    const q = await F.fs.getDocs(F.fs.query(F.fs.collection(F.db, 'clients'), F.fs.where('ownerUid', '==', uid)));
+    MKTP = q.docs.map(x => ({ id: x.id, ...x.data() })).filter(r => r.tp && r.tp321c === 'SZ' && !r.torolve && !r.mt && (r.name || '').trim())
+        .map(r => ({ id: r.id, nev: r.name.trim(), tel: r.phone || '', res: r.resPenz || 'pending' })).sort((a, b) => a.nev.localeCompare(b.nev, 'hu'));
+    return MKTP;
+}
+async function mkNaptar(tol, ig){
+    const t0 = new Date(tol + 'T00:00:00'), t1 = new Date(ig + 'T00:00:00'); t1.setDate(t1.getDate() + 1);
+    const cl = await gFetch('/users/me/calendarList?maxResults=50&minAccessRole=reader', { method: 'GET' }, CAL_API).catch(() => ({ items: [{ id: 'primary', primary: true }] }));
+    const nt = (cl.items || []).filter(c => c.primary || (c.selected && !c.hidden && !/#holiday@|#contacts@|#weeknum@/.test(c.id)));
+    const q = `?singleEvents=true&orderBy=startTime&maxResults=250&timeMin=${encodeURIComponent(t0.toISOString())}&timeMax=${encodeURIComponent(t1.toISOString())}`;
+    const l = await Promise.all(nt.map(c => gFetch(`/calendars/${encodeURIComponent(c.id)}/events${q}`, { method: 'GET' }, CAL_API).then(d => d.items || []).catch(() => [])));
+    return l.flat().filter(e => e.status !== 'cancelled' && e.transparency !== 'transparent' && !(e.attendees || []).some(a => a.self && a.responseStatus === 'declined'))
+        .map(e => e.start.dateTime ? { k: Date.parse(e.start.dateTime), v: Date.parse(e.end.dateTime), c: e.summary || '' }
+            : { k: +new Date(e.start.date + 'T00:00:00'), v: +new Date(e.end.date + 'T00:00:00'), c: e.summary || '', egesz: 1 });
+}
+const mkEvTorol = id => id ? gFetch(`/calendars/primary/events/${encodeURIComponent(id)}`, { method: 'DELETE' }, CAL_API).catch(er => { if(![404, 410].includes(er.status)) throw er; }) : Promise.resolve();
+const mkEvUj = (s, cim, tid, vegso) => gFetch('/calendars/primary/events', { method: 'POST', body: JSON.stringify({ summary: cim,
+    description: vegso ? 'Szerviztalálkozó – Messenger-körben egyeztetve (Sikerfüzet Quick).' : 'Javasolt szerviz-időpont – a Messenger-körben várja az ügyfél válaszát. Ha mást választ, magától törlődik.',
+    start: { dateTime: new Date(s.k).toISOString() }, end: { dateTime: new Date(s.v).toISOString() }, ...(vegso ? {} : { colorId: '8' }),
+    reminders: vegso ? { useDefault: true } : { useDefault: false, overrides: [] }, extendedProperties: { private: { sfAuto: 'mkor', sfMkor: tid, ...(vegso ? { sfVegso: '1' } : {}) } } }) }, CAL_API);
+async function mkChat(cim, sz){ const u = { id: 'k' + mkUjId(), d: MA, ido: mostIdo(), ts: Date.now(), cim, sz, forras: 'Messenger-kör', link: '', f: 1, mkor: 1 };
+    await modosit('privat', 'gyorsvar', d => { d.uzen = [...(Array.isArray(d.uzen) ? d.uzen : []), u].slice(-30); return true; }).catch(() => {}); }
+
+function mkNyit(){ lapNyit('<div id="mkW" class="mk"><p class="mk-tolt">Betöltés…</p></div>'); mkFrissit(); }
+async function mkFrissit(){ try { await mkBetolt(); } catch(e){ const w = $('mkW'); if(w) w.innerHTML = `<p class="mk-hiba">Nem sikerült betölteni: ${esc(e.message || e)}</p>`; return; } mkRajz(); }
+function mkRajz(){
+    const w = $('mkW'); if(!w || !MKD) return;
+    const ido = k => { const d = new Date(k); return `${['V', 'H', 'K', 'Sze', 'Cs', 'P', 'Szo'][d.getDay()]} ${p2(d.getMonth() + 1)}.${p2(d.getDate())}. ${d.getHours()}:${p2(d.getMinutes())}`; };
+    const minden = MKD.korok.flatMap(k => (k.t || []).map(t => ({ k, t })));
+    const terv = MKD.korok.find(k => (k.t || []).some(t => t.all === 'tervezet'));
+    const cs = a => minden.filter(x => x.t.all === a);
+    let h = `<div class="lap-fej"><div><h2>💬 Messenger-kör</h2><span class="mf">Szerviz-időpontok a 3-2-1 lista SZ-es ügyfeleinek</span></div><button type="button" class="ch" data-mkfris>↻</button></div>`;
+    if(terv){
+        h += `<p class="mk-cim">Tervezet · ${esc(terv.tol.slice(5).replace('-', '.'))}.–${esc(terv.ig.slice(5).replace('-', '.'))}.</p><p class="mf">Nézd át az üzeneteket, bármelyiket átírhatod. A jóváhagyás után a javasolt időpontok halványan bekerülnek a naptáradba, és a Chrome-os Claude kiküldi őket.</p>`;
+        h += terv.t.filter(t => t.all === 'tervezet').map(t => `<div class="mk-k" data-mkt="${esc(t.id)}"><div class="mk-kf"><b>${esc(t.nev)}</b><button type="button" class="mk-x" data-mkki="${esc(t.id)}" aria-label="Kiveszem">✕</button></div>
+            ${t.ido.length ? `<div class="mk-ido">${t.ido.map(s => `<span>${ido(s.k)}</span>`).join('')}</div>` : '<p class="mk-hiba">Nincs szabad időpont erre a hétre – kiveszem, vagy próbáld később.</p>'}
+            <textarea class="mk-sz" data-mksz="${esc(t.id)}" rows="9">${esc(t.sz || '')}</textarea></div>`).join('');
+        h += `<div class="mk-gs"><button type="button" class="ch ok" data-mkjo="${esc(terv.id)}">✓ Jóváhagyom – mehet a Chrome-nak</button><button type="button" class="ch" data-mkelvet="${esc(terv.id)}">Elvetem</button></div>`;
+    }
+    const kuld = cs('kuldesre');
+    if(kuld.length) h += `<p class="mk-cim" id="mk-kuldesre">📤 Kiküldésre vár · ${kuld.length}</p><p class="mf">Chrome-os Claude: keresd meg a Messengerben, és csak akkor küldd el, ha van korábbi OVB-s beszélgetés vele. Utána nyomd meg az „Elküldtem” gombot.</p>`
+        + kuld.map(({ t }) => `<div class="mk-k" data-mkt="${esc(t.id)}" data-mkall="kuldesre"><div class="mk-kf"><b class="mk-nev">${esc(t.nev)}</b><span class="mk-tip">${{ elso: 'első üzenet', uj: 'új időpontok', visszaig: 'visszaigazolás', valasz: 'válasz' }[(t.kov || {}).tip] || ''}</span></div>
+            <pre class="mk-uz" data-mkuz="${esc(t.id)}">${esc((t.kov || {}).sz || '')}</pre>
+            <div class="mk-gs"><button type="button" class="ch ok" data-mkkuld="${esc(t.id)}">✓ Elküldtem</button><button type="button" class="ch" data-mkmasol="${esc(t.id)}">📋 Másolás</button></div>
+            <div class="mk-gs mk-kis"><span>Kihagyom:</span><button type="button" class="ch" data-mkkihagy="${esc(t.id)}|nincs korábbi OVB-s beszélgetés">nincs előzmény</button><button type="button" class="ch" data-mkkihagy="${esc(t.id)}|több találat, nem egyértelmű">több találat</button><button type="button" class="ch" data-mkkihagy="${esc(t.id)}|nem találom a Messengerben">nem találom</button></div></div>`).join('');
+    const kerd = cs('kerdes');
+    if(kerd.length) h += `<p class="mk-cim" id="mk-kerdes">🙋 Döntésre vár · ${kerd.length}</p>` + kerd.map(({ t }) => `<div class="mk-k mk-figy" data-mkt="${esc(t.id)}" data-mkall="kerdes"><div class="mk-kf"><b class="mk-nev">${esc(t.nev)}</b></div>
+            <p class="mk-q">„${esc((t.kerdes || {}).q || '')}”</p><label class="mf">Javasolt válasz (átírhatod):</label><textarea class="mk-sz" data-mkvj="${esc(t.id)}" rows="4">${esc((t.kerdes || {}).j || '')}</textarea>
+            <div class="mk-gs"><button type="button" class="ch ok" data-mkvalasz="${esc(t.id)}">Küldje el így</button><button type="button" class="ch" data-mklezar="${esc(t.id)}">Lezárom</button></div></div>`).join('');
+    const vr = cs('var');
+    if(vr.length) h += `<p class="mk-cim" id="mk-var">⏳ Válaszra vár · ${vr.length}</p><p class="mf">Chrome-os Claude: nézd meg a beszélgetést. Ha válaszolt, jelöld, mit választott, vagy mit kér.</p>`
+        + vr.map(({ t }) => `<div class="mk-k" data-mkt="${esc(t.id)}" data-mkall="var"><div class="mk-kf"><b class="mk-nev">${esc(t.nev)}</b><span class="mk-tip">elküldve ${esc(t.kuldve ? new Date(t.kuldve).toLocaleDateString('hu-HU', { month: 'short', day: 'numeric' }) : '')}</span></div>
+            <div class="mk-gs">${t.ido.map((s, i) => `<button type="button" class="ch ok" data-mkvalaszt="${esc(t.id)}|${i}">✓ Ezt választotta: ${ido(s.k)}</button>`).join('')}</div>
+            <div class="mk-gs mk-kis"><span>Más időpontot kér:</span><button type="button" class="ch" data-mkmas="${esc(t.id)}|de">délelőtt</button><button type="button" class="ch" data-mkmas="${esc(t.id)}|du">délután</button><button type="button" class="ch" data-mkmas="${esc(t.id)}|barmi">másik nap</button><button type="button" class="ch" data-mkmas="${esc(t.id)}|kovhet">következő hét</button></div>
+            <details class="mk-det"><summary>Mást írt (kérdés, egyéb téma)</summary><label class="mf">Az ügyfél üzenete:</label><textarea class="mk-sz" data-mkq="${esc(t.id)}" rows="3"></textarea>
+                <label class="mf">Javasolt válasz – a tulajdonos hagyja jóvá:</label><textarea class="mk-sz" data-mkj="${esc(t.id)}" rows="3"></textarea>
+                <div class="mk-gs"><button type="button" class="ch ok" data-mkkerd="${esc(t.id)}">Döntésre küldöm</button></div></details>
+            <div class="mk-gs mk-kis"><button type="button" class="ch" data-mklezar="${esc(t.id)}">Lezárom (nem válaszolt / nem kér)</button></div></div>`).join('');
+    const kesz = cs('kesz'), kih = cs('kihagyva');
+    if(kesz.length) h += `<p class="mk-cim">✓ Lebeszélve · ${kesz.length}</p>` + kesz.slice(-12).map(({ t }) => `<div class="mk-sor"><b>${esc(t.nev)}</b><span>${t.vegso ? ido(t.vegso.k) : ''}</span></div>`).join('');
+    if(kih.length) h += `<p class="mk-cim">Kihagyva · ${kih.length}</p>` + kih.slice(-12).map(({ t }) => `<div class="mk-sor"><b>${esc(t.nev)}</b><span>${esc(t.ok || '')}</span><button type="button" class="ch" data-mkujra="${esc(t.id)}">Újra</button></div>`).join('');
+    // új kör: a még nem szereplő SZ-es ügyfelek
+    if(!terv){
+        const bent = new Set(minden.filter(x => !['kesz', 'kihagyva', 'lezart'].includes(x.t.all)).map(x => x.t.cid));
+        h += `<p class="mk-cim">Új kör</p>`;
+        if(!MKTP) h += `<p class="mf">Az SZ-es ügyfelek betöltése…</p>`;
+        else { const jo = MKTP.filter(u => !bent.has(u.id));
+            if(mkKiv === null) mkKiv = new Set(jo.filter(u => u.res !== 'ok').map(u => u.id));
+            h += jo.length ? `<p class="mf">A 3-2-1 Pénzem lista SZ-jelölésű ügyfelei. Akit nem akarsz, vedd ki.</p><div class="mk-lista">${jo.map(u => `<button type="button" class="sor${mkKiv.has(u.id) ? ' on' : ''}" data-mkval="${esc(u.id)}"><span class="pip">✓</span><div><b>${esc(u.nev)}</b><small>${u.res === 'ok' ? 'már lebeszélve' : esc(u.tel)}</small></div></button>`).join('')}</div>
+                <div class="mk-gs"><button type="button" class="ch ok" data-mkuj${mkKiv.size ? '' : ' disabled'}>Időpontok és üzenetek (${mkKiv.size}) →</button></div>` : `<p class="mf">Nincs (új) SZ-jelölésű ügyfél a 3-2-1 listán. A Heti tervben jelöld SZ-szel, akivel szervizt szeretnél.</p>`; }
+    }
+    w.innerHTML = h;
+    if(!terv && !MKTP) mkTpUgyfelek().then(() => mkRajz()).catch(e => { const x = $('mkW'); if(x) x.insertAdjacentHTML('beforeend', `<p class="mk-hiba">Az ügyfelek betöltése nem sikerült: ${esc(e.message || e)}</p>`); });
+}
+// új időpontok egy ügyfélnek (más időpontot kér / újra): a régieket és a foglaltakat kihagyva
+async function mkUjIdopont(t, k, pref){
+    const L = await mkLogika();
+    const sz = pref === 'kovhet' ? (() => { const d = new Date(k.ig + 'T12:00:00'); d.setDate(d.getDate() + 1); return L.mkIdoszak(d); })() : L.mkIdoszak(new Date());
+    const esem = await mkNaptar(sz.napok[0], sz.napok[sz.napok.length - 1]);
+    const szab = L.mkSzabad(sz.napok, esem), regi = new Set(t.regi || []);
+    Object.values(szab).forEach(x => { x.sl = x.sl.filter(s => !regi.has(s.k) && (pref === 'de' ? s.de : pref === 'du' ? !s.de : true)); });
+    return { idok: (L.mkKioszt([{ id: 'x' }], szab)['x'] || []), L, sz };
+}
+document.addEventListener('click', async e => {
+    const g = e.target.closest('#mkW [data-mkfris], #mkW [data-mkval], #mkW [data-mkuj], #mkW [data-mkki], #mkW [data-mkjo], #mkW [data-mkelvet], #mkW [data-mkkuld], #mkW [data-mkmasol], #mkW [data-mkkihagy], #mkW [data-mkvalaszt], #mkW [data-mkmas], #mkW [data-mkkerd], #mkW [data-mkvalasz], #mkW [data-mklezar], #mkW [data-mkujra]');
+    if(!g || g.disabled || mkFut) return;
+    const D = g.dataset;
+    if(D.mkfris != null){ MKTP = null; mkKiv = null; return mkFrissit(); }
+    if(D.mkval){ mkKiv.has(D.mkval) ? mkKiv.delete(D.mkval) : mkKiv.add(D.mkval); return mkRajz(); }
+    if(D.mkmasol){ const p = document.querySelector(`[data-mkuz="${CSS.escape(D.mkmasol)}"]`); try { await navigator.clipboard.writeText(p ? p.textContent : ''); g.textContent = '✓ Másolva'; } catch(_){} return; }
+    mkFut = true; const regiSz = g.textContent; g.disabled = true; g.textContent = '…';
+    try {
+        const L = await mkLogika();
+        if(D.mkuj != null){   // tervezet: időszak, szabad helyek, kiosztás, üzenetek
+            const ugy = MKTP.filter(u => mkKiv.has(u.id)), sz = L.mkIdoszak(new Date());
+            const esem = await mkNaptar(sz.tol, sz.ig), kio = L.mkKioszt(ugy, L.mkSzabad(sz.napok, esem));
+            const kor = { id: mkUjId(), ts: Date.now(), tol: sz.tol, ig: sz.ig, kovHet: sz.kovHet,
+                t: ugy.map((u, i) => { const ido = (kio[u.id] || []).map(s => ({ k: s.k, v: s.v })); return { id: mkUjId() + i, cid: u.id, nev: u.nev, ido, regi: ido.map(s => s.k), all: 'tervezet', sz: ido.length ? L.mkUzenet(u.nev, ido, { kovHet: sz.kovHet, i }) : '', log: [] }; }) };
+            await mkMent(d => { d.korok = [...d.korok, kor].slice(-8); return true; }); mkKiv = null;
+        } else if(D.mkki){ await mkMent(d => { const { k } = mkTetel(d, D.mkki); if(!k) return false; k.t = k.t.filter(t => t.id !== D.mkki); if(!k.t.length) d.korok = d.korok.filter(x => x !== k); return true; }); }
+        else if(D.mkelvet){ await mkMent(d => { d.korok = d.korok.filter(k => k.id !== D.mkelvet); return true; }); }
+        else if(D.mkjo){   // jóváhagyás: a szerkesztett szövegek, halvány „javasolt” események a naptárba, kiküldésre
+            const k = MKD.korok.find(x => x.id === D.mkjo); if(!k) throw new Error('A kör nem található.');
+            const szov = {}; document.querySelectorAll('[data-mksz]').forEach(x => { szov[x.dataset.mksz] = x.value.trim(); });
+            const evek = {};
+            for(const t of k.t.filter(t => t.all === 'tervezet' && t.ido.length)){ evek[t.id] = [];
+                for(const s of t.ido){ const r = await mkEvUj(s, `❔ javasolt – ${t.nev} (szerviz)`, t.id, false); evek[t.id].push(r && r.id || ''); } }
+            let db = 0;
+            await mkMent(d => { const kk = d.korok.find(x => x.id === D.mkjo); if(!kk) return false;
+                kk.t = kk.t.filter(t => t.all !== 'tervezet' || t.ido.length);
+                kk.t.forEach(t => { if(t.all !== 'tervezet') return; t.sz = szov[t.id] || t.sz; t.ido = t.ido.map((s, i) => ({ ...s, ev: (evek[t.id] || [])[i] || '' })); t.all = 'kuldesre'; t.kov = { sz: t.sz, tip: 'elso' }; db++; }); return true; });
+            await mkChat(`💬 Messenger-kör jóváhagyva · ${db} üzenet`, `A Chrome-os Claude a következő futásakor kiküldi őket. Az állást itt látod: Messenger-kör.`);
+        } else if(D.mkkuld){
+            let osszeg = null;
+            await mkMent(d => { const { k, t } = mkTetel(d, D.mkkuld); if(!t || t.all !== 'kuldesre') return false;
+                const tip = (t.kov || {}).tip; t.log = [...(t.log || []), { ts: Date.now(), sz: (t.kov || {}).sz || '' }].slice(-12);
+                t.all = tip === 'visszaig' ? 'kesz' : 'var'; t.kuldve = Date.now(); t.kov = null;
+                if(tip === 'elso' && !k.osszeg && !k.t.some(x => x.all === 'kuldesre' && (x.kov || {}).tip === 'elso')){ k.osszeg = Date.now();
+                    osszeg = { el: k.t.filter(x => x.kuldve).length, ki: k.t.filter(x => x.all === 'kihagyva') }; }
+                return true; });
+            if(osszeg) await mkChat(`💬 Messenger-kör kiküldve · ${osszeg.el} elküldve${osszeg.ki.length ? `, ${osszeg.ki.length} kihagyva` : ''}`, osszeg.ki.length ? ['**Kihagyva:**', ...osszeg.ki.map(x => `- ${x.nev}: ${x.ok}`)].join('\n') : 'Mindenki megkapta az üzenetet. A válaszokat a Chrome-os Claude figyeli.');
+        } else if(D.mkkihagy){ const [tid, ok] = D.mkkihagy.split('|'); const { t } = mkTetel(MKD, tid);
+            if(t) for(const s of t.ido || []) await mkEvTorol(s.ev);
+            await mkMent(d => { const { t } = mkTetel(d, tid); if(!t) return false; t.all = 'kihagyva'; t.ok = ok; t.kov = null; t.ido = (t.ido || []).map(s => ({ ...s, ev: '' })); return true; });
+            const k = mkTetel(MKD, tid).k;
+            if(k && !k.osszeg && !k.t.some(x => x.all === 'kuldesre' && (x.kov || {}).tip === 'elso')){ await mkMent(d => { const kk = d.korok.find(x => x.id === k.id); if(kk) kk.osszeg = Date.now(); return true; });
+                const ki = k.t.filter(x => x.all === 'kihagyva'); await mkChat(`💬 Messenger-kör kiküldve · ${k.t.filter(x => x.kuldve).length} elküldve, ${ki.length} kihagyva`, ['**Kihagyva:**', ...ki.map(x => `- ${x.nev}: ${x.ok}`)].join('\n')); }
+        } else if(D.mkvalaszt){   // választott: végleges esemény „Név (SZ)” címmel (a 3-2-1 így magától látja), a javasoltak törlődnek, visszaigazolás
+            const [tid, i] = D.mkvalaszt.split('|'); const { t } = mkTetel(MKD, tid); if(!t) throw new Error('Nincs ilyen tétel.');
+            const s = t.ido[+i]; for(const x of t.ido) await mkEvTorol(x.ev);
+            const r = await mkEvUj(s, `${t.nev} (SZ)`, tid, true);
+            await mkMent(d => { const { t } = mkTetel(d, tid); if(!t) return false; t.vegso = { k: s.k, v: s.v, ev: r && r.id || '' }; t.ido = []; t.all = 'kuldesre'; t.kov = { sz: L.mkVisszaig(s), tip: 'visszaig' }; return true; });
+            F.fs.updateDoc(F.fs.doc(F.db, 'clients', t.cid), { resPenz: 'ok' }).catch(er => console.warn('Quick: 3-2-1 eredmény', er));
+            await mkChat(`✓ Lebeszélve: ${t.nev}`, `Szerviz: ${L.mkIdoSzov(s.k)} – bekerült a naptáradba.`); setTimeout(() => naptarFrissit(true), 500);
+        } else if(D.mkmas || D.mkujra){
+            const [tid, pref] = (D.mkmas || D.mkujra + '|barmi').split('|'); const { k, t } = mkTetel(MKD, tid); if(!t) throw new Error('Nincs ilyen tétel.');
+            for(const x of t.ido || []) await mkEvTorol(x.ev);
+            const { idok, sz } = await mkUjIdopont(t, k, pref);
+            const ev = []; for(const s of idok){ const r = await mkEvUj(s, `❔ javasolt – ${t.nev} (szerviz)`, tid, false); ev.push(r && r.id || ''); }
+            const elso = !!D.mkujra, i = k.t.indexOf(t);
+            await mkMent(d => { const { t } = mkTetel(d, tid); if(!t) return false; t.ido = idok.map((s, j) => ({ k: s.k, v: s.v, ev: ev[j] })); t.regi = [...(t.regi || []), ...idok.map(s => s.k)].slice(-20);
+                t.all = 'kuldesre'; t.ok = ''; t.kov = { sz: elso ? L.mkUzenet(t.nev, idok, { kovHet: sz.kovHet, i }) : L.mkUjUzenet(idok), tip: elso ? 'elso' : 'uj' }; return true; });
+        } else if(D.mkkerd){
+            const q = (document.querySelector(`[data-mkq="${CSS.escape(D.mkkerd)}"]`) || {}).value || '', j = (document.querySelector(`[data-mkj="${CSS.escape(D.mkkerd)}"]`) || {}).value || '';
+            if(!q.trim()) throw new Error('Írd be az ügyfél üzenetét.');
+            const { t } = mkTetel(MKD, D.mkkerd);
+            await mkMent(d => { const { t } = mkTetel(d, D.mkkerd); if(!t) return false; t.all = 'kerdes'; t.kerdes = { q: q.trim().slice(0, 1500), j: j.trim().slice(0, 1500) }; return true; });
+            await mkChat(`🙋 Messenger: ${t ? t.nev : 'egy ügyfél'} írt – döntésre vár`, [`„${q.trim().slice(0, 300)}”`, j.trim() ? `**Javasolt válasz:** ${j.trim().slice(0, 300)}` : ''].filter(Boolean).join('\n'));
+        } else if(D.mkvalasz){
+            const j = ((document.querySelector(`[data-mkvj="${CSS.escape(D.mkvalasz)}"]`) || {}).value || '').trim(); if(!j) throw new Error('Üres a válasz.');
+            await mkMent(d => { const { t } = mkTetel(d, D.mkvalasz); if(!t) return false; t.all = 'kuldesre'; t.kov = { sz: j, tip: 'valasz' }; t.kerdes = null; return true; });
+        } else if(D.mklezar){ const { t } = mkTetel(MKD, D.mklezar); if(t) for(const x of t.ido || []) await mkEvTorol(x.ev);
+            await mkMent(d => { const { t } = mkTetel(d, D.mklezar); if(!t) return false; t.all = 'lezart'; t.kov = null; t.ido = []; return true; }); }
+        rezeg(12); mkRajz();
+    } catch(err){ console.warn('Quick: Messenger-kör', err); g.disabled = false; g.textContent = regiSz; felHibaToast('Nem sikerült', err); }
+    mkFut = false;
+});
+document.addEventListener('click', e => { if(e.target.closest('[data-mkornyit]')){ e.preventDefault(); mkNyit(); } });
+// a Chrome-os Claude ezt a címet nyitja meg: gyors.html#mkor
+if(location.hash === '#mkor') setTimeout(() => mkNyit(), 600);
+window.addEventListener('hashchange', () => { if(location.hash === '#mkor') mkNyit(); });
 // ===== Napi terv (a szerver reggel 7:30-kor tervez, 15:00-kor ellenőriz): a kártyák gombjai =====
 const ntKovMunkanap = () => { const d = new Date(MA + 'T12:00:00'); do d.setDate(d.getDate() + 1); while(d.getDay() === 0 || d.getDay() === 6); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; };
 document.addEventListener('click', async e => {
@@ -2341,6 +2527,7 @@ function uzenGombok(x){
     const g = [mi ? `<button type="button" class="ch" data-mijo="${mi}">✓ Jó, kipipálom</button><button type="button" class="ch" data-mijav="${mi}" data-mic="${esc(String(x.cim || '').replace(/^[^:]+:\s*/, ''))}">↻ Javítsd…</button>` : '',
         x.ak ? `<button type="button" class="ch" data-autokesz="${esc(x.ak)}">✓ Megvolt</button>` : '',
         x.csuszik && (x.csuszik.t || []).length ? `<button type="button" class="ch" data-ntholnap="${esc(JSON.stringify(x.csuszik.t))}">📅 Holnapra</button><button type="button" class="ch" data-ntma="${esc(JSON.stringify(x.csuszik.t))}">🕔 Ma 17:00-tól</button>` : '',
+        x.mkor ? `<button type="button" class="ch" data-mkornyit>💬 Messenger-kör</button>` : '',
         x.terv && (x.terv.ev || []).length && x.terv.d === MA ? `<button type="button" class="ch" data-ntki="${esc(x.terv.ev.join(','))}">↺ Kiveszem a blokkokat</button>` : '', mail ? `<a class="ch" href="ms-outlook://" data-outlook>📧 Outlook</a>` : '',
         x.link ? `<a class="ch" href="${esc(x.link)}" target="_blank" rel="noopener">↗ ${mail ? 'Összefoglaló' : 'Megnyitás'}</a>` : ''].filter(Boolean).join('');
     return g ? `<div class="cs el-cs">${g}</div>` : '';
@@ -4879,7 +5066,7 @@ document.addEventListener('click', e => {
     window.gyDiktal = indul;
     // fejlesztői próba (csak ha a helyi jelző be van kapcsolva): szöveg a lapra mikrofon nélkül
     try { if(localStorage.getItem('sf_gyors_teszt')) window.gyHangTeszt = (t, hall) => { torol(); szoveg = t; megy = !!hall; nyit(); gombAll(); }; } catch(_){}
-    try { if(localStorage.getItem('sf_gyors_teszt')) window.gyEdzTeszt = { uzenGombok, miBecsles, miPelda: p => { MIA.pelda = p; }, csapatKerdes, kerdesE, uzenHtml, utalKeres, autoUzen, szokTevek, okosHatarido, kerAllit: l => { kerTranz = l; }, kerNyit, kerSzavak, rtChatValt: v => rtChatValt(v), allit: o => { if(o.MAI) MAI = o.MAI; if(o.NAP) NAP = o.NAP; }, nqIndit, szokIllo, tobb, nqTevSzok, rogzit, kpIndit, ipIndit, fqIndit, naplo: () => naplo, rajzNaplo, nqTeszt: f => { NQ_TESZT = f; }, felismer, szoHtml, szoProba, logoUrl, helyTiszta, nlKartya, tudSet: o => Object.assign(tud, o), edzesLap, lapZar, mai: m => { MAI = m; }, st: o => { STRAVA = { all: 'ok', akt: [], uz: 'x', ...o, ido: Date.now() }; }, info: () => ({ nyitva: $('lap').classList.contains('ny'), st: MAI && MAI.edz.map(e => e.st), utolso: naplo.slice(-2).map(x => x.sz).join(' | '), opA: (sor.slice(-1)[0] || {}).a, kerd: (document.querySelector('.ed-kerd') || {}).innerText }) }; } catch(_){}
+    try { if(localStorage.getItem('sf_gyors_teszt')) window.gyEdzTeszt = { mkTeszt: (d, tp) => { MKD = d; MKTP = tp; mkKiv = null; lapNyit('<div id="mkW" class="mk"></div>'); mkRajz(); }, mkLogika, uzenGombok, miBecsles, miPelda: p => { MIA.pelda = p; }, csapatKerdes, kerdesE, uzenHtml, utalKeres, autoUzen, szokTevek, okosHatarido, kerAllit: l => { kerTranz = l; }, kerNyit, kerSzavak, rtChatValt: v => rtChatValt(v), allit: o => { if(o.MAI) MAI = o.MAI; if(o.NAP) NAP = o.NAP; }, nqIndit, szokIllo, tobb, nqTevSzok, rogzit, kpIndit, ipIndit, fqIndit, naplo: () => naplo, rajzNaplo, nqTeszt: f => { NQ_TESZT = f; }, felismer, szoHtml, szoProba, logoUrl, helyTiszta, nlKartya, tudSet: o => Object.assign(tud, o), edzesLap, lapZar, mai: m => { MAI = m; }, st: o => { STRAVA = { all: 'ok', akt: [], uz: 'x', ...o, ido: Date.now() }; }, info: () => ({ nyitva: $('lap').classList.contains('ny'), st: MAI && MAI.edz.map(e => e.st), utolso: naplo.slice(-2).map(x => x.sz).join(' | '), opA: (sor.slice(-1)[0] || {}).a, kerd: (document.querySelector('.ed-kerd') || {}).innerText }) }; } catch(_){}
     try { if(localStorage.getItem('sf_gyors_teszt')) window.gyStravaTeszt = o => { STRAVA = { all: 'ok', akt: [], uz: '', ...o, ido: Date.now() }; window.dispatchEvent(new Event('sf-strava')); }; } catch(_){}
     // ha az app háttérbe kerül, a felvétel leáll
     document.addEventListener('visibilitychange', () => {
@@ -5107,7 +5294,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261230-47';
+const QUICK_VER = '20261230-48';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
