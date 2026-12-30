@@ -773,6 +773,7 @@ html:not(.nagy) .komp{box-shadow:0 1px 3px rgba(15,23,42,.10),0 8px 24px rgba(15
 .nl-v,.nl-kar,.nl-kar[class*=" t-"],.nl-k,.nl-q,.nl-kp,.gy-menu,.nl-val,.nl-gond,.nq-box{background:#fff!important;border:1px solid #d5dbe6!important;box-shadow:0 1px 3px rgba(15,23,42,.08)!important}
 .nl-kar .kbe .nl-k{border:0!important;background:none!important;box-shadow:none!important}
 .nr-b.mult{opacity:.82!important;filter:saturate(.65)}
+.gm-ures{font-size:13px;font-weight:700;color:#15803d;padding:4px 2px}
 .uz-f{font-size:11.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--hal);margin-bottom:4px}
 .uz-c{display:block;margin-bottom:4px}
 .uz-t{font-size:14px;line-height:1.45;color:var(--szov)}.uz-t p{margin:0 0 6px}.uz-t ul{margin:0 0 6px;padding-left:18px}.uz-t li{margin:2px 0}
@@ -3674,9 +3675,13 @@ function gyMenuHtml(){
     if(!gyMenu) return '';
     const M = MAI || {}, ed = M.edz || [], szN = (M.szok || []).filter(h => !h.kesz).slice(0, 4);
     const ch = (attr, szov, kis) => `<button type="button" class="ch" ${attr}>${esc(szov)}${kis ? ` <i class="gm-i">${esc(kis)}</i>` : ''}</button>`;
-    let r = ch('data-gyors="viz"', '💧 Víz +1', `${M.viz || 0}/8`);
-    if(ed.length) r += ch('data-gyors="edzes"', '🏃 Edzés kész');
-    r += ch('data-gyors="suly"', '⚖️ Súly', M.suly ? kgSz(M.sulyKg || 0) : '') + ch('data-gyors="alvas"', '😴 Alvás');
+    // csak az kerül a menübe, ami ma még nincs meg (kész edzés, megvolt mérés / alvás, 8 pohár víz után eltűnik)
+    const edKesz = !ed.length || M.edzKesz || ed.every(e => ['ok', 'resz', 'ki'].includes(e.st));
+    let r = (M.viz || 0) < 8 ? ch('data-gyors="viz"', '💧 Víz +1', `${M.viz || 0}/8`) : '';
+    if(!edKesz) r += ch('data-gyors="edzes"', '🏃 Edzés kész');
+    if(!M.suly) r += ch('data-gyors="suly"', '⚖️ Súly');
+    if(!M.alv) r += ch('data-gyors="alvas"', '😴 Alvás');
+    if(!r && !szN.length) r = '<small class="gm-ures">Mára minden megvan ✓</small>';
     for(const x of szN) r += ch(`data-szokk="${esc(x.id)}"`, '✅ ' + x.n);
     const k = ch('data-sugk="Mennyit költöttem ma?"', '💳 Ma mennyit költöttem?') + ch('data-sugk="Mennyit költöttem ebben a hónapban?"', '📊 Havi költés')
         + ch('data-sugk="Mi van még hátra ma?"', '📋 Mi van hátra?') + '<button type="button" class="ch kp-x" data-gymzar>Bezár</button>';
@@ -4725,7 +4730,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261230-32';
+const QUICK_VER = '20261230-33';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
