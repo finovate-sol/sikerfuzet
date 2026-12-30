@@ -773,6 +773,8 @@ html:not(.nagy) .komp{box-shadow:0 1px 3px rgba(15,23,42,.10),0 8px 24px rgba(15
 .nl-v,.nl-kar,.nl-kar[class*=" t-"],.nl-k,.nl-q,.nl-kp,.gy-menu,.nl-val,.nl-gond,.nq-box{background:#fff!important;border:1px solid #d5dbe6!important;box-shadow:0 1px 3px rgba(15,23,42,.08)!important}
 .nl-kar .kbe .nl-k{border:0!important;background:none!important;box-shadow:none!important}
 .nr-b.mult{opacity:.82!important;filter:saturate(.65)}
+.nl-le{position:sticky;align-self:center;margin:-46px auto 8px;z-index:5;border:0;border-radius:999px;padding:8px 16px;font:inherit;font-size:13px;font-weight:800;color:#fff;background:var(--kek,#2f5bd3);box-shadow:0 4px 14px rgba(15,23,42,.22);cursor:pointer;animation:beB .3s cubic-bezier(.2,1.2,.35,1)}
+.nl-le[hidden]{display:none}
 /* időbélyeg a csevegésben: középen pirula, két oldalt vékony vonal */
 .nl > .nl-ido{align-self:stretch;display:flex;align-items:center;gap:12px;margin:8px 4px 2px;font-size:12px;font-weight:800;color:var(--szov)}
 .nl > .nl-ido::before,.nl > .nl-ido::after{content:"";flex:1;height:1px;background:#cdd4e1}
@@ -3545,7 +3547,8 @@ function gyMenuValt(v){
 }
 function rajzNaplo(){
     const el = $('nl'), lat = naplo.filter(b => b.all !== 'torolt'), varH = varChatHtml() + gyMenuHtml() + rtChatHtml() + edzChatHtml();
-    if(!lat.length && varH){ el.innerHTML = '<i class="nl-m" data-m="_v" hidden></i>' + varH; nlAnimal(el); el.scrollTop = el.scrollHeight; rajzPakli(); allapot(); toastRajz(); return; }
+    const gyH = el.scrollTop, gyAlj = el.scrollHeight - el.scrollTop - el.clientHeight < 90;
+    if(!lat.length && varH){ el.innerHTML = '<i class="nl-m" data-m="_v" hidden></i>' + varH; nlGorget(el, gyH, gyAlj, nlAnimal(el)); rajzPakli(); allapot(); toastRajz(); return; }
     if(!lat.length){ nlElso = false; el.innerHTML = `<div class="nl-ures"><b>Írd vagy mondd, mi történt.</b><br>„spar 2100” · „94,2 kg” · „víz” · „futás 30 perc” · „nézd meg az edzést” · „olvasás kész” · „napló: …”</div>`; rajzPakli(); allapot(); toastRajz(); return; }
     let ut = '';
     const utolsoVisszavonhato = new Set(naplo.filter(b => b.all === 'ok' && b.vissza).slice(-3).map(b => b.id));
@@ -3566,13 +3569,30 @@ function rajzNaplo(){
         }
         return h;
     }).join('') + `<i class="nl-m" data-m="_v" hidden></i>` + varH;
-    nlAnimal(el);
-    el.scrollTop = el.scrollHeight;
+    nlGorget(el, gyH, gyAlj, nlAnimal(el));
     rajzPakli(); allapot(); toastRajz();
 }
 // chat-hatás: csak az ÚJ buborék/kártya animál (a te üzeneted jobbról, a válasz alulról, rugózva) –
 // az újrarajzolt, már látott elemek nem úsznak be újra
 var nlLatott = new Set(), nlElso = true, nlIndul = Date.now();
+// görgetés újrarajzoláskor: ha alul voltál, vagy te írtál, az aljára ugrik; ha feljebb olvasol, ott marad,
+// és az új üzenetről egy „↓ Új üzenet” gomb szól
+function nlGorget(el, regi, alj, _){
+    const uj = nlAnimal._db || 0, sajat = nlAnimal._sajat; nlAnimal._db = 0; nlAnimal._sajat = false;
+    if(alj || sajat || nlElsoGorg){ el.scrollTop = el.scrollHeight; nlElsoGorg = false; nlLeGomb(false); return; }
+    el.scrollTop = regi;
+    if(uj) nlLeGomb(true);
+}
+var nlElsoGorg = true;
+function nlLeGomb(kell){
+    let g = document.getElementById('nlLe');
+    if(!g && kell){ g = document.createElement('button'); g.type = 'button'; g.id = 'nlLe'; g.className = 'nl-le'; g.textContent = '↓ Új üzenet';
+        g.addEventListener('click', () => { const el = $('nl'); el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' }); nlLeGomb(false); }); }
+    if(!g) return;
+    const el = $('nl'); if(kell && g.parentNode !== el.parentNode) el.parentNode.insertBefore(g, el.nextSibling);
+    g.hidden = !kell;
+}
+document.addEventListener('scroll', e => { const el = e.target; if(el && el.id === 'nl' && el.scrollHeight - el.scrollTop - el.clientHeight < 90) nlLeGomb(false); }, true);
 function nlAnimal(el){
     let m = '', db = 0, k = 0; const uj = [], most = new Set();
     // betöltés után 2,5 mp-ig (amíg a Firebase / Strava / naptár adatai beérkeznek) nincs beúszás – különben „hullámzik” a lap
@@ -3587,6 +3607,7 @@ function nlAnimal(el){
     }
     nlLatott = most;      // ami eltűnt (pl. bezárt villám-menü), újra megjelenve megint animál
     nlElso = false;
+    nlAnimal._db = uj.length; nlAnimal._sajat = uj.some(c => c.classList.contains('nl-u'));
     uj.forEach((c, i) => { c.style.animationDelay = Math.min(i, 3) * 70 + 'ms'; c.classList.add(c.classList.contains('nl-u') ? 'be-u' : c.classList.contains('nl-gond') ? 'be-g' : 'be-b'); });
 }
 
@@ -4527,7 +4548,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261230-25';
+const QUICK_VER = '20261230-26';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
