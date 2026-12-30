@@ -29,38 +29,76 @@ function mnIgeny(x, q){
     return `<div class="mn-ig">${f ? `<div><span>📋 Feladat</span>${esc(f)}</div>` : ''}${ig ? `<div><span>💬 Kérés</span>${esc(ig)}</div>` : ''}${jv ? `<div><span>↻ Javítás</span>${esc(jv)}</div>` : ''}
         <small>${auto ? 'Reggel az MI választotta ki' : 'Te adtad át'}</small></div>`;
 }
+const MN_SZ = { kesz: '#7c3aed', felig: '#d97706', nem: '#94a3b8', jovahagyva: '#059669', javitas: '#2563eb' };
+const MN_NAP = ['VAS', 'HÉT', 'KED', 'SZE', 'CSÜ', 'PÉN', 'SZO'];
+let mnKiv = null, mnKerNyit = false, mnCache = null;
+const mnIsoMa = () => { const x = new Date(); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+const mnTeljes = (x, q) => ({ ...x, feladat: x.feladat || (q && q.c) || '', igeny: x.igeny || (q && q.utasitas) || '', javit: x.javit || (q && q.javit) || '', auto: x.auto || !!(q && q.auto) });
+const mnSzov = s => String(s || '').replace(/\*\*/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/^\s*[-•]\s+/gm, '· ').replace(/\s*\n\s*/g, ' ').trim();
+function mnKartya(x){
+    const a = MN_ALL[x.all] || MN_ALL.kesz, c = MN_SZ[x.all] || MN_SZ.kesz;
+    return `<div class="card nl-k nl-k2 mn-k2${x.id === mnKiv ? ' nl-kiv' : ''}" style="--c:${c}"><button type="button" class="nl-k-fo" data-mnkiv="${esc(x.id)}">
+        <span class="nl-k2-f"><span class="mn-ik">${a[0]}</span><b>${esc(x.cim)}</b><em>· ${a[1]}</em>${x.ido ? `<small>${esc(x.ido)}</small>` : ''}</span>
+        <span class="nl-chipek">${x.feladat ? `<span class="nl-chip">📋 ${esc(x.feladat.length > 60 ? x.feladat.slice(0, 58) + '…' : x.feladat)}</span>` : ''}<span class="nl-chip">${x.auto ? '🌅 Az MI választotta' : '👆 Te adtad át'}</span>${(x.linkek || []).length ? `<span class="nl-chip">🔗 ${x.linkek.length} link</span>` : ''}${x.maradt ? '<span class="nl-chip mn-chip-m">🙋 Rád maradt teendő</span>' : ''}</span>
+        <span class="nl-szov">${esc(mnSzov(x.ossz))}</span>
+    </button><div class="mn-reszlet">${mnReszlet(x)}</div></div>`;
+}
+function mnReszlet(x){
+    return `${x.feladat || x.igeny || x.javit ? `<div class="mn-ig">${x.feladat ? `<div><span>📋 Feladat</span>${esc(x.feladat)}</div>` : ''}${x.igeny ? `<div><span>💬 Kérés</span>${esc(x.igeny)}</div>` : ''}${x.javit ? `<div><span>↻ Javítás</span>${esc(x.javit)}</div>` : ''}<small>${x.auto ? 'Reggel az MI választotta ki a mai feladataid közül' : 'Te adtad át az MI-nek'}</small></div>` : ''}
+        <div class="mn-sz">${mnMd(x.ossz)}</div>
+        ${(x.linkek || []).length ? `<div class="mn-lk">${x.linkek.map(l => `<a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.n || 'Link')} ↗</a>`).join('')}</div>` : ''}
+        ${x.maradt ? `<div class="mn-mar"><b>Rád maradt:</b> ${esc(x.maradt)}</div>` : ''}`;
+}
+function mnPanel(lista){
+    const x = mnKiv && lista.find(y => y.id === mnKiv);
+    if(x){ const a = MN_ALL[x.all] || MN_ALL.kesz, c = MN_SZ[x.all] || MN_SZ.kesz, [y, m, n] = String(x.d || '').split('-').map(Number);
+        return `<aside class="mn-panel mn-p2" style="--c:${c}"><div class="nl-p2-fej"><span class="mn-ik nagy">${a[0]}</span><span class="nl-p-cim"><small>${y ? new Date(y, m - 1, n).toLocaleDateString('hu-HU', { month: 'long', day: 'numeric', weekday: 'long' }) : ''}${x.ido ? ' · ' + esc(x.ido) : ''}</small><b>${a[1]}</b></span><button type="button" class="nl-p-x" data-mnkiv="" aria-label="Bezárás">×</button></div>
+            <div class="nl-p-b"><h3 class="nl-p-h">${esc(x.cim)}</h3>${mnReszlet(x)}${x.forras ? `<p class="mn-forras">Forrás: ${esc(x.forras)}</p>` : ''}</div></aside>`; }
+    const het = lista.filter(y => Date.now() - (y.ts || 0) < 7 * 864e5), db = k => lista.filter(y => y.all === k).length;
+    const max = Math.max(1, ...Object.keys(MN_ALL).map(db)), te = lista.filter(y => !y.auto).length;
+    const cs = (n, v) => `<div class="nl-p-cs"><b>${v}</b><span>${n}</span></div>`;
+    return `<aside class="mn-panel"><div class="nl-p-f"><span class="nl-p-k">MI napló</span><b>Áttekintés</b><span class="nl-p-tipp">Kattints egy bejegyzésre a részleteihez</span></div>
+        <div class="nl-p-b"><div class="nl-p-csempek">${cs('Összes feladat', lista.length)}${cs('Az elmúlt héten', het.length)}</div>
+            ${lista.length ? `<h4 class="nl-p-c">Állapot</h4><div class="nl-p-hl">${Object.entries(MN_ALL).map(([k, a]) => `<div><span class="mn-ik kicsi">${a[0]}</span><span class="sav"><i style="width:${Math.round(db(k) / max * 100)}%;background:${MN_SZ[k]}"></i></span><em>${db(k)}</em></div>`).join('')}</div>
+            <h4 class="nl-p-c">Ki adta</h4><div class="nl-p-tev"><span>👆 Te adtad át<em>${te}</em></span><span>🌅 Az MI választotta<em>${lista.length - te}</em></span></div>
+            <h4 class="nl-p-c">Rád maradt</h4><div class="nl-p-tev"><span>🙋 Befejezendő<em>${lista.filter(y => y.maradt && !['jovahagyva', 'nem'].includes(y.all)).length}</em></span></div>` : '<p class="nl-p-ures">Még nincs bejegyzés.</p>'}
+            <p class="mn-tipp">Feladatot a Quickben a 🤖 jelre koppintva, vagy a feladat szerkesztőjében adhatsz át. Az MI semmit nem küld el és nem fizet ki helyetted.</p></div></aside>`;
+}
 async function renderMiNaplo(friss){
     const host = document.getElementById('mnBody'); if(!host) return;
     if(typeof ezMasNezet === 'function' && ezMasNezet()){ host.innerHTML = `<div class="card pv-ures">Az MI napló privát – ránézés módban nem látszik.</div>`; return; }
     if(!host.innerHTML) host.innerHTML = typeof sfVaz === 'function' ? sfVaz() : '';
-    const d = await (friss && typeof prvBetoltSzerverrol === 'function' ? prvBetoltSzerverrol('minaplo') : prvBetolt('minaplo'));
-    // a régebbi bejegyzéseknél a feladat és a kérés az átadási sorból (privat/{uid}_mi) jön
-    const mi = await (friss && typeof prvBetoltSzerverrol === 'function' ? prvBetoltSzerverrol('mi') : prvBetolt('mi')).catch(() => ({}));
-    const sorQ = {}; (Array.isArray(mi && mi.sor) ? mi.sor : []).forEach(x => { if(x.qid) sorQ[x.qid] = x; });
+    if(friss || !mnCache){
+        const tolt = k => (friss && typeof prvBetoltSzerverrol === 'function' ? prvBetoltSzerverrol(k) : prvBetolt(k));
+        const [d, mi] = await Promise.all([tolt('minaplo'), tolt('mi').catch(() => ({}))]);
+        const sorQ = {}; (Array.isArray(mi && mi.sor) ? mi.sor : []).forEach(x => { if(x.qid) sorQ[x.qid] = x; });
+        mnCache = (Array.isArray(d && d.bej) ? d.bej : []).map(x => mnTeljes(x, sorQ[x.qid])).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    }
     const lap = document.getElementById('page-minaplo'); if(!lap || lap.hidden) return;
-    const lista = (Array.isArray(d.bej) ? d.bej : []).slice().sort((a, b) => (b.ts || 0) - (a.ts || 0));
-    const q = mnKer.trim().toLowerCase();
+    const lista = mnCache, q = mnKer.trim().toLowerCase(), ma = mnIsoMa();
     const latszik = lista.filter(x => (mnSzuro === 'mind' || x.all === mnSzuro) && (!q || [x.cim, x.ossz, x.maradt, x.feladat, x.igeny].join(' ').toLowerCase().includes(q)));
     const db = k => lista.filter(x => x.all === k).length;
-    const csop = []; latszik.forEach(x => { const g = csop.find(y => y.d === x.d); if(g) g.l.push(x); else csop.push({ d: x.d, l: [x] }); });
-    const chip = (k, n) => `<button type="button" class="${mnSzuro === k ? 'on' : ''}" data-mnszuro="${k}">${n}</button>`;
-    const het = lista.filter(x => Date.now() - (x.ts || 0) < 7 * 864e5 && x.all !== 'nem').length;
-    const kartya = x => { const a = MN_ALL[x.all] || MN_ALL.kesz;
-        return `<article class="mn-k mn-${a[2]}"><div class="mn-f"><span class="mn-all">${a[0]} ${a[1]}</span><span class="mn-ido">${esc(x.ido || '')}${x.forras ? ' · ' + esc(x.forras) : ''}</span></div>
-            <h4>${esc(x.cim)}</h4>${mnIgeny(x, sorQ[x.qid])}<div class="mn-sz">${mnMd(x.ossz)}</div>
-            ${(x.linkek || []).length ? `<div class="mn-lk">${x.linkek.map(l => `<a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.n || 'Link')} ↗</a>`).join('')}</div>` : ''}
-            ${x.maradt ? `<div class="mn-mar"><b>Rád maradt:</b> ${esc(x.maradt)}</div>` : ''}</article>`; };
-    host.innerHTML = `
-        <div class="sf-hos"><span class="c">MI napló</span><b>${lista.length}</b><span class="s">${lista.length ? `az elmúlt héten <b>${het}</b> feladatot vett le rólad az MI` : 'amit az MI elvégez helyetted, itt dokumentálódik'}</span></div>
-        ${lista.length ? `<div class="mt-szur"><input type="search" class="mt-ker" data-mnker value="${esc(mnKer)}" placeholder="Keresés az MI naplóban…" aria-label="Keresés az MI naplóban">
-            <div class="pv-chipek mt-chipek">${chip('mind', 'Mind')}${db('kesz') ? chip('kesz', `🤖 Elkészült (${db('kesz')})`) : ''}${db('felig') ? chip('felig', `🤝 Előkészítve (${db('felig')})`) : ''}${db('jovahagyva') ? chip('jovahagyva', `✓ Jóváhagyva (${db('jovahagyva')})`) : ''}${db('javitas') ? chip('javitas', `↻ Javításra (${db('javitas')})`) : ''}${db('nem') ? chip('nem', `🙋 Nem sikerült (${db('nem')})`) : ''}</div></div>
-            ${csop.length ? csop.map(g => `<h4 class="mt-cs">${esc(mnNap(g.d))}<span>${g.l.length}</span></h4><section class="card mn-lista">${g.l.map(kartya).join('')}</section>`).join('') : '<div class="card pv-ures">Nincs találat.</div>'}`
-        : `<section class="card pv-kartya pv-ures-k"><h4 class="pv-cim">Még nincs bejegyzés</h4><p>A Quickben egy feladat szerkesztőjében a <b>🤖 MI megoldja</b> gombbal adhatsz át feladatot, és reggelente az MI magától is kiválasztja, mit tud megcsinálni a mai teendőidből. Amit elvégez – vázlat, utánajárás, összefoglaló –, itt találod, a linkekkel együtt. Semmit nem küld el és nem fizet ki helyetted.</p></section>`}`;
+    const tab = (k, n) => `<button type="button" class="${mnSzuro === k ? 'on' : ''}" data-mnszuro="${k}">${n}</button>`;
+    const napok = []; latszik.forEach(x => { const u = napok[napok.length - 1]; if(u && u.d === x.d) u.l.push(x); else napok.push({ d: x.d, l: [x] }); });
+    const sorok = napok.map(n => { const [y, m, dd] = String(n.d || '').split('-').map(Number), dt = new Date(y, m - 1, dd);
+        return `<div class="nl-tv-sor${n.d === ma ? ' ma' : ''}"><div class="nl-tv-d"><b>${dd || '–'}</b><small>${n.d === ma ? 'MA' : y ? MN_NAP[dt.getDay()] : ''}</small></div>
+            <div class="nl-tv-v"><i style="background:${MN_SZ[n.l[0].all] || MN_SZ.kesz}"></i></div><div class="nl-tv-k">${n.l.map(mnKartya).join('')}</div></div>`; }).join('');
+    const utolso = lista[0] && lista[0].d, ota = utolso ? Math.round((new Date(ma) - new Date(utolso)) / 864e5) : null;
+    host.innerHTML = `<div class="mn-fej"><div class="mn-cim"><h2>MI napló</h2><span>amit az MI elvégzett helyetted</span></div>
+            <div class="mn-tabok">${tab('mind', 'Mind')}${tab('kesz', 'Elkészült' + (db('kesz') ? ` <em>${db('kesz')}</em>` : ''))}${tab('felig', 'Előkészítve' + (db('felig') ? ` <em>${db('felig')}</em>` : ''))}${tab('jovahagyva', 'Jóváhagyva' + (db('jovahagyva') ? ` <em>${db('jovahagyva')}</em>` : ''))}${db('javitas') ? tab('javitas', `Javításra <em>${db('javitas')}</em>`) : ''}${db('nem') ? tab('nem', `Nem sikerült <em>${db('nem')}</em>`) : ''}</div>
+            <button type="button" class="mn-kerg${mnKerNyit || mnKer ? ' on' : ''}" data-mnkerg aria-label="Keresés"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 11m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0M21 21l-5-5"/></svg></button></div>
+        ${mnKerNyit || mnKer ? `<input type="search" class="nl-ker mn-ker" data-mnker value="${esc(mnKer)}" placeholder="Keresés a feladatokban, összefoglalókban…" autocomplete="off">` : ''}
+        <div class="mn-ket"><div class="mn-bal">${lista.length ? `<p class="nl-ota mn-ota">${ota === 0 ? 'Ma is dolgozott helyetted az MI ✓' : ota != null ? `${ota} napja volt az utolsó MI-munka` : ''}</p>` : ''}
+            ${sorok ? `<div class="nl-tv">${sorok}</div>` : lista.length ? '<div class="card pv-ures">Nincs találat.</div>'
+                : `<section class="card pv-kartya pv-ures-k"><h4 class="pv-cim">Még nincs bejegyzés</h4><p>A Quickben a feladat melletti <b>🤖</b> jelre koppintva, vagy a feladat szerkesztőjében a <b>MI megoldja</b> gombbal adhatsz át feladatot, és reggelente az MI magától is kiválasztja, mit tud megcsinálni. Amit elvégez, itt találod.</p></section>`}</div>
+            ${mnPanel(lista)}</div>`;
 }
 window.sfShowMiNaplo = () => renderMiNaplo(true);
-document.addEventListener('click', e => {
-    const s = e.target.closest('[data-mnszuro]'); if(!s) return;
-    mnSzuro = s.dataset.mnszuro; renderMiNaplo();
+document.addEventListener('click', async e => {
+    if(!e.target.closest || !e.target.closest('#page-minaplo')) return;
+    const s = e.target.closest('[data-mnszuro]'); if(s){ mnSzuro = s.dataset.mnszuro; renderMiNaplo(); return; }
+    if(e.target.closest('[data-mnkerg]')){ mnKerNyit = !(mnKerNyit || mnKer); if(!mnKerNyit) mnKer = ''; await renderMiNaplo(); const i = document.querySelector('[data-mnker]'); if(i) i.focus(); return; }
+    const k = e.target.closest('[data-mnkiv]'); if(k){ if(e.target.closest('a')) return; const id = k.dataset.mnkiv; mnKiv = id && mnKiv !== id ? id : null; renderMiNaplo(); }
 });
 document.addEventListener('input', e => {
     if(!e.target.matches || !e.target.matches('[data-mnker]')) return;
