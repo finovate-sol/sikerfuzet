@@ -2275,6 +2275,35 @@ document.addEventListener('click', async e => { const g = e.target.closest('[dat
         await modosit('privat', 'gyorsvar', d => { if(!d.felReg || !d.felReg[k]) return false; d.felReg[k] = { ...d.felReg[k], kesz: MA, biz: 'kézzel jelölve' }; return true; });
         g.textContent = '✓ Kipipálva'; rezeg(12); setTimeout(() => feladatFrissit(true), 600);
     } catch(err){ g.disabled = false; g.textContent = 'Nem sikerült – újra'; } });
+// ===== Napi terv (a szerver reggel 7:30-kor tervez, 15:00-kor ellenőriz): a kártyák gombjai =====
+const ntKovMunkanap = () => { const d = new Date(MA + 'T12:00:00'); do d.setDate(d.getDate() + 1); while(d.getDay() === 0 || d.getDay() === 6); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; };
+document.addEventListener('click', async e => {
+    const g = e.target.closest('[data-ntki], [data-ntholnap], [data-ntma]'); if(!g || g.disabled) return;
+    g.disabled = true; const regi = g.textContent; g.textContent = '…';
+    try {
+        if(g.dataset.ntki != null){   // a reggel beírt fókusz-blokkok törlése a naptárból
+            for(const id of g.dataset.ntki.split(',').filter(Boolean)) await gFetch(`/calendars/primary/events/${encodeURIComponent(id)}`, { method: 'DELETE' }, CAL_API).catch(er => { if(![404, 410].includes(er.status)) throw er; });
+            g.textContent = '✓ Kivettem a naptárból'; setTimeout(() => naptarFrissit(true), 400);
+        } else {
+            const t = JSON.parse(g.dataset.ntholnap || g.dataset.ntma || '[]');
+            if(g.dataset.ntholnap != null){   // határidő a következő munkanapra: reggel a terv az elsők közé veszi
+                const nap = ntKovMunkanap();
+                for(const f of t) await gFetch(`/lists/${f.l}/tasks/${f.id}`, { method: 'PATCH', body: JSON.stringify({ due: nap + 'T00:00:00.000Z' }) }).catch(er => { if(er.status !== 404) throw er; });
+                g.textContent = `✓ Áttettem: ${nap.slice(5).replace('-', '.')}.`;
+            } else {   // ma 17:00-tól (vagy mostantól, ha már elmúlt) egymás után beírja a naptárba
+                const most = new Date(), k0 = new Date(MA + 'T17:00:00'); let k = Math.max(+k0, Math.ceil(+most / 9e5) * 9e5); const ki = [];
+                for(const f of t){ const v = k + (f.perc || 30) * 6e4;
+                    await gFetch('/calendars/primary/events', { method: 'POST', body: JSON.stringify({ summary: '🎯 ' + f.c, description: 'Sikerfüzet napi terv – átütemezve.',
+                        start: { dateTime: new Date(k).toISOString() }, end: { dateTime: new Date(v).toISOString() }, colorId: '9',
+                        reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 0 }] }, extendedProperties: { private: { sfAuto: 'napiterv', sfFeladat: f.id, sfLista: f.l, sfNap: MA } } }) }, CAL_API);
+                    ki.push(hhmm(new Date(k).toISOString())); k = v + 5 * 6e4; }
+                g.textContent = `✓ Beírtam: ${ki.join(', ')}`; setTimeout(() => naptarFrissit(true), 400);
+            }
+            const tars = g.parentElement && g.parentElement.querySelector(g.dataset.ntholnap != null ? '[data-ntma]' : '[data-ntholnap]'); if(tars) tars.remove();
+        }
+        rezeg(12);
+    } catch(err){ console.warn('Quick: napi terv', err); g.disabled = false; g.textContent = regi + ' – újra'; }
+});
 // automatizmus üzenetének kártyája: forrás, cím, szöveg (egyszerű formázással: **félkövér**, „- ” felsorolás), link
 function uzenHtml(x){
     const sor = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
@@ -2296,7 +2325,9 @@ function uzenGombok(x){
     const mail = !x.f && /mail|levél|level|inbox|outlook|posta/i.test((x.forras || '') + ' ' + (x.cim || ''));
     const mi = x.mi ? `${esc(x.mi.b)}|${esc(x.mi.l || '')}|${esc(x.mi.id || '')}` : '';
     const g = [mi ? `<button type="button" class="ch" data-mijo="${mi}">✓ Jó, kipipálom</button><button type="button" class="ch" data-mijav="${mi}" data-mic="${esc(String(x.cim || '').replace(/^[^:]+:\s*/, ''))}">↻ Javítsd…</button>` : '',
-        x.ak ? `<button type="button" class="ch" data-autokesz="${esc(x.ak)}">✓ Megvolt</button>` : '', mail ? `<a class="ch" href="ms-outlook://" data-outlook>📧 Outlook</a>` : '',
+        x.ak ? `<button type="button" class="ch" data-autokesz="${esc(x.ak)}">✓ Megvolt</button>` : '',
+        x.csuszik && (x.csuszik.t || []).length ? `<button type="button" class="ch" data-ntholnap="${esc(JSON.stringify(x.csuszik.t))}">📅 Holnapra</button><button type="button" class="ch" data-ntma="${esc(JSON.stringify(x.csuszik.t))}">🕔 Ma 17:00-tól</button>` : '',
+        x.terv && (x.terv.ev || []).length && x.terv.d === MA ? `<button type="button" class="ch" data-ntki="${esc(x.terv.ev.join(','))}">↺ Kiveszem a blokkokat</button>` : '', mail ? `<a class="ch" href="ms-outlook://" data-outlook>📧 Outlook</a>` : '',
         x.link ? `<a class="ch" href="${esc(x.link)}" target="_blank" rel="noopener">↗ ${mail ? 'Összefoglaló' : 'Megnyitás'}</a>` : ''].filter(Boolean).join('');
     return g ? `<div class="cs el-cs">${g}</div>` : '';
 }
@@ -5062,7 +5093,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261230-45';
+const QUICK_VER = '20261230-46';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;

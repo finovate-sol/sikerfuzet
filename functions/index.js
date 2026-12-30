@@ -1384,3 +1384,89 @@ exports.miHeti = onSchedule({ schedule: '5 19 * * 0', timeZone: 'Europe/Budapest
         await pushKuld(uid, { cim: `🤖 A héten kb. ${miOraSzov(o.perc)} időt spórolt neked az MI`, szoveg: `${o.kesz.length} kész, ${o.felig.length} előkészítve${o.maradt.length ? ` · ${o.maradt.length} teendő maradt rád` : ''}`, tag: 'miheti-' + ma });
     } catch(e){ console.warn('miHeti', uid, e); } }
 });
+
+// ===== Napi autopilóta-terv: hétköznap 7:30 – a mai időpontok, a 3 legfontosabb feladat időblokkokkal a naptárban; 15:00 – csúszás-ellenőrzés =====
+const NT = require('./napiterv');
+const ntToken = async uid => { const t = await db.doc(`gcal_token/${uid}`).get(); if(!t.exists || !t.data().refresh_token) return null;
+    const x = await googleToken({ grant_type: 'refresh_token', refresh_token: t.data().refresh_token }).catch(() => null); return x && x.access_token || null; };
+const ntG = async (tok, url, opt) => { const r = await fetch(url, { ...(opt || {}), headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' } });
+    if(!r.ok){ const e = new Error('Google ' + r.status); e.status = r.status; throw e; } return r.status === 204 ? {} : r.json(); };
+const NT_CAL = 'https://www.googleapis.com/calendar/v3', NT_TASK = 'https://tasks.googleapis.com/tasks/v1';
+async function ntUzen(uid, u){
+    const varRef = db.doc(`privat/${uid}_gyorsvar`);
+    await db.runTransaction(async tx => { const v = await tx.get(varRef), d = v.exists ? v.data() : {}; tx.set(varRef, { uzen: [...(Array.isArray(d.uzen) ? d.uzen : []), u].slice(-30) }, { merge: true }); });
+}
+const ntId = () => 't' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex');
+async function napiTervUid(uid, ma){
+    const tervRef = db.doc(`privat/${uid}_napiterv`), regi = await tervRef.get(), rd = regi.exists ? regi.data() : {};
+    if(rd.ki || (rd.nap && rd.nap.d === ma)) return 0;   // kikapcsolva, vagy ma már megvolt
+    const tok = await ntToken(uid); if(!tok) return 0;
+    const t0 = NT.bpTs(ma, '00:00'), t1 = NT.bpTs(napPluszS(ma, 1), '00:00');
+    // időpontok: a látható naptárak (mint a Quickben), a lemondottak és a „szabad”-nak jelöltek nélkül
+    const cl = await ntG(tok, `${NT_CAL}/users/me/calendarList?maxResults=50&minAccessRole=reader`).catch(() => ({ items: [{ id: 'primary', primary: true }] }));
+    const nt = (cl.items || []).filter(c => c.primary || (c.selected && !c.hidden && !/#holiday@|#contacts@|#weeknum@/.test(c.id)));
+    const q = `?singleEvents=true&orderBy=startTime&maxResults=40&timeMin=${encodeURIComponent(new Date(t0).toISOString())}&timeMax=${encodeURIComponent(new Date(t1).toISOString())}`;
+    const volt = new Set();
+    const esem = (await Promise.all(nt.map(c => ntG(tok, `${NT_CAL}/calendars/${encodeURIComponent(c.id)}/events${q}`).then(d => d.items || []).catch(() => [])))).flat()
+        .filter(e => e.status !== 'cancelled' && !(e.attendees || []).some(a => a.self && a.responseStatus === 'declined')
+            && (((e.extendedProperties || {}).private || {}).sfAuto) !== 'napiterv')
+        .map(e => ({ c: e.summary || '(nincs cím)', egesz: e.start && !e.start.dateTime ? 1 : 0, szabad: e.transparency === 'transparent',
+            k: e.start && e.start.dateTime ? Date.parse(e.start.dateTime) : t0, v: e.end && e.end.dateTime ? Date.parse(e.end.dateTime) : t1 }))
+        .filter(e => { const k = e.c + '|' + e.k; if(volt.has(k)) return false; volt.add(k); return true; })
+        .sort((a, b) => (b.egesz - a.egesz) || a.k - b.k);
+    // feladatok: minden lista nyitott tételei (a PG modul listája nélkül)
+    const lis = ((await ntG(tok, `${NT_TASK}/users/@me/lists?maxResults=100`)).items || []).filter(l => l.title !== 'Sikerfüzet – PG Modul');
+    const fel = (await Promise.all(lis.map(l => ntG(tok, `${NT_TASK}/lists/${encodeURIComponent(l.id)}/tasks?showCompleted=false&showHidden=false&maxResults=100`)
+        .then(d => (d.items || []).filter(t => t.status !== 'completed' && (t.title || '').trim() && !t.parent)
+            .map(t => ({ l: l.id, id: t.id, c: t.title.trim(), due: t.due ? String(t.due).slice(0, 10) : '', upd: t.updated || '' }))).catch(() => [])))).flat();
+    const mi = await db.doc(`privat/${uid}_mi`).get().catch(() => null);
+    const miId = ((mi && mi.exists && mi.data().sor) || []).filter(x => ['kert', 'folyamatban'].includes(x.all)).map(x => x.id);
+    const top = NT.valaszt(fel, ma, miId).map(f => ({ ...f, perc: NT.becsles(f.c) }));
+    const { blokk, szabad } = NT.blokkol(top, esem.filter(e => !e.egesz && !e.szabad), ma, { most: Date.now() });
+    // időblokkok a fő naptárba (jelölve, hogy a Sikerfüzet tette oda: holnap nem számít foglaltnak, és egy gombbal kivehető)
+    const ev = [];
+    for(const b of blokk){ if(!b.k) continue;
+        const r = await ntG(tok, `${NT_CAL}/calendars/primary/events`, { method: 'POST', body: JSON.stringify({
+            summary: '🎯 ' + b.c, description: 'Sikerfüzet napi terv – fókuszidő erre a feladatra.' + (b.kes > 0 ? ` (${b.kes} napja lejárt)` : ''),
+            start: { dateTime: new Date(b.k).toISOString(), timeZone: 'Europe/Budapest' }, end: { dateTime: new Date(b.v).toISOString(), timeZone: 'Europe/Budapest' },
+            colorId: '9', transparency: 'opaque', reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 0 }] },
+            extendedProperties: { private: { sfAuto: 'napiterv', sfFeladat: b.id, sfLista: b.l, sfNap: ma } } }) }).catch(e => { console.warn('napiTerv blokk', e.message); return null; });
+        if(r && r.id){ b.ev = r.id; ev.push(r.id); } }
+    const idopont = esem.filter(e => !e.egesz).length;
+    const sz = NT.tervSzoveg({ esem, blokk, miDb: miId.length, szabad });
+    const cim = `☀️ Mai terv · ${idopont ? idopont + ' időpont' : 'nincs időpont'} · ${blokk.length} fókusz`;
+    await ntUzen(uid, { id: ntId(), d: ma, ido: bpIdo(), ts: Date.now(), cim, sz, forras: 'Napi terv', link: '', f: 1, terv: { d: ma, ev } });
+    await tervRef.set({ nap: { d: ma, ts: Date.now(), top: blokk.map(b => ({ l: b.l, id: b.id, c: b.c, k: b.k || 0, v: b.v || 0, ev: b.ev || '', perc: b.perc })), idopont, szabad } }, { merge: true });
+    const elso = esem.find(e => !e.egesz && e.k > Date.now());
+    await pushKuld(uid, { cim, szoveg: [elso ? `Első: ${NT.bpHhmm(elso.k)} ${elso.c}` : '', blokk.length ? `Fókusz: ${blokk.map(b => b.c).join(', ')}` : 'Nincs esedékes feladat'].filter(Boolean).join('\n').slice(0, 220), tag: 'napiterv-' + ma });
+    return 1;
+}
+async function napiTervEllUid(uid, ma){
+    const tervRef = db.doc(`privat/${uid}_napiterv`), s = await tervRef.get(), d = s.exists ? s.data() : {};
+    const n = d.nap; if(d.ki || !n || n.d !== ma || n.ell || !(n.top || []).length) return 0;
+    const tok = await ntToken(uid); if(!tok) return 0;
+    const allap = await Promise.all(n.top.map(t => ntG(tok, `${NT_TASK}/lists/${encodeURIComponent(t.l)}/tasks/${encodeURIComponent(t.id)}`).then(x => x.status === 'completed' ? 'kesz' : 'nyitott').catch(e => e.status === 404 ? 'kesz' : 'nyitott')));
+    const most = Date.now();
+    const csuszik = n.top.filter((t, i) => allap[i] !== 'kesz' && (!t.v || t.v <= most));
+    const kesz = allap.filter(a => a === 'kesz').length;
+    await tervRef.set({ nap: { ...n, ell: most, kesz, csuszik: csuszik.map(t => t.id) } }, { merge: true });
+    if(kesz === n.top.length){
+        await ntUzen(uid, { id: ntId(), d: ma, ido: bpIdo(), ts: most, cim: `🎉 Kész mind a ${kesz} mai fókuszfeladat`, sz: 'A délután már a tiéd.', forras: 'Napi terv', link: '', f: 1 });
+        return 1;
+    }
+    if(!csuszik.length) return 0;
+    const sz = [`${kesz ? `${kesz} kész, de ` : ''}${csuszik.length} feladat csúszik:`, ...csuszik.map(t => `- ${t.c}${t.v ? ` (${NT.bpHhmm(t.k)}-re volt tervezve)` : ''}`),
+        'Átteszem holnapra (reggel az elsők közt lesz), vagy ma 17:00-tól beírom a naptárba?'].join('\n');
+    await ntUzen(uid, { id: ntId(), d: ma, ido: bpIdo(), ts: most, cim: `⏳ Csúszik ${csuszik.length} mai feladat`, sz, forras: 'Napi terv', link: '', f: 1,
+        csuszik: { d: ma, t: csuszik.map(t => ({ l: t.l, id: t.id, c: t.c, perc: t.perc || 30 })) } });
+    await pushKuld(uid, { cim: `⏳ Csúszik ${csuszik.length} mai feladat`, szoveg: csuszik.map(t => t.c).join(', ').slice(0, 200) + ' – átütemezzem?', tag: 'napiterv-ell-' + ma });
+    return 1;
+}
+const ntUidk = async () => [...new Set((await db.collection('gyors_kulcs').get()).docs.map(d => d.data().uid).filter(Boolean))];
+const NT_OPTS = { timeZone: 'Europe/Budapest', region: 'europe-west1', secrets: [GOOGLE_CLIENT_SECRET, VAPID_PRIVATE], timeoutSeconds: 180, maxInstances: 1 };
+exports.napiTerv = onSchedule({ ...NT_OPTS, schedule: '30 7 * * 1-5' }, async () => {
+    const ma = bpNap(); for(const uid of await ntUidk()){ try { await napiTervUid(uid, ma); } catch(e){ console.warn('napiTerv', uid, e); } }
+});
+exports.napiTervEll = onSchedule({ ...NT_OPTS, schedule: '0 15 * * 1-5' }, async () => {
+    const ma = bpNap(); for(const uid of await ntUidk()){ try { await napiTervEllUid(uid, ma); } catch(e){ console.warn('napiTervEll', uid, e); } }
+});
