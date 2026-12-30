@@ -158,7 +158,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--kek);outline-of
 .ip-grp{flex-basis:100%;font-size:10.5px;font-weight:800;color:#8a94a8;letter-spacing:.06em;text-transform:uppercase;margin:4px 0 0}.ip-grp:empty{margin:0}
 .ip-d{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
 .fcsop{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--hal);margin:12px 4px 6px}.fcsop.p{color:#c4123a}
-.fures{text-align:center;color:var(--hal);font-weight:700;font-size:14px;padding:40px 20px}.fures button{border:0;background:none;color:var(--kek);font:inherit;font-weight:800}
+.fures{text-align:center;color:var(--hal);font-weight:700;font-size:14px;padding:40px 20px;overflow-wrap:anywhere}.fures button{border:0;background:none;color:var(--kek);font:inherit;font-weight:800}
 .nlap .f-uj{flex:0 0 56px;width:100%}
 .gy-fj{display:flex;align-items:center;gap:8px}.gy-kap{width:34px;height:34px;border:0;border-radius:99px;background:#fff;display:grid;place-items:center;padding:0;color:var(--szov)}
 .gy-kap svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -2503,7 +2503,7 @@ async function feladatFrissit(eroltet){
                 .map(t => felPrio({ id: t.id, l: l.id, c: String(t.title).trim(), d: t.due ? t.due.slice(0, 10) : '', m: magan.has(l.id) ? 1 : 0, ln: String(l.title || '').trim(), nr: String(t.notes || ''), pg: l.title === PG_LISTA ? 1 : 0, kd: t.completed }, meta)))
             .catch(() => [])));
         FEL = { t: per.flat(), kesz: kl.flat(), ido: Date.now(), lk: (listak.items || []).map(l => ({ id: l.id, n: String(l.title || '').trim(), m: magan.has(l.id) ? 1 : 0 })) }; ls.set('sf_gyors_fel', FEL); felHiba = '';
-    } catch(e){ console.warn('Quick: feladatok', e); felHiba = String(e && e.message || 'nem sikerült'); }
+    } catch(e){ console.warn('Quick: feladatok', e); felHiba = /failed to fetch|networkerror|load failed|dynamically imported/i.test(String(e && e.message)) ? 'Nincs internetkapcsolat – a feladatokat most nem tudom betölteni. Húzd le a frissítéshez, ha visszajött a net.' : String(e && e.message || 'nem sikerült'); }
     await miAllapotFrissit();
     felFut = false; feladatRajz();
 }
@@ -5062,7 +5062,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261230-44';
+const QUICK_VER = '20261230-45';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
