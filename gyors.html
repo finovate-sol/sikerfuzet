@@ -2244,6 +2244,8 @@ async function miAtad(f){
             const van = sor.find(x => x.id === f.id && ['kert', 'folyamatban'].includes(x.all)); if(van){ if(f.utasitas) van.utasitas = f.utasitas; d.sor = sor; return 'van'; }
             sor.push(tiszta({ qid: 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), l: f.l, id: f.id, c: f.c, notes: (f.notes || '').slice(0, 800), utasitas: f.utasitas || '', javit: f.javit || '', b: f.b || '', all: 'kert', ts: Date.now(), d: MA }));
             d.sor = sor.slice(-200); return 'uj'; });
+        const becs = (MIA.d === MA && MIA.jel[f.id]) || miBecsles(f.c);
+        if(becs === 'te' && !f.javit) miTanul(f.c, 'mi');   // nem jelöltük, mégis átadtad → legközelebb ajánljuk
         MIA.sor[f.id] = 'kert'; ls.set('sf_gy_mi', MIA); feladatRajz();
         naplo.push({ id: ujId('g'), u: '', ido: mostIdo(), tip: 'valasz', all: 'valasz', vh: `<b class="vt">🤖 ${ok === 'van' ? 'Már az MI-nél van' : 'Átadtam az MI-nek'}: ${esc(f.c)}</b><p class="vp">${f.javit ? 'Javítás: ' + esc(f.javit) + '. ' : f.utasitas ? esc(f.utasitas) + '. ' : ''}A következő futásnál (óránként) megcsinálja, és értesítést küld.</p>` });
         naploMent(); rajzNaplo(); rezeg(12);
@@ -2512,7 +2514,24 @@ let felKesz = new Set();          // most pipáltad ki – áthúzva marad egy d
 // a reggeli automatizmus jelölése (privat/{uid}_mi.jel[ma]) az irányadó; amíg nincs, a cím alapján becsül a Quick
 let MIA = ls.get('sf_gy_mi', null) || { jel: {}, sor: {}, d: '' };
 const miNorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+// tanulás: amit 🤖-nak jelöltünk, de te pipáltad ki → „te”; amit nem jelöltünk, de átadtad → „mi” (privat/{uid}_mi.pelda)
+const miTok = c => [...new Set(miNorm(c).split(/[^a-z0-9]+/).filter(w => w.length >= 4 && !/^(hogy|vagy|majd|illetve|holnap|kozben|utan|elott)$/.test(w)).map(w => w.slice(0, 6)))];
+function miTanultSzint(c){
+    const P = MIA.pelda || []; if(!P.length) return null;
+    const n = miNorm(c).trim(), pont = { mi: 0, felig: 0, te: 0 }, tk = miTok(c); if(!tk.length) return null;
+    for(const x of P){ if(miNorm(x.c).trim() === n) return x.szint;
+        const xt = miTok(x.c), kozos = tk.filter(t => xt.includes(t)).length;
+        if(kozos >= 2 || (kozos && kozos / Math.min(tk.length, xt.length) >= .6)) pont[x.szint] += kozos / Math.max(tk.length, xt.length); }
+    const [leg, ert] = Object.entries(pont).sort((a, b) => b[1] - a[1])[0];
+    return ert >= .4 ? leg : null;
+}
+async function miTanul(c, szint){
+    if(!c) return; const x = { c: String(c).slice(0, 200), szint, ts: Date.now() };
+    MIA.pelda = [...(MIA.pelda || []).filter(y => miNorm(y.c) !== miNorm(c)), x].slice(-80); ls.set('sf_gy_mi', MIA);
+    try { await fbBetolt(); if(belepve) await modosit('privat', 'mi', d => { d.pelda = [...(Array.isArray(d.pelda) ? d.pelda : []).filter(y => miNorm(y.c) !== miNorm(c)), x].slice(-80); }); } catch(e){}
+}
 function miBecsles(c){
+    const tan = miTanultSzint(c); if(tan) return tan;
     const n = miNorm(c);
     const te = /(felhiv|hivd fel|telefon|talalkoz|lemos|vasarol|bevasar|postaz|elvisz|elhoz|edzes|futas|takarit|kepzes|training|elvegez|elvegzes|alair|szerviz|orvos|fodrasz|befizet|utal|fejleszt|kiprobal|ebed|vacsor|elmenni|menj)/.test(n);
     const mi = /(level|e-?mail|\bmail|vazlat|valasz|\birj|megir|osszefoglal|utananez|nezz utana|kikeres|keresd meg|ellenoriz|osszehasonlit|kutat|ertesit|emlekeztet.*(irj|level)|uzenet)/.test(n);
@@ -2533,7 +2552,7 @@ async function miAllapotFrissit(){
     try { const d = await olvas('privat', 'mi') || {}, sor = {}, jel = {};
         (d.sor || []).forEach(x => { if(x.id) sor[x.id] = x.all; });
         ((d.jel || {})[MA] || []).forEach(x => { if(x.id) jel[x.id] = x.szint; });
-        MIA = { jel, sor, d: (d.jel || {})[MA] ? MA : '' }; ls.set('sf_gy_mi', MIA);
+        MIA = { jel, sor, d: (d.jel || {})[MA] ? MA : '', pelda: Array.isArray(d.pelda) ? d.pelda : (MIA.pelda || []) }; ls.set('sf_gy_mi', MIA);
     } catch(e){}
 }
 function felSor(t){
@@ -2658,6 +2677,7 @@ function felSzerk(id){
 }
 function felHibaToast(mit, e){ const ts = $('gyToast'); ts.hidden = false; ts.className = 'tst'; ts.innerHTML = `<span>${esc(mit)}: ${esc(e && e.message || e)}</span>`; setTimeout(toastRajz, 4500); }
 async function feladatPipal(id){
+    { const tt = FEL.t.find(x => x.id === id); if(tt && !MIA.sor[id]){ const a = miAllapot(tt); if(a && a.at) miTanul(tt.c, 'te'); } }   // 🤖-nak jelöltük, de te csináltad meg
     const kt = (FEL.kesz || []).find(x => x.id === id);
     if(kt && !FEL.t.some(x => x.id === id)){   // ma kész → visszanyitás
         FEL.kesz = FEL.kesz.filter(x => x.id !== id); delete kt.kd; FEL.t.push(kt); ls.set('sf_gyors_fel', FEL); rezeg(); feladatRajz(); naptarRajz();
@@ -4814,7 +4834,7 @@ document.addEventListener('click', e => {
     window.gyDiktal = indul;
     // fejlesztői próba (csak ha a helyi jelző be van kapcsolva): szöveg a lapra mikrofon nélkül
     try { if(localStorage.getItem('sf_gyors_teszt')) window.gyHangTeszt = (t, hall) => { torol(); szoveg = t; megy = !!hall; nyit(); gombAll(); }; } catch(_){}
-    try { if(localStorage.getItem('sf_gyors_teszt')) window.gyEdzTeszt = { uzenGombok, miBecsles, csapatKerdes, kerdesE, uzenHtml, utalKeres, autoUzen, szokTevek, okosHatarido, kerAllit: l => { kerTranz = l; }, kerNyit, kerSzavak, rtChatValt: v => rtChatValt(v), allit: o => { if(o.MAI) MAI = o.MAI; if(o.NAP) NAP = o.NAP; }, nqIndit, szokIllo, tobb, nqTevSzok, rogzit, kpIndit, ipIndit, fqIndit, naplo: () => naplo, rajzNaplo, nqTeszt: f => { NQ_TESZT = f; }, felismer, szoHtml, szoProba, logoUrl, helyTiszta, nlKartya, tudSet: o => Object.assign(tud, o), edzesLap, lapZar, mai: m => { MAI = m; }, st: o => { STRAVA = { all: 'ok', akt: [], uz: 'x', ...o, ido: Date.now() }; }, info: () => ({ nyitva: $('lap').classList.contains('ny'), st: MAI && MAI.edz.map(e => e.st), utolso: naplo.slice(-2).map(x => x.sz).join(' | '), opA: (sor.slice(-1)[0] || {}).a, kerd: (document.querySelector('.ed-kerd') || {}).innerText }) }; } catch(_){}
+    try { if(localStorage.getItem('sf_gyors_teszt')) window.gyEdzTeszt = { uzenGombok, miBecsles, miPelda: p => { MIA.pelda = p; }, csapatKerdes, kerdesE, uzenHtml, utalKeres, autoUzen, szokTevek, okosHatarido, kerAllit: l => { kerTranz = l; }, kerNyit, kerSzavak, rtChatValt: v => rtChatValt(v), allit: o => { if(o.MAI) MAI = o.MAI; if(o.NAP) NAP = o.NAP; }, nqIndit, szokIllo, tobb, nqTevSzok, rogzit, kpIndit, ipIndit, fqIndit, naplo: () => naplo, rajzNaplo, nqTeszt: f => { NQ_TESZT = f; }, felismer, szoHtml, szoProba, logoUrl, helyTiszta, nlKartya, tudSet: o => Object.assign(tud, o), edzesLap, lapZar, mai: m => { MAI = m; }, st: o => { STRAVA = { all: 'ok', akt: [], uz: 'x', ...o, ido: Date.now() }; }, info: () => ({ nyitva: $('lap').classList.contains('ny'), st: MAI && MAI.edz.map(e => e.st), utolso: naplo.slice(-2).map(x => x.sz).join(' | '), opA: (sor.slice(-1)[0] || {}).a, kerd: (document.querySelector('.ed-kerd') || {}).innerText }) }; } catch(_){}
     try { if(localStorage.getItem('sf_gyors_teszt')) window.gyStravaTeszt = o => { STRAVA = { all: 'ok', akt: [], uz: '', ...o, ido: Date.now() }; window.dispatchEvent(new Event('sf-strava')); }; } catch(_){}
     // ha az app háttérbe kerül, a felvétel leáll
     document.addEventListener('visibilitychange', () => {
@@ -5042,7 +5062,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261230-43';
+const QUICK_VER = '20261230-44';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;

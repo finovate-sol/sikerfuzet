@@ -47,7 +47,41 @@ function mnReszlet(x){
     return `${x.feladat || x.igeny || x.javit ? `<div class="mn-ig">${x.feladat ? `<div><span>📋 Feladat</span>${esc(x.feladat)}</div>` : ''}${x.igeny ? `<div><span>💬 Kérés</span>${esc(x.igeny)}</div>` : ''}${x.javit ? `<div><span>↻ Javítás</span>${esc(x.javit)}</div>` : ''}<small>${x.auto ? 'Reggel az MI választotta ki a mai feladataid közül' : 'Te adtad át az MI-nek'}</small></div>` : ''}
         <div class="mn-sz">${mnMd(x.ossz)}</div>
         ${(x.linkek || []).length ? `<div class="mn-lk">${x.linkek.map(l => `<a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.n || 'Link')} ↗</a>`).join('')}</div>` : ''}
-        ${x.maradt ? `<div class="mn-mar"><b>Rád maradt:</b> ${esc(x.maradt)}</div>` : ''}`;
+        ${x.maradt ? `<div class="mn-mar"><b>Rád maradt:</b> ${esc(x.maradt)}</div>` : ''}
+        ${['kesz', 'felig'].includes(x.all) ? `<div class="mn-gombok"><button type="button" class="mn-g jo" data-mnjo="${esc(x.id)}">✓ Jó, kipipálom</button><button type="button" class="mn-g" data-mnjav="${esc(x.id)}">↻ Javítsd…</button></div>`
+            : x.all === 'nem' ? `<div class="mn-gombok"><button type="button" class="mn-g" data-mnjav="${esc(x.id)}">↻ Próbáld újra…</button></div>`
+            : x.all === 'javitas' ? '<p class="mn-forras">↻ Javításra visszaadva – a következő futásnál átdolgozza.</p>' : ''}`;
+}
+// ===== jóváhagyás / javítás gépről is (ugyanaz, mint a Quick kártyáján) =====
+const mnUid = () => (window.sfCurrentUser && window.sfCurrentUser.uid) || (typeof ezUid === 'function' ? ezUid() : '');
+async function mnJovahagy(x){
+    if(x.l && x.tid && window.sfGtMagan && window.sfGtMagan.patchId) await window.sfGtMagan.patchId(x.l, x.tid, { status: 'completed' }).catch(e => { if(e.status !== 404) throw e; });
+    const uid = mnUid();
+    await window.sfModPrivat(uid, 'minaplo', d => { const b = (d.bej || []).find(y => y.id === x.id); if(!b) return false; b.all = 'jovahagyva'; b.jts = Date.now(); });
+    await window.sfModPrivat(uid, 'mi', d => { let v = false; (d.sor || []).forEach(q => { if(q.id === x.tid || (x.qid && q.qid === x.qid)){ q.all = 'jovahagyva'; v = true; } }); if(!v) return false; });
+}
+async function mnJavit(x, szoveg){
+    const uid = mnUid();
+    await window.sfModPrivat(uid, 'mi', d => { const sor = Array.isArray(d.sor) ? d.sor : [];
+        const van = sor.find(q => q.id === x.tid && ['kert', 'folyamatban'].includes(q.all));
+        if(van){ van.javit = szoveg; van.b = x.id; }
+        else sor.push({ qid: 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), l: x.l || '', id: x.tid || x.id, c: x.feladat || x.cim, utasitas: x.igeny || '', javit: szoveg, b: x.id, all: 'kert', ts: Date.now(), d: mnIsoMa() });
+        d.sor = sor.slice(-200); });
+    await window.sfModPrivat(uid, 'minaplo', d => { const b = (d.bej || []).find(y => y.id === x.id); if(!b) return false; b.all = 'javitas'; b.javit = szoveg; });
+}
+// heti összefoglaló (ugyanaz a becslés, mint a vasárnapi szerveres értesítésben)
+const MN_PERC = { kesz: 20, jovahagyva: 20, felig: 10, javitas: 10, nem: 0 };
+const mnPercOf = x => Number.isFinite(+x.perc) && +x.perc > 0 ? Math.min(240, +x.perc) : (MN_PERC[x.all] || 0);
+const mnOra = p => p < 60 ? `${p} perc` : `${Math.floor(p / 60)} óra${p % 60 ? ' ' + p % 60 + ' p' : ''}`;
+function mnHeti(lista){
+    const ma = mnIsoMa(), t = new Date(ma + 'T12:00:00'); t.setDate(t.getDate() - 6);
+    const tol = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+    const het = lista.filter(x => x.d >= tol && x.d <= ma), maradt = het.filter(x => x.maradt && !['jovahagyva', 'nem'].includes(x.all));
+    if(!het.length) return '';
+    const perc = het.reduce((a, x) => a + mnPercOf(x), 0), kesz = het.filter(x => ['kesz', 'jovahagyva'].includes(x.all)).length, felig = het.filter(x => x.all === 'felig').length;
+    return `<section class="mn-heti"><div class="mn-heti-f"><span>Az elmúlt 7 nap</span><b>${mnOra(perc)}</b><em>becsült megtakarítás</em></div>
+        <div class="mn-heti-sz"><span><b>${kesz}</b> kész</span><span><b>${felig}</b> előkészítve</span><span><b>${maradt.length}</b> rád maradt</span></div>
+        ${maradt.length ? `<ul class="mn-heti-l">${maradt.slice(0, 6).map(x => `<li><button type="button" data-mnkiv="${esc(x.id)}"><b>${esc(x.cim)}</b><span>${esc(x.maradt)}</span></button></li>`).join('')}</ul>` : ''}</section>`;
 }
 function mnPanel(lista){
     const x = mnKiv && lista.find(y => y.id === mnKiv);
@@ -58,7 +92,7 @@ function mnPanel(lista){
     const max = Math.max(1, ...Object.keys(MN_ALL).map(db)), te = lista.filter(y => !y.auto).length;
     const cs = (n, v) => `<div class="nl-p-cs"><b>${v}</b><span>${n}</span></div>`;
     return `<aside class="mn-panel"><div class="nl-p-f"><span class="nl-p-k">MI napló</span><b>Áttekintés</b><span class="nl-p-tipp">Kattints egy bejegyzésre a részleteihez</span></div>
-        <div class="nl-p-b"><div class="nl-p-csempek">${cs('Összes feladat', lista.length)}${cs('Az elmúlt héten', het.length)}</div>
+        <div class="nl-p-b">${mnHeti(lista)}<div class="nl-p-csempek">${cs('Összes feladat', lista.length)}${cs('Az elmúlt héten', het.length)}</div>
             ${lista.length ? `<h4 class="nl-p-c">Állapot</h4><div class="nl-p-hl">${Object.entries(MN_ALL).map(([k, a]) => `<div><span class="mn-ik kicsi">${a[0]}</span><span class="sav"><i style="width:${Math.round(db(k) / max * 100)}%;background:${MN_SZ[k]}"></i></span><em>${db(k)}</em></div>`).join('')}</div>
             <h4 class="nl-p-c">Ki adta</h4><div class="nl-p-tev"><span>👆 Te adtad át<em>${te}</em></span><span>🌅 Az MI választotta<em>${lista.length - te}</em></span></div>
             <h4 class="nl-p-c">Rád maradt</h4><div class="nl-p-tev"><span>🙋 Befejezendő<em>${lista.filter(y => y.maradt && !['jovahagyva', 'nem'].includes(y.all)).length}</em></span></div>` : '<p class="nl-p-ures">Még nincs bejegyzés.</p>'}
@@ -88,7 +122,7 @@ async function renderMiNaplo(friss){
             <div class="mn-tabok">${tab('mind', 'Mind')}${tab('kesz', 'Elkészült' + (db('kesz') ? ` <em>${db('kesz')}</em>` : ''))}${tab('felig', 'Előkészítve' + (db('felig') ? ` <em>${db('felig')}</em>` : ''))}${tab('jovahagyva', 'Jóváhagyva' + (db('jovahagyva') ? ` <em>${db('jovahagyva')}</em>` : ''))}${db('javitas') ? tab('javitas', `Javításra <em>${db('javitas')}</em>`) : ''}${db('nem') ? tab('nem', `Nem sikerült <em>${db('nem')}</em>`) : ''}</div>
             <button type="button" class="mn-kerg${mnKerNyit || mnKer ? ' on' : ''}" data-mnkerg aria-label="Keresés"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 11m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0M21 21l-5-5"/></svg></button></div>
         ${mnKerNyit || mnKer ? `<input type="search" class="nl-ker mn-ker" data-mnker value="${esc(mnKer)}" placeholder="Keresés a feladatokban, összefoglalókban…" autocomplete="off">` : ''}
-        <div class="mn-ket"><div class="mn-bal">${lista.length ? `<p class="nl-ota mn-ota">${ota === 0 ? 'Ma is dolgozott helyetted az MI ✓' : ota != null ? `${ota} napja volt az utolsó MI-munka` : ''}</p>` : ''}
+        <div class="mn-ket"><div class="mn-bal">${mnSzuro === 'mind' && !mnKer ? `<div class="mn-heti-mob">${mnHeti(lista)}</div>` : ''}${lista.length ? `<p class="nl-ota mn-ota">${ota === 0 ? 'Ma is dolgozott helyetted az MI ✓' : ota != null ? `${ota} napja volt az utolsó MI-munka` : ''}</p>` : ''}
             ${sorok ? `<div class="nl-tv">${sorok}</div>` : lista.length ? '<div class="card pv-ures">Nincs találat.</div>'
                 : `<section class="card pv-kartya pv-ures-k"><h4 class="pv-cim">Még nincs bejegyzés</h4><p>A Quickben a feladat melletti <b>🤖</b> jelre koppintva, vagy a feladat szerkesztőjében a <b>MI megoldja</b> gombbal adhatsz át feladatot, és reggelente az MI magától is kiválasztja, mit tud megcsinálni. Amit elvégez, itt találod.</p></section>`}</div>
             ${mnPanel(lista)}</div>`;
@@ -98,6 +132,16 @@ document.addEventListener('click', async e => {
     if(!e.target.closest || !e.target.closest('#page-minaplo')) return;
     const s = e.target.closest('[data-mnszuro]'); if(s){ mnSzuro = s.dataset.mnszuro; renderMiNaplo(); return; }
     if(e.target.closest('[data-mnkerg]')){ mnKerNyit = !(mnKerNyit || mnKer); if(!mnKerNyit) mnKer = ''; await renderMiNaplo(); const i = document.querySelector('[data-mnker]'); if(i) i.focus(); return; }
+    const jo = e.target.closest('[data-mnjo]'), jv = e.target.closest('[data-mnjav]');
+    if(jo || jv){ const x = (mnCache || []).find(y => y.id === (jo || jv).dataset[jo ? 'mnjo' : 'mnjav']); if(!x) return;
+        const g = jo || jv; let szoveg = '';
+        if(jv){ szoveg = (prompt(x.all === 'nem' ? 'Mit próbáljon másképp az MI?' : 'Mit javítson az MI?', '') || '').trim(); if(!szoveg) return; }
+        g.disabled = true; g.textContent = jo ? 'Kipipálom…' : 'Átadom…';
+        try { if(jo) await mnJovahagy(x); else await mnJavit(x, szoveg);
+            if(typeof sfToast === 'function') sfToast(jo ? 'Jóváhagyva, a feladat kipipálva ✓' : 'Visszaadva az MI-nek – a következő futásnál átdolgozza');
+            await renderMiNaplo(true);
+        } catch(er){ g.disabled = false; g.textContent = 'Nem sikerült – újra'; console.warn('MI napló', er); }
+        return; }
     const k = e.target.closest('[data-mnkiv]'); if(k){ if(e.target.closest('a')) return; const id = k.dataset.mnkiv; mnKiv = id && mnKiv !== id ? id : null; renderMiNaplo(); }
 });
 document.addEventListener('input', e => {

@@ -1231,8 +1231,10 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
                 sor.forEach(x => { if(x.all === 'kert' || (x.all === 'folyamatban' && Date.now() - (x.fts || 0) > 3 * 3600e3)){ x.all = 'folyamatban'; x.fts = Date.now(); kert.push(x); } });
                 if(kert.length) tx.set(miRef, { sor }, { merge: true });
             });
-            const jel = ((await miRef.get()).data() || {}).jel || {};
-            return valasz(200, { ok: true, ma: nap, feladatok, jelolve: jel[nap] || [], kert: kert.map(x => ({ qid: x.qid, l: x.l, id: x.id, c: x.c, notes: x.notes || '', utasitas: x.utasitas || '', javit: x.javit || '', auto: !!x.auto })) });
+            const miD = (await miRef.get()).data() || {}, jel = miD.jel || {};
+            // a tanult példák: amit a felhasználó másképp ítélt meg (átadta, pedig „te” volt, vagy maga csinálta meg a 🤖-t)
+            const peldak = (Array.isArray(miD.pelda) ? miD.pelda : []).slice(-40).map(x => ({ c: x.c, szint: x.szint }));
+            return valasz(200, { ok: true, ma: nap, feladatok, jelolve: jel[nap] || [], peldak, kert: kert.map(x => ({ qid: x.qid, l: x.l, id: x.id, c: x.c, notes: x.notes || '', utasitas: x.utasitas || '', javit: x.javit || '', auto: !!x.auto })) });
         }
         if(tip === 'mi_jelol'){
             const jl = (Array.isArray(b.jelolesek) ? b.jelolesek : []).slice(0, 40).map(x => ({ l: tisz(x.l, 200), id: tisz(x.id, 200), c: tisz(x.c || x.cim, 200), szint: ['mi', 'felig', 'te'].includes(x.szint) ? x.szint : 'te', miert: tisz(x.miert, 200) })).filter(x => x.id && x.c);
@@ -1270,7 +1272,7 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
         // mi volt a feladat és a kérés (a sorból, vagy ahogy az automatizmus küldi)
         const feladat = tisz((q && q.c) || b.feladat, 300), igeny = tisz((q && q.utasitas) || b.igeny, 1000), javit = tisz((q && q.javit) || b.javit, 1000);
         const bej = { id: 'n' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex'), d: nap, ido, ts: Date.now(), cim, l, tid, all, ossz, linkek, maradt, forras, qid: q ? q.qid : '',
-            feladat, igeny, javit, auto: !!(q && q.auto) };
+            feladat, igeny, javit, auto: !!(q && q.auto), ...(Number.isFinite(+b.perc) && +b.perc > 0 ? { perc: Math.min(240, Math.round(+b.perc)) } : {}) };
         await db.runTransaction(async tx => { const s = await tx.get(nlRef), d = s.exists ? s.data() : {}; tx.set(nlRef, { bej: [...(Array.isArray(d.bej) ? d.bej : []), bej].slice(-400) }, { merge: true }); });
         // a Google-feladat jegyzetébe: mit csinált az MI (a teljes leírás az MI naplóban)
         if(l && tid){ const tok = await gTok(); if(tok) try { const t = await gF(tok, `/lists/${encodeURIComponent(l)}/tasks/${encodeURIComponent(tid)}`);
@@ -1352,4 +1354,33 @@ exports.utalasFigy = onSchedule({ schedule: '10 8 * * *', timeZone: 'Europe/Buda
     const ma = bpNap();
     const uids = [...new Set((await db.collection('gyors_kulcs').get()).docs.map(d => d.data().uid).filter(Boolean))];
     for(const uid of uids){ try { await utalasEllUid(uid, ma); } catch(e){ console.warn('utalasFigy', uid, e); } }
+});
+
+// ===== Heti MI-összefoglaló: vasárnap este – mit vett le rólad az MI, mi maradt rád, mennyi időt spórolt (becslés) =====
+const MI_PERC = { kesz: 20, jovahagyva: 20, felig: 10, javitas: 10, nem: 0 };
+const miPerc = x => Number.isFinite(+x.perc) && +x.perc > 0 ? Math.min(240, +x.perc) : (MI_PERC[x.all] || 0);
+function miHetiOssz(bej, ma){
+    const tol = bpNapOf(Date.parse(ma + 'T12:00:00Z') - 6 * 864e5);
+    const het = bej.filter(x => x.d >= tol && x.d <= ma);
+    const kesz = het.filter(x => ['kesz', 'jovahagyva'].includes(x.all)), felig = het.filter(x => x.all === 'felig'), nem = het.filter(x => x.all === 'nem');
+    const maradt = het.filter(x => x.maradt && !['jovahagyva', 'nem'].includes(x.all));
+    const perc = het.reduce((a, x) => a + miPerc(x), 0);
+    return { tol, het, kesz, felig, nem, maradt, perc };
+}
+const miOraSzov = p => p < 60 ? `${p} perc` : `${Math.floor(p / 60)} óra${p % 60 ? ' ' + p % 60 + ' perc' : ''}`;
+exports.miHeti = onSchedule({ schedule: '5 19 * * 0', timeZone: 'Europe/Budapest', region: 'europe-west1', secrets: [VAPID_PRIVATE], timeoutSeconds: 120, maxInstances: 1 }, async () => {
+    const ma = bpNap(), ido = bpIdo();
+    const uids = [...new Set((await db.collection('gyors_kulcs').get()).docs.map(d => d.data().uid).filter(Boolean))];
+    for(const uid of uids){ try {
+        const s = await db.doc(`privat/${uid}_minaplo`).get(); if(!s.exists) continue;
+        const o = miHetiOssz(Array.isArray(s.data().bej) ? s.data().bej : [], ma); if(!o.het.length) continue;
+        const sz = [`**${o.kesz.length}** feladatot elvégzett, **${o.felig.length}** feladatot előkészített${o.nem.length ? `, ${o.nem.length} nem sikerült` : ''}.`,
+            `Becsült megtakarítás: **${miOraSzov(o.perc)}**.`,
+            ...(o.maradt.length ? ['**Rád maradt:**', ...o.maradt.slice(0, 8).map(x => `- ${x.cim}: ${String(x.maradt).slice(0, 120)}`)] : ['Nem maradt nyitott teendő az MI munkáiból. 🎉'])].join('\n');
+        const u = { id: 'm' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex'), d: ma, ido, ts: Date.now(), cim: `🤖 Heti MI-összefoglaló · ${miOraSzov(o.perc)} spórolás`, sz, forras: 'MI napló', link: '', f: 1 };
+        const varRef = db.doc(`privat/${uid}_gyorsvar`);
+        await db.runTransaction(async tx => { const v = await tx.get(varRef), d = v.exists ? v.data() : {}; tx.set(varRef, { uzen: [...(Array.isArray(d.uzen) ? d.uzen : []), u].slice(-30) }, { merge: true }); });
+        await db.doc(`privat/${uid}_minaplo`).set({ heti: { [ma]: { kesz: o.kesz.length, felig: o.felig.length, nem: o.nem.length, maradt: o.maradt.length, perc: o.perc } } }, { merge: true });
+        await pushKuld(uid, { cim: `🤖 A héten kb. ${miOraSzov(o.perc)} időt spórolt neked az MI`, szoveg: `${o.kesz.length} kész, ${o.felig.length} előkészítve${o.maradt.length ? ` · ${o.maradt.length} teendő maradt rád` : ''}`, tag: 'miheti-' + ma });
+    } catch(e){ console.warn('miHeti', uid, e); } }
 });

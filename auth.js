@@ -7,7 +7,7 @@ import {
     getAuth, GoogleAuthProvider, signInWithPopup, signInWithCredential, signOut, onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
 import {
-    initializeFirestore, doc, getDoc, getDocs, setDoc, deleteDoc, addDoc, collection, query, where, serverTimestamp, increment, writeBatch
+    initializeFirestore, doc, getDoc, getDocs, setDoc, deleteDoc, addDoc, collection, query, where, serverTimestamp, increment, writeBatch, runTransaction
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 import {
     getStorage, ref as storageRef, uploadBytes, getDownloadURL, deleteObject
@@ -684,6 +684,13 @@ export async function getPrivatStrict(uid, kulcs){
 export async function savePrivat(uid, kulcs, data){
     if(!isConfigured || !db) throw new Error("A Firebase nincs beállítva.");
     await setDoc(doc(db, "privat", uid + "_" + kulcs), data);
+}
+// tranzakciós módosítás: a szerver (Cloud Function) közben hozzáírhat ugyanahhoz a dokumentumhoz – így nem írjuk felül.
+// fn(adat) módosítja az objektumot; ha false-t ad vissza, nem írunk.
+export async function modPrivat(uid, kulcs, fn){
+    if(!isConfigured || !db) throw new Error("A Firebase nincs beállítva.");
+    const r = doc(db, "privat", uid + "_" + kulcs);
+    return runTransaction(db, async tx => { const s = await tx.get(r), d = s.exists() ? (s.data() || {}) : {}; const e = fn(d); if(e === false) return d; tx.set(r, d); return d; });
 }
 export async function deletePrivat(uid, kulcs){
     if(!isConfigured || !db) return;
