@@ -1989,7 +1989,19 @@ document.addEventListener('click', e => { if(e.target.closest('#lapB [data-lapza
 // privat/gyorsnap: { top: { 'YYYY-MM-DD': [{id, l, c, k}] }, zar: { 'YYYY-MM-DD': 1 } } – a telefon és a gép is ugyanazt látja
 var NAPI = ls.get('sf_gyors_napi', null) || { top: {}, zar: {} }, zarRejt = new Set();
 function napiTop(){ return (NAPI && NAPI.top && NAPI.top[MA]) || []; }
-async function napiFrissit(){ try { await fbBetolt(); if(!belepve) return; const x = await F.fs.getDoc(dRef('privat', 'gyorsnap')); const d = x.exists() ? x.data() : {}; NAPI = { top: d.top || {}, zar: d.zar || {} }; ls.set('sf_gyors_napi', NAPI); napiRajz(); feladatRajz(); } catch(e){ console.warn('Quick: napindító', e); } }
+// ha reggel még senki nem választott (sem te, sem a 7:30-as szerveres terv), a Quick maga választja ki a mai 3 legfontosabbat:
+// lejártak elöl (a legrégebbi előre), aztán a maiak; azon belül a magasabb prioritás. Naponta egyszer, és a te választásodat sosem írja felül.
+var napiBe = '';
+function napiAutoTop(){
+    const most = new Date();
+    if(napiBe !== MA || napiTop().length || ls.get('sf_gy_topauto', '') === MA || most.getDay() === 0 || most.getHours() * 60 + most.getMinutes() < 7 * 60 + 30) return;
+    if(!(FEL && FEL.ido > 0) || felFut) return;
+    const jel = FEL.t.filter(t => !felKesz.has(t.id) && t.d && t.d <= MA)
+        .sort((a, b) => ((a.d < MA ? 0 : 1) - (b.d < MA ? 0 : 1)) || (PRIO_SZ[b.p] || 0) - (PRIO_SZ[a.p] || 0) || a.d.localeCompare(b.d) || felRend(a, b)).slice(0, 3);
+    ls.set('sf_gy_topauto', MA); if(!jel.length) return;
+    napiMent(N => { N.top = N.top || {}; if((N.top[MA] || []).length) return; N.top[MA] = jel.map(t => ({ id: t.id, l: t.l, c: t.c, mi: 1 })); });
+}
+async function napiFrissit(){ try { await fbBetolt(); if(!belepve) return; const x = await F.fs.getDoc(dRef('privat', 'gyorsnap')); const d = x.exists() ? x.data() : {}; NAPI = { top: d.top || {}, zar: d.zar || {} }; ls.set('sf_gyors_napi', NAPI); napiBe = MA; napiRajz(); feladatRajz(); } catch(e){ console.warn('Quick: napindító', e); } }
 function napiMent(fn){
     fn(NAPI); ls.set('sf_gyors_napi', NAPI); napiRajz(); feladatRajz();
     const regi = Object.keys(NAPI.top || {}).sort().slice(0, -14);
@@ -2006,6 +2018,7 @@ function napiRajz(){
     const sorok = [0, 1, 2].slice(0, Math.min(3, top.length + 1)).map(i => { const x = top[i]; if(!x) return `<button type="button" class="t3 ures" data-topval><span class="n">+</span><b>${top.length ? 'Még egy…' : (new Date().getHours() < 8 && new Date().getDay() !== 0 ? '🤖 7:30-kor az MI kiválasztja és beosztja a napodat…' : 'Válaszd ki a mai 3 legfontosabbat…')}</b></button>`;
         const t = FEL.t.find(y => y.id === x.id), k = x.k || felKesz.has(x.id) || (!t && FEL.ido > 0 && !felFut);
         return `<div class="t3${k ? ' kesz' : ''}"><button type="button" class="n" data-toppip="${esc(x.id)}" aria-label="Kész">${k ? '✓' : i + 1}</button><b title="${esc(x.c)}">${esc(x.c)}</b><small>${t ? (t.m ? 'magán' : 'céges') : ''}</small></div>`; }).join('');
+    if(!top.length) setTimeout(napiAutoTop, 0);
     W.innerHTML = `<p class="lbl fel-lbl"><span>☀️ A mai 3 legfontosabb${top.length ? ` · <b>${kesz}/${top.length}</b>` : ''}${top.some(x => x.mi) ? ' <i class="t3-mi">🤖 MI választotta</i>' : ''}</span><button type="button" class="lbl-a" data-topval>${top.length ? 'Módosítás' : 'Kiválasztás'}</button></p><div class="t3k">${sorok}</div>`;
 }
 const zarNyitott = () => FEL.t.filter(t => t.d && t.d <= MA && !felKesz.has(t.id) && !zarRejt.has(t.id));
@@ -2848,6 +2861,7 @@ function felSorC(t, szak){
 }
 const felRend = (a, b) => (a.d || '9999').localeCompare(b.d || '9999') || a.c.localeCompare(b.c, 'hu');
 function feladatRajz(){
+    if(napiBe === MA && !napiTop().length) setTimeout(napiAutoTop, 0);
     const W = $('gyFelW'); if(!W) return;
     const nyitott = FEL.t;
     const mai = nyitott.filter(t => t.d && t.d <= MA).sort(felRend);
@@ -5336,7 +5350,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261231-04';
+const QUICK_VER = '20261231-05';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
