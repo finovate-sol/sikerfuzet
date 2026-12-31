@@ -2292,7 +2292,12 @@ function utalKeres(r, tr){
     const szavak = norm(u.q).split(/[^a-z0-9]+/).filter(w => w.length > 2);
     const jo = tr.filter(t => t && t.t !== 'bev' && (t.d || '') >= tol && Math.abs(Number(t.o || 0) - u.o) <= Math.max(1, u.o * 0.002));
     const pont = jo.filter(t => szavak.some(w => norm([t.m, t.k, t.a, t.megj, t.n].join(' ')).includes(w)));
-    const l = (pont.length >= n ? pont : jo).slice(0, n);
+    let l = (pont.length >= n ? pont : jo).slice(0, n);
+    if(l.length >= n) return l;
+    // tűrés: a kulcsszóval egyező utalás lehet kicsit több is (késedelmi pótlék, kerekítés): −2% … +5%
+    const tag = tr.filter(t => t && t.t !== 'bev' && (t.d || '') >= tol && szavak.length && szavak.some(w => norm([t.m, t.k, t.a, t.megj, t.n].join(' ')).includes(w))
+        && Number(t.o || 0) >= u.o * 0.98 && Number(t.o || 0) <= u.o * 1.05);
+    l = [...pont, ...tag.filter(t => !pont.includes(t))].slice(0, n);
     return l.length >= n ? l : null;
 }
 // ===== „MI megoldja”: feladat átadása a Claude-automatizmusnak (privat/{uid}_mi.sor) =====
@@ -2334,6 +2339,21 @@ document.addEventListener('click', async e => { const g = e.target.closest('[dat
         await modosit('privat', 'gyorsvar', d => { if(!d.felReg || !d.felReg[k]) return false; d.felReg[k] = { ...d.felReg[k], kesz: MA, biz: 'kézzel jelölve' }; return true; });
         g.textContent = '✓ Kipipálva'; rezeg(12); setTimeout(() => feladatFrissit(true), 600); nlKeszJelol(g, /<button[^>]*data-autokesz[^>]*>.*?<\/button>/);
     } catch(err){ g.disabled = false; g.textContent = 'Nem sikerült – újra'; } });
+// „🔄 Újra megnézem”: friss tranzakciókkal azonnal újra keresi az utalást; ha megvan, kipipálja, és a kártya zöld lesz
+document.addEventListener('click', async e => { const g = e.target.closest('[data-utujra]'); if(!g || g.disabled) return;
+    g.disabled = true; const k = g.dataset.utujra, regiSz = g.textContent; g.textContent = 'Nézem…';
+    try { await fbBetolt(); const s = await F.fs.getDoc(dRef('privat', 'gyorsvar')); const r = ((s.exists() && s.data().felReg) || {})[k];
+        if(!r || r.kesz){ g.textContent = '✓ Már kész'; return nlKeszJelol(g, /<button[^>]*data-utujra[^>]*>.*?<\/button><button[^>]*data-autokesz[^>]*>.*?<\/button>/); }
+        kerTranz = null; const tr = await kerTranzBetolt(), talal = r.ut ? utalKeres(r, tr) : null;
+        if(!talal){ g.disabled = false; g.textContent = regiSz; felHibaToast('Még mindig nem látom az utalást', 'ha más számláról fizetted, nyomd meg: ✓ Megvolt'); return; }
+        if(r.id) await gFetch(`/lists/${r.l}/tasks/${r.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'completed' }) }).catch(er => { if(er.status !== 404) throw er; });
+        const biz = `utalás megtalálva: ${talal.map(t => `${felDat(t.d)} ${ftSz(t.o)} Ft${t.m ? ' (' + t.m + ')' : ''}`).join(', ')}`;
+        await modosit('privat', 'gyorsvar', d => { if(!d.felReg || !d.felReg[k]) return false; d.felReg[k] = { ...d.felReg[k], kesz: MA, biz }; return true; });
+        rezeg(12); setTimeout(() => feladatFrissit(true), 600);
+        const kar = g.closest('[data-nlid]'), b = kar && naplo.find(x => x.id === kar.dataset.nlid);
+        if(b && b.vh) b.vh = b.vh.replace(/<p[^>]*>[\s\S]*?<\/p>(?=[\s\S]*data-utujra)/, m => m + `<p>✓ ${esc(biz)}</p>`);
+        nlKeszJelol(g, /<button[^>]*data-utujra[^>]*>.*?<\/button><button[^>]*data-autokesz[^>]*>.*?<\/button>/);
+    } catch(err){ g.disabled = false; g.textContent = regiSz; felHibaToast('Nem sikerült', err); } });
 // a „Megvolt” / „Jó, kipipálom” után a kártya zöld keretet kap (megmarad újrarajzoláskor és újranyitáskor is), a gomb helyén „✓ Kész”
 function nlKeszJelol(g, gombMinta){
     const k = g.closest('[data-nlid]'); if(!k) return; const b = naplo.find(x => x.id === k.dataset.nlid); if(!b) return;
@@ -2580,7 +2600,7 @@ function uzenGombok(x){
     const mail = !x.f && /mail|levél|level|inbox|outlook|posta/i.test((x.forras || '') + ' ' + (x.cim || ''));
     const mi = x.mi ? `${esc(x.mi.b)}|${esc(x.mi.l || '')}|${esc(x.mi.id || '')}` : '';
     const g = [mi ? `<button type="button" class="ch" data-mijo="${mi}">✓ Jó, kipipálom</button><button type="button" class="ch" data-mijav="${mi}" data-mic="${esc(String(x.cim || '').replace(/^[^:]+:\s*/, ''))}">↻ Javítsd…</button>` : '',
-        x.ak ? `<button type="button" class="ch" data-autokesz="${esc(x.ak)}">✓ Megvolt</button>` : '',
+        x.ak ? `<button type="button" class="ch" data-utujra="${esc(x.ak)}">🔄 Újra megnézem</button><button type="button" class="ch" data-autokesz="${esc(x.ak)}">✓ Megvolt</button>` : '',
         x.csuszik && (x.csuszik.t || []).length ? `<button type="button" class="ch" data-ntholnap="${esc(JSON.stringify(x.csuszik.t))}">📅 Holnapra</button><button type="button" class="ch" data-ntma="${esc(JSON.stringify(x.csuszik.t))}">🕔 Ma 17:00-tól</button>` : '',
         x.mkor ? `<button type="button" class="ch" data-mkornyit>💬 Messenger-kör</button>` : '',
         x.terv && x.terv.d === MA && ((x.terv.ev || []).length || (x.terv.fel || []).length) ? `<button type="button" class="ch" data-ntki="${esc((x.terv.ev || []).join(','))}" data-ntfel="${esc(JSON.stringify(x.terv.fel || []))}">↺ Visszavonom a beosztást</button>` : '', mail ? `<a class="ch" href="ms-outlook://" data-outlook>📧 Outlook</a>` : '',
@@ -4314,7 +4334,7 @@ function rajzNaplo(){
         if(b.ido && b.ido.slice(0, 4) !== ut.slice(0, 4)){ h += `<span class="nl-ido"><span class="nl-ido-p">${esc(b.ido)}</span></span>`; } ut = b.ido || ut;
         if(b.u) h += `<div class="nl-u">${esc(b.u)}</div>`;
         if(b._gond && b._gond > Date.now()){ h += '<div class="nl-gond" aria-label="Gépel…"><i></i><i></i><i></i><span>gépel…</span></div>'; clearTimeout(rajzNaplo._t); rajzNaplo._t = setTimeout(rajzNaplo, b._gond - Date.now() + 20); }
-        else if(b.vh){ h += `<div class="nl-v nl-kar nl-val${b.kesz ? ' nl-kesz' : ''}" data-nlid="${esc(b.id)}">${b.vh}</div>`; }
+        else if(b.vh){ h += `<div class="nl-v nl-kar nl-val${b.kesz ? ' nl-kesz' : ''}" data-nlid="${esc(b.id)}">${b.vh.includes('data-autokesz') && !b.vh.includes('data-utujra') ? b.vh.replace(/<button([^>]*)data-autokesz="([^"]*)"/, '<button type="button" class="ch" data-utujra="$2">🔄 Újra megnézem</button><button$1data-autokesz="$2"') : b.vh}</div>`; }
         else if(b.kerdes){
             const uj = b.all === 'kerdes' && b.nyers ? (() => { try { const r = felismer(b.nyers); return r && r.tip !== 'kerdes' && r.cim ? r : null; } catch(_){ return null; } })() : null;
             h += `<div class="nl-k"><span>🤔 ${esc(b.kerdes)}</span>${b.all !== 'kesz' && b.all !== 'torolt' ? `<div class="cs">${uj ? `<button type="button" class="ch uj" data-kujra="${esc(b.id)}">✓ ${esc(uj.cim)}</button>` : ''}${(b.ek || []).map(id => { const ev = ((NAP && NAP.e) || []).find(x => x.id === id); return ev ? `<button type="button" class="ch uj" data-ekesz="${esc(b.id)}|${esc(id)}">${b.ekOk ? '✅' : '❌'} ${esc(ev.c)}${ev.k ? ' · ' + hhmm(ev.k) : ''}</button>` : ''; }).join('')}${(b.fk || []).map(id => { const t = ((FEL && FEL.t) || []).find(x => x.id === id); return t ? `<button type="button" class="ch uj" data-fkesz="${esc(b.id)}|${esc(id)}">✓ ${esc(t.c)}</button>` : ''; }).join('')}${(b.opc || []).map(o => `<button type="button" class="ch" data-kenyszer="${o}" data-nid="${esc(b.id)}">${esc(T[o].n)}</button>`).join('')}<button type="button" class="ch x" data-kelvet="${esc(b.id)}" title="Törlés a csevegésből">✕ Törlés</button></div>` : ''}</div>`;
@@ -5350,7 +5370,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261231-05';
+const QUICK_VER = '20261231-06';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;

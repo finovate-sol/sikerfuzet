@@ -1329,7 +1329,12 @@ function utalKeresS(r, tr, ma){
     const szavak = norm(u.q).split(/[^a-z0-9]+/).filter(w => w.length > 2);
     const jo = tr.filter(t => t && t.t !== 'bev' && (t.d || '') >= tol && Math.abs(Number(t.o || 0) - u.o) <= Math.max(1, u.o * 0.002));
     const pont = jo.filter(t => szavak.some(w => norm([t.m, t.k, t.a, t.megj, t.n].join(' ')).includes(w)));
-    const l = (pont.length >= n ? pont : jo).slice(0, n);
+    let l = (pont.length >= n ? pont : jo).slice(0, n);
+    if(l.length >= n) return l;
+    // tűrés: a kulcsszóval egyező utalás lehet kicsit több is (késedelmi pótlék, kerekítés): −2% … +5%
+    const tag = tr.filter(t => t && t.t !== 'bev' && (t.d || '') >= tol && szavak.length && szavak.some(w => norm([t.m, t.k, t.a, t.megj, t.n].join(' ')).includes(w))
+        && Number(t.o || 0) >= u.o * 0.98 && Number(t.o || 0) <= u.o * 1.05);
+    l = [...pont, ...tag.filter(t => !pont.includes(t))].slice(0, n);
     return l.length >= n ? l : null;
 }
 async function utalasEllUid(uid, ma){
