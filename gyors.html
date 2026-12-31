@@ -479,6 +479,7 @@ html:not(.nagy) .jav-sav{position:fixed;left:12px;right:12px;bottom:calc(env(saf
 .mk-sor{display:flex;align-items:center;gap:10px;font-size:13.5px;padding:4px 0}.mk-sor b{flex:1}.mk-sor span{color:var(--hal);font-size:12.5px}
 .mk-lista .sor small{font-size:12px;color:var(--hal)}
 .t3-mi{font-style:normal;font-weight:700;font-size:11px;color:var(--hal);text-transform:none;letter-spacing:0;margin-left:4px}
+.nl-val.nl-kesz{border:2px solid #22a06b!important;box-shadow:0 0 0 3px rgba(34,160,107,.12)!important}.kesz-jel{background:#e7f6ee!important;color:#137a4f!important;border-color:#bfe6d0!important;cursor:default}
 .lap-fog{align-self:center;width:40px;height:5px;border-radius:99px;background:var(--vonal);flex:none}
 .lap h2{margin:0;font-size:18px;font-weight:800}
 .lap .mf{font-size:12.5px;color:var(--hal)}
@@ -2292,7 +2293,7 @@ document.addEventListener('click', async e => {
         if(l && id) await gFetch(`/lists/${l}/tasks/${id}`, { method: 'PATCH', body: JSON.stringify({ status: 'completed' }) }).catch(er => { if(er.status !== 404) throw er; });
         await modosit('privat', 'minaplo', d => { const x = (d.bej || []).find(y => y.id === b); if(!x) return false; x.all = 'jovahagyva'; x.jts = Date.now(); return true; }).catch(() => {});
         await modosit('privat', 'mi', d => { (d.sor || []).forEach(x => { if(x.id === id) x.all = 'jovahagyva'; }); return true; }).catch(() => {});
-        g.textContent = '✓ Jóváhagyva, kipipálva'; rezeg(12); setTimeout(() => feladatFrissit(true), 600);
+        g.textContent = '✓ Jóváhagyva, kipipálva'; rezeg(12); setTimeout(() => feladatFrissit(true), 600); nlKeszJelol(g, /<button[^>]*data-mijo[^>]*>.*?<\/button><button[^>]*data-mijav[^>]*>.*?<\/button>/);
     } catch(err){ g.disabled = false; g.textContent = 'Nem sikerült – újra'; }
 });
 // „✓ Megvolt” a figyelmeztető kártyán: kézi kipipálás
@@ -2301,8 +2302,14 @@ document.addEventListener('click', async e => { const g = e.target.closest('[dat
     try { await fbBetolt(); const s = await F.fs.getDoc(dRef('privat', 'gyorsvar')); const r = ((s.exists() && s.data().felReg) || {})[k];
         if(r && r.id && !r.kesz) await gFetch(`/lists/${r.l}/tasks/${r.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'completed' }) }).catch(er => { if(er.status !== 404) throw er; });
         await modosit('privat', 'gyorsvar', d => { if(!d.felReg || !d.felReg[k]) return false; d.felReg[k] = { ...d.felReg[k], kesz: MA, biz: 'kézzel jelölve' }; return true; });
-        g.textContent = '✓ Kipipálva'; rezeg(12); setTimeout(() => feladatFrissit(true), 600);
+        g.textContent = '✓ Kipipálva'; rezeg(12); setTimeout(() => feladatFrissit(true), 600); nlKeszJelol(g, /<button[^>]*data-autokesz[^>]*>.*?<\/button>/);
     } catch(err){ g.disabled = false; g.textContent = 'Nem sikerült – újra'; } });
+// a „Megvolt” / „Jó, kipipálom” után a kártya zöld keretet kap (megmarad újrarajzoláskor és újranyitáskor is), a gomb helyén „✓ Kész”
+function nlKeszJelol(g, gombMinta){
+    const k = g.closest('[data-nlid]'); if(!k) return; const b = naplo.find(x => x.id === k.dataset.nlid); if(!b) return;
+    b.kesz = 1; if(b.vh && gombMinta) b.vh = b.vh.replace(gombMinta, '<span class="ch kesz-jel">✓ Kész</span>');
+    naploMent(); rajzNaplo();
+}
 // ===================== Messenger-kör: szerviz-időpontok egyeztetése (csak a Quickből; a Chrome-os Claude ezen a panelen dolgozik) =====================
 // privat/{uid}_mkor: { korok: [{ id, ts, tol, ig, kovHet, osszeg, t: [{ id, cid, nev, ido:[{k,v,ev}], regi:[k], all, sz, kov:{sz,tip}, kerdes:{q,j}, vegso:{k,v,ev}, ok, log:[{ts,sz}] }] }] }
 // all: tervezet → kuldesre (a Chrome-ra vár) → var (válaszra vár) → kerdes (te döntesz) / kuldesre (új időpont, visszaigazolás) → kesz; kihagyva; lezart
@@ -4276,7 +4283,7 @@ function rajzNaplo(){
         if(b.ido && b.ido.slice(0, 4) !== ut.slice(0, 4)){ h += `<span class="nl-ido"><span class="nl-ido-p">${esc(b.ido)}</span></span>`; } ut = b.ido || ut;
         if(b.u) h += `<div class="nl-u">${esc(b.u)}</div>`;
         if(b._gond && b._gond > Date.now()){ h += '<div class="nl-gond" aria-label="Gépel…"><i></i><i></i><i></i><span>gépel…</span></div>'; clearTimeout(rajzNaplo._t); rajzNaplo._t = setTimeout(rajzNaplo, b._gond - Date.now() + 20); }
-        else if(b.vh){ h += `<div class="nl-v nl-kar nl-val">${b.vh}</div>`; }
+        else if(b.vh){ h += `<div class="nl-v nl-kar nl-val${b.kesz ? ' nl-kesz' : ''}" data-nlid="${esc(b.id)}">${b.vh}</div>`; }
         else if(b.kerdes){
             const uj = b.all === 'kerdes' && b.nyers ? (() => { try { const r = felismer(b.nyers); return r && r.tip !== 'kerdes' && r.cim ? r : null; } catch(_){ return null; } })() : null;
             h += `<div class="nl-k"><span>🤔 ${esc(b.kerdes)}</span>${b.all !== 'kesz' && b.all !== 'torolt' ? `<div class="cs">${uj ? `<button type="button" class="ch uj" data-kujra="${esc(b.id)}">✓ ${esc(uj.cim)}</button>` : ''}${(b.ek || []).map(id => { const ev = ((NAP && NAP.e) || []).find(x => x.id === id); return ev ? `<button type="button" class="ch uj" data-ekesz="${esc(b.id)}|${esc(id)}">${b.ekOk ? '✅' : '❌'} ${esc(ev.c)}${ev.k ? ' · ' + hhmm(ev.k) : ''}</button>` : ''; }).join('')}${(b.fk || []).map(id => { const t = ((FEL && FEL.t) || []).find(x => x.id === id); return t ? `<button type="button" class="ch uj" data-fkesz="${esc(b.id)}|${esc(id)}">✓ ${esc(t.c)}</button>` : ''; }).join('')}${(b.opc || []).map(o => `<button type="button" class="ch" data-kenyszer="${o}" data-nid="${esc(b.id)}">${esc(T[o].n)}</button>`).join('')}<button type="button" class="ch x" data-kelvet="${esc(b.id)}" title="Törlés a csevegésből">✕ Törlés</button></div>` : ''}</div>`;
@@ -5312,7 +5319,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261231-02';
+const QUICK_VER = '20261231-03';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
