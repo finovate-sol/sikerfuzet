@@ -131,6 +131,93 @@ async function tvPortalOlvas(pdf, file){
     });
 }
 
+// ===== A portál eredményoldala HTML-ben (Chrome: Cmd+S → „Weboldal, teljes”) =====
+// Egy fájlban van minden: feltételezések, összefoglaló, termékenkénti éves táblák és a Tulajdonságok fül is.
+// Ugyanazt adja, mint a PDF-es beolvasás (ajánlatok + termékjellemzők), csak cellánként, pontosan.
+const tvPortalHtmlE = szoveg => /ibip-comparison-report|Kalkulációs eredmény\s*-\s*OVB/i.test(szoveg);
+function tvPortalHtmlOlvas(html, file){
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    doc.querySelectorAll('script:not([type="application/json"]),style,svg,sup').forEach(e => e.remove());
+    const tx = e => e ? e.textContent.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim() : '';
+    const rep = doc.querySelector('[data-ibip-report-snapshot]') || doc.querySelector('.ibip-comparison-report');
+    if(!rep) throw new Error('Ebben a HTML-ben nem találtam a portál kalkulációját. A portál eredményoldalát mentsd el (Cmd+S → Weboldal, teljes).');
+    // ---- számítási feltételezések: kártyánként felirat + érték ----
+    const be = {}; rep.querySelectorAll('.ibip-report-inputs .card-body').forEach(c => { const k = tx(c.querySelector('.text-muted')), v = tx(c.querySelector('.fw-semibold')); if(k) be[k] = v; });
+    const kul = re => { const k = Object.keys(be).find(x => re.test(x)); return k == null ? null : be[k]; };
+    const felt = { hozam: tvSzam(kul(/^Éves hozam/i)), infl: tvSzam(kul(/^Számítás inflációval/i)), index: tvSzam(kul(/^Indexálás/i)), ido: tvSzam(kul(/^Megtakarítási időtáv/i)) };
+    felt.fizmod = String(kul(/^Fizetési mód/i) || '').replace(/\s*-\s*/g, ' – ').trim();
+    const nemNyDij = tvSzam(kul(/^Nem nyugdíjbiztosítás/i)), nyDij = tvSzam(kul(/^Nyugdíjbiztosítás/i));
+    felt.dijEv = (nemNyDij || 0) + (nyDij || 0) || null;
+    const nyugd = nyDij != null && !nemNyDij;
+    felt.tipus = tx(rep.querySelector('h2.h3')) || '';
+    // a számítás napja: az Eszközök fül dátumintervallumának vége (ha nincs, a mai nap)
+    const dm = tx(doc.body).match(/Dátumintervallum:?\s*\d{4}-\d{2}-\d{2}\s*[–-]\s*(\d{4})-(\d{2})-(\d{2})/), ma = new Date();
+    felt.datum = dm ? `${dm[1]}. ${dm[2]}. ${dm[3]}.` : `${ma.getFullYear()}. ${String(ma.getMonth() + 1).padStart(2, '0')}. ${String(ma.getDate()).padStart(2, '0')}.`;
+    // ---- összefoglaló táblázat: oszloponként egy termék ----
+    const of = rep.querySelector('table.ibip-result-table');
+    if(!of) throw new Error('A portál kalkulációjában nem találtam az összefoglalót.');
+    const nevek = [...of.querySelectorAll('thead th')].slice(1).map(tx).filter(Boolean);
+    if(!nevek.length) throw new Error('A portál kalkulációjában nem találtam a termékeket.');
+    let real = false, befizS = null, vvNom = null, vvReal = null;
+    const cellak = tr => { const l = []; tr.querySelectorAll('td').forEach(td => { const n = +td.getAttribute('colspan') || 1, v = tvSzam(tx(td)); for(let i = 0; i < n; i++) l.push(v); }); return l; };
+    of.querySelectorAll('tbody tr').forEach(tr => { const c = tx(tr.querySelector('th'));
+        if(/^Reálérték/i.test(c)) real = true; else if(/^Nominális/i.test(c)) real = false;
+        else if(/^Összes befizetett díj/i.test(c)) befizS = cellak(tr);
+        else if(/^Visszavásárlási érték/i.test(c)){ if(real) vvReal = cellak(tr); else vvNom = cellak(tr); } });
+    // ---- éves táblák termékenként (a „<név> — Részletek” kártyák) ----
+    const tipusa = s => /maxim|folytatás/i.test(s) ? 'max' : /megszüntetés|^visszavásárlási érték$/i.test(s) ? 'megsz' : /teljes|összeg$/i.test(s) ? 'teljes'
+        : /adójóváír/i.test(s) ? 'ado' : /eseti/i.test(s) ? 'eseti' : /hűség|lojalit|bónusz/i.test(s) ? 'huseg' : /rendszeres/i.test(s) ? 'rend' : '';
+    const tablak = {};
+    rep.querySelectorAll('[id^="report-product-"]').forEach(k => {
+        const fej = k.querySelector('.card-header .flex-fill'), nev = tx(fej && (fej.querySelector('span') || fej)).replace(/\s*[—–-]\s*Részletek$/i, '');
+        const t = k.querySelector('table'); if(!nev || !t) return;
+        const oszlop = [...t.querySelectorAll('thead th')].slice(1).map(th => tipusa(tx(th)));
+        const sorok = [];
+        t.querySelectorAll('tbody tr').forEach(tr => { const ev = parseInt(tx(tr.querySelector('th')), 10); if(!ev) return;
+            const r = { ev }; [...tr.querySelectorAll('td')].forEach((td, j) => { const v = tvSzam(tx(td)); if(oszlop[j] && v != null && r[oszlop[j]] == null) r[oszlop[j]] = v; });
+            if(r.megsz == null) r.megsz = r.teljes ?? null;
+            if(!sorok.some(x => x.ev === ev)) sorok.push(r); });
+        tablak[nev] = { sorok, oszlop: [...new Set(oszlop.filter(Boolean))] };
+    });
+    // ---- tájékoztató: az „Információk a mintaszámításról” bekezdései ----
+    let taj = [];
+    const tajC = [...rep.querySelectorAll('.card')].find(c => /^Információk a mintaszámításról/i.test(tx(c.querySelector('.card-header'))));
+    if(tajC) taj = [...new Set([...tajC.querySelectorAll('p, li')].filter(e => !e.querySelector('p')).map(tx).filter(x => x.length > 40))];
+    // ---- tanácsadó: a névjegy ----
+    const pr = doc.querySelector('.profile'), tan = { nev: tx(pr && pr.querySelector('.name')), mnb: '', tel: '', email: '' };
+    if(pr){ const m = pr.querySelector('a[href^="mailto:"]'), t = pr.querySelector('a[href^="tel:"]');
+        tan.email = m ? m.getAttribute('href').slice(7) : ''; tan.tel = t ? tt(t.getAttribute('href').slice(4)) : ''; }
+    function tt(v){ const d = String(v).replace(/[^\d+]/g, ''); const m = d.match(/^\+36(\d{2})(\d{3})(\d{4})$/); return m ? `+36 ${m[1]} ${m[2]} ${m[3]}` : d; }
+    // ---- Tulajdonságok összehasonlítása fül ----
+    let portalTul = null;
+    const tulT = doc.querySelector('#report-properties table');
+    if(tulT){ const termekek = [...tulT.querySelectorAll('thead th')].slice(1).map(tx), sorok = []; let csop = '';
+        tulT.querySelectorAll('tbody tr').forEach(tr => { const th = tr.querySelector('th'), td = [...tr.querySelectorAll('td')];
+            if(!td.length){ csop = tx(th); return; }
+            const cim = tx(th); if(!cim) return;
+            const melyseg0 = th && th.classList.contains('property-depth-0');
+            sorok.push({ csop: melyseg0 ? '' : csop, cim, ert: termekek.map((_, j) => ({ t: tx(td[j]), csonka: false })) }); });
+        const id = ((html.match(/ibip-comparison\/([\w-]+)/) || [])[1]) || ('h' + Date.now().toString(36));
+        if(sorok.length) portalTul = { id, fajl: file.name, termekek, sorok };
+    }
+    const pid = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    const gyak = /negyed/i.test(felt.fizmod) ? 'negyedév' : /fél/i.test(felt.fizmod) ? 'félév' : /havi/i.test(felt.fizmod) ? 'hó' : /év/i.test(felt.fizmod) ? 'év' : 'hó';
+    const gyakSzor = { 'hó': 12, 'negyedév': 4, 'félév': 2, 'év': 1 }[gyak];
+    const aj = nevek.map((nev, k) => {
+        const t = tablak[nev] || { sorok: [], oszlop: [] }, sorr = t.sorok.sort((x, y) => x.ev - y.ev), utolso = sorr[sorr.length - 1];
+        const veg = (vvNom && vvNom[k]) || (utolso && (utolso.megsz ?? utolso.teljes)) || null;
+        const a = { fajl: file.name, forras: 'portal', pid, lapok: 0, bytes: null, vagas: [], ugyfel: '',
+            tipus: nyugd ? 'Nyugdíj' : 'Megtakarítás', biztosito: tvPortalBizt(nev), termek: nev,
+            dij: felt.dijEv ? Math.round(felt.dijEv / gyakSzor) : null, gyak, gyakSzor, fizMod: felt.fizmod,
+            ido: felt.ido || (utolso && utolso.ev) || null, emeles: felt.index || 0, hozam: felt.hozam,
+            befizetett: befizS ? befizS[k] ?? befizS[0] : null, kifizetes: veg, tabla: sorr.map(s => ({ ev: s.ev, ossz: s.megsz })), kesobb: null, tan: { ...tan },
+            portal: { felt, evek: sorr, oszlop: t.oszlop, veg, vegReal: vvReal ? vvReal[k] ?? null : null, taj: taj.length >= 3 ? taj : TV_PORTAL_TAJ, db: nevek.length } };
+        a.elony = TV_ELONY_ALAP[tvTipusK(a)].slice();
+        return a;
+    });
+    return { aj, portalTul };
+}
+
 // a portál kalkulációjának oldala a tervezetben (a régi kalkulátor eredeti oldalai helyett): fő számok, diagram, éves táblázat
 function tvPortKalkLap(a, i, nev, logo, lab){
     const P = a.portal, ev = P.evek, van = k => ev.some(s => s[k]);
