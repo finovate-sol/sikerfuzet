@@ -70,17 +70,22 @@ function blokkol(fel, esemenyek, nap, { tol = '08:30', ig = '18:00', most = 0, p
 
 const orak = p => p < 60 ? `${p} perc` : `${Math.floor(p / 60)} óra${p % 60 ? ' ' + p % 60 + ' perc' : ''}`;
 // a reggeli kártya szövege (a Quick **félkövér** és „- ” felsorolás formázását használja)
-function tervSzoveg({ esem, blokk, miDb, szabad }){
+function tervSzoveg({ esem, blokk, miDb, szabad, beosztott = [] }){
     const s = [];
-    if(esem.length){ s.push('**Időpontok**'); esem.slice(0, 8).forEach(e => s.push(`- ${e.egesz ? 'egész nap' : bpHhmm(e.k) + '–' + bpHhmm(e.v)} · ${e.c}`)); }
-    else s.push('Ma nincs időpontod a naptárban.');
+    // a napirend: az időpontok és a már beosztott feladatok (ugyanaz, amit a Quick napirendje mutat), időrendben
+    const nap = [...esem.filter(e => !e.egesz).map(e => ({ ...e })), ...beosztott.map(b => ({ ...b, fel: 1 }))].sort((a, b) => a.k - b.k);
+    const egesz = esem.filter(e => e.egesz);
+    if(nap.length || egesz.length){ s.push('**Napirend**');
+        egesz.slice(0, 3).forEach(e => s.push(`- egész nap · ${e.c}`));
+        nap.slice(0, 10).forEach(e => s.push(`- ${bpHhmm(e.k)}–${bpHhmm(e.v)} · ${e.fel ? '☐ ' : ''}${e.c}`)); }
+    else s.push('Ma nincs időpontod és beosztott feladatod.');
     if(blokk.length){
-        s.push('**A 3 legfontosabb – beírtam a naptárba**');
-        blokk.slice().sort((a, b) => (a.k || 9e15) - (b.k || 9e15)).forEach(b => s.push(`- ${b.k ? bpHhmm(b.k) + '–' + bpHhmm(b.v) : 'nincs szabad hely'} · ${b.c}${b.kes > 0 ? ` _(${b.kes} napja lejárt)_` : b.kes === 0 && b.due ? ' _(ma esedékes)_' : ''}`));
+        s.push('**A 3 legfontosabb**');
+        blokk.slice().sort((a, b) => (a.k || 9e15) - (b.k || 9e15)).forEach(b => s.push(`- ${b.k ? bpHhmm(b.k) + '–' + bpHhmm(b.v) : 'nincs szabad hely'} · ${b.c}${b.mar ? ' (már be volt osztva)' : b.kes > 0 ? ` (${b.kes} napja lejárt, beosztottam)` : b.k ? ' (beosztottam)' : ''}`));
     } else s.push('Nincs esedékes feladatod – szabad a nap. 🎉');
     if(miDb) s.push(`🤖 ${miDb} feladat az MI-nél van, azokkal nem kell foglalkoznod.`);
     if(szabad >= 30) s.push(`Ezen felül kb. ${orak(szabad)} szabad időd marad.`);
-    return s.join('\n').replace(/_\((.+?)\)_/g, '($1)');
+    return s.join('\n');
 }
 
 module.exports = { bpOff, bpTs, bpHhmm, napKul, becsles, valaszt, blokkol, tervSzoveg, orak };

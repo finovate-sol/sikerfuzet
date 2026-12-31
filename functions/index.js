@@ -1424,22 +1424,26 @@ async function napiTervUid(uid, ma){
             .map(t => ({ l: l.id, id: t.id, c: t.title.trim(), due: t.due ? String(t.due).slice(0, 10) : '', upd: t.updated || '' }))).catch(() => [])))).flat();
     const mi = await db.doc(`privat/${uid}_mi`).get().catch(() => null);
     const miId = ((mi && mi.exists && mi.data().sor) || []).filter(x => ['kert', 'folyamatban'].includes(x.all)).map(x => x.id);
+    // a feladatok saját időpontja (ugyanaz, amit a Quick napirendje mutat, task_meta/{uid}: { feladatId: { hm, ho } }) – csak a ma esedékeseké érvényes
+    const metaRef = db.doc(`task_meta/${uid}`), meta = ((await metaRef.get().catch(() => null)) || { data: () => ({}) }).data() || {};
+    const idoje = f => { const m = meta[f.id]; if(!m || !m.hm || f.due !== ma) return null; const k = NT.bpTs(ma, m.hm); return { k, v: k + Math.max(15, +m.ho || 60) * 6e4 }; };
+    const beosztott = fel.map(f => ({ f, t: idoje(f) })).filter(x => x.t);
     const top = NT.valaszt(fel, ma, miId).map(f => ({ ...f, perc: NT.becsles(f.c) }));
-    const { blokk, szabad } = NT.blokkol(top, esem.filter(e => !e.egesz && !e.szabad), ma, { most: Date.now() });
-    // időblokkok a fő naptárba (jelölve, hogy a Sikerfüzet tette oda: holnap nem számít foglaltnak, és egy gombbal kivehető)
-    const ev = [];
-    for(const b of blokk){ if(!b.k) continue;
-        const r = await ntG(tok, `${NT_CAL}/calendars/primary/events`, { method: 'POST', body: JSON.stringify({
-            summary: '🎯 ' + b.c, description: 'Sikerfüzet napi terv – fókuszidő erre a feladatra.' + (b.kes > 0 ? ` (${b.kes} napja lejárt)` : ''),
-            start: { dateTime: new Date(b.k).toISOString(), timeZone: 'Europe/Budapest' }, end: { dateTime: new Date(b.v).toISOString(), timeZone: 'Europe/Budapest' },
-            colorId: '9', transparency: 'opaque', reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 0 }] },
-            extendedProperties: { private: { sfAuto: 'napiterv', sfFeladat: b.id, sfLista: b.l, sfNap: ma } } }) }).catch(e => { console.warn('napiTerv blokk', e.message); return null; });
-        if(r && r.id){ b.ev = r.id; ev.push(r.id); } }
+    // ami már be van osztva, az marad, ahol van; a többi a szabad helyekre (az időpontok és a már beosztott feladatok közé)
+    const fog = [...esem.filter(e => !e.egesz && !e.szabad), ...beosztott.map(x => x.t)];
+    const marad = top.filter(f => idoje(f)).map(f => ({ ...f, ...idoje(f), mar: 1 }));
+    const { blokk: uj, szabad } = NT.blokkol(top.filter(f => !idoje(f)), fog, ma, { most: Date.now(), tol: '09:00', ig: '20:00' });
+    // az új blokk a feladat saját időpontja lesz (a Quick narancs blokkként mutatja); a lejárt feladat határideje mára kerül, hogy ma látszódjon
+    const irni = {};
+    for(const b of uj){ if(!b.k) continue; irni[b.id] = { hm: NT.bpHhmm(b.k), ho: Math.round((b.v - b.k) / 6e4) };
+        if(b.due !== ma) await ntG(tok, `${NT_TASK}/lists/${encodeURIComponent(b.l)}/tasks/${encodeURIComponent(b.id)}`, { method: 'PATCH', body: JSON.stringify({ due: ma + 'T00:00:00.000Z' }) }).catch(e => console.warn('napiTerv határidő', e.message)); }
+    if(Object.keys(irni).length) await metaRef.set(irni, { merge: true });
+    const blokk = [...marad, ...uj];
     const idopont = esem.filter(e => !e.egesz).length;
-    const sz = NT.tervSzoveg({ esem, blokk, miDb: miId.length, szabad });
+    const sz = NT.tervSzoveg({ esem, blokk, miDb: miId.length, szabad, beosztott: beosztott.filter(x => !top.some(f => f.id === x.f.id)).map(x => ({ c: x.f.c, ...x.t })) });
     const cim = `☀️ Mai terv · ${idopont ? idopont + ' időpont' : 'nincs időpont'} · ${blokk.length} fókusz`;
-    await ntUzen(uid, { id: ntId(), d: ma, ido: bpIdo(), ts: Date.now(), cim, sz, forras: 'Napi terv', link: '', f: 1, terv: { d: ma, ev } });
-    await tervRef.set({ nap: { d: ma, ts: Date.now(), top: blokk.map(b => ({ l: b.l, id: b.id, c: b.c, k: b.k || 0, v: b.v || 0, ev: b.ev || '', perc: b.perc })), idopont, szabad } }, { merge: true });
+    await ntUzen(uid, { id: ntId(), d: ma, ido: bpIdo(), ts: Date.now(), cim, sz, forras: 'Napi terv', link: '', f: 1, terv: { d: ma, fel: Object.entries(irni).map(([id, x]) => ({ id, hm: x.hm })) } });
+    await tervRef.set({ nap: { d: ma, ts: Date.now(), top: blokk.map(b => ({ l: b.l, id: b.id, c: b.c, k: b.k || 0, v: b.v || 0, perc: b.perc })), idopont, szabad } }, { merge: true });
     const elso = esem.find(e => !e.egesz && e.k > Date.now());
     await pushKuld(uid, { cim, szoveg: [elso ? `Első: ${NT.bpHhmm(elso.k)} ${elso.c}` : '', blokk.length ? `Fókusz: ${blokk.map(b => b.c).join(', ')}` : 'Nincs esedékes feladat'].filter(Boolean).join('\n').slice(0, 220), tag: 'napiterv-' + ma });
     return 1;
@@ -1450,6 +1454,9 @@ async function napiTervEllUid(uid, ma){
     const tok = await ntToken(uid); if(!tok) return 0;
     const allap = await Promise.all(n.top.map(t => ntG(tok, `${NT_TASK}/lists/${encodeURIComponent(t.l)}/tasks/${encodeURIComponent(t.id)}`).then(x => x.status === 'completed' ? 'kesz' : 'nyitott').catch(e => e.status === 404 ? 'kesz' : 'nyitott')));
     const most = Date.now();
+    // ha napközben áttetted (a Quickben más időpontot adtál neki), az új időpont számít
+    const meta = ((await db.doc(`task_meta/${uid}`).get().catch(() => null)) || { data: () => ({}) }).data() || {};
+    n.top = n.top.map(t => { const m = meta[t.id]; if(!m || !m.hm) return t; const k = NT.bpTs(ma, m.hm); return { ...t, k, v: k + Math.max(15, +m.ho || 60) * 6e4 }; });
     const csuszik = n.top.filter((t, i) => allap[i] !== 'kesz' && (!t.v || t.v <= most));
     const kesz = allap.filter(a => a === 'kesz').length;
     await tervRef.set({ nap: { ...n, ell: most, kesz, csuszik: csuszik.map(t => t.id) } }, { merge: true });
@@ -1459,7 +1466,7 @@ async function napiTervEllUid(uid, ma){
     }
     if(!csuszik.length) return 0;
     const sz = [`${kesz ? `${kesz} kész, de ` : ''}${csuszik.length} feladat csúszik:`, ...csuszik.map(t => `- ${t.c}${t.v ? ` (${NT.bpHhmm(t.k)}-re volt tervezve)` : ''}`),
-        'Átteszem holnapra (reggel az elsők közt lesz), vagy ma 17:00-tól beírom a naptárba?'].join('\n');
+        'Átteszem holnapra (reggel az elsők közt lesz), vagy ma 17:00-tól beosztom a napirendedbe?'].join('\n');
     await ntUzen(uid, { id: ntId(), d: ma, ido: bpIdo(), ts: most, cim: `⏳ Csúszik ${csuszik.length} mai feladat`, sz, forras: 'Napi terv', link: '', f: 1,
         csuszik: { d: ma, t: csuszik.map(t => ({ l: t.l, id: t.id, c: t.c, perc: t.perc || 30 })) } });
     await pushKuld(uid, { cim: `⏳ Csúszik ${csuszik.length} mai feladat`, szoveg: csuszik.map(t => t.c).join(', ').slice(0, 200) + ' – átütemezzem?', tag: 'napiterv-ell-' + ma });
