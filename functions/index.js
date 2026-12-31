@@ -1173,6 +1173,26 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
         const pk = csendes ? false : await pushKuld(uid, { cim: `🤖 ${forras}${cim ? ': ' + cim : ''}`, szoveg: fontos || sz.replace(/\*\*/g, '').replace(/\s+/g, ' '), tag: 'uz-' + id });
         return valasz(200, { ok: true, push: pk, uzenet: 'Elküldve a Quick csevegésébe.' });
     }
+    // Ellenőrző lista az automatizmusnak FUTÁS ELŐTT: mi van már meg (felvett kulcsok / levél-ID-k, nyitott Google-feladatok,
+    // az MI-nél lévők, a mai chat és az utóbbi automatizmus-kártyák), hogy semmi ne jöjjön fel újra.
+    if(tip === 'feladat_lista'){
+        const [vs, ms, ns] = await Promise.all([varRef.get(), db.doc(`privat/${uid}_mi`).get().catch(() => null), db.doc(`privat/${uid}_gyorsnaplo`).get().catch(() => null)]);
+        const vd = vs.exists ? vs.data() : {}, reg = vd.felReg || {};
+        const felvett = Object.entries(reg).map(([k, r]) => ({ kulcs: k, cim: (r && r.c) || '', level: (r && r.lv) || '', felvetve: (r && r.d) || '', kesz: (r && r.kesz) || '' }))
+            .concat((vd.fel || []).filter(x => x.k === 'uj').map(x => ({ kulcs: x.kulcs, cim: x.c, level: x.lv || '', felvetve: x.d || '', kesz: '', sorban: true })));
+        let nyitott = [], gHiba = '';
+        try { const tok = await ntToken(uid);
+            if(tok){ const lis = ((await ntG(tok, `${NT_TASK}/users/@me/lists?maxResults=100`)).items || []).filter(l => l.title !== 'Sikerfüzet – PG Modul');
+                nyitott = (await Promise.all(lis.map(l => ntG(tok, `${NT_TASK}/lists/${encodeURIComponent(l.id)}/tasks?showCompleted=false&showHidden=false&maxResults=100`)
+                    .then(d => (d.items || []).filter(t => t.status !== 'completed' && (t.title || '').trim()).map(t => ({ cim: t.title.trim(), hatarido: t.due ? String(t.due).slice(0, 10) : '', lista: l.title }))).catch(() => [])))).flat();
+            } else gHiba = 'nincs Google-hozzáférés';
+        } catch(e){ gHiba = e.message; }
+        const mi = ((ms && ms.exists && ms.data().sor) || []).filter(x => !['kesz', 'jovahagyva', 'nem'].includes(x.all)).map(x => x.c);
+        const nd = ns && ns.exists ? ns.data() : {};
+        const chat = (nd.d === nap ? (nd.l || []) : []).map(x => String(x.sz || x.u || '').slice(0, 160)).filter(Boolean).slice(-60);
+        const kartyak = (vd.uzen || []).slice(-30).map(x => ({ nap: x.d, cim: x.cim, szoveg: String(x.sz || '').slice(0, 400) }));
+        return valasz(200, { ok: true, nap, felvett, nyitott, mi, chat, kartyak, ...(gHiba ? { figyelem: 'A nyitott feladatokat nem értem el: ' + gHiba } : {}) });
+    }
     // automatizmus (pl. Mail inbox) feladatai: új feladat állandó kulccsal (duplázás nélkül), illetve egy korábbi kipipálása bizonyítékkal.
     // A Google Feladatokba a Quick veszi fel (ott van a Google-hozzáférés); itt csak sorba állnak.
     if(tip === 'feladat'){
@@ -1181,12 +1201,14 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
         const datum = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : '';
         const forras = tisz(b.forras || b.source || 'Claude', 60).replace(/\s+/g, ' ');
         const ujak = (Array.isArray(b.feladatok) ? b.feladatok : []).slice(0, 20).map(f => {
-            const k = kul(f && (f.kulcs || f.key)), c = tisz(f && (f.cim || f.title), 200).replace(/\s+/g, ' ');
+            // a levél saját azonosítója (üzenet- vagy szál-ID) a legjobb kulcs: ugyanaz a levél mindig ugyanazt kapja
+            const lv = tisz(f && (f.level || f.levelId || f.szal || f.threadId || f.messageId), 200);
+            const k = kul(f && (f.kulcs || f.key)) || (lv ? 'm-' + kul(lv) : ''), c = tisz(f && (f.cim || f.title), 200).replace(/\s+/g, ' ');
             if(!k || !c) return null;
             const u = f.utalas && Number(f.utalas.osszeg) > 0 ? { o: Math.round(Number(f.utalas.osszeg)), q: tisz(f.utalas.kulcsszo || f.utalas.kedvezmenyezett, 60), tol: datum(f.utalas.tol), n: Math.min(12, Math.max(1, Math.round(Number(f.utalas.darab) || 1))) } : null;
             // válaszvázlat (Gmail / Outlook) linkje, ha az automatizmus megírta
             const vzN = f.vazlat && (typeof f.vazlat === 'string' ? f.vazlat : f.vazlat.link), vz = /^https:\/\/\S+$/i.test(String(vzN || '').trim()) ? String(vzN).trim().slice(0, 500) : '';
-            return { k: 'uj', kulcs: k, c, due: datum(f.hatarido || f.due), megj: tisz(f.megj || f.notes, 1500), forras: tisz(f.forras, 60) || forras, ...(u ? { ut: u } : {}), ...(vz ? { vz } : {}) };
+            return { k: 'uj', kulcs: k, c, due: datum(f.hatarido || f.due), megj: tisz(f.megj || f.notes, 1500), forras: tisz(f.forras, 60) || forras, ...(u ? { ut: u } : {}), ...(vz ? { vz } : {}), ...(lv ? { lv } : {}) };
         }).filter(Boolean);
         const keszek = (Array.isArray(b.kesz) ? b.kesz : []).slice(0, 20).map(f => {
             const k = kul(typeof f === 'string' ? f : f && (f.kulcs || f.key)); if(!k) return null;
@@ -1199,7 +1221,8 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
             const reg = d.felReg && typeof d.felReg === 'object' ? d.felReg : {};
             let l = Array.isArray(d.fel) ? d.fel : [];
             felvett = 0; kipipal = 0; mar = 0;
-            ujak.forEach(f => { if(reg[f.kulcs] || l.some(x => x.k === 'uj' && x.kulcs === f.kulcs)){ mar++; return; }
+            ujak.forEach(f => { if(reg[f.kulcs] || l.some(x => x.k === 'uj' && x.kulcs === f.kulcs)
+                    || (f.lv && (Object.values(reg).some(r => r && r.lv === f.lv) || l.some(x => x.k === 'uj' && x.lv === f.lv)))){ mar++; return; }
                 l.push({ ...f, id: 'f' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex'), d: nap, ido, ts: Date.now() }); felvett++; });
             keszek.forEach(f => { const r = reg[f.kulcs];
                 if((r && r.kesz) || l.some(x => x.k === 'kesz' && x.kulcs === f.kulcs)){ mar++; return; }
@@ -1288,7 +1311,7 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
         const pk = await pushKuld(uid, { cim: fej + cim, szoveg: ossz.replace(/\*\*/g, '').replace(/\s+/g, ' ').slice(0, 200), tag: 'mik-' + bej.id });
         return valasz(200, { ok: true, naplo: bej.id, push: pk, uzenet: 'Bekerült az MI naplóba.' });
     }
-    return valasz(400, { hiba: 'Ismeretlen tip (fizetes / egeszseg / szoveg / uzenet / feladat / mi_lista / mi_jelol / mi_kesz).' });
+    return valasz(400, { hiba: 'Ismeretlen tip (fizetes / egeszseg / szoveg / uzenet / feladat / feladat_lista / mi_lista / mi_jelol / mi_kesz).' });
 });
 
 // ============================================================================

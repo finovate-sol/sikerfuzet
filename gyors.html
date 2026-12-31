@@ -2182,6 +2182,16 @@ function okosHatarido(vegso, foglalt){
     return { due, ok: `${napKul(vegso, due)} nap tartalék${n ? `, aznap ${n} feladatod van` : ', aznap nincs más feladatod'}` };
 }
 let autoFelFut = false;
+// két feladatcím ugyanarról szól-e (ékezet, kis-nagybetű, írásjel nélkül; a szavak legalább 70%-a közös, vagy az egyik tartalmazza a másikat)
+function felHasonlo(a, b){
+    const n = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/(\d)[ .](?=\d{3}\b)/g, '$1').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+    const A = n(a), B = n(b); if(!A || !B) return false; if(A === B) return true;
+    if(Math.min(A.length, B.length) >= 12 && (A.includes(B) || B.includes(A))) return true;
+    const sz = v => new Set(v.split(' ').filter(w => w.length >= 3 && !['egy', 'ezt', 'meg', 'nem', 'holnap'].includes(w)).map(w => w.slice(0, 5)));   // szótő: az első 5 betű (utalása = utalás)
+    const x = sz(A), y = sz(B); if(x.size < 2 || y.size < 2) return false;
+    let k = 0; x.forEach(w => { if(y.has(w)) k++; });
+    return k / Math.min(x.size, y.size) >= 0.7 && k >= 2;
+}
 async function autoFelFeldolgoz(){
     if(autoFelFut) return; autoFelFut = true;
     try {
@@ -2190,18 +2200,23 @@ async function autoFelFeldolgoz(){
         let fogott = [];
         await modosit('privat', 'gyorsvar', d => { fogott = Array.isArray(d.fel) ? d.fel.slice() : []; if(!fogott.length) return false; d.fel = []; return true; });
         if(!fogott.length) return;
-        const lista = await gLista(), ujReg = {}, uj = [], kesz = [], vissza = [];
+        const lista = await gLista(), ujReg = {}, uj = [], kesz = [], vissza = [], marVan = [];
         const foglalt = {}; ((FEL && FEL.t) || []).forEach(t => { if(t.d) foglalt[t.d] = (foglalt[t.d] || 0) + 1; });
         const s0 = await F.fs.getDoc(dRef('privat', 'gyorsvar')); const reg0 = (s0.exists() && s0.data().felReg) || {};
         for(const x of fogott){
             try {
                 if(x.k === 'uj'){
                     if(reg0[x.kulcs] || ujReg[x.kulcs]) continue;
+                    if(x.lv && [...Object.values(reg0), ...Object.values(ujReg)].some(r => r && r.lv === x.lv)) continue;
+                    // utolsó védővonal: ha a nyitott feladataid közt már van nagyon hasonló, nem veszi fel újra, csak megjegyzi
+                    const hason = ((FEL && FEL.t) || []).find(t => !felKesz.has(t.id) && felHasonlo(t.c, x.c));
+                    if(hason){ ujReg[x.kulcs] = tiszta({ l: hason.l, id: hason.id, c: hason.c, due: hason.d || '', vegso: x.due || '', ut: x.ut || null, vz: x.vz || '', lv: x.lv || '', forras: x.forras, d: MA, mar: 1 });
+                        marVan.push({ uj: x.c, regi: hason.c }); continue; }
                     const oh = okosHatarido(x.due, foglalt); if(oh.due) foglalt[oh.due] = (foglalt[oh.due] || 0) + 1;
                     const jegyz = [x.megj, x.vz ? `✉️ Válaszvázlat a Gmailben: ${x.vz}` : '', x.due ? `⏰ Végső határidő: ${felDat(x.due)}${oh.due !== x.due ? ` – betervezve ${felDat(oh.due)} (${oh.ok})` : ''}` : '', `🤖 ${x.forras || 'automatizmus'} · #${x.kulcs}`].filter(Boolean).join('\n\n');
                     const body = { title: x.c, notes: jegyz }; if(oh.due) body.due = oh.due + 'T00:00:00.000Z';
                     const t = await gFetch(`/lists/${lista}/tasks`, { method: 'POST', body: JSON.stringify(body) });
-                    ujReg[x.kulcs] = tiszta({ l: t.listId || lista, id: t.id, c: x.c, due: oh.due || '', vegso: x.due || '', ut: x.ut || null, vz: x.vz || '', forras: x.forras, d: MA });
+                    ujReg[x.kulcs] = tiszta({ l: t.listId || lista, id: t.id, c: x.c, due: oh.due || '', vegso: x.due || '', ut: x.ut || null, vz: x.vz || '', lv: x.lv || '', forras: x.forras, d: MA });
                     uj.push({ ...x, terv: oh.due });
                 } else if(x.k === 'kesz'){
                     const r = ujReg[x.kulcs] || reg0[x.kulcs]; if(!r || r.kesz || !r.id) continue;
@@ -2213,6 +2228,8 @@ async function autoFelFeldolgoz(){
         const uz = [];
         if(uj.length) uz.push(autoUzen(uj.length === 1 ? 'Új feladat a levelekből' : `${uj.length} új feladat a levelekből`,
             uj.map(x => `- **${x.c}**${x.terv ? ' · ' + felDatSz(x.terv) + (x.terv !== x.due ? ` (végső: ${felDatSz(x.due)})` : '') : ''}${x.vz ? ` · [✉️ vázlat kész](${x.vz})` : ''}${x.ut ? ` · 💸 ${x.ut.n > 1 ? x.ut.n + ' × ' : ''}${ftSz(x.ut.o)} Ft – az utalást figyelem` : ''}`).join('\n'), uj[0].forras));
+        if(marVan.length) uz.push(autoUzen(marVan.length === 1 ? 'Ez már megvan a feladataid közt' : `${marVan.length} levél-feladat már megvan`,
+            marVan.map(x => `- **${x.regi}**${x.regi !== x.uj ? ` (a levélből: „${x.uj}”)` : ''}`).join('\n') + '\nNem vettem fel újra.', fogott[0].forras));
         if(kesz.length) uz.push(autoUzen(kesz.length === 1 ? '✓ Kipipáltam egy feladatot' : `✓ Kipipáltam ${kesz.length} feladatot`,
             kesz.map(x => `- **${x.c}**${x.biz ? ' – ' + x.biz : ''}`).join('\n'), kesz[0].forras));
         await modosit('privat', 'gyorsvar', d => {
@@ -5319,7 +5336,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261231-03';
+const QUICK_VER = '20261231-04';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
