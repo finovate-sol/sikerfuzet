@@ -1432,15 +1432,26 @@ async function napiTervUid(uid, ma){
     // ami már be van osztva, az marad, ahol van; a többi a szabad helyekre (az időpontok és a már beosztott feladatok közé)
     const fog = [...esem.filter(e => !e.egesz && !e.szabad), ...beosztott.map(x => x.t)];
     const marad = top.filter(f => idoje(f)).map(f => ({ ...f, ...idoje(f), mar: 1 }));
-    const { blokk: uj, szabad } = NT.blokkol(top.filter(f => !idoje(f)), fog, ma, { most: Date.now(), tol: '09:00', ig: '20:00' });
+    const { blokk: ujTop } = NT.blokkol(top.filter(f => !idoje(f)), fog, ma, { most: Date.now(), tol: '09:00', ig: '20:00' });
+    // a többi mai / lejárt feladat is beosztva a maradék helyekre (legfeljebb 6), a lejártak elöl
+    const tobbiJel = fel.filter(f => f.due && f.due <= ma && !idoje(f) && !top.some(t => t.id === f.id) && !miId.includes(f.id))
+        .sort((a, b) => a.due.localeCompare(b.due)).slice(0, 6).map(f => ({ ...f, perc: NT.becsles(f.c), kes: NT.napKul(f.due, ma) }));
+    const { blokk: tobbi, szabad } = NT.blokkol(tobbiJel, [...fog, ...ujTop.filter(b => b.k)], ma, { most: Date.now(), tol: '09:00', ig: '20:00' });
+    const uj = [...ujTop, ...tobbi.filter(b => b.k)];
     // az új blokk a feladat saját időpontja lesz (a Quick narancs blokkként mutatja); a lejárt feladat határideje mára kerül, hogy ma látszódjon
     const irni = {};
     for(const b of uj){ if(!b.k) continue; irni[b.id] = { hm: NT.bpHhmm(b.k), ho: Math.round((b.v - b.k) / 6e4) };
         if(b.due !== ma) await ntG(tok, `${NT_TASK}/lists/${encodeURIComponent(b.l)}/tasks/${encodeURIComponent(b.id)}`, { method: 'PATCH', body: JSON.stringify({ due: ma + 'T00:00:00.000Z' }) }).catch(e => console.warn('napiTerv határidő', e.message)); }
     if(Object.keys(irni).length) await metaRef.set(irni, { merge: true });
-    const blokk = [...marad, ...uj];
+    const blokk = [...marad, ...ujTop];
+    // a 3 legfontosabb a Quick „A mai 3 legfontosabb” sávjába is (ha ma még nem választottál magad)
+    const napRef = db.doc(`privat/${uid}_gyorsnap`);
+    await db.runTransaction(async tx => { const x = await tx.get(napRef), d = x.exists ? x.data() : {};
+        if(((d.top || {})[ma] || []).length) return;
+        tx.set(napRef, { top: { [ma]: top.map(f => ({ id: f.id, l: f.l, c: f.c, mi: 1 })) } }, { merge: true }); }).catch(e => console.warn('napiTerv top3', e.message));
     const idopont = esem.filter(e => !e.egesz).length;
-    const sz = NT.tervSzoveg({ esem, blokk, miDb: miId.length, szabad, beosztott: beosztott.filter(x => !top.some(f => f.id === x.f.id)).map(x => ({ c: x.f.c, ...x.t })) });
+    const sz = NT.tervSzoveg({ esem, blokk, miDb: miId.length, szabad, beosztott: beosztott.filter(x => !top.some(f => f.id === x.f.id)).map(x => ({ c: x.f.c, ...x.t })),
+        tobbi: tobbi.filter(b => b.k), kimaradt: tobbi.filter(b => !b.k).length + Math.max(0, fel.filter(f => f.due && f.due <= ma && !idoje(f) && !top.some(t => t.id === f.id) && !miId.includes(f.id)).length - tobbiJel.length) });
     const cim = `☀️ Mai terv · ${idopont ? idopont + ' időpont' : 'nincs időpont'} · ${blokk.length} fókusz`;
     await ntUzen(uid, { id: ntId(), d: ma, ido: bpIdo(), ts: Date.now(), cim, sz, forras: 'Napi terv', link: '', f: 1, terv: { d: ma, fel: Object.entries(irni).map(([id, x]) => ({ id, hm: x.hm })) } });
     await tervRef.set({ nap: { d: ma, ts: Date.now(), top: blokk.map(b => ({ l: b.l, id: b.id, c: b.c, k: b.k || 0, v: b.v || 0, perc: b.perc })), idopont, szabad } }, { merge: true });
@@ -1474,9 +1485,9 @@ async function napiTervEllUid(uid, ma){
 }
 const ntUidk = async () => [...new Set((await db.collection('gyors_kulcs').get()).docs.map(d => d.data().uid).filter(Boolean))];
 const NT_OPTS = { timeZone: 'Europe/Budapest', region: 'europe-west1', secrets: [GOOGLE_CLIENT_SECRET, VAPID_PRIVATE], timeoutSeconds: 180, maxInstances: 1 };
-exports.napiTerv = onSchedule({ ...NT_OPTS, schedule: '30 7 * * 1-5' }, async () => {
+exports.napiTerv = onSchedule({ ...NT_OPTS, schedule: '30 7 * * 1-6' }, async () => {
     const ma = bpNap(); for(const uid of await ntUidk()){ try { await napiTervUid(uid, ma); } catch(e){ console.warn('napiTerv', uid, e); } }
 });
-exports.napiTervEll = onSchedule({ ...NT_OPTS, schedule: '0 15 * * 1-5' }, async () => {
+exports.napiTervEll = onSchedule({ ...NT_OPTS, schedule: '0 15 * * 1-6' }, async () => {
     const ma = bpNap(); for(const uid of await ntUidk()){ try { await napiTervEllUid(uid, ma); } catch(e){ console.warn('napiTervEll', uid, e); } }
 });

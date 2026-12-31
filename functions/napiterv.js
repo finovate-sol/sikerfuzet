@@ -70,7 +70,7 @@ function blokkol(fel, esemenyek, nap, { tol = '08:30', ig = '18:00', most = 0, p
 
 const orak = p => p < 60 ? `${p} perc` : `${Math.floor(p / 60)} óra${p % 60 ? ' ' + p % 60 + ' perc' : ''}`;
 // a reggeli kártya szövege (a Quick **félkövér** és „- ” felsorolás formázását használja)
-function tervSzoveg({ esem, blokk, miDb, szabad, beosztott = [] }){
+function tervSzoveg({ esem, blokk, miDb, szabad, beosztott = [], tobbi = [], kimaradt = 0 }){
     const s = [];
     // a napirend: az időpontok és a már beosztott feladatok (ugyanaz, amit a Quick napirendje mutat), időrendben
     const nap = [...esem.filter(e => !e.egesz).map(e => ({ ...e })), ...beosztott.map(b => ({ ...b, fel: 1 }))].sort((a, b) => a.k - b.k);
@@ -83,6 +83,9 @@ function tervSzoveg({ esem, blokk, miDb, szabad, beosztott = [] }){
         s.push('**A 3 legfontosabb**');
         blokk.slice().sort((a, b) => (a.k || 9e15) - (b.k || 9e15)).forEach(b => s.push(`- ${b.k ? bpHhmm(b.k) + '–' + bpHhmm(b.v) : 'nincs szabad hely'} · ${b.c}${b.mar ? ' (már be volt osztva)' : b.kes > 0 ? ` (${b.kes} napja lejárt, beosztottam)` : b.k ? ' (beosztottam)' : ''}`));
     } else s.push('Nincs esedékes feladatod – szabad a nap. 🎉');
+    if(tobbi.length){ s.push('**A többi mai feladatot is beosztottam**');
+        tobbi.slice().sort((a, b) => a.k - b.k).forEach(b => s.push(`- ${bpHhmm(b.k)}–${bpHhmm(b.v)} · ${b.c}${b.kes > 0 ? ` (${b.kes} napja lejárt)` : ''}`)); }
+    if(kimaradt > 0) s.push(`${kimaradt} feladat nem fért be a mai napba – azokat a Nap zárásánál tudod holnapra tenni.`);
     if(miDb) s.push(`🤖 ${miDb} feladat az MI-nél van, azokkal nem kell foglalkoznod.`);
     if(szabad >= 30) s.push(`Ezen felül kb. ${orak(szabad)} szabad időd marad.`);
     return s.join('\n');

@@ -478,6 +478,7 @@ html:not(.nagy) .jav-sav{position:fixed;left:12px;right:12px;bottom:calc(env(saf
 .mk-det summary{cursor:pointer;font-size:12.5px;font-weight:700;color:var(--kek)}.mk-det{display:flex;flex-direction:column;gap:6px}
 .mk-sor{display:flex;align-items:center;gap:10px;font-size:13.5px;padding:4px 0}.mk-sor b{flex:1}.mk-sor span{color:var(--hal);font-size:12.5px}
 .mk-lista .sor small{font-size:12px;color:var(--hal)}
+.t3-mi{font-style:normal;font-weight:700;font-size:11px;color:var(--hal);text-transform:none;letter-spacing:0;margin-left:4px}
 .lap-fog{align-self:center;width:40px;height:5px;border-radius:99px;background:var(--vonal);flex:none}
 .lap h2{margin:0;font-size:18px;font-weight:800}
 .lap .mf{font-size:12.5px;color:var(--hal)}
@@ -860,7 +861,7 @@ html:not(.nagy) .gy-fej h1{font-size:20px}
     <p class="lbl racs-lbl"><span>Rutinok · egy koppintás</span><span class="racs-lap" id="gyRacsLap" hidden><button type="button" data-rlap="-1" aria-label="Előző">‹</button><i id="gyRacsLapSz"></i><button type="button" data-rlap="1" aria-label="Következő">›</button></span></p>
     <div class="racs" id="gyRacs"></div>
     <div id="gyVarW" hidden><p class="lbl">Jóváhagyásra vár</p><div class="felad" id="gyVar"></div></div>
-    <div id="gyNapW"><div class="nfej"><div class="nfej-c"><h2>Mai napirend <b id="gyNapDb">0</b></h2><p id="gyNapOssz"></p></div><button type="button" class="nfej-uj" data-napuj title="Egy feladat időpontra">+ Időpontra</button><button type="button" class="plan" data-plan>✨ <span class="ho">Napom megtervezése</span><span class="ro">Tervezd meg</span></button></div><div class="nr-tart"><div class="nr-be" id="gyNrBe"></div><div class="nr" id="gyNap"></div></div><div class="jav-sav" id="gyJav" hidden></div></div>
+    <div id="gyNapW"><div class="nfej"><div class="nfej-c"><h2>Mai napirend <b id="gyNapDb">0</b></h2><p id="gyNapOssz"></p></div><button type="button" class="nfej-uj" data-napuj title="Egy feladat időpontra">+ Időpontra</button></div><div class="nr-tart"><div class="nr-be" id="gyNrBe"></div><div class="nr" id="gyNap"></div></div><div class="jav-sav" id="gyJav" hidden></div></div>
     <div id="gyFelW" hidden><p class="lbl fel-lbl"><span>Mai feladatok · <b id="gyFelDb">0</b></span><button type="button" data-flap>Mind <i id="gyFelOssz"></i> ›</button></p><div class="felad" id="gyFel"></div></div>
   </div>
   <section class="gy-cs" id="gyCs" aria-label="Csevegés"></section>
@@ -2001,10 +2002,10 @@ function napiRajz(){
     figyRajz(); if(zarLapNyitva()) zarLap(true);
     W.hidden = false;
     const kesz = top.filter(x => x.k || felKesz.has(x.id)).length;
-    const sorok = [0, 1, 2].slice(0, Math.min(3, top.length + 1)).map(i => { const x = top[i]; if(!x) return `<button type="button" class="t3 ures" data-topval><span class="n">+</span><b>${top.length ? 'Még egy…' : 'Válaszd ki a mai 3 legfontosabbat…'}</b></button>`;
+    const sorok = [0, 1, 2].slice(0, Math.min(3, top.length + 1)).map(i => { const x = top[i]; if(!x) return `<button type="button" class="t3 ures" data-topval><span class="n">+</span><b>${top.length ? 'Még egy…' : (new Date().getHours() < 8 && new Date().getDay() !== 0 ? '🤖 7:30-kor az MI kiválasztja és beosztja a napodat…' : 'Válaszd ki a mai 3 legfontosabbat…')}</b></button>`;
         const t = FEL.t.find(y => y.id === x.id), k = x.k || felKesz.has(x.id) || (!t && FEL.ido > 0 && !felFut);
         return `<div class="t3${k ? ' kesz' : ''}"><button type="button" class="n" data-toppip="${esc(x.id)}" aria-label="Kész">${k ? '✓' : i + 1}</button><b title="${esc(x.c)}">${esc(x.c)}</b><small>${t ? (t.m ? 'magán' : 'céges') : ''}</small></div>`; }).join('');
-    W.innerHTML = `<p class="lbl fel-lbl"><span>☀️ A mai 3 legfontosabb${top.length ? ` · <b>${kesz}/${top.length}</b>` : ''}</span><button type="button" class="lbl-a" data-topval>${top.length ? 'Módosítás' : 'Kiválasztás'}</button></p><div class="t3k">${sorok}</div>`;
+    W.innerHTML = `<p class="lbl fel-lbl"><span>☀️ A mai 3 legfontosabb${top.length ? ` · <b>${kesz}/${top.length}</b>` : ''}${top.some(x => x.mi) ? ' <i class="t3-mi">🤖 MI választotta</i>' : ''}</span><button type="button" class="lbl-a" data-topval>${top.length ? 'Módosítás' : 'Kiválasztás'}</button></p><div class="t3k">${sorok}</div>`;
 }
 const zarNyitott = () => FEL.t.filter(t => t.d && t.d <= MA && !felKesz.has(t.id) && !zarRejt.has(t.id));
 const zarLapNyitva = () => !$('lap').hidden && !!$('lapB').querySelector('.zar');
@@ -5311,7 +5312,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261231-01';
+const QUICK_VER = '20261231-02';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
