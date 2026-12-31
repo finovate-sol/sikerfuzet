@@ -826,6 +826,7 @@ html:not(.nagy) .komp{box-shadow:0 1px 3px rgba(15,23,42,.10),0 8px 24px rgba(15
 .nl-le{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:6;min-width:40px;height:40px;border:0;border-radius:999px;padding:0 14px;font:inherit;font-size:13px;font-weight:800;color:#fff;background:var(--kek,#2f5bd3);box-shadow:0 4px 14px rgba(15,23,42,.22);cursor:pointer;animation:nlLeBe .25s cubic-bezier(.2,1.2,.35,1)}
 @keyframes nlLeBe{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translateX(-50%)}}
 .nl-le[hidden]{display:none}
+#gySug{display:none!important}
 /* időbélyeg a csevegésben: középen pirula, két oldalt vékony vonal */
 .nl > .nl-ido{align-self:stretch;display:flex;align-items:center;gap:12px;margin:8px 4px 2px;font-size:12px;font-weight:800;color:var(--szov)}
 .nl > .nl-ido::before,.nl > .nl-ido::after{content:"";flex:1;height:1px;background:#cdd4e1}
@@ -869,7 +870,7 @@ html:not(.nagy) .gy-fej h1{font-size:20px}
   <div class="tst" id="gyToast" role="status" hidden></div>
   <div class="fsor" id="gyFigySor" hidden><div class="fsor-l" id="gyFigyL" hidden></div><button type="button" class="fsor-b" data-fsor aria-expanded="false"><span class="db" id="gyFigyDb">0</span><span class="sz" id="gyFigySz"></span><span class="ny" aria-hidden="true">⌃</span></button><button type="button" class="fsor-z" id="gyZarB" data-zarnyit hidden>🌙 <span id="gyZarSz">Nap zárása</span></button></div>
   <form class="komp" id="gyForm" autocomplete="off" hidden>
-    <div class="sug" id="gySug"><button type="button" data-gyors="viz">💧 +1 víz</button><button type="button" data-sugk="Mennyit költöttem ma?">💳 Mennyit költöttem ma?</button><button type="button" data-sugk="Mi van még hátra ma?">✅ Mi van még hátra?</button><button type="button" data-sugk="Mennyit költöttem ebben a hónapban?">📅 Havi költés</button><button type="button" data-gyors="naplo">📔 Napló…</button><button type="button" data-mkornyit>💬 Messenger-kör</button></div>
+    <div class="sug" id="gySug" hidden><button type="button" data-gyors="viz">💧 +1 víz</button><button type="button" data-sugk="Mennyit költöttem ma?">💳 Mennyit költöttem ma?</button><button type="button" data-sugk="Mi van még hátra ma?">✅ Mi van még hátra?</button><button type="button" data-sugk="Mennyit költöttem ebben a hónapban?">📅 Havi költés</button><button type="button" data-gyors="naplo">📔 Napló…</button><button type="button" data-mkornyit>💬 Messenger-kör</button></div>
     <label for="gyIn" class="sr">Mit rögzítesz?</label>
     <textarea id="gyIn" rows="1" enterkeyhint="send" placeholder="Írd vagy mondd… pl. spar 2100" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
     <div class="komp-al">
@@ -4301,7 +4302,8 @@ function gyMenuHtml(){
     for(const x of szN) r += ch(`data-szokk="${esc(x.id)}"`, '✅ ' + x.n);
     const k = ch('data-sugk="Mennyit költöttem ma?"', '💳 Ma mennyit költöttem?') + ch('data-sugk="Mennyit költöttem ebben a hónapban?"', '📊 Havi költés')
         + ch('data-sugk="Mi van még hátra ma?"', '📋 Mi van hátra?') + '<button type="button" class="ch kp-x" data-gymzar>Bezár</button>';
-    return `<div class="nl-k nl-kp gy-menu"><span>⚡ Mit csináljak?</span><div class="cs">${r}</div><small class="gm-f">Kérdezz</small><div class="cs">${k}</div></div>`;
+    const eszk = ch('data-mkornyit', '💬 Messenger-kör', 'szerviz-időpontok');
+    return `<div class="nl-k nl-kp gy-menu"><span>⚡ Mit csináljak?</span><div class="cs">${r}</div><small class="gm-f">Eszközök</small><div class="cs">${eszk}</div><small class="gm-f">Kérdezz</small><div class="cs">${k}</div></div>`;
 }
 // rutinok: a fejléc chipjére koppintva üzenet a csevegés végén, benne pipálhatók (gépen és telefonon is)
 let rtChat = false, rutinHtml = '', rutinAl = '';
@@ -4390,6 +4392,8 @@ function nlLeGomb(kell, uj){
     if(uj) g.classList.add('uj'); else if(!kell) g.classList.remove('uj');
     g.textContent = g.classList.contains('uj') ? '↓ Új üzenet' : '↓';
     g.hidden = !kell;
+    // a chat-lista alja fölé (nem a beíró mező fölé, ami ugyanabban a dobozban lehet)
+    if(kell){ const pb = el.parentNode.getBoundingClientRect().bottom, eb = el.getBoundingClientRect().bottom; g.style.bottom = Math.max(12, Math.round(pb - eb + 12)) + 'px'; }
 }
 document.addEventListener('scroll', e => { const el = e.target; if(!el || el.id !== 'nl') return;
     const tav = el.scrollHeight - el.scrollTop - el.clientHeight; if(tav < 90) nlLeGomb(false); else if(tav > 240) nlLeGomb(true); }, true);
@@ -5370,7 +5374,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261231-07';
+const QUICK_VER = '20261231-08';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
