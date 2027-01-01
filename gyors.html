@@ -320,6 +320,7 @@ html.nagy:not(.felsav) .gy{grid-template-columns:minmax(0,6fr) minmax(0,5fr);gri
 .bt{background:#f6f7fb;border-radius:12px;padding:7px 10px;font-size:12.5px;font-weight:700;border-left:3px solid #e0567a;cursor:grab;line-height:1.25}.bt small{display:block;color:var(--hal);font-weight:600;font-size:11px;margin-top:1px}
 .bt.s{border-left-color:#f0a920}.bt.k{border-left-color:#4f78cf}.bt.be{opacity:.5}.bt.be b{text-decoration:line-through}.bt.nem small{color:#c2410c}
 .nr-be .tipp2{font-size:11.5px;color:var(--hal);font-weight:600;margin:4px 0 0}
+.nr-ut{position:absolute;border-radius:8px 8px 0 0;background:repeating-linear-gradient(135deg,rgba(100,116,139,.16) 0 6px,rgba(100,116,139,.07) 6px 12px);border:1px dashed rgba(100,116,139,.45);border-bottom:0;display:flex;align-items:flex-start;padding:2px 7px;overflow:hidden;pointer-events:none;z-index:1}.nr-ut span{font-size:10.5px;font-weight:700;color:var(--hal,#64748b);white-space:nowrap}
 .nr-b.jav{background:repeating-linear-gradient(135deg,#f4f1ff 0 7px,#faf8ff 7px 14px) !important;border:2px dashed #7c4dff !important;color:#5b3fd1 !important;box-shadow:none;z-index:2}.nr-b.jav small{color:#6d55d8 !important}
 .jav-sav{position:absolute;left:12px;right:12px;bottom:12px;background:#1c2340;color:#fff;border-radius:16px;padding:9px 10px 9px 14px;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;box-shadow:0 12px 30px rgba(15,23,42,.3);z-index:6}
 .jav-sav[hidden]{display:none}.jav-sav span{flex:1;min-width:0}.jav-sav b{color:#c6b6ff}
@@ -1665,7 +1666,7 @@ async function naptarFrissit(eroltet){
                 .map(e => ({ id: e.id, c: e.summary || '(nincs cím)', h: (e.location || '').trim().slice(0, 160), u: e.htmlLink || '', sz: c.backgroundColor || '',
                     l: String(e.description || '').replace(/<br\s*\/?>|<\/p>/gi, ' ').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim().slice(0, 220),
                     m: e.hangoutLink || ((e.conferenceData && e.conferenceData.entryPoints || []).find(x => x.entryPointType === 'video') || {}).uri || '',
-                    r: (e.attendees || []).filter(a => !a.self && !a.resource).length, ci: c.id, f: (((e.extendedProperties || {}).private || {}).sfFeladat) || '', nt: c.primary ? '' : (c.summaryOverride || c.summary || ''),
+                    r: (e.attendees || []).filter(a => !a.self && !a.resource).length, ci: c.id, f: (((e.extendedProperties || {}).private || {}).sfFeladat) || '', ut: parseInt((((e.extendedProperties || {}).private || {}).sfTravelMin), 10) || 0, nt: c.primary ? '' : (c.summaryOverride || c.summary || ''),
                     k: e.start.dateTime || '', v: e.end && e.end.dateTime || '', egesz: !e.start.dateTime ? 1 : 0 })))
             .catch(() => [])));
         const volt = new Set();
@@ -1808,12 +1809,15 @@ var nrH0 = 7;
 function napirendHtml(egesz, idos, most){
     const jav = (JAV && JAV.l) || [];
     const ora = d => { const x = new Date(d); return x.getHours() + x.getMinutes() / 60; };
-    const H0 = Math.min(7, ...idos.map(e => Math.floor(ora(e.k)))), H1 = Math.max(22, Math.min(24, new Date().getHours() + 2), ...idos.map(e => Math.ceil(ora(e.v || e.k))), ...jav.map(x => Math.ceil(ora(x.v))));
+    const H0 = Math.min(7, ...idos.map(e => Math.floor(ora(e.k) - (e.ut || 0) / 60))), H1 = Math.max(22, Math.min(24, new Date().getHours() + 2), ...idos.map(e => Math.ceil(ora(e.v || e.k))), ...jav.map(x => Math.ceil(ora(x.v))));
     nrH0 = H0; const HP = NR_HP(), y = h => Math.round((h - H0) * HP);
     // átfedő események egymás mellé (sávok)
     const s = idos.slice().sort((a, b) => a.k.localeCompare(b.k)), sav = [];
-    for(const e of s){ const k = ora(e.k), v = Math.max(k + .25, ora(e.v || e.k)); let i = sav.findIndex(x => x <= k + 1e-6); if(i < 0){ i = sav.length; sav.push(v); } else sav[i] = v; e._sav = i; e._k = k; e._v = v; }
-    for(const e of s){ e._n = Math.max(...s.filter(x => x._k < e._v && x._v > e._k).map(x => x._sav)) + 1; }
+    for(const e of s){ const k = ora(e.k), tk = k - (e.ut || 0) / 60, v = Math.max(k + .25, ora(e.v || e.k)); let i = sav.findIndex(x => x <= tk + 1e-6); if(i < 0){ i = sav.length; sav.push(v); } else sav[i] = v; e._sav = i; e._k = k; e._tk = tk; e._v = v; }
+    for(const e of s){ e._n = Math.max(...s.filter(x => x._tk < e._v && x._v > e._tk).map(x => x._sav)) + 1; }
+    // utazási idő: az esemény fölötti csíkos sáv, ugyanabban az oszlopban (mint a Sikerfüzet naptárában)
+    const utSav = e => { if(!e.ut) return ''; const top = y(e._tk) + 1, h = Math.max(12, y(e._k) - y(e._tk) - 2);
+        return `<div class="nr-ut" style="top:${top}px;height:${h}px;left:calc(58px + (100% - 62px) * ${e._sav / e._n});width:calc((100% - 62px) / ${e._n} - 4px)" title="Utazási idő: ${e.ut} perc"><span>🚗 ${e.ut} p</span></div>`; };
     const blokk = e => {
         const st = /^✅/.test(e.c) ? 'yes' : /^❌/.test(e.c) ? 'no' : '', cim = String(e.c).replace(/^[✅❌]\s*/, ''), m = new Date(e.v || e.k).getTime() <= most;
         const top = y(e._k) + 1, h = Math.max(22, y(e._v) - y(e._k) - 3), bal = `calc(58px + (100% - 62px) * ${e._sav / e._n})`, sz = `calc((100% - 62px) / ${e._n} - 4px)`;
@@ -1826,8 +1830,15 @@ function napirendHtml(egesz, idos, most){
     const mh = (() => { const d = new Date(most); return d.getHours() + d.getMinutes() / 60; })();
     const orak = Array.from({ length: H1 - H0 + 1 }, (_, i) => `<div class="nr-o" style="top:${i * HP}px"><span>${String(H0 + i).padStart(2, '0')}:00</span></div>`).join('');
     const eg = egesz.length ? `<div class="nr-eg">${egesz.map(e => { const st = /^✅/.test(e.c) ? 'yes' : /^❌/.test(e.c) ? 'no' : ''; return `<a class="pr-e" href="${esc(e.u || '#')}" target="_blank" rel="noopener"><span class="pr-pip ${st}" role="button" tabindex="0" data-ppip="${esc(e.id)}" style="width:18px;height:18px">${st === 'yes' ? '✓' : st === 'no' ? '✕' : ''}</span>${esc(String(e.c).replace(/^[✅❌]\s*/, ''))}<small style="color:var(--hal);font-weight:700">egész nap</small></a>`; }).join('')}</div>` : '';
-    return eg + `<div class="nr-in" id="gyNrIn" style="height:${(H1 - H0) * HP + 4}px">${orak}${s.map(blokk).join('')}${jav.map(x => { const k = ora(x.k), v = ora(x.v), h = Math.max(22, y(v) - y(k) - 3); return `<div class="nr-b jav${h < 36 ? ' kis' : ''}" style="top:${y(k) + 1}px;height:${h}px;left:58px;width:calc(100% - 62px)"><div><b>✨ ${esc(x.t.c)}</b>${h >= 36 ? `<small>${hhmm(x.k)}–${hhmm(x.v)} · javaslat</small>` : ''}</div></div>`; }).join('')}${mh >= H0 && mh <= H1 ? `<div class="nr-most" style="top:${y(mh)}px"></div>` : ''}${!s.length ? `<p class="nr-ures">${napHiba ? esc(napHiba) : felSav ? 'Nincs mára időpontos program. Húzz ide egy feladatot a bal oldali listából.' : 'Nincs mára időpontos program.'}</p>` : ''}</div>`;
+    return eg + `<div class="nr-in" id="gyNrIn" style="height:${(H1 - H0) * HP + 4}px">${orak}${s.map(utSav).join('')}${s.map(blokk).join('')}${jav.map(x => { const k = ora(x.k), v = ora(x.v), h = Math.max(22, y(v) - y(k) - 3); return `<div class="nr-b jav${h < 36 ? ' kis' : ''}" style="top:${y(k) + 1}px;height:${h}px;left:58px;width:calc(100% - 62px)"><div><b>✨ ${esc(x.t.c)}</b>${h >= 36 ? `<small>${hhmm(x.k)}–${hhmm(x.v)} · javaslat</small>` : ''}</div></div>`; }).join('')}${mh >= H0 && mh <= H1 ? `<div class="nr-most" style="top:${y(mh)}px"></div>` : ''}${!s.length ? `<p class="nr-ures">${napHiba ? esc(napHiba) : felSav ? 'Nincs mára időpontos program. Húzz ide egy feladatot a bal oldali listából.' : 'Nincs mára időpontos program.'}</p>` : ''}</div>`;
 }
+// a mai foglalt sávok [kezdet, vég] ms-ban: időpontok (az utazási idővel együtt) és a beosztott feladatok – a kihagyandó feladatok nélkül
+function napFoglalt(kiv = []){ return napE().filter(e => !e.egesz && e.k && !(e.f && kiv.includes(e.f)) && !/^❌/.test(e.c))
+    .map(e => [new Date(e.k).getTime() - (e.ut || 0) * 6e4, new Date(e.v || e.k).getTime()]); }
+// az első szabad kezdés k-tól, ahol perc hosszú hely van (5 perc szünettel a szomszédok körül)
+function szabadKezd(k, perc, fog){ const sz = 5 * 6e4; let t = Math.ceil(k / 3e5) * 3e5, ok = false;
+    for(let i = 0; i < 200 && !ok; i++){ const utk = fog.find(([a, b]) => t < b + sz && t + perc * 6e4 > a - sz); if(utk) t = Math.ceil((utk[1] + sz) / 3e5) * 3e5; else ok = true; }
+    return t; }
 // a feladat időpontja a feladaté (task_meta hm/ho) – a napirendben a feladatból rajzolt blokk, nem naptáresemény
 const isoHelyi = d => { const z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}:00`; };
 function felBlokkok(){
@@ -1835,7 +1846,9 @@ function felBlokkok(){
         return { id: 'f:' + t.id, c: (felKesz.has(t.id) || t.kd ? '✅ ' : '') + t.c, k: isoHelyi(k), v: isoHelyi(new Date(k.getTime() + (t.ho || 60) * 60000)), f: t.id, tf: 1, u: '', _hiba: t._hiba || '' }; });
 }
 // a régi (feladatból készült) naptáresemények kimaradnak: azokat a felRegiAtalakit egyszer feladat-időponttá alakítja
-function napE(){ return (NAP.d === MA ? (NAP.e || []).filter(e => !e.f || !(FEL.t.some(t => t.id === e.f) || (FEL.kesz || []).some(t => t.id === e.f))) : []).concat(felBlokkok()); }
+function napE(){ const fb = felBlokkok();
+    return (NAP.d === MA ? (NAP.e || []).filter(e => !e.f || !(FEL.t.some(t => t.id === e.f) || fb.some(b => b.f === e.f)))
+        .map(e => e.f && (FEL.kesz || []).some(t => t.id === e.f) && !/^[✅❌]/.test(e.c) ? { ...e, c: '✅ ' + e.c } : e) : []).concat(fb); }
 function napBeosztas(id){ return felBlokkok().find(e => e.f === id) || null; }
 // a feladat időpontjának mentése (hm: 'HH:MM' vagy '' = nincs; perc: hossz) – ha időpontot kap, a határideje is ma lesz
 async function felIdoMent(t, hm, perc){
@@ -2568,7 +2581,8 @@ document.addEventListener('click', async e => {
                 g.textContent = `✓ Áttettem: ${nap.slice(5).replace('-', '.')}.`;
             } else {   // ma 17:00-tól (vagy mostantól, ha már elmúlt) egymás után: a feladat saját időpontja lesz (a napirendben narancs blokk)
                 const most = new Date(), k0 = new Date(MA + 'T17:00:00'); let k = Math.max(+k0, Math.ceil(+most / 9e5) * 9e5); const ki = [];
-                for(const f of t){ const perc = f.perc || 30, hm = hhmm(new Date(k).toISOString()), tt = FEL.t.find(x => x.id === f.id);
+                const fog = napFoglalt(t.map(f => f.id));
+                for(const f of t){ const perc = f.perc || 30; k = szabadKezd(k, perc, fog); const hm = hhmm(new Date(k).toISOString()), tt = FEL.t.find(x => x.id === f.id); fog.push([k, k + perc * 6e4]);
                     if(tt){ if(!(await felIdoMent(tt, hm, perc))) throw new Error('nem sikerült menteni'); }
                     else { await fbBetolt(); await F.fs.setDoc(F.fs.doc(F.db, 'task_meta', uid), { [f.id]: { hm, ho: perc } }, { merge: true });
                         await gFetch(`/lists/${f.l}/tasks/${f.id}`, { method: 'PATCH', body: JSON.stringify({ due: MA + 'T00:00:00.000Z' }) }).catch(() => {}); }
@@ -5374,7 +5388,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20261231-08';
+const QUICK_VER = '20270101-01';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;

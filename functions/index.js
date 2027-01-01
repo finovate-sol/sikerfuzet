@@ -1442,6 +1442,8 @@ async function napiTervUid(uid, ma){
         .filter(e => e.status !== 'cancelled' && !(e.attendees || []).some(a => a.self && a.responseStatus === 'declined')
             && (((e.extendedProperties || {}).private || {}).sfAuto) !== 'napiterv')
         .map(e => ({ c: e.summary || '(nincs cím)', egesz: e.start && !e.start.dateTime ? 1 : 0, szabad: e.transparency === 'transparent',
+            // az utazási idő (a Sikerfüzet naptárában az esemény előtti szürke sáv) is foglalt
+            ut: parseInt((((e.extendedProperties || {}).private || {}).sfTravelMin), 10) || 0,
             k: e.start && e.start.dateTime ? Date.parse(e.start.dateTime) : t0, v: e.end && e.end.dateTime ? Date.parse(e.end.dateTime) : t1 }))
         .filter(e => { const k = e.c + '|' + e.k; if(volt.has(k)) return false; volt.add(k); return true; })
         .sort((a, b) => (b.egesz - a.egesz) || a.k - b.k);
@@ -1456,9 +1458,19 @@ async function napiTervUid(uid, ma){
     const metaRef = db.doc(`task_meta/${uid}`), meta = ((await metaRef.get().catch(() => null)) || { data: () => ({}) }).data() || {};
     const idoje = f => { const m = meta[f.id]; if(!m || !m.hm || f.due !== ma) return null; const k = NT.bpTs(ma, m.hm); return { k, v: k + Math.max(15, +m.ho || 60) * 6e4 }; };
     const beosztott = fel.map(f => ({ f, t: idoje(f) })).filter(x => x.t);
+    // a Quick napirendjében a ma már kipipált és a PG lista időpontos feladatai is ott vannak – ezek helye is foglalt
+    const pgL = ((await ntG(tok, `${NT_TASK}/users/@me/lists?maxResults=100`).catch(() => ({ items: [] }))).items || []).filter(l => l.title === 'Sikerfüzet – PG Modul');
+    const egyebFog = (await Promise.all([
+        // ma kipipáltak (minden listán): határidő nélkül is a mai napirendben látszanak
+        ...[...lis, ...pgL].map(l => ntG(tok, `${NT_TASK}/lists/${encodeURIComponent(l.id)}/tasks?showCompleted=true&showHidden=true&completedMin=${encodeURIComponent(new Date(t0).toISOString())}&maxResults=100`)
+            .then(d => (d.items || []).filter(t => t.status === 'completed').map(t => ({ id: t.id, due: t.due ? String(t.due).slice(0, 10) : ma }))).catch(() => [])),
+        // a PG lista nyitott feladatai (a fenti „fel” ezeket nem tartalmazza)
+        ...pgL.map(l => ntG(tok, `${NT_TASK}/lists/${encodeURIComponent(l.id)}/tasks?showCompleted=false&showHidden=false&maxResults=100`)
+            .then(d => (d.items || []).map(t => ({ id: t.id, due: t.due ? String(t.due).slice(0, 10) : '' }))).catch(() => []))
+    ])).flat().map(idoje).filter(Boolean);
     const top = NT.valaszt(fel, ma, miId).map(f => ({ ...f, perc: NT.becsles(f.c) }));
-    // ami már be van osztva, az marad, ahol van; a többi a szabad helyekre (az időpontok és a már beosztott feladatok közé)
-    const fog = [...esem.filter(e => !e.egesz && !e.szabad), ...beosztott.map(x => x.t)];
+    // ami már be van osztva, az marad, ahol van; a többi a szabad helyekre (az időpontok – utazási idővel – és a már beosztott feladatok közé)
+    const fog = [...esem.filter(e => !e.egesz && !e.szabad).map(e => ({ k: e.k - e.ut * 6e4, v: e.v })), ...beosztott.map(x => x.t), ...egyebFog];
     const marad = top.filter(f => idoje(f)).map(f => ({ ...f, ...idoje(f), mar: 1 }));
     const { blokk: ujTop } = NT.blokkol(top.filter(f => !idoje(f)), fog, ma, { most: Date.now(), tol: '09:00', ig: '20:00' });
     // a többi mai / lejárt feladat is beosztva a maradék helyekre (legfeljebb 6), a lejártak elöl
