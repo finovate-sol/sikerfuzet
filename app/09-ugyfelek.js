@@ -970,7 +970,8 @@ const EF_KIADASOK = ['Lakbér / lakáshitel', 'Rezsi költség (víz, áram, fű
     'Banki megtakarítás / befektetés / lakáskassza / tőkebefektetés', 'Háziállatokra fordított kiadások', 'Folyóiratok / előfizetések', 'Tartásdíj',
     'Tankönyvek / osztálykirándulások / iskolai kötelezettségek', 'Közlekedési költségek (gyermek, élettárs)', 'Tartalékok (nyaralás, beszerzések, autó, tőke)', 'Egyéb költségek + 10% ingadozó tartalék'];
 let efI = null, efFej = 'torodik', efMentT = null, efQ = 0;
-let efUgyfel = !!store.load('sf_ef_ugyfel', false), efEgyes = !!store.load('sf_ef_egyes', false), efNavKicsi = !!store.load('sf_ef_navkicsi', false);
+let efUgyfel = false,   // az Ügyfél-mód megszűnt (a régi beállítás sem kapcsolja be)
+    efEgyes = !!store.load('sf_ef_egyes', false), efNavKicsi = !!store.load('sf_ef_navkicsi', false);
 const efA = () => registry[efI].elemzofuzet.a;
 const efSzam = v => { const n = parseFloat(String(v || '').replace(/\s/g, '').replace(',', '.')); return isNaN(n) ? 0 : n; };
 const efFt = n => Math.round(n).toLocaleString('hu-HU').replace(/ /g, ' ');
@@ -1456,7 +1457,6 @@ function efNyit(i){
     const ov = document.createElement('div'); ov.className = 'ef';
     ov.innerHTML = `<div class="ef-fej"><div class="ef-logo">Pénzügyi elemzés</div>${talLepesHtml(talI === i ? 'el' : '')}<span class="ef-fej-nev"></span><span class="ef-mentve">✓ Automatikusan mentve</span>
             <button type="button" class="ef-mod" data-efmod="egyes" title="Egyszerre egy kérdés, nagyban">Kérdésenként</button>
-            <button type="button" class="ef-mod" data-efmod="ugyfel" title="Ügyfél előtt: elrejti a tanácsadói jelöléseket, nagyobb betűk">Ügyfél-mód</button>
             <button type="button" class="btn ef-nyomtat-g" data-efpdf title="A szabványos, kitölthető „Pénzügyi elemzés” PDF – a beírt adatokkal kitöltve, utána is szerkeszthető">Elemzőfüzet PDF</button><span class="ef-jz"><button type="button" class="ef-mod ef-jz-g" data-efjegyz title="Jegyzet – lenyílik, bármelyik oldalon írható">📝 Jegyzet</button><div class="ef-jz-pop" hidden><div class="ef-jz-f"><b>📝 Jegyzet</b><small>ugyanaz, mint a Jegyzet oldalon</small><button type="button" class="ef-jz-x" data-efjegyz title="Becsukás">▴</button></div><textarea class="ef-in" data-ef="jegyzet" rows="9" placeholder="Írd ide, ami eszedbe jut – automatikusan mentődik."></textarea></div></span><button type="button" class="ef-x" data-efbezar title="Bezárás">✕</button></div>
         <div class="ef-test"><nav class="ef-nav"></nav><div class="ef-jobb"><div class="ef-tart"></div>
             <div class="ef-lab"><button type="button" class="btn" data-efelo>← Előző</button><span class="ef-lab-k"><button type="button" class="ef-lapkesz" data-eflapkesz title="Megjelöli, hogy ez a témakör megvan"></button><button type="button" class="ef-kihagy" data-efkihagy title="Ezt a témakört most nem töltjük ki"></button></span><button type="button" class="btn primary" data-efkov></button></div></div></div>`;
