@@ -594,6 +594,20 @@ html:not(.nagy) #gyNapW .nr-tart{flex:1;min-height:0}html:not(.nagy) #gyNapW .nr
 .fsp{display:flex;gap:6px;flex-wrap:wrap}.fsp button{border:0;border-radius:99px;background:#f1f3f7;font:inherit;font-size:13px;font-weight:800;padding:8px 13px;color:var(--szov);text-transform:none;letter-spacing:0}
 .fsp button.a{background:var(--kek);color:#fff}.fsp button.a.p3{background:#dc2626}.fsp button.a.p2{background:#d97706}.fsp button.a.p1{background:#0284c7}
 .fszk select:disabled{opacity:.6}
+/* feladatszerkesztő: gépen két oszlop – balra az adatok, jobbra a cím és a teljes jegyzet egy nagy dobozban */
+.fszk2 .fs-jobb,.fszk2 .fs-bal{display:flex;flex-direction:column;gap:12px;min-width:0}
+.fszk2 textarea[data-fsnov]{resize:none;overflow:hidden;line-height:1.45}
+.fszk2 #fsMegj{min-height:160px;font-weight:500;font-size:14.5px}
+.fs-linkek{display:flex;flex-wrap:wrap;gap:6px}.fs-linkek:empty{display:none}.fs-linkek .ch{display:inline-flex;align-items:center;text-decoration:none;color:var(--kek);max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.nagy .lap-b:has(.fszk2){max-width:min(1000px,94vw);max-height:min(860px,92vh)}
+@media (min-width:800px){
+  .nagy .fszk2{display:grid;grid-template-columns:minmax(260px,320px) minmax(0,1fr);gap:22px;align-items:start}
+  .nagy .fszk2 .fs-bal{order:-1;grid-column:1;grid-row:1}
+  .nagy .fszk2 .fs-jobb{grid-column:2;grid-row:1;background:#f7f9fc;border:1px solid var(--vonal);border-radius:18px;padding:14px}
+  .nagy .fszk2 .fs-jobb textarea{background:#fff}
+  .nagy .fszk2 #fsMegj{min-height:340px}
+  .nagy .fszk2 .fsd{flex-wrap:wrap}
+}
 
 .nl-ver{font-size:11px;font-weight:600;color:#94a3b8;margin-left:6px}
 .nl-mi-x{display:inline-block;align-self:flex-start;width:auto;background:#fef3c7 !important;color:#b45309 !important;margin:0 4px 0 0 !important}
@@ -766,6 +780,23 @@ html:not(.nagy) .gy-fej .st[title="Szokások"]{display:none}
 .nl-kar .akt.ob{display:flex;gap:8px}
 .nl-kar .akt.ob button{flex:1;min-width:0;white-space:nowrap;font-size:13.5px!important;border:0;border-radius:12px;padding:11px 6px!important;height:auto!important;min-height:44px;line-height:1.2!important;font:inherit;font-weight:700;font-size:14px;background:#fff;cursor:pointer}
 .nl-kar .akt.ob button.p{color:#5b3fd6}.nl-kar .akt.ob button.v{color:#c0263b}
+/* a Visszavonás (és a kártyák többi gombja) keretes, mint a „Jó, kipipálom” / „Javítsd…” */
+.nl-kar .akt button{border:1px solid var(--vonal)!important;background:#fff!important;border-radius:99px!important}
+.nl-kar .akt.ob button{border-radius:12px!important}
+/* szövegablak */
+.sza-ov{position:fixed;inset:0;z-index:9000;background:rgba(15,23,42,.38);display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;transition:opacity .18s}
+.sza-ov.ny{opacity:1}
+.sza{width:100%;max-width:460px;background:#fff;border-radius:20px;box-shadow:0 20px 50px rgba(15,23,42,.25);padding:18px 18px 16px;transform:translateY(10px);transition:transform .18s}
+.sza-ov.ny .sza{transform:none}
+.sza-fej{display:flex;align-items:center;gap:10px}.sza-fej h3{flex:1;margin:0;font-size:17px;font-weight:800;color:var(--szov)}
+.sza-x{width:32px;height:32px;border-radius:99px;border:0;background:#f1f4f8;color:var(--hal);font-size:20px;line-height:1;cursor:pointer}
+.sza-le{margin:8px 0 0;font-size:13.5px;color:var(--hal);line-height:1.45;overflow-wrap:anywhere}
+.sza-t{display:block;width:100%;box-sizing:border-box;margin-top:12px;min-height:120px;resize:vertical;border:1px solid var(--vonal);border-radius:14px;padding:11px 13px;font:inherit;font-size:15px;line-height:1.45;color:var(--szov);background:#fbfcfe;outline:none}
+.sza-t:focus{border-color:var(--kek);background:#fff;box-shadow:0 0 0 3px rgba(47,85,164,.12)}
+.sza-g{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.sza-b{height:40px;padding:0 16px;border-radius:12px;border:1px solid var(--vonal);background:#fff;color:var(--szov);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.sza-b.fo{background:var(--kek);border-color:var(--kek);color:#fff}.sza-b.fo:disabled{opacity:.45;cursor:default}
+@media (max-width:600px){.sza-ov{align-items:flex-end;padding:0}.sza{max-width:none;border-radius:22px 22px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom))}.sza-b{flex:1}}
 /* gépen a középső rész is egy dobozban, mint a két oldalsó */
 .nagy .gy::before{content:"";grid-column:fej-start / fej-end;grid-row:fej-start / tst-end;background:#fff;border-radius:24px;box-shadow:0 1px 2px rgba(15,23,42,.08),0 10px 28px rgba(15,23,42,.10);pointer-events:none}
 .nagy .gy > .gy-fej,.nagy .gy > #gyBe,.nagy .gy > .pk,.nagy .gy > .gy-tart,.nagy .gy > .tst{position:relative;z-index:1;margin-left:20px!important;margin-right:20px!important}
@@ -1630,6 +1661,23 @@ const OP = {
     },
     async esemenyVissza(v){ await modosit('privat', 'emberek', d => { d.esem = (d.esem || []).filter(x => x.id !== v.id); return true; }); }
 };
+// ===================== Szövegablak (a böngésző prompt() helyett): cím, magyarázat, többsoros mező, Mégse / OK =====================
+function szovegAblak({ cim, le = '', ph = '', gomb = 'Küldés', kotelezo = true, alap = '' }){
+    return new Promise(ok => {
+        const ov = document.createElement('div'); ov.className = 'sza-ov';
+        ov.innerHTML = `<div class="sza" role="dialog" aria-modal="true" aria-label="${esc(cim)}"><div class="sza-fej"><h3>${esc(cim)}</h3><button type="button" class="sza-x" data-szax aria-label="Bezárás">×</button></div>
+            ${le ? `<p class="sza-le">${esc(le)}</p>` : ''}<textarea class="sza-t" rows="5" placeholder="${esc(ph)}">${esc(alap)}</textarea>
+            <div class="sza-g"><button type="button" class="sza-b" data-szax>Mégse</button><button type="button" class="sza-b fo" data-szaok>${esc(gomb)}</button></div></div>`;
+        document.body.append(ov); requestAnimationFrame(() => ov.classList.add('ny'));
+        const t = ov.querySelector('textarea'), okG = ov.querySelector('[data-szaok]');
+        const frissit = () => { okG.disabled = kotelezo && !t.value.trim(); }; frissit(); t.addEventListener('input', frissit);
+        setTimeout(() => t.focus(), 80);
+        const vege = v => { ov.classList.remove('ny'); setTimeout(() => ov.remove(), 180); document.removeEventListener('keydown', bill, true); ok(v); };
+        const bill = e => { if(e.key === 'Escape'){ e.preventDefault(); vege(null); } else if(e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !okG.disabled){ e.preventDefault(); vege(t.value.trim()); } };
+        document.addEventListener('keydown', bill, true);
+        ov.addEventListener('click', e => { if(e.target === ov || e.target.closest('[data-szax]')) return vege(null); if(e.target.closest('[data-szaok]') && !okG.disabled) vege(t.value.trim()); });
+    });
+}
 // ===================== Google Feladatok (ugyanaz a kapcsolat, mint az appban) =====================
 // Az app a Google-hozzáférést a szerveren tartja (gcalToken); a friss tokent a böngészőben is eltárolja – ugyanezt használjuk.
 const TASKS_API = 'https://tasks.googleapis.com/tasks/v1';
@@ -2622,7 +2670,7 @@ async function miAtad(f){
 document.addEventListener('click', async e => {
     const jo = e.target.closest('[data-mijo]'), jv = e.target.closest('[data-mijav]'); if(!jo && !jv) return;
     const g = jo || jv; if(g.disabled) return; const [b, l, id] = g.dataset[jo ? 'mijo' : 'mijav'].split('|');
-    if(jv){ const t = prompt('Mit javítson az MI?', ''); if(!t || !t.trim()) return; g.disabled = true;
+    if(jv){ const t = await szovegAblak({ cim: 'Mit javítson az MI?', le: g.dataset.mic ? '„' + g.dataset.mic + '”' : '', ph: 'pl. rövidebben, tegezve, és kérdezz rá a határidőre is', gomb: 'Átadom javításra' }); if(!t) return; g.disabled = true;
         await miAtad({ l, id, c: g.dataset.mic || 'feladat', javit: t.trim(), b });
         modosit('privat', 'minaplo', d => { const x = (d.bej || []).find(y => y.id === b); if(!x) return false; x.all = 'javitas'; return true; }).catch(() => {});
         g.textContent = '↻ Javításra átadva'; return; }
@@ -3239,22 +3287,34 @@ function felSzerk(id){
     const opc = g => lk.filter(l => !!l.m === g).map(l => `<option value="${esc(l.id)}"${l.id === t.l ? ' selected' : ''}>${esc(l.n || 'Lista')}</option>`).join('');
     const H = holnapStr();
     lapNyit(`<h2>Feladat szerkesztése</h2>
-      <div class="fszk">
-        <label>Cím<textarea id="fsCim" rows="2" maxlength="500">${esc(t.c)}</textarea></label>
+      <div class="fszk fszk2">
+        <div class="fs-jobb">
+        <label>Cím<textarea id="fsCim" rows="2" data-fsnov maxlength="500">${esc(t.c)}</textarea></label>
+        <label>Megjegyzés<textarea id="fsMegj" rows="8" data-fsnov maxlength="2000" placeholder="Részletek, link, telefonszám…">${esc(t.n || '')}</textarea></label>
+        <div class="fs-linkek" id="fsLinkek"></div>
+        </div>
+        <div class="fs-bal">
         <label>Határidő<span class="fsd"><input type="date" id="fsDat" value="${esc(t.d || '')}"><button type="button" data-fsd="${MA}">Ma</button><button type="button" data-fsd="${H}">Holnap</button><button type="button" data-fsd="">Nincs</button></span></label>
         <label>Időpont<span class="fsd"><input type="time" id="fsIdo" step="900" value="${esc(t.hm || '')}"><select id="fsHossz">${[15, 30, 45, 60, 90, 120, 180].map(m => `<option value="${m}"${(t.ho || 60) === m ? ' selected' : ''}>${m < 60 ? m + ' perc' : (m / 60 + ' óra').replace('.5', ',5')}</option>`).join('')}</select><button type="button" data-fsido>Nincs</button></span></label>
         <label>Prioritás<span class="fsp" id="fsPrio">${['', ...PRIO].map(x => `<button type="button" class="${(t.p || '') === x ? 'a' : ''} p${PRIO_SZ[x] || 0}" data-fsp="${x}">${x || 'Nincs'}</button>`).join('')}</span></label>
         <label>Lista<select id="fsLis"${t.pgj ? ' disabled title="A PG Modul feladata a saját listáján marad"' : ''}>${opc(false) ? `<optgroup label="Céges">${opc(false)}</optgroup>` : ''}${opc(true) ? `<optgroup label="Magán">${opc(true)}</optgroup>` : ''}</select></label>
-        <label>Megjegyzés<textarea id="fsMegj" rows="3" maxlength="2000" placeholder="Részletek, link, telefonszám…">${esc(t.n || '')}</textarea></label>
         <button type="button" class="fs-mi" data-fsmi>🤖 MI megoldja – add át</button>
         <button type="button" class="fs-tor" data-fstor>Feladat törlése</button>
+        </div>
       </div>
       <div class="gombsor"><button type="button" class="gs2" data-lapzar>Mégse</button><button type="button" class="gs1" data-fsment>Mentés</button></div>`);
+    // a cím és a jegyzet mindig teljes hosszában látszik (a mező a szöveghez nő), a jegyzet linkjei kattinthatók
+    const novel = ta => { ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 2) + 'px'; };
+    const linkek = () => { const l = [...new Set((String($('fsMegj').value).match(/https?:\/\/[^\s<>"')]+/g) || []))].slice(0, 8);
+        $('fsLinkek').innerHTML = l.map(u => { let n = u; try { const x = new URL(u); const ut = x.pathname; n = /\/document\//.test(ut) ? 'Google Dokumentum' : /\/spreadsheets\//.test(ut) ? 'Google Táblázat' : /\/presentation\//.test(ut) ? 'Google Diák' : /drive\.google/.test(x.hostname) ? 'Drive-fájl' : x.hostname.replace(/^www\./, ''); } catch(_){}
+            return `<a class="ch" href="${esc(u)}" target="_blank" rel="noopener">🔗 ${esc(n)}</a>`; }).join(''); };
+    $('lapB').querySelectorAll('[data-fsnov]').forEach(ta => { ta.addEventListener('input', () => { novel(ta); if(ta.id === 'fsMegj') linkek(); }); requestAnimationFrame(() => novel(ta)); });
+    linkek();
     $('lapB').onclick = async e => {
         const d = e.target.closest('[data-fsd]'); if(d){ $('fsDat').value = d.dataset.fsd; return; }
         if(e.target.closest('[data-fsido]')){ $('fsIdo').value = ''; return; }
-        if(e.target.closest('[data-fsmi]')){ const ut = prompt('Mit csináljon az MI? (nem kötelező – pl. „írj válaszvázlatot Kónya Anettnek”)', ''); if(ut === null) return;
-            lapZar(); miAtad({ l: t.l, id: t.id, c: t.c, notes: t.n || '', utasitas: ut.trim() }); return; }
+        if(e.target.closest('[data-fsmi]')){ (async () => { const ut = await szovegAblak({ cim: 'Átadod az MI-nek?', le: '„' + t.c + '” – ha szeretnéd, írd le, mit csináljon (nem kötelező).', ph: 'pl. írj válaszvázlatot Kónya Anettnek', gomb: 'Átadom', kotelezo: false }); if(ut === null) return;
+            lapZar(); miAtad({ l: t.l, id: t.id, c: t.c, notes: t.n || '', utasitas: ut.trim() }); })(); return; }
         const pb = e.target.closest('[data-fsp]'); if(pb){ $('fsPrio').querySelectorAll('button').forEach(b => b.classList.toggle('a', b === pb)); return; }
         if(e.target.closest('[data-fstor]')){
             if(!confirm('Biztosan törlöd ezt a feladatot a Google Feladatokból?')) return;
@@ -3313,8 +3373,8 @@ async function feladatPipal(id){
 document.addEventListener('click', e => {
     const p = e.target.closest('[data-fpip]'); if(p){ feladatPipal(p.dataset.fpip); return; }
     const m = e.target.closest('[data-fmi]'); if(m){ const t = FEL.t.find(x => x.id === m.dataset.fmi); if(!t) return;
-        const ut = prompt(`Átadod az MI-nek? „${t.c}”\nHa szeretnéd, írd le, mit csináljon (nem kötelező):`, ''); if(ut === null) return;
-        MIA.sor[t.id] = 'kert'; ls.set('sf_gy_mi', MIA); feladatRajz(); miAtad({ l: t.l, id: t.id, c: t.c, notes: t.n || '', utasitas: ut.trim() }); return; }
+        szovegAblak({ cim: 'Átadod az MI-nek?', le: '„' + t.c + '” – ha szeretnéd, írd le, mit csináljon (nem kötelező).', ph: 'pl. írj válaszvázlatot, vagy nézd meg, mi kell hozzá', gomb: 'Átadom', kotelezo: false }).then(ut => { if(ut === null) return;
+            MIA.sor[t.id] = 'kert'; ls.set('sf_gy_mi', MIA); feladatRajz(); miAtad({ l: t.l, id: t.id, c: t.c, notes: t.n || '', utasitas: ut.trim() }); }); return; }
     const fs = e.target.closest('[data-fszerk]'); if(fs){ felSzerk(fs.dataset.fszerk); return; }
     if(e.target.closest('[data-flap]')) return flapNyit();
     if(e.target.closest('[data-felfrissit]')) return feladatFrissit(true);
@@ -5680,7 +5740,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20270101-07';
+const QUICK_VER = '20270101-09';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;

@@ -137,7 +137,7 @@ document.addEventListener('click', async e => {
     const jo = e.target.closest('[data-mnjo]'), jv = e.target.closest('[data-mnjav]');
     if(jo || jv){ const x = (mnCache || []).find(y => y.id === (jo || jv).dataset[jo ? 'mnjo' : 'mnjav']); if(!x) return;
         const g = jo || jv; let szoveg = '';
-        if(jv){ szoveg = (prompt(x.all === 'nem' ? 'Mit próbáljon másképp az MI?' : 'Mit javítson az MI?', '') || '').trim(); if(!szoveg) return; }
+        if(jv){ szoveg = (await mnSzovegAblak(x.all === 'nem' ? 'Mit próbáljon másképp az MI?' : 'Mit javítson az MI?', x.c || x.cim || '') || '').trim(); if(!szoveg) return; }
         g.disabled = true; g.textContent = jo ? 'Kipipálom…' : 'Átadom…';
         try { if(jo) await mnJovahagy(x); else await mnJavit(x, szoveg);
             if(typeof sfToast === 'function') sfToast(jo ? 'Jóváhagyva, a feladat kipipálva ✓' : 'Visszaadva az MI-nek – a következő futásnál átdolgozza');
@@ -151,3 +151,22 @@ document.addEventListener('input', e => {
     mnKer = e.target.value; const pos = e.target.selectionStart;
     renderMiNaplo().then(() => { const i = document.querySelector('[data-mnker]'); if(i){ i.focus(); try { i.setSelectionRange(pos, pos); } catch(_){} } });
 });
+
+// Javítás szövege: rendes ablak többsoros mezővel (a böngésző prompt() helyett)
+function mnSzovegAblak(cim, targy){
+    return new Promise(ok => {
+        const e_ = t => String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+        const ov = document.createElement('div'); ov.className = 'modal-overlay'; ov.style.zIndex = '10050';
+        ov.innerHTML = `<div class="modal" role="dialog" aria-modal="true" style="max-width:500px"><div class="modal-head"><h3>${e_(cim)}</h3><button class="modal-x" data-mnsx aria-label="Bezárás">&times;</button></div>
+            <div class="modal-body">${targy ? `<p style="margin:0 0 10px;font-size:13.5px;color:var(--muted)">„${e_(targy)}”</p>` : ''}
+            <textarea rows="6" style="width:100%;box-sizing:border-box;min-height:140px;resize:vertical;border:1px solid var(--border,#dbe2ec);border-radius:12px;padding:11px 13px;font:inherit;font-size:14.5px;line-height:1.45" placeholder="pl. rövidebben, tegezve, és kérdezz rá a határidőre is"></textarea></div>
+            <div class="modal-foot"><button class="btn" data-mnsx>Mégse</button><button class="pv-ment" data-mnsok disabled>Átadom javításra</button></div></div>`;
+        document.body.appendChild(ov);
+        const t = ov.querySelector('textarea'), g = ov.querySelector('[data-mnsok]');
+        t.addEventListener('input', () => { g.disabled = !t.value.trim(); }); setTimeout(() => t.focus(), 60);
+        const vege = v => { document.removeEventListener('keydown', bill, true); ov.remove(); ok(v); };
+        const bill = e => { if(e.key === 'Escape'){ e.preventDefault(); vege(null); } else if(e.key === 'Enter' && (e.metaKey || e.ctrlKey) && t.value.trim()){ e.preventDefault(); vege(t.value.trim()); } };
+        document.addEventListener('keydown', bill, true);
+        ov.addEventListener('click', e => { if(e.target === ov || e.target.closest('[data-mnsx]')) return vege(null); if(e.target.closest('[data-mnsok]') && t.value.trim()) vege(t.value.trim()); });
+    });
+}
