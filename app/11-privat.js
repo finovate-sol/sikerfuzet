@@ -467,6 +467,7 @@ async function renderEmberek(){
         ${csop.map(([cim, l]) => `<section class="card pv-kartya"><h4 class="pv-cim">${esc(cim)}</h4>${l.map(sor).join('')}</section>`).join('')}
         ${mult.length ? `<section class="card pv-kartya em-mult"><h4 class="pv-cim">Elmúlt</h4>${mult.map(sor).join('')}</section>` : ''}
         ${!osszes.length ? `<section class="card pv-kartya pv-ures-k"><h4 class="pv-cim">Mit ne felejts el?</h4><p>Vedd fel a születésnapokat, névnapokat, évfordulókat, de az egyszeri programokat is (koncert, utazás, esküvő). A Ma oldalon időben szólok, és egy gombbal a telefon naptárába is bekerülnek, emlékeztetővel.</p></section>` : ''}`;
+    emRpRajz(d);
 }
 async function emModal(id, elotolt){
     const d = await prvBetolt('emberek');
@@ -646,6 +647,7 @@ async function renderKonyvek(){
         ${felb.length ? `<section class="card pv-kartya kv-halv"><h4 class="pv-cim">Félbehagyott</h4>${felb.map(sor).join('')}</section>` : ''}
         ${regi.length ? `<section class="card pv-kartya kv-halv"><h4 class="pv-cim">Korábban elolvasott<span class="pv-szam">${regi.length}</span></h4>${regi.map(sor).join('')}</section>` : ''}
         ${!l.length ? `<section class="card pv-kartya pv-ures-k"><h4 class="pv-cim">Mit olvasol most?</h4><p>Vedd fel a könyvet, amit épp olvasol, és azokat, amiket szeretnél elolvasni. Az oldalszámból látod, hol tartasz és mikorra végzel, a kiemelt gondolatok pedig a Jegyzetek közé is bekerülnek. Az éves céllal azt is látod, tartod-e a tempót.</p></section>` : ''}`;
+    kvRpRajz(d);
 }
 async function kvModal(id){
     const d = await prvBetolt('konyvek');
@@ -904,7 +906,7 @@ document.addEventListener('click', async e => {
     const ob = e.target.closest('[data-kvold]');
     if(ob){
         const d = await prvBetolt('konyvek'), k = kvLista(d).find(x => x.id === ob.dataset.kvold); if(!k) return;
-        const inp = lap.querySelector(`[data-kvoldi="${CSS.escape(k.id)}"]`), v = inp && parseInt(inp.value, 10);
+        const inp = (ob.parentElement && ob.parentElement.querySelector('[data-kvoldi]')) || lap.querySelector(`[data-kvoldi="${CSS.escape(k.id)}"]`), v = inp && parseInt(inp.value, 10);
         if(!(v >= 0)){ if(inp) inp.focus(); return; }
         kvOldalRogzit(d, k, v); prvFrissit(); return;
     }
@@ -914,7 +916,7 @@ document.addEventListener('click', async e => {
     if(lap.id !== 'page-konyvek') { const sz = e.target.closest('[data-kvszerk]'); if(sz){ kvModal(sz.dataset.kvszerk); } return; }
     if(e.target.closest('[data-kvuj]')){ kvModal(null); return; }
     if(e.target.closest('[data-kvimport]')){ kvImportModal(); return; }
-    const sz = e.target.closest('[data-kvszerk]'); if(sz){ kvModal(sz.dataset.kvszerk); return; }
+    const sz = e.target.closest('[data-kvszerk]'); if(sz){ rpValaszt('konyvek', sz.dataset.kvszerk, kvModal); return; }
     if(e.target.closest('[data-kvcel]')){
         const d = await prvBetolt('konyvek'), ev = ezMa().slice(0, 4);
         const v = prompt(`Hány könyvet szeretnél elolvasni ${ev}-ben?`, String((d.cel || {})[ev] || 12));
@@ -2271,6 +2273,7 @@ async function renderKiszemelt(){
             : nyitott.length ? '' : `<section class="card pv-kartya pv-ures-k"><h4 class="pv-cim">Mit vennél meg szívesen?</h4><p>Egy szobor, egy illatosító, egy jó póló – apróságok, amiket kinéztél, és nem akarod elfelejteni. Ha megvetted, pipáld ki.</p></section>`}
         ${vett.length ? `<details class="card ksz-vett"><summary>Megvett<span>${vett.length}</span></summary>${vett.map(sor).join('')}</details>` : ''}
         <p class="ksz-megj">Nagyobb vásárlásra, amire félre kell tenni, a <a href="#" data-kszpz>Pénzügyek → Kívánságlista</a> való.</p>`;
+    kszRpRajz(d);
 }
 async function kszSzerk(id){
     const d = await prvBetolt('kiszemelt'); const x = (d.lista || []).find(y => y.id === id); if(!x) return;
@@ -2319,7 +2322,7 @@ document.addEventListener('submit', async e => {
 document.addEventListener('click', async e => {
     if(!e.target.closest('#kszBody')) return;
     const sz = e.target.closest('[data-kszszuro]'); if(sz){ kszSzuro = sz.dataset.kszszuro; renderKiszemelt(); return; }
-    const sk = e.target.closest('[data-kszszerk]'); if(sk){ kszSzerk(sk.dataset.kszszerk); return; }
+    const sk = e.target.closest('[data-kszszerk]'); if(sk){ rpValaszt('kiszemelt', sk.dataset.kszszerk, kszSzerk); return; }
     if(e.target.closest('[data-kszpz]')){ e.preventDefault(); prvMenj('penzugyek', () => { pzView = 'nyilv'; pzNyilv = 'kivan'; renderPzView(); }); return; }
     const vb = e.target.closest('[data-kszvett]');
     if(vb){
@@ -2327,6 +2330,133 @@ document.addEventListener('click', async e => {
         if(x.vett) delete x.vett; else x.vett = ezMa();
         prvMent('kiszemelt'); renderKiszemelt();
     }
+});
+
+// ===================== Közös jobb oldali Részletek-sáv: Események, Olvasás, Kiszemeltek =====================
+// Gépen (≥1061px) a lista mellett állandó sáv, mint a Szokásoknál és a Céloknál: kiválasztás nélkül áttekintés,
+// egy elemre kattintva annak részletei. Telefonon nincs sáv – ott a szerkesztő ablak nyílik, mint eddig.
+const RP_KIV = { emberek: null, konyvek: null, kiszemelt: null };
+const RP_BODY = { emberek: 'emberekBody', konyvek: 'konyvekBody', kiszemelt: 'kszBody' };
+function rpPanel(lap){
+    const pg = document.getElementById('page-' + lap), w = pg && (pg.querySelector(':scope > .page-wrap') || pg); if(!w) return null;
+    let p = w.querySelector(':scope > .pv-rp');
+    if(!p){ p = document.createElement('aside'); p.className = 'pv-rp'; p.dataset.rplap = lap; p.setAttribute('aria-label', 'Részletek'); w.appendChild(p); }
+    return p;
+}
+const rpAktiv = lap => { const p = rpPanel(lap); return !!(p && getComputedStyle(p).display !== 'none' && p.getClientRects().length); };
+function rpKeret(p, { fej, test, lab, uj }){
+    const b0 = p.querySelector('.pv-rp-b'), fel = b0 && p.dataset.rpkulcs === uj ? b0.scrollTop : 0;
+    p.dataset.rpkulcs = uj || '';
+    p.innerHTML = `<div class="pv-rp-f">${fej}</div><div class="pv-rp-b">${test}</div>${lab ? `<div class="pv-rp-l">${lab}</div>` : ''}`;
+    if(fel) p.querySelector('.pv-rp-b').scrollTop = fel;
+}
+const rpX = '<button type="button" class="pv-rp-x" data-rpzar aria-label="Bezárás">×</button>';
+const rpAttekFej = tipp => `<b class="pv-rp-fc">Áttekintés</b><span class="pv-rp-tipp">${tipp}</span>`;
+const rpCs = (n, v, al) => `<div class="pv-rp-cs"><b>${v}</b><span>${n}</span>${al ? `<em>${al}</em>` : ''}</div>`;
+const rpSor = (n, v) => v ? `<div class="pv-rp-sor"><span>${n}</span><b>${v}</b></div>` : '';
+const rpSorok = l => { const h = l.join(''); return h ? `<div class="pv-rp-sorok">${h}</div>` : ''; };
+const rpCim = t => `<h4 class="pv-rp-h">${t}</h4>`;
+function rpJelol(lap, attr){
+    document.querySelectorAll(`#${RP_BODY[lap]} [${attr}]`).forEach(b => (b.closest('.ksz-sor, .kv-olvas') || b).classList.toggle('rp-kiv', !!RP_KIV[lap] && b.getAttribute(attr) === RP_KIV[lap]));
+}
+// egy elem kiválasztása: gépen a sávban, telefonon a régi ablak
+function rpValaszt(lap, id, ablak){
+    if(!rpAktiv(lap)){ ablak(id); return; }
+    RP_KIV[lap] = id; rpFrissit(lap);
+}
+function rpFrissit(lap){
+    const d = PRV[lap]; if(!d) return;
+    if(lap === 'emberek') emRpRajz(d); else if(lap === 'konyvek') kvRpRajz(d); else if(lap === 'kiszemelt') kszRpRajz(d);
+}
+// ---- Események ----
+function emRpRajz(d){
+    const p = rpPanel('emberek'); if(!p || !d) return;
+    const l = emOsszes(d), x = RP_KIV.emberek ? l.find(y => y.ev.id === RP_KIV.emberek) : null; if(RP_KIV.emberek && !x) RP_KIV.emberek = null;
+    rpJelol('emberek', 'data-emszerk');
+    if(!x){
+        const kozel = emKozelgo(d), het = kozel.filter(y => y.k.nap <= 6).length, ho = kozel.filter(y => y.k.nap <= 30).length;
+        const tip = Object.keys(EM_TIP).map(t => [t, l.filter(y => y.ev.t === t).length]).filter(z => z[1]);
+        rpKeret(p, { uj: '', fej: rpAttekFej('Kattints egy eseményre a részleteihez'),
+            test: `<div class="pv-rp-csempek">${rpCs('Összesen', l.length)}${rpCs('7 napon belül', het)}${rpCs('30 napon belül', ho)}${rpCs('Évente ismétlődő', l.filter(y => y.ev.ism !== false).length)}</div>
+                ${kozel.length ? rpCim('Legközelebb') + `<div class="pv-rp-lista">${kozel.slice(0, 6).map(y => `<button type="button" class="pv-rp-li" data-emszerk="${esc(y.ev.id)}">${emIk(y.ev.t)}<span><b>${esc(y.ev.n)}</b><small>${esc(emDatSzo(y.ev, y.k))}</small></span><em class="${y.k.nap <= (y.ev.elore ?? 7) ? 'kozel' : ''}">${emNapSzo(y.k.nap)}</em></button>`).join('')}</div>` : ''}
+                ${tip.length ? rpCim('Típusok') + rpSorok(tip.map(([t, n]) => rpSor(`<i class="pv-rp-pont" style="--c:${emTip(t)[1]}"></i>${emTip(t)[0]}`, n))) : ''}
+                ${!l.length ? '<p class="pv-rp-ures">Még nincs eseményed. Vedd fel a születésnapokat, évfordulókat és a programokat – időben szólok.</p>' : ''}`,
+            lab: '<button type="button" class="btn primary" data-rpemuj>＋ Új esemény</button>' });
+        return;
+    }
+    const ev = x.ev, k = x.k, elore = (EM_ELORE.find(z => z[0] === +ev.elore) || [0, 'Aznap'])[1];
+    rpKeret(p, { uj: ev.id, fej: `${emIk(ev.t, 'pv-rp-ik')}<span class="pv-rp-cim"><b>${esc(ev.n)}</b><small>${esc(emTip(ev.t)[0])}</small></span>${rpX}`,
+        test: `<div class="pv-rp-nagy${k.nap >= 0 && k.nap <= (ev.elore ?? 7) ? ' kozel' : ''}"><b>${k.nap === 0 ? 'Ma!' : k.nap === 1 ? 'Holnap' : k.nap < 0 ? emNapSzo(k.nap) : `${k.nap}<small> nap múlva</small>`}</b><span>${esc(emDatSzo(ev, k))}${emAl(ev, k) ? ' · ' + esc(emAl(ev, k)) : ''}</span></div>
+            ${rpSorok([rpSor('Ismétlődés', ev.ism === false ? 'Egyszeri' : 'Minden évben'), rpSor('Kihez kötődik', esc(ev.ki || '')), rpSor('Időpont', esc(ev.ido || '')),
+                rpSor('Emlékeztető', esc(elore + (+ev.elore ? ' előtte' : ''))), rpSor('Évszám', ev.ev && ev.ism !== false ? String(ev.ev) : '')])}
+            ${ev.megj ? rpCim('Megjegyzés') + `<p class="pv-rp-megj">${esc(ev.megj)}</p>` : ''}`,
+        lab: '<button type="button" class="btn primary" data-rpemszerk>Szerkesztés</button><button type="button" class="btn" data-rpemics>Naptárba</button>' });
+}
+// ---- Olvasás ----
+function kvRpRajz(d){
+    const p = rpPanel('konyvek'); if(!p || !d) return;
+    const l = kvLista(d), k = RP_KIV.konyvek ? l.find(y => y.id === RP_KIV.konyvek) : null; if(RP_KIV.konyvek && !k) RP_KIV.konyvek = null;
+    rpJelol('konyvek', 'data-kvszerk');
+    const ma = ezMa();
+    if(!k){
+        const ev = ma.slice(0, 4), cel = +((d.cel || {})[ev]) || 0, idei = l.filter(y => y.st === 'kesz' && String(y.vege || '').startsWith(ev)).length, olvas = l.filter(y => y.st === 'olvas');
+        const napok = Array.from({ length: 14 }, (_, i) => ezPlusz(ma, i - 13)), oldal = napok.map(s => kvOldalak(d, s, s)), max = Math.max(1, ...oldal);
+        rpKeret(p, { uj: '', fej: rpAttekFej('Kattints egy könyvre a részleteihez'),
+            test: `<div class="pv-rp-csempek">${rpCs('Elolvasva ' + ev + '-ben', cel ? `${idei}<small>/${cel}</small>` : idei)}${rpCs('Most olvasom', olvas.length)}${rpCs('Oldal a héten', kvOldalak(d, ezHetfo(ma), ma))}${rpCs('Oldal a hónapban', kvOldalak(d, ma.slice(0, 7) + '-01', ma))}</div>
+                ${rpCim('Az elmúlt 14 nap')}<div class="pv-rp-oszl" role="img" aria-label="Olvasott oldalak az elmúlt 14 napban">${oldal.map((o, i) => `<span title="${prvDatumSzo(napok[i])}: ${o} oldal"><i style="height:${o ? Math.max(6, Math.round(o / max * 100)) : 0}%"></i><em>${ezD(napok[i]).getDate()}</em></span>`).join('')}</div>
+                ${olvas.length ? rpCim('Most olvasom') + `<div class="pv-rp-lista">${olvas.map(y => `<button type="button" class="pv-rp-li" data-kvszerk="${esc(y.id)}">${kvBorito(y, 'kicsi')}<span><b>${esc(y.c)}</b><small>${y.oldal ? `${y.most || 0} / ${y.oldal} oldal · ${kvPct(y)}%` : `${y.most || 0}. oldal`}</small></span></button>`).join('')}</div>` : ''}
+                ${!l.length ? '<p class="pv-rp-ures">Vedd fel a könyvet, amit épp olvasol – az oldalszámból látod, hol tartasz és mikorra végzel.</p>' : ''}`,
+            lab: '<button type="button" class="btn primary" data-rpkvuj>＋ Új könyv</button>' });
+        return;
+    }
+    const olvNap = Object.values(k.naplo || {}).filter(v => v > 0).length;
+    rpKeret(p, { uj: k.id, fej: `${kvBorito(k, 'kicsi pv-rp-bor')}<span class="pv-rp-cim"><b>${esc(k.c)}</b><small>${esc(k.szerzo || KV_ALL[k.st] || '')}</small></span>${rpX}`,
+        test: `<div class="pv-rp-chip">${esc(KV_ALL[k.st] || '')}</div>
+            ${k.oldal ? `<div class="pv-rp-hal"><span class="ma-csik"><i style="width:${kvPct(k)}%"></i></span><span>${k.most || 0} / ${k.oldal} oldal · <b>${kvPct(k)}%</b></span>${kvVarhato(k) ? `<em>${esc(kvVarhato(k))}</em>` : ''}</div>` : ''}
+            ${k.st === 'olvas' || k.st === 'felb' ? kvGyorsHtml(k) : ''}
+            ${rpSorok([rpSor('Szerző', esc(k.szerzo || '')), rpSor('Oldalszám', k.oldal ? k.oldal + ' oldal' : ''), rpSor('Elkezdtem', k.kezd ? esc(prvDatumSzo(k.kezd)) : ''), rpSor('Befejeztem', k.vege && k.st === 'kesz' ? esc(prvDatumSzo(k.vege)) : ''),
+                rpSor('Értékelés', k.ert ? `<span class="kv-csillag">${kvCsillag(k.ert)}</span>` : ''), rpSor('Olvasási napok', olvNap ? olvNap + ' nap' : '')])}
+            ${(k.kiemel || []).length ? rpCim(`Kiemelt gondolatok · ${k.kiemel.length}`) + `<div class="pv-rp-q">${k.kiemel.map(q => `<blockquote>${esc(q.t)}${q.o ? `<em>${q.o}. oldal</em>` : ''}</blockquote>`).join('')}</div>` : ''}`,
+        lab: `<button type="button" class="btn primary" data-rpkvszerk>Szerkesztés</button>${k.st === 'kov' ? `<button type="button" class="btn" data-kvkezd="${esc(k.id)}">Kezdem</button>` : ''}` });
+}
+// ---- Kiszemeltek ----
+function kszRpRajz(d){
+    const p = rpPanel('kiszemelt'); if(!p || !d) return;
+    const l = d.lista || [], x = RP_KIV.kiszemelt ? l.find(y => y.id === RP_KIV.kiszemelt) : null; if(RP_KIV.kiszemelt && !x) RP_KIV.kiszemelt = null;
+    rpJelol('kiszemelt', 'data-kszszerk');
+    if(!x){
+        const ny = l.filter(y => !y.vett), ev = ezMa().slice(0, 4), idei = l.filter(y => y.vett && String(y.vett).startsWith(ev));
+        const ft = n => n ? pzFt(n) + '<small> Ft</small>' : '—';
+        const kat = KSZ_KAT.map(k => [k, ny.filter(y => (y.kat || 'egyeb') === k[0])]).filter(z => z[1].length);
+        rpKeret(p, { uj: '', fej: rpAttekFej('Kattints egy tételre a részleteihez'),
+            test: `<div class="pv-rp-csempek">${rpCs('Kiszemelt', ny.length)}${rpCs('Összesen kb.', ft(ny.reduce((a, y) => a + (y.ar || 0), 0)))}${rpCs('Megvett ' + ev + '-ben', idei.length)}${rpCs('Erre ment el', ft(idei.reduce((a, y) => a + (y.ar || 0), 0)))}</div>
+                ${kat.length ? rpCim('Kategóriák szerint') + rpSorok(kat.map(([k, t]) => rpSor(`<i class="pv-rp-pont" style="--c:${k[2]}"></i>${esc(k[1])}`, `${t.length} db${t.some(y => y.ar) ? ' · ' + pzFt(t.reduce((a, y) => a + (y.ar || 0), 0)) + ' Ft' : ''}`))) : ''}
+                ${!l.length ? '<p class="pv-rp-ures">Írd be a lista tetején, mit szemeltél ki – ha megvetted, pipáld ki.</p>' : ''}` });
+        return;
+    }
+    const k = kszKat(x.kat), link = x.link && ezLinkOk(x.link) ? x.link : '', dom = link ? (() => { try { return new URL(link).hostname.replace(/^www\./, ''); } catch(e){ return ''; } })() : '';
+    rpKeret(p, { uj: x.id, fej: `<span class="pv-rp-ik" style="--c:${k[2]}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1zM9 8V6a3 3 0 0 1 6 0v2"/></svg></span><span class="pv-rp-cim"><b>${esc(x.n)}</b><small>${esc(k[1])}</small></span>${rpX}`,
+        test: `${x.ar ? `<div class="pv-rp-nagy"><b>${pzFt(x.ar)}<small> Ft</small></b><span>becsült ár</span></div>` : ''}
+            ${x.vett ? `<div class="pv-rp-chip ok">✓ Megvetted ${esc(prvDatumSzo(x.vett))}</div>` : ''}
+            ${rpSorok([rpSor('Kategória', esc(k[1])), rpSor('Felvéve', x.d ? esc(prvDatumSzo(String(x.d).slice(0, 10))) : ''), rpSor('Webshop', link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${esc(dom || 'megnyitás')} ↗</a>` : '')])}
+            ${x.megj ? rpCim('Megjegyzés') + `<p class="pv-rp-megj">${esc(x.megj)}</p>` : ''}`,
+        lab: `<button type="button" class="btn primary" data-rpkszvett>${x.vett ? 'Mégsem vettem meg' : '✓ Megvettem'}</button><button type="button" class="btn" data-rpkszszerk>Szerkesztés</button>` });
+}
+// a sáv gombjai
+document.addEventListener('click', async e => {
+    const p = e.target.closest('.pv-rp'); if(!p) return;
+    const lap = p.dataset.rplap, c = s => e.target.closest(s);
+    if(c('[data-rpzar]')){ RP_KIV[lap] = null; rpFrissit(lap); return; }
+    if(c('[data-rpemuj]')){ emModal(null); return; }
+    if(c('[data-rpemszerk]')){ emModal(RP_KIV.emberek); return; }
+    if(c('[data-rpemics]')){ const d = await prvBetolt('emberek'), ev = emEsemenyek(d).find(y => y.id === RP_KIV.emberek); if(ev) emIcs([ev], ev.n); return; }
+    if(c('[data-rpkvuj]')){ kvModal(null); return; }
+    if(c('[data-rpkvszerk]')){ kvModal(RP_KIV.konyvek); return; }
+    if(c('[data-rpkszszerk]')){ kszSzerk(RP_KIV.kiszemelt); return; }
+    if(c('[data-rpkszvett]')){ const d = await prvBetolt('kiszemelt'), x = (d.lista || []).find(y => y.id === RP_KIV.kiszemelt); if(!x) return;
+        if(x.vett) delete x.vett; else x.vett = ezMa(); prvMent('kiszemelt'); renderKiszemelt(); return; }
+    // a Kiszemeltek sávjában a listabeli gombok (pl. Legközelebb) – a többi lapon a lap saját kezelője intézi
+    if(lap === 'kiszemelt'){ const sk = c('[data-kszszerk]'); if(sk) rpValaszt('kiszemelt', sk.dataset.kszszerk, kszSzerk); }
 });
 
 // ===================== GARDRÓB (Stoa) =====================
@@ -6373,7 +6503,7 @@ document.addEventListener('click', e => {
     const ss = e.target.closest('[data-szszerk]'); if(ss){ szModal(ss.dataset.szszerk); return; }
     const sr = e.target.closest('#page-szokasok [data-szreszl]'); if(sr){ szReszlet(sr.dataset.szreszl); return; }
     if(e.target.closest('[data-emuj]')){ emModal(null); return; }
-    const es = e.target.closest('[data-emszerk]'); if(es){ emModal(es.dataset.emszerk); return; }
+    const es = e.target.closest('[data-emszerk]'); if(es){ if(lap.id === 'page-emberek') rpValaszt('emberek', es.dataset.emszerk, emModal); else emModal(es.dataset.emszerk); return; }
     if(e.target.closest('[data-emics]')){ emIcs(PRV.emberek ? emEsemenyek(PRV.emberek) : []); return; }
     const esz = e.target.closest('[data-emszuro]'); if(esz){ emSzuro = esz.dataset.emszuro; renderEmberek(); return; }
     const mt = e.target.closest('[data-matetel]');

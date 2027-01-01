@@ -2235,6 +2235,11 @@ async function autoFelFeldolgoz(){
                 if(x.k === 'uj'){
                     if(reg0[x.kulcs] || ujReg[x.kulcs]) continue;
                     if(x.lv && [...Object.values(reg0), ...Object.values(ujReg)].some(r => r && r.lv === x.lv)) continue;
+                    // új kulccsal (pl. a levélszál új üzenetével) visszatérő, MÁR KIPIPÁLT vagy korábban felvett feladat: hasonló cím az elmúlt 60 napból
+                    // → nem jön fel újra; az új kulcs is a régi feladathoz kötődik, így legközelebb már a kulcs is megfogja
+                    const regHatar = napStr(new Date(Date.now() - 60 * 864e5));
+                    const regiH = [...Object.values(reg0), ...Object.values(ujReg)].find(r => r && r.c && (r.kesz || r.d || '') >= regHatar && felHasonlo(r.c, x.c));
+                    if(regiH){ ujReg[x.kulcs] = tiszta({ ...regiH, lv: x.lv || regiH.lv || '', d: MA, mar: 1 }); continue; }
                     // utolsó védővonal: ha a nyitott feladataid közt már van nagyon hasonló, nem veszi fel újra, csak megjegyzi
                     const hason = ((FEL && FEL.t) || []).find(t => !felKesz.has(t.id) && felHasonlo(t.c, x.c));
                     if(hason){ ujReg[x.kulcs] = tiszta({ l: hason.l, id: hason.id, c: hason.c, due: hason.d || '', vegso: x.due || '', ut: x.ut || null, vz: x.vz || '', lv: x.lv || '', forras: x.forras, d: MA, mar: 1 });
@@ -5388,7 +5393,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20270101-01';
+const QUICK_VER = '20270101-02';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
