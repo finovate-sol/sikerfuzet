@@ -1140,12 +1140,13 @@ function efFejHtml(f){
     if(f === 'celok') return `<span class="ef-kot-jel">A bekeretezett mezők kitöltése kötelező!</span>
         <h4 class="ef-cel-cim">Kérjük, az alábbi célok és vágyak közül a három legfontosabbat állítsa sorrendbe!</h4>
         <p class="ef-tipp"><b>1.</b> Menjetek végig minden képen, és pontozzátok: <b>3</b> – nagyon fontos · <b>2</b> – fontos · <b>1</b> – kevésbé fontos · <b>0</b> – nem érint.
-            <b>2.</b> Utána kérdezd meg, melyik a <b>két legfontosabb</b> – kattints a képére vagy a kártyájára. Ezekhez tartozó fejezetek kitöltése kötelező, a bal oldali listában ★ jelzi őket.
-            <span class="ef-kiv-db">Kiválasztva: <b>${efKivCelok(a).length}/2</b></span></p>
+            <b>2.</b> Utána kérdezd meg, melyek a <b>legfontosabbak (legfeljebb 5, sorrendben)</b> – kattints a képükre vagy a kártyájukra. Ezekhez tartozó fejezetek kitöltése kötelező, a bal oldali listában ★ jelzi őket.
+            <span class="ef-kiv-db">Kiválasztva: <b>${efKivCelok(a).length}/${EF_KIV_MAX}</b></span></p>
         ${efKot(`<div class="ef-celok">${EF_CELOK.map(([k, n, al], j) => { const v = String(a['cel.' + k] ?? ''), ki = efKivCelok(a).indexOf(k);
             return `<div class="ef-cel${ki >= 0 ? ' fontos kiv' : ''}" data-efkiv="${k}" title="${ki >= 0 ? 'Kiválasztva – kattintásra visszavonod' : 'Kattints, ha ez az egyik legfontosabb cél'}"><div class="ef-cel-fej">${ki >= 0 ? `<span class="ef-kiv-jel">★ ${ki + 1}.</span>` : ''}<img src="${EF_K}cel${j + 1}.jpg?v=2" alt="">
             <div class="ef-cel-szov"><b>${esc(n)}</b><em>${esc(al)}</em></div>
             <div class="ef-pont">${[3, 2, 1, 0].map(p => `<button type="button" class="${v === String(p) ? 'on' : ''}" data-efcel="${k}" data-efp="${p}"><i>${p}</i><s></s></button>`).join('')}</div></div></div>`; }).join('')}</div>
+            <div class="ef-cel-jegyz"><span>📝 Jegyzet <small>– ugyanaz, mint a Jegyzet oldalon, nem kell átlapozni</small></span>${efInp('jegyzet', '', { sor: 4, szeles: 1 })}</div>
             <div class="ef-racs2">${efInp('cel.havi_tol', 'Céljai elérése érdekében havonta mennyit kész öngondoskodásra költeni? – tól', { szam: 1, me: 'Ft' })}${efInp('cel.havi_ig', '– ig', { szam: 1, me: 'Ft' })}</div>
             ${efInp('cel.mikortol', 'Mikortól szeretne elkezdeni felkészülni céljainak elérésére?')}`, 'Kötelező mezők')}`;
     if(f === 'kapcs') return `<h2 class="ef-h">Jelenlegi banki, biztosítói kapcsolatok?</h2>
@@ -1312,7 +1313,7 @@ function efFejHtml(f){
     if(f === 'osszegzes'){
         const kv = efKivCelok(a);
         const r = registry[efI], celok = EF_CELOK.map(([k, n], j) => ({ n, p: efSzam(a['cel.' + k]), j, kv: kv.indexOf(k) })).filter(c => c.p > 0 || c.kv >= 0)
-            .sort((x, y) => (x.kv < 0 ? 9 : x.kv) - (y.kv < 0 ? 9 : y.kv) || y.p - x.p).slice(0, 3);
+            .sort((x, y) => (x.kv < 0 ? 9 : x.kv) - (y.kv < 0 ? 9 : y.kv) || y.p - x.p).slice(0, Math.max(3, kv.length));
         const ido = []; EF_SAVOK.forEach((sv, si) => EF_NAPOK.forEach((nap, ni) => { if(a[`lp.ido.${ni}.${si}`]) ido.push(`${nap} ${sv}`); }));
         const lepesek = [['Meglévő programjainak felülvizsgálata', '', ''], ...[2, 3].map(n => [a[`lp.${n}.cel`], a[`lp.${n}.osszeg`], a[`lp.${n}.mikor`]])].filter(l => (l[0] || '').trim());
         const nym = efNyMondat(a), celossz = a['ny.u.celosszeg'];
@@ -1370,8 +1371,9 @@ function efFejHtml(f){
 const EF_ELO = { torodik: ['ugyfel', 'ajanlo', 'tanacsado', 'tajekoztatas', 'honnan', 'volt', 'cel.', 'tf.'], kapcs: ['kb.', 'mt.', 'bf.', 'fsz.', 'hit.', 'kp.'], otthon: ['ot.'], gyerek: ['gy.'],
     nyugdij: ['ny.'], felelos: ['fe.'], vagyon: ['va.'], koltseg: ['kv.'], piramis: ['pir.'], lepesek: ['lp.'], osszegzes: [], karrier: ['aj.', 'am.'], szemelyes: ['sz.'], vallalkozo: ['vl.'], szerviz: ['sv.'], jegyzet: ['jegyzet'] };
 const efKitoltott = f => Object.entries(efA()).filter(([k, v]) => EF_ELO[f].some(p => k.startsWith(p)) && (Array.isArray(v) ? v.length : String(v).trim())).length;
-// A két legfontosabb cél: a pontozás után külön, kattintással választja ki az ügyfél (cel.kiv).
-const efKivCelok = a => (Array.isArray(a['cel.kiv']) ? a['cel.kiv'] : []).filter(k => EF_CELOK.some(c => c[0] === k)).slice(0, 2);
+// A legfontosabb célok (legfeljebb 5, sorrendben): a pontozás után külön, kattintással választja ki az ügyfél (cel.kiv).
+const EF_KIV_MAX = 5;
+const efKivCelok = a => (Array.isArray(a['cel.kiv']) ? a['cel.kiv'] : []).filter(k => EF_CELOK.some(c => c[0] === k)).slice(0, EF_KIV_MAX);
 function efFontos(){
     const a = efA(), s = new Set(), kiv = efKivCelok(a);
     EF_CELOK.forEach(([k, , , l]) => { if(kiv.includes(k)) l.forEach(f => s.add(f)); });
@@ -1979,7 +1981,7 @@ document.addEventListener('click', e => {
     const kv = e.target.closest('[data-efkiv]');
     if(kv){ const l = efKivCelok(a), k = kv.dataset.efkiv;
         if(l.includes(k)) a['cel.kiv'] = l.filter(x => x !== k);
-        else if(l.length >= 2){ const db = document.querySelector('.ef .ef-kiv-db'); if(db){ db.classList.remove('rezeg'); void db.offsetWidth; db.classList.add('rezeg'); } return; }
+        else if(l.length >= EF_KIV_MAX){ const db = document.querySelector('.ef .ef-kiv-db'); if(db){ db.classList.remove('rezeg'); void db.offsetWidth; db.classList.add('rezeg'); } return; }
         else a['cel.kiv'] = [...l, k];
         efMent(); efRajz(false); return; }
     const vb = e.target.closest('[data-efvan]');
@@ -3770,7 +3772,7 @@ function efPdfMezok(r){
     if(/^Saját/.test(helyzet)){ be.add(10125); be.add(/terhelt/.test(helyzet) ? 10127 : 10126); }
     t(94, a['ot.alberlet_dij'] ? szamE(a['ot.alberlet_dij']) : helyzet === 'Albérlet' ? a['ot.helyzet_megj'] : '');
     t(95, a['ot.szulo_dij'] ? szamE(a['ot.szulo_dij']) : helyzet === 'Szülőknél' ? a['ot.helyzet_megj'] : '');
-    // célok: a pontszám a jelölőkkel, a két kiválasztott cél sorszáma a kép melletti négyzetben
+    // célok: a pontszám a jelölőkkel, a kiválasztott célok sorszáma a kép melletti négyzetben
     const kiv = efKivCelok(a);
     for(const n in EFP_CEL_SZAM){ const i = kiv.indexOf(EFP_CEL_SZAM[n]); if(i >= 0) t(n, String(i + 1)); }
     // befektetés: tulajdonságok sorrendje, időtáv „-tól – -ig” párokban

@@ -112,7 +112,7 @@ async function tvCelKepFel(files){
         if(tvCelSajat.length >= TV_CEL_MAX) break;
         if(!/^image\//.test(f.type || '') && !/\.(jpe?g|png|webp)$/i.test(f.name || '')) continue;
         try { const k = await tvKepBeolvas(f, 1600);
-            tvCelSajat.push({ id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ...k, n: String(f.name || '').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() });
+            tvCelSajat.push({ id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ...k, n: '' });   // a fájlnév (pl. „Képernyőkép 2026…”) nem kerül feliratnak – ha kell, beírható
             tvAlap.opc.celok = true;
         } catch(e){ tvHiba = `${f.name}: nem sikerült beolvasni`; }
     }
@@ -183,13 +183,22 @@ async function tvKepFel(fajta, files){
     renderTervezet();
 }
 // ---- v2 oldalak ----
+// a fájlnévből (régebben) átvett felirat nem jelenik meg
+const TV_FAJLNEV_RE = /^(screenshot|screen ?shot|képernyőkép|képernyőfotó|képernyőfelvétel|img|image|photo|foto|fotó|whatsapp|dsc|pxl|kép)[\s_-]*[\d\s._:-]*/i;
+const tvCelFelirat = n => { const t = String(n || '').trim(); return !t || TV_FAJLNEV_RE.test(t) && /\d{3,}/.test(t) ? '' : t; };
+// a Célok oldal megjelenése: kollázs (alap), kártyák számozva, lista (kép + szöveg soronként)
+const TV_CEL_STIL = [['kollazs', 'Kollázs', 'nagy első kép, a többi mellette'], ['kartya', 'Kártyák', 'egyforma képek számozva, felirat alattuk'], ['lista', 'Lista', 'kép és cél soronként, sorszámmal']];
 function tvCelokLap(lab){
     const l = tvCelSajat.slice(0, TV_CEL_MAX); if(!l.length) return '';
-    const cs = k => `<div class="cc" style="background-image:url('${k.kep}')">${k.n ? `<div class="cc-n">${esc(k.n)}</div>` : ''}</div>`;
-    return `<div class="tvp">${tvFej('CÉLOK', 'Az Ön céljai')}
-        <p class="cc-be">Az elemzés során az alábbi célokat fogalmaztuk meg közösen – a tervezet ezek elérését szolgálja.</p>
-        <div class="cc-racs n${l.length}">${l.map(cs).join('')}</div>
-        ${lab}</div>`;
+    const stil = TV_CEL_STIL.some(x => x[0] === tvAlap.celStil) ? tvAlap.celStil : 'kollazs';
+    const bev = '<p class="cc-be">Az elemzés során közösen fogalmaztuk meg, mi fontos Önnek. A tervezet minden eleme ezeknek a céloknak az elérését szolgálja.</p>';
+    let tart;
+    if(stil === 'kartya') tart = `<div class="cc-kart n${l.length}">${l.map((k, i) => { const n = tvCelFelirat(k.n);
+        return `<div class="cck"><div class="cck-k" style="background-image:url('${k.kep}')"><span>${i + 1}</span></div>${n ? `<b>${esc(n)}</b>` : ''}</div>`; }).join('')}</div>`;
+    else if(stil === 'lista') tart = `<div class="cc-lista n${l.length}">${l.map((k, i) => { const n = tvCelFelirat(k.n);
+        return `<div class="ccl"><div class="ccl-k" style="background-image:url('${k.kep}')"></div><div class="ccl-t"><span>${i + 1}. cél</span>${n ? `<b>${esc(n)}</b>` : ''}</div></div>`; }).join('')}</div>`;
+    else tart = `<div class="cc-racs n${l.length}">${l.map(k => { const n = tvCelFelirat(k.n); return `<div class="cc" style="background-image:url('${k.kep}')">${n ? `<div class="cc-n">${esc(n)}</div>` : ''}</div>`; }).join('')}</div>`;
+    return `<div class="tvp">${tvFej('CÉLOK', 'Az Ön céljai')}${bev}${tart}${lab}</div>`;
 }
 const tvFvSor = x => { const m = x.regi != null && x.uj != null ? x.regi - x.uj : null; return { ...x, m }; };
 function tvFelulvLap(lab){
@@ -779,8 +788,9 @@ function renderTervezet(){
             <b>${cim}</b><small>${esc(al)}</small>${pop && on ? `<button type="button" class="tvc-link" data-tvpop="${pop}">⚙ ${popSz}</button>` : ''}</label>`; };
     const bekapcs = RESZEK.filter(r => o[r[0]] && !r[7]).length;
     const POP = {
-        celok: ['Célok – a kollázs képei', `<p class="tvc-pop-al"><b>A kollázs képei (${tvCelDb()} / ${TV_CEL_MAX})</b> – a sorrend az oldalon is ez; az első kép a legnagyobb. A felirat a kép alján jelenik meg.</p>
-            <div class="tvc-celv sajat">${tvCelSajat.map(x => `<div class="tvc-cs-s"><button type="button" class="tvc-x" data-tvcelsx="${x.id}" title="Eltávolítás">×</button><span style="background-image:url('${x.kep}')"></span><input data-tvcelsn="${x.id}" value="${esc(x.n || '')}" placeholder="Felirat (nem kötelező)"></div>`).join('')}
+        celok: ['Célok – a kollázs képei', `<p class="tvc-pop-al"><b>Megjelenés</b></p><div class="tvc-celstil">${TV_CEL_STIL.map(([k, n, al]) => `<button type="button" class="${(tvAlap.celStil || 'kollazs') === k ? 'on' : ''}" data-tvcelstil="${k}"><b>${n}</b><small>${al}</small></button>`).join('')}</div>
+            <p class="tvc-pop-al"><b>A kollázs képei (${tvCelDb()} / ${TV_CEL_MAX})</b> – a sorrend az oldalon is ez; az első kép a legnagyobb. A felirat a kép alján jelenik meg.</p>
+            <div class="tvc-celv sajat">${tvCelSajat.map(x => `<div class="tvc-cs-s"><button type="button" class="tvc-x" data-tvcelsx="${x.id}" title="Eltávolítás">×</button><span style="background-image:url('${x.kep}')"></span><input data-tvcelsn="${x.id}" value="${esc(tvCelFelirat(x.n))}" placeholder="Felirat (nem kötelező)"></div>`).join('')}
                 ${tvCelSajat.length < TV_CEL_MAX ? `<label class="tvc-celfel" data-tvcelfel><span>+</span><b>Saját kép feltöltése</b><small>húzd ide vagy kattints · több is mehet</small><input type="file" data-tvcelfajl accept="image/*" multiple hidden></label>` : ''}</div>
             <p class="tvc-pop-al" style="margin-top:16px"><b>Sablon képek</b> – kattints a kép hozzáadásához${tvCelDb() >= TV_CEL_MAX ? ' (elérted a legfeljebb 5 képet)' : ''}.</p>
             ${TV_SABLON.map(([cs, l]) => `<div class="tvc-sabcs">${cs}</div><div class="tvc-sab">${l.map(([k, n]) => { const on = tvCelSajat.some(x => x.sab === k);
@@ -1362,6 +1372,7 @@ document.addEventListener('click', e => {
     const ot = e.target.closest('[data-tvosz]'); if(ot){ const k = ot.dataset.tvosz; tvAlap.oszTema[k] = tvAlap.oszTema[k] === false; tvMent(); renderTervezet(); return; }
     const oa = e.target.closest('[data-tvoszaj]'); if(oa){ const k = oa.dataset.tvoszaj, a = tvAj[+oa.dataset.i]; if(a && !a._kid) a._kid = 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
         tvOszAjanl[k] = a ? a._kid : ''; renderTervezet(); return; }
+    const cst = e.target.closest('[data-tvcelstil]'); if(cst){ tvAlap.celStil = cst.dataset.tvcelstil; tvMent(); renderTervezet(); return; }
     const csx = e.target.closest('[data-tvcelsx]'); if(csx){ tvCelSajat = tvCelSajat.filter(x => x.id !== csx.dataset.tvcelsx); renderTervezet(); return; }
     const kx = e.target.closest('[data-tvkepx]'); if(kx){ e.preventDefault(); const [f, id] = kx.dataset.tvkepx.split('|'); tvKepek[f] = tvKepek[f].filter(x => x.id !== id); if(!tvKepek[f].length) tvAlap.opc[f] = false; renderTervezet(); return; }
     const sb = e.target.closest('[data-tvsab]'); if(sb){ const k = sb.dataset.tvsab; if(tvCelSajat.some(x => x.sab === k)) tvCelSajat = tvCelSajat.filter(x => x.sab !== k); else { tvSabAdd(k); tvAlap.opc.celok = true; } renderTervezet(); return; }

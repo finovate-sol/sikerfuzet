@@ -130,3 +130,24 @@ function sfLapFej(cim, al, jobb, extra){
     return `<div class="sf-lapfej${extra ? ' ' + extra : ''}"><div class="sf-lapfej-cim"><h2>${cim}</h2>${al ? `<p>${al}</p>` : ''}</div>`
         + (jobb ? `<div class="sf-lapfej-jobb">${jobb}</div>` : '') + '</div>';
 }
+
+// ===== Dátummezők: kézi évszám-beírás =====
+// A böngésző dátummezője alapból 6 számjegyű évet is enged, ezért begépeléskor beakadhat (0027, 002027).
+// Minden dátummező legfeljebb 4 jegyű évet fogad (max), és ha a mezőből kilépve 100 alatti év maradt benne (pl. „27” → 0027),
+// 2000-et hozzáadunk (0027 → 2027); 100–999 között az utolsó két jegyet vesszük (0202 → 2002), 9999 fölött az utolsó négyet.
+(function(){
+    const jelol = el => { if(el && el.type === 'date' && !el.max) el.max = '9999-12-31'; };
+    const mind = gy => { if(gy && gy.querySelectorAll) gy.querySelectorAll('input[type="date"]').forEach(jelol); };
+    document.addEventListener('focusin', e => jelol(e.target), true);
+    const indit = () => { mind(document); new MutationObserver(l => l.forEach(m => m.addedNodes.forEach(n => { if(n.nodeType === 1){ jelol(n); mind(n); } }))).observe(document.body, { childList: true, subtree: true }); };
+    if(document.body) indit(); else document.addEventListener('DOMContentLoaded', indit);
+    document.addEventListener('focusout', e => {
+        const el = e.target; if(!el || el.type !== 'date' || !el.value) return;
+        const m = /^(\d{4,6})-(\d{2})-(\d{2})$/.exec(el.value); if(!m) return;
+        let ev = +m[1]; if(ev >= 1900 && ev <= 2200) return;
+        ev = ev < 100 ? 2000 + ev : ev < 1000 ? 2000 + (ev % 100) : ev > 9999 ? +String(ev).slice(-4) : ev;
+        if(ev < 1900 || ev > 2200) return;
+        el.value = `${ev}-${m[2]}-${m[3]}`;
+        el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+    }, true);
+})();
