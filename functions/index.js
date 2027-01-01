@@ -452,6 +452,39 @@ exports.gcalToken = onCall(GCAL_OPTS, async req => {
     }
 });
 
+// ===== Quick Drive-kereső: KÜLÖN Google-kapcsolat (másik fiók is lehet, pl. az irodai Drive) =====
+// drive_token/{uid}: a Drive-fiók refresh tokenje (csak drive.readonly) – a naptár-kapcsolatot (gcal_token) nem érinti.
+exports.driveCsatol = onCall(GCAL_OPTS, async req => {
+    const uid = await engedelyezett(req);
+    const ref = db.doc(`drive_token/${uid}`);
+    if(req.data && req.data.torol){ await gcalVisszavon(ref); return { ok: true }; }
+    const code = String((req.data && req.data.code) || '');
+    if(!code || code.length > 512) throw new HttpsError('invalid-argument', 'Hibás Google-kód.');
+    const t = await googleToken({ code, grant_type: 'authorization_code', redirect_uri: 'postmessage' });
+    if(!/drive/.test(t.scope || '')) throw new HttpsError('failed-precondition', 'A Drive-hozzáférést nem adtad meg (a Google ablakában pipáld be a Drive-ot is).');
+    const regi = await ref.get();
+    const refresh = t.refresh_token || (regi.exists ? regi.data().refresh_token : '');
+    if(!refresh) throw new HttpsError('failed-precondition', 'A Google nem adott tartós hozzáférést – próbáld újra az összekötést.');
+    let fiok = '';
+    try { const a = await (await fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', { headers: { Authorization: 'Bearer ' + t.access_token } })).json();
+          fiok = (a && a.user && a.user.emailAddress) || ''; } catch(e){}
+    await ref.set({ refresh_token: refresh, scope: t.scope || '', fiok, frissitve: FieldValue.serverTimestamp() });
+    return { access_token: t.access_token, expires_in: t.expires_in || 3600, fiok };
+});
+exports.driveToken = onCall(GCAL_OPTS, async req => {
+    const uid = await engedelyezett(req);
+    const ref = db.doc(`drive_token/${uid}`);
+    const snap = await ref.get();
+    if(!snap.exists) return { nincs: true };
+    try {
+        const t = await googleToken({ grant_type: 'refresh_token', refresh_token: snap.data().refresh_token });
+        return { access_token: t.access_token, expires_in: t.expires_in || 3600, fiok: snap.data().fiok || '' };
+    } catch(e){
+        if(e.lejart){ await ref.delete(); return { nincs: true }; }
+        throw e;
+    }
+});
+
 exports.gcalLevalaszt = onCall(GCAL_OPTS, async req => {
     const uid = await engedelyezett(req);
     await gcalVisszavon(db.doc(`gcal_token/${uid}`));

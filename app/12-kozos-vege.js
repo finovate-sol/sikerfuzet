@@ -816,33 +816,3 @@ function obTura(lap){
     window.addEventListener('resize', mutat);
     mutat();
 }
-
-// ===== Quick Drive-kereső: a Drive (csak olvasás) összekötése – a Quick „Drive összekötése” gombja ide visz (index.html?drive=1) =====
-// A Google-ablak csak gombnyomásra nyílhat (felugró ablak), ezért egy kis ablakot mutatunk egy gombbal.
-(function sfDriveOsszekotes(){
-    const q = new URLSearchParams(location.search); if(!q.has('drive')) return;
-    try { q.delete('drive'); history.replaceState(history.state, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); } catch(e){}
-    const var_ = (n = 0) => {
-        if(!window.sfCurrentUser || typeof window.sfDriveCsatol !== 'function'){ if(n < 120) setTimeout(() => var_(n + 1), 400); return; }
-        const ov = document.createElement('div'); ov.className = 'modal-overlay'; ov.style.zIndex = '2147483000';   // a heti zároló ablak fölé is
-        const rajz = (allapot, uz) => {
-            ov.innerHTML = `<div class="modal" style="max-width:440px"><div class="modal-head"><h3>Drive összekötése a Quickkel</h3><button class="modal-x" data-drx aria-label="Bezárás">&times;</button></div>
-                <div class="modal-body" style="font-size:14px;line-height:1.55;color:#3b4660">
-                ${allapot === 'kesz' ? `<p style="font-size:15px"><b>✓ Kész!</b> A Quick mostantól a teljes Drive-odban tud keresni.</p><p>Visszamehetsz a Quickbe, és írd be például: <i>„keresd meg Kovács Péter szerződését”</i>, vagy használd a 🔍 keresőt.</p>`
-                : `<p>A Quick így a teljes Google Drive-odban (a megosztott meghajtókon is) tud keresni: fájlnévben és a dokumentumok szövegében.</p>
-                   <p><b>Csak olvasási jogot</b> kérek: a Quick nem tud törölni, módosítani vagy megosztani semmit.</p>
-                   <p style="font-size:13px;color:#6b7894">A Google ablakában pipáld be a Drive-ot is. Ha azt írja, hogy „a Google nem ellenőrizte az alkalmazást”: <i>Speciális → Tovább</i>.</p>
-                   ${uz ? `<p style="color:#b91c1c">${String(uz).replace(/</g, '&lt;')}</p>` : ''}`}</div>
-                <div class="modal-foot">${allapot === 'kesz' ? '<button class="pv-ment" data-drx>Rendben</button>' : `<button class="btn" data-drx>Most nem</button><button class="pv-ment" data-drgo${allapot === 'fut' ? ' disabled' : ''}>${allapot === 'fut' ? 'Várakozás a Google-re…' : window.sfDriveJog && window.sfDriveJog() ? 'Újra összekötöm' : 'Összekötöm a Drive-ot'}</button>`}</div></div>`;
-        };
-        rajz(''); document.body.appendChild(ov);
-        ov.addEventListener('click', async e => {
-            if(e.target === ov || e.target.closest('[data-drx]')) return ov.remove();
-            if(!e.target.closest('[data-drgo]')) return;
-            rajz('fut');
-            try { await window.sfDriveCsatol(); rajz('kesz'); }
-            catch(err){ rajz('', (err && err.message) || String(err)); }
-        });
-    };
-    var_();
-})();

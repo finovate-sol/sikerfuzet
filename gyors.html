@@ -1371,7 +1371,7 @@ function fbBetolt(){
         const auth = au.getAuth(app);
         const db = fs.initializeFirestore(app, { experimentalForceLongPolling: true });
         const user = await new Promise(ok => { const off = au.onAuthStateChanged(auth, u => { off(); ok(u); }); });
-        F = { fs, db, app };
+        F = { fs, db, app, gcid: cfg.googleClientId || '' };
         belepve = !!user;
         if(user){ if(uid && uid !== user.uid){ sor = []; sorMent(); tud = {}; ls.set(K_TUD, tud); } uid = user.uid; ls.set('sf_gyors_uid', uid);
             // a Quick csak a tulajdonos (fő admin) fiókjával használható: az allowlistát szűrés nélkül csak ő listázhatja
@@ -1815,10 +1815,40 @@ function drTipusKerdesbol(q){
     if(/\bpdf\b/.test(n)) return 'pdf'; if(/\b(tablazat|excel|sheet)/.test(n)) return 'tabla'; if(/\b(kep|foto|fenykep)/.test(n)) return 'kep'; if(/\bmappa/.test(n)) return 'mappa';
     return '';
 }
+// KÜLÖN Google-kapcsolat csak a Drive-hoz (functions: driveCsatol, driveToken) – lehet másik fiók (pl. az irodai), a naptárat nem érinti
+const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
+const drFiok = () => ls.get('sf_drive_fiok', '');
+async function drHiv(nev, adat){ await fbBetolt(); if(!belepve) throw new Error('A Quickben előbb jelentkezz be.');
+    const fn = await import(FBV + 'firebase-functions.js'); return (await fn.httpsCallable(fn.getFunctions(F.app, 'europe-west1'), nev, { timeout: 30000 })(adat || {})).data; }
+function drTokMent(r){ ls.set('sf_drive_tok', { t: r.access_token, lejar: Date.now() + Math.max(300, (Number(r.expires_in) || 3600) - 120) * 1000 }); }
+async function drToken(friss){
+    if(!friss){ const x = ls.get('sf_drive_tok', null); if(x && x.t && x.lejar > Date.now()) return x.t; }
+    let r;
+    try { r = await drHiv('driveToken'); }
+    catch(e){ if(!navigator.onLine){ const h = new Error('network'); h.code = 'unavailable'; throw h; }
+        if(/not-found/.test(String(e && e.code))) throw new Error('A Drive szerveroldali része még nincs kitelepítve (Cloud Shell: firebase deploy).'); throw e; }
+    if(!r || r.nincs){ ls.set('sf_drive_fiok', ''); throw new Error('nincsjog'); }
+    drTokMent(r); if(r.fiok) ls.set('sf_drive_fiok', r.fiok); return r.access_token;
+}
+// a Google ablaka csak közvetlenül a koppintásra nyílhat: a GIS-t előre betöltjük
+let drGisP = null;
+function drGis(){ return drGisP || (drGisP = new Promise((ok, nem) => { if(window.google && google.accounts && google.accounts.oauth2) return ok();
+    const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.onload = () => ok(); sc.onerror = () => { drGisP = null; nem(new Error('A Google-belépő nem töltődött be.')); }; document.head.append(sc); })); }
+function drCsatol(){
+    return new Promise((ok, nem) => {
+        const indit = () => {
+            if(!F || !F.gcid) return nem(new Error('A Quick még tölt – próbáld újra pár másodperc múlva.'));
+            google.accounts.oauth2.initCodeClient({ client_id: F.gcid, scope: DRIVE_SCOPE, ux_mode: 'popup', include_granted_scopes: false, prompt: 'select_account consent',
+                callback: r => r && r.code ? ok(r.code) : nem(new Error((r && (r.error_description || r.error)) || 'Az összekötés megszakadt.')),
+                error_callback: e => nem(new Error(e && e.type === 'popup_closed' ? 'A Google ablaka bezárult, mielőtt a hozzáférést megadtad volna. Ha „Hozzáférés letiltva” hibát írt, a fiókot fel kell venni tesztelőnek a Google Cloudban.' : e && e.type === 'popup_failed_to_open' ? 'A böngésző nem engedte megnyitni a Google ablakát (felugró ablak tiltva).' : ((e && (e.message || e.type)) || 'Az összekötés megszakadt.'))) }).requestCode();
+        };
+        if(window.google && google.accounts && google.accounts.oauth2 && F) indit(); else Promise.all([drGis(), fbBetolt()]).then(indit, nem);
+    }).then(async code => { const r = await drHiv('driveCsatol', { code }); drTokMent(r); ls.set('sf_drive_fiok', r.fiok || 'összekötve'); return r; });
+}
 async function drFetch(ut, nyers){
     const hiv = async tok => { try { return await fetch(DRIVE_API + ut, { headers: { Authorization: 'Bearer ' + tok } }); } catch(e){ const h = new Error('network'); h.code = 'unavailable'; throw h; } };
-    let res = await hiv(await gToken());
-    if(res.status === 401 || res.status === 403) res = await hiv(await gToken(true));   // a tárolt token lehet még Drive-jog nélküli
+    let res = await hiv(await drToken());
+    if(res.status === 401 || res.status === 403) res = await hiv(await drToken(true));
     if(res.status === 403 || res.status === 401){
         let ok = ''; try { const j = await res.clone().json(); ok = JSON.stringify(j.error || j); } catch(_){}
         const e = new Error(/accessNotConfigured|SERVICE_DISABLED|has not been used/i.test(ok) ? 'apinincs' : 'nincsjog'); e.status = res.status; throw e; }
@@ -1866,10 +1896,21 @@ function drListaHtml(r){
 }
 function drHibaHtml(e){
     const m = String((e && e.message) || e);
-    if(m === 'nincsjog') return `<p class="vp">A Drive-hoz még nincs hozzáférésem. Egyszer add meg a Sikerfüzetben (csak olvasási jog), utána innen is megy.</p><div class="cs"><a class="ch" href="index.html?drive=1" target="_blank" rel="noopener">🔑 Drive összekötése</a></div>`;
+    if(m === 'nincsjog'){ drGis().catch(() => {}); return drBeallHtml(); }
     if(m === 'apinincs') return `<p class="vp">A Drive API nincs bekapcsolva a Google Cloud projektben. A Google Cloud Console-ban: APIs &amp; Services → Library → Google Drive API → Enable.</p>`;
     return `<p class="vp">${esc(m === 'network' ? 'Nincs internet.' : m.slice(0, 160))}</p>`;
 }
+function drBeallHtml(uz){
+    const f = drFiok();
+    return `${f ? `<p class="vp">A Quick ebben a Drive-ban keres: <b>${esc(f)}</b></p>` : '<p class="vp">A Drive-keresőhöz egyszer össze kell kötnöd azt a Google-fiókot, amelyiken a dokumentumaid vannak (pl. az irodait). Ez a naptártól külön kapcsolat, a naptár marad a mostani fiókodon.</p>'}
+        <p class="vp" style="font-size:12.5px">Csak olvasási jogot kérek. A Google ablakában pipáld be a Drive-ot. Ha azt írja, hogy „a Google nem ellenőrizte az alkalmazást”, válaszd a <i>Speciális → Tovább</i> lehetőséget.</p>${uz ? `<p class="vp" style="color:#b91c1c">${esc(uz)}</p>` : ''}
+        <div class="cs"><button type="button" class="ch" data-drcsatol>🔑 ${f ? 'Másik fiókra váltok' : 'Drive összekötése'}</button>${f ? '<button type="button" class="ch" data-drle>Leválasztás</button>' : ''}</div>`;
+}
+function drBeallKartya(v){
+    drGis().catch(() => {});
+    naplo.push({ id: ujId('g'), u: v, ido: mostIdo(), tip: 'valasz', all: 'valasz', vh: '<b class="vt">📂 Drive-kapcsolat</b>' + drBeallHtml() }); naploMent(); rajzNaplo(); if(!nagyNezet) nlapNyit();
+}
+const drBeallE = v => /^drive\s*(összekötés|osszekotes|összekötése|osszekotese|fiók|fiok|kapcsolat|beállítás|beallitas)\b/i.test(v.trim());
 // a csevegésben feltett fájl-kérdés
 function drKerdesE(v){
     const t = v.trim(), n = norm(t);
@@ -1899,6 +1940,16 @@ document.addEventListener('click', async e => {
         try { const lista = await gLista(); await gFetch(`/lists/${lista}/tasks`, { method: 'POST', body: JSON.stringify({ title: '📎 ' + f.dataset.drfel, notes: 'Drive: ' + f.dataset.drlink, due: MA + 'T00:00:00.000Z' }) });
             f.textContent = '✓'; setTimeout(() => feladatFrissit(true), 500); }
         catch(err){ f.disabled = false; alert('A feladat nem jött létre: ' + (err.message || err)); } return; }
+    const cs = e.target.closest('[data-drcsatol]'), le = e.target.closest('[data-drle]');
+    if(cs || le){ const b0 = cs || le; if(b0.disabled) return; b0.disabled = true; const inKer = !!b0.closest('#kerLap');
+        const vege = h => { drKerTar.clear(); if(inKer){ kerFut(); return; }
+            const b = [...naplo].reverse().find(x => x.all !== 'torolt' && /data-drcsatol/.test(x.vh || '')); if(b){ b.vh = h; naploMent(); rajzNaplo(); } };
+        if(le){ try { await drHiv('driveCsatol', { torol: true }); } catch(_){} ls.set('sf_drive_fiok', ''); ls.set('sf_drive_tok', null);
+            return vege('<b class="vt">📂 Drive leválasztva</b><p class="vp">A Quick már nem fér hozzá a Drive-hoz. Ha újra kell, írd be: „drive összekötése”.</p>'); }
+        cs.textContent = 'Várakozás a Google-re…';
+        drCsatol().then(r => vege(`<b class="vt">📂 ✓ Drive összekötve</b><p class="vp">Mostantól itt keresek: <b>${esc(r.fiok || '')}</b>. Írd be például: „keresd meg Kovács Péter szerződését”.</p>`))
+            .catch(err => { if(inKer){ cs.disabled = false; cs.textContent = '🔑 Drive összekötése'; alert((err && err.message) || err); return; } vege('<b class="vt">📂 Drive-kapcsolat</b>' + drBeallHtml((err && err.message) || String(err))); });
+        return; }
     const k = e.target.closest('[data-drker]'); if(k){ kerNyit(k.dataset.drker); return; }
     const u = e.target.closest('[data-drujra]'); if(u){ const v = u.dataset.drujra; const b = naplo.find(x => x.u === v && /Drive/.test(x.vh || '')); if(b){ b.all = 'torolt'; } drValaszol(v); }
 });
@@ -5007,6 +5058,7 @@ function tippFrissit(){
 inp.addEventListener('input', tippFrissit);
 inp.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); $('gyForm').requestSubmit(); } });
 $('gyForm').addEventListener('submit', e => { e.preventDefault(); autoMegse(); const v = inp.value.trim(); if(!v) return;
+    if(drBeallE(v)){ inp.value = ''; kTip = ''; kKat = null; tippFrissit(); inp.blur(); drBeallKartya(v); return; }
     if(drKerdesE(v)){ inp.value = ''; kTip = ''; kKat = null; tippFrissit(); inp.blur(); drValaszol(v); return; }
     if(kerKerdesE(v)){ inp.value = ''; kTip = ''; kKat = null; tippFrissit(); inp.blur(); kerNyit(v.replace(/^(keres[sd]?|keresés|kereses)\s*:?\s+/i, '')); return; }
     if(kerdesE(v)){ inp.value = ''; kTip = ''; kKat = null; tippFrissit(); valaszol(v); inp.blur(); return; }
@@ -5545,7 +5597,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20270101-04';
+const QUICK_VER = '20270101-05';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
