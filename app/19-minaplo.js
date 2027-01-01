@@ -40,7 +40,7 @@ function mnKartya(x){
     return `<div class="card nl-k nl-k2 mn-k2${x.id === mnKiv ? ' nl-kiv' : ''}" style="--c:${c}"><button type="button" class="nl-k-fo" data-mnkiv="${esc(x.id)}">
         <span class="nl-k2-f"><span class="mn-ik">${a[0]}</span><b>${esc(x.cim)}</b><em>· ${a[1]}</em>${x.ido ? `<small>${esc(x.ido)}</small>` : ''}</span>
         <span class="nl-chipek">${x.feladat ? `<span class="nl-chip">📋 ${esc(x.feladat.length > 60 ? x.feladat.slice(0, 58) + '…' : x.feladat)}</span>` : ''}<span class="nl-chip">${x.auto ? '🌅 Az MI választotta' : '👆 Te adtad át'}</span>${(x.linkek || []).length ? `<span class="nl-chip">🔗 ${x.linkek.length} link</span>` : ''}${x.maradt ? '<span class="nl-chip mn-chip-m">🙋 Rád maradt teendő</span>' : ''}</span>
-        <span class="nl-szov">${esc(mnSzov(x.ossz))}</span>
+        ${x.all === 'javitas' && x.javit ? `<span class="mn-javsor">↻ <b>Javítás:</b> ${esc(x.javit.length > 160 ? x.javit.slice(0, 158) + '…' : x.javit)}</span>` : ''}<span class="nl-szov">${esc(mnSzov(x.ossz))}</span>
     </button><div class="mn-reszlet">${mnReszlet(x)}</div></div>`;
 }
 function mnReszlet(x){
@@ -50,7 +50,7 @@ function mnReszlet(x){
         ${x.maradt ? `<div class="mn-mar"><b>Rád maradt:</b> ${esc(x.maradt)}</div>` : ''}
         ${['kesz', 'felig'].includes(x.all) ? `<div class="mn-gombok"><button type="button" class="mn-g jo" data-mnjo="${esc(x.id)}">✓ Jó, kipipálom</button><button type="button" class="mn-g" data-mnjav="${esc(x.id)}">↻ Javítsd…</button></div>`
             : x.all === 'nem' ? `<div class="mn-gombok"><button type="button" class="mn-g" data-mnjav="${esc(x.id)}">↻ Próbáld újra…</button></div>`
-            : x.all === 'javitas' ? '<p class="mn-forras">↻ Javításra visszaadva – a következő futásnál átdolgozza.</p>' : ''}`;
+            : x.all === 'javitas' ? `<p class="mn-forras">↻ Javításra visszaadva – az MI a következő futásnál átdolgozza (hétköznap 7:40–17:40, óránként).</p>${x.javit ? `<div class="mn-gombok"><button type="button" class="mn-g" data-mnujra="${esc(x.id)}">↻ Újra beküldöm a javítást</button></div>` : ''}` : ''}`;
 }
 // ===== jóváhagyás / javítás gépről is (ugyanaz, mint a Quick kártyáján) =====
 const mnUid = () => (window.sfCurrentUser && window.sfCurrentUser.uid) || (typeof ezUid === 'function' ? ezUid() : '');
@@ -64,7 +64,7 @@ async function mnJavit(x, szoveg){
     const uid = mnUid();
     await window.sfModPrivat(uid, 'mi', d => { const sor = Array.isArray(d.sor) ? d.sor : [];
         const van = sor.find(q => q.id === x.tid && ['kert', 'folyamatban'].includes(q.all));
-        if(van){ van.javit = szoveg; van.b = x.id; }
+        if(van){ van.javit = szoveg; van.b = x.id; van.all = 'kert'; delete van.fts; }
         else sor.push({ qid: 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), l: x.l || '', id: x.tid || x.id, c: x.feladat || x.cim, utasitas: x.igeny || '', javit: szoveg, b: x.id, all: 'kert', ts: Date.now(), d: mnIsoMa() });
         d.sor = sor.slice(-200); });
     await window.sfModPrivat(uid, 'minaplo', d => { const b = (d.bej || []).find(y => y.id === x.id); if(!b) return false; b.all = 'javitas'; b.javit = szoveg; });
@@ -134,6 +134,10 @@ document.addEventListener('click', async e => {
     if(!e.target.closest || !e.target.closest('#page-minaplo')) return;
     const s = e.target.closest('[data-mnszuro]'); if(s){ mnSzuro = s.dataset.mnszuro; renderMiNaplo(); return; }
     if(e.target.closest('[data-mnkerg]')){ mnKerNyit = !(mnKerNyit || mnKer); if(!mnKerNyit) mnKer = ''; await renderMiNaplo(); const i = document.querySelector('[data-mnker]'); if(i) i.focus(); return; }
+    const uj = e.target.closest('[data-mnujra]');
+    if(uj){ const x = (mnCache || []).find(y => y.id === uj.dataset.mnujra); if(!x || !x.javit) return; uj.disabled = true; uj.textContent = 'Beküldöm…';
+        try { await mnJavit(x, x.javit); if(typeof sfToast === 'function') sfToast('Újra beküldve – az MI a következő futásnál átdolgozza'); await renderMiNaplo(true); }
+        catch(er){ uj.disabled = false; uj.textContent = 'Nem sikerült – újra'; } return; }
     const jo = e.target.closest('[data-mnjo]'), jv = e.target.closest('[data-mnjav]');
     if(jo || jv){ const x = (mnCache || []).find(y => y.id === (jo || jv).dataset[jo ? 'mnjo' : 'mnjav']); if(!x) return;
         const g = jo || jv; let szoveg = '';

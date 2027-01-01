@@ -1324,7 +1324,11 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
         let q = null;
         await db.runTransaction(async tx => {
             const s = await tx.get(miRef), d = s.exists ? s.data() : {}, sor = Array.isArray(d.sor) ? d.sor : [];
-            q = sor.find(x => (b.qid && x.qid === b.qid) || (b.id && x.id === b.id && !['jovahagyva'].includes(x.all))) || null;
+            // előbb a pontos sor (qid), aztán ugyanannak a feladatnak a folyamatban lévő / kért tétele, csak végül egy régebbi –
+            // különben egy régi, már kész tétel kapná meg az eredményt, és a valódi „folyamatban” ragadna (a javítás elveszne)
+            q = (b.qid && sor.find(x => x.qid === b.qid))
+                || (b.id && sor.find(x => x.id === b.id && ['folyamatban', 'kert'].includes(x.all)))
+                || (b.id && sor.find(x => x.id === b.id && !['jovahagyva'].includes(x.all))) || null;
             if(q){ q.all = all; q.kts = Date.now(); tx.set(miRef, { sor }, { merge: true }); }
         });
         const l = tisz(b.l || (q && q.l), 200), tid = tisz(b.id || (q && q.id), 200);

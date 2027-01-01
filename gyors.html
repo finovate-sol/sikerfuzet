@@ -864,6 +864,7 @@ html:not(.nagy) .komp{box-shadow:0 1px 3px rgba(15,23,42,.10),0 8px 24px rgba(15
 .uf-kov{margin:0;font-size:13.5px;font-weight:700;color:#5b21b6;background:#f5f3ff;border-radius:10px;padding:7px 10px}
 .uf-r{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:4px 14px}.uf-s{display:flex;flex-direction:column;min-width:0}.uf-s span{font-size:11px;font-weight:700;color:var(--hal);text-transform:uppercase;letter-spacing:.03em}.uf-s b{font-size:13.5px;font-weight:600;color:var(--szov);overflow-wrap:anywhere}.uf-s a{color:var(--kek);text-decoration:none}
 .uf .cs{margin-top:2px}.uf .cs a.ch{display:inline-flex;align-items:center;text-decoration:none;color:var(--kek)}
+.mi-javsz{margin:8px 0 0;font-size:13.5px;line-height:1.45;color:#1e3a8a;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:8px 11px;overflow-wrap:anywhere}.mi-javsz small{display:block;margin-top:3px;font-size:12px;color:#475569}
 .jv-h{margin:10px 0 3px;font-size:12px;font-weight:800;letter-spacing:.02em;color:var(--hal);text-transform:uppercase}
 .jv-l{margin:0;padding:0 0 0 2px;list-style:none;display:flex;flex-direction:column;gap:3px}.jv-l li{font-size:13.5px;color:var(--szov);overflow-wrap:anywhere}.jv-l li small{color:var(--hal);font-size:12px}.jv-l li.jv-k{color:var(--hal);text-decoration:line-through}
 .jv-m{font-size:12.5px;color:var(--hal)}
@@ -2778,13 +2779,16 @@ async function miAtad(f){
     try {
         await fbBetolt(); if(!belepve) throw new Error('lépj be');
         const ok = await modosit('privat', 'mi', d => { const sor = Array.isArray(d.sor) ? d.sor : [];
-            const van = sor.find(x => x.id === f.id && ['kert', 'folyamatban'].includes(x.all)); if(van){ if(f.utasitas) van.utasitas = f.utasitas; d.sor = sor; return 'van'; }
+            const van = sor.find(x => x.id === f.id && ['kert', 'folyamatban'].includes(x.all)); if(van){ if(f.utasitas) van.utasitas = f.utasitas;
+                // javításnál a kérés sose vesszen el: a sorban lévő tétel megkapja, és újra „kért” lesz (a következő futás felveszi)
+                if(f.javit){ van.javit = f.javit; van.b = f.b || van.b || ''; van.all = 'kert'; delete van.fts; d.sor = sor; return 'javit'; }
+                d.sor = sor; return 'van'; }
             sor.push(tiszta({ qid: 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), l: f.l, id: f.id, c: f.c, notes: (f.notes || '').slice(0, 800), utasitas: f.utasitas || '', javit: f.javit || '', b: f.b || '', all: 'kert', ts: Date.now(), d: MA }));
             d.sor = sor.slice(-200); return 'uj'; });
         const becs = (MIA.d === MA && MIA.jel[f.id]) || miBecsles(f.c);
         if(becs === 'te' && !f.javit) miTanul(f.c, 'mi');   // nem jelöltük, mégis átadtad → legközelebb ajánljuk
         MIA.sor[f.id] = 'kert'; ls.set('sf_gy_mi', MIA); feladatRajz();
-        naplo.push({ id: ujId('g'), u: '', ido: mostIdo(), tip: 'valasz', all: 'valasz', vh: `<b class="vt">🤖 ${ok === 'van' ? 'Már az MI-nél van' : 'Átadtam az MI-nek'}: ${esc(f.c)}</b><p class="vp">${f.javit ? 'Javítás: ' + esc(f.javit) + '. ' : f.utasitas ? esc(f.utasitas) + '. ' : ''}A következő futásnál (óránként) megcsinálja, és értesítést küld.</p>` });
+        naplo.push({ id: ujId('g'), u: '', ido: mostIdo(), tip: 'valasz', all: 'valasz', vh: `<b class="vt">🤖 ${ok === 'van' ? 'Már az MI-nél van' : f.javit ? 'Javításra átadtam' : 'Átadtam az MI-nek'}: ${esc(f.c)}</b><p class="vp">${f.javit ? 'Javítás: ' + esc(f.javit) + '. ' : f.utasitas ? esc(f.utasitas) + '. ' : ''}A következő futásnál (óránként) megcsinálja, és értesítést küld.</p>` });
         naploMent(); rajzNaplo(); rezeg(12);
     } catch(e){ felHibaToast('Az átadás nem sikerült', e); }
 }
@@ -2794,8 +2798,11 @@ document.addEventListener('click', async e => {
     const g = jo || jv; if(g.disabled) return; const [b, l, id] = g.dataset[jo ? 'mijo' : 'mijav'].split('|');
     if(jv){ const t = await szovegAblak({ cim: 'Mit javítson az MI?', le: g.dataset.mic ? '„' + g.dataset.mic + '”' : '', ph: 'pl. rövidebben, tegezve, és kérdezz rá a határidőre is', gomb: 'Átadom javításra' }); if(!t) return; g.disabled = true;
         await miAtad({ l, id, c: g.dataset.mic || 'feladat', javit: t.trim(), b });
-        modosit('privat', 'minaplo', d => { const x = (d.bej || []).find(y => y.id === b); if(!x) return false; x.all = 'javitas'; return true; }).catch(() => {});
-        g.textContent = '↻ Javításra átadva'; return; }
+        modosit('privat', 'minaplo', d => { const x = (d.bej || []).find(y => y.id === b); if(!x) return false; x.all = 'javitas'; x.javit = t; return true; }).catch(() => {});
+        // a kártyán a gombok helyén a javítási kérés szövege marad
+        const kk = g.closest('[data-nlid]'), bb = kk && naplo.find(x => x.id === kk.dataset.nlid);
+        if(bb && bb.vh){ bb.vh = bb.vh.replace(/<button[^>]*data-mijo[^>]*>.*?<\/button><button[^>]*data-mijav[^>]*>.*?<\/button>/, `<p class="mi-javsz">↻ <b>Javításra visszaadva:</b> „${esc(t)}”<small>Az MI a következő futásnál átdolgozza (hétköznap 7:40–17:40, óránként).</small></p>`); naploMent(); rajzNaplo(); }
+        else g.textContent = '↻ Javításra átadva'; return; }
     g.disabled = true;
     try {
         if(l && id) await gFetch(`/lists/${l}/tasks/${id}`, { method: 'PATCH', body: JSON.stringify({ status: 'completed' }) }).catch(er => { if(er.status !== 404) throw er; });
@@ -5862,7 +5869,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20270101-11';
+const QUICK_VER = '20270101-12';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
