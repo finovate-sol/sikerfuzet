@@ -1140,13 +1140,12 @@ function efFejHtml(f){
     if(f === 'celok') return `<span class="ef-kot-jel">A bekeretezett mezők kitöltése kötelező!</span>
         <h4 class="ef-cel-cim">Kérjük, az alábbi célok és vágyak közül a három legfontosabbat állítsa sorrendbe!</h4>
         <p class="ef-tipp"><b>1.</b> Menjetek végig minden képen, és pontozzátok: <b>3</b> – nagyon fontos · <b>2</b> – fontos · <b>1</b> – kevésbé fontos · <b>0</b> – nem érint.
-            <b>2.</b> Utána kérdezd meg, melyek a <b>legfontosabbak (legfeljebb 5, sorrendben)</b> – kattints a képükre vagy a kártyájukra. Ezekhez tartozó fejezetek kitöltése kötelező, a bal oldali listában ★ jelzi őket.
+            <b>2.</b> Utána kérdezd meg, melyik a <b>két legfontosabb</b> – kattints a képére vagy a kártyájára. Ezekhez tartozó fejezetek kitöltése kötelező, a bal oldali listában ★ jelzi őket.
             <span class="ef-kiv-db">Kiválasztva: <b>${efKivCelok(a).length}/${EF_KIV_MAX}</b></span></p>
         ${efKot(`<div class="ef-celok">${EF_CELOK.map(([k, n, al], j) => { const v = String(a['cel.' + k] ?? ''), ki = efKivCelok(a).indexOf(k);
             return `<div class="ef-cel${ki >= 0 ? ' fontos kiv' : ''}" data-efkiv="${k}" title="${ki >= 0 ? 'Kiválasztva – kattintásra visszavonod' : 'Kattints, ha ez az egyik legfontosabb cél'}"><div class="ef-cel-fej">${ki >= 0 ? `<span class="ef-kiv-jel">★ ${ki + 1}.</span>` : ''}<img src="${EF_K}cel${j + 1}.jpg?v=2" alt="">
             <div class="ef-cel-szov"><b>${esc(n)}</b><em>${esc(al)}</em></div>
             <div class="ef-pont">${[3, 2, 1, 0].map(p => `<button type="button" class="${v === String(p) ? 'on' : ''}" data-efcel="${k}" data-efp="${p}"><i>${p}</i><s></s></button>`).join('')}</div></div></div>`; }).join('')}</div>
-            <div class="ef-cel-jegyz"><span>📝 Jegyzet <small>– ugyanaz, mint a Jegyzet oldalon, nem kell átlapozni</small></span>${efInp('jegyzet', '', { sor: 4, szeles: 1 })}</div>
             <div class="ef-racs2">${efInp('cel.havi_tol', 'Céljai elérése érdekében havonta mennyit kész öngondoskodásra költeni? – tól', { szam: 1, me: 'Ft' })}${efInp('cel.havi_ig', '– ig', { szam: 1, me: 'Ft' })}</div>
             ${efInp('cel.mikortol', 'Mikortól szeretne elkezdeni felkészülni céljainak elérésére?')}`, 'Kötelező mezők')}`;
     if(f === 'kapcs') return `<h2 class="ef-h">Jelenlegi banki, biztosítói kapcsolatok?</h2>
@@ -1283,7 +1282,7 @@ function efFejHtml(f){
     if(f === 'lepesek') return `${efSav('Melyek a<br>következő<br>lépések?', 'lepesek')}
         <h4>Mely célokat szeretnénk elérni közösen?</h4>
         <div class="ef-lepes"><b>1. lépés</b><span>Meglévő programjainak felülvizsgálata</span></div>
-        ${[2, 3].map(n => `<div class="ef-racs3">${efInp(`lp.${n}.cel`, `${n}. lépés`)}${efInp(`lp.${n}.osszeg`, 'Összeg', { szam: 1, me: 'Ft' })}${efInp(`lp.${n}.mikor`, 'Mikortól')}</div>`).join('')}
+        ${[2, 3, 4, 5].map(n => `<div class="ef-racs3">${efInp(`lp.${n}.cel`, `${n}. lépés`)}${efInp(`lp.${n}.osszeg`, 'Összeg', { szam: 1, me: 'Ft' })}${efInp(`lp.${n}.mikor`, 'Mikortól')}</div>`).join('')}
         ${efInp('lp.fontos', 'Van-e valami fontos, amiről most nem esett szó? Van-e olyan piaci szereplő vagy pénzügyi terület, amellyel kevésbé pozitív tapasztalatai vannak?', { sor: 2, szeles: 1 })}
         <h3 class="ef-kiemelt-c">Az elemzést követően olyan tájékoztatást tudunk nyújtani, amely lehetővé teszi az Ön számára a legmegfelelőbb termék vagy szolgáltatás kiválasztását.</h3>
         <h4>A tanácsadás időpontja</h4>
@@ -1315,7 +1314,7 @@ function efFejHtml(f){
         const r = registry[efI], celok = EF_CELOK.map(([k, n], j) => ({ n, p: efSzam(a['cel.' + k]), j, kv: kv.indexOf(k) })).filter(c => c.p > 0 || c.kv >= 0)
             .sort((x, y) => (x.kv < 0 ? 9 : x.kv) - (y.kv < 0 ? 9 : y.kv) || y.p - x.p).slice(0, Math.max(3, kv.length));
         const ido = []; EF_SAVOK.forEach((sv, si) => EF_NAPOK.forEach((nap, ni) => { if(a[`lp.ido.${ni}.${si}`]) ido.push(`${nap} ${sv}`); }));
-        const lepesek = [['Meglévő programjainak felülvizsgálata', '', ''], ...[2, 3].map(n => [a[`lp.${n}.cel`], a[`lp.${n}.osszeg`], a[`lp.${n}.mikor`]])].filter(l => (l[0] || '').trim());
+        const lepesek = [['Meglévő programjainak felülvizsgálata', '', ''], ...[2, 3, 4, 5].map(n => [a[`lp.${n}.cel`], a[`lp.${n}.osszeg`], a[`lp.${n}.mikor`]])].filter(l => (l[0] || '').trim());
         const nym = efNyMondat(a), celossz = a['ny.u.celosszeg'];
         return `<div class="ef-ossz">
         <div class="ef-ossz-fej"><div><h2 class="ef-h" style="margin:0 0 4px !important">Pénzügyi elemzés – összefoglaló</h2><span>${esc(r.name || '')} · ${new Date().toLocaleDateString('hu-HU')}</span></div>
@@ -1371,8 +1370,8 @@ function efFejHtml(f){
 const EF_ELO = { torodik: ['ugyfel', 'ajanlo', 'tanacsado', 'tajekoztatas', 'honnan', 'volt', 'cel.', 'tf.'], kapcs: ['kb.', 'mt.', 'bf.', 'fsz.', 'hit.', 'kp.'], otthon: ['ot.'], gyerek: ['gy.'],
     nyugdij: ['ny.'], felelos: ['fe.'], vagyon: ['va.'], koltseg: ['kv.'], piramis: ['pir.'], lepesek: ['lp.'], osszegzes: [], karrier: ['aj.', 'am.'], szemelyes: ['sz.'], vallalkozo: ['vl.'], szerviz: ['sv.'], jegyzet: ['jegyzet'] };
 const efKitoltott = f => Object.entries(efA()).filter(([k, v]) => EF_ELO[f].some(p => k.startsWith(p)) && (Array.isArray(v) ? v.length : String(v).trim())).length;
-// A legfontosabb célok (legfeljebb 5, sorrendben): a pontozás után külön, kattintással választja ki az ügyfél (cel.kiv).
-const EF_KIV_MAX = 5;
+// A két legfontosabb cél: a pontozás után külön, kattintással választja ki az ügyfél (cel.kiv).
+const EF_KIV_MAX = 2;
 const efKivCelok = a => (Array.isArray(a['cel.kiv']) ? a['cel.kiv'] : []).filter(k => EF_CELOK.some(c => c[0] === k)).slice(0, EF_KIV_MAX);
 function efFontos(){
     const a = efA(), s = new Set(), kiv = efKivCelok(a);
@@ -1458,7 +1457,7 @@ function efNyit(i){
     ov.innerHTML = `<div class="ef-fej"><div class="ef-logo">Pénzügyi elemzés</div>${talLepesHtml(talI === i ? 'el' : '')}<span class="ef-fej-nev"></span><span class="ef-mentve">✓ Automatikusan mentve</span>
             <button type="button" class="ef-mod" data-efmod="egyes" title="Egyszerre egy kérdés, nagyban">Kérdésenként</button>
             <button type="button" class="ef-mod" data-efmod="ugyfel" title="Ügyfél előtt: elrejti a tanácsadói jelöléseket, nagyobb betűk">Ügyfél-mód</button>
-            <button type="button" class="btn ef-nyomtat-g" data-efpdf title="A szabványos, kitölthető „Pénzügyi elemzés” PDF – a beírt adatokkal kitöltve, utána is szerkeszthető">Elemzőfüzet PDF</button><button type="button" class="btn ef-nyomtat-g" data-efnyomtat title="Összesítő nyomtatása vagy mentése PDF-be">Nyomtatás / PDF</button><button type="button" class="ef-x" data-efbezar title="Bezárás">✕</button></div>
+            <button type="button" class="btn ef-nyomtat-g" data-efpdf title="A szabványos, kitölthető „Pénzügyi elemzés” PDF – a beírt adatokkal kitöltve, utána is szerkeszthető">Elemzőfüzet PDF</button><span class="ef-jz"><button type="button" class="ef-mod ef-jz-g" data-efjegyz title="Jegyzet – lenyílik, bármelyik oldalon írható">📝 Jegyzet</button><div class="ef-jz-pop" hidden><div class="ef-jz-f"><b>📝 Jegyzet</b><small>ugyanaz, mint a Jegyzet oldalon</small><button type="button" class="ef-jz-x" data-efjegyz title="Becsukás">▴</button></div><textarea class="ef-in" data-ef="jegyzet" rows="9" placeholder="Írd ide, ami eszedbe jut – automatikusan mentődik."></textarea></div></span><button type="button" class="ef-x" data-efbezar title="Bezárás">✕</button></div>
         <div class="ef-test"><nav class="ef-nav"></nav><div class="ef-jobb"><div class="ef-tart"></div>
             <div class="ef-lab"><button type="button" class="btn" data-efelo>← Előző</button><span class="ef-lab-k"><button type="button" class="ef-lapkesz" data-eflapkesz title="Megjelöli, hogy ez a témakör megvan"></button><button type="button" class="ef-kihagy" data-efkihagy title="Ezt a témakört most nem töltjük ki"></button></span><button type="button" class="btn primary" data-efkov></button></div></div></div>`;
     document.body.appendChild(ov); document.body.classList.add('ef-nyitva');
@@ -1944,6 +1943,12 @@ document.addEventListener('click', e => {
     const a = efA();
     const fj = e.target.closest('[data-effej]'); if(fj){ efFej = fj.dataset.effej; efQ = 0; efRajz(true); return; }
     if(e.target.closest('[data-efbezar]')){ efBezar(true); return; }
+    const jz = e.target.closest('[data-efjegyz]');
+    if(jz){ const pop = document.querySelector('.ef .ef-jz-pop'); if(!pop) return; pop.hidden = !pop.hidden;
+        document.querySelector('.ef .ef-jz-g')?.classList.toggle('on', !pop.hidden);
+        if(!pop.hidden){ const ta = pop.querySelector('textarea'); ta.value = efA()['jegyzet'] || ''; ta.focus(); }
+        else { const lt = document.querySelector('.ef .ef-tart [data-ef="jegyzet"]'); if(lt) lt.value = efA()['jegyzet'] || ''; }
+        return; }
     const md = e.target.closest('[data-efmod]');
     if(md){ if(md.dataset.efmod === 'ugyfel'){ efUgyfel = !efUgyfel; store.save('sf_ef_ugyfel', efUgyfel); } else { efEgyes = !efEgyes; efQ = 0; store.save('sf_ef_egyes', efEgyes); } efRajz(true); return; }
     if(e.target.closest('[data-efnav]')){ efNavKicsi = !efNavKicsi; store.save('sf_ef_navkicsi', efNavKicsi); efRajz(false); return; }
@@ -3772,7 +3777,7 @@ function efPdfMezok(r){
     if(/^Saját/.test(helyzet)){ be.add(10125); be.add(/terhelt/.test(helyzet) ? 10127 : 10126); }
     t(94, a['ot.alberlet_dij'] ? szamE(a['ot.alberlet_dij']) : helyzet === 'Albérlet' ? a['ot.helyzet_megj'] : '');
     t(95, a['ot.szulo_dij'] ? szamE(a['ot.szulo_dij']) : helyzet === 'Szülőknél' ? a['ot.helyzet_megj'] : '');
-    // célok: a pontszám a jelölőkkel, a kiválasztott célok sorszáma a kép melletti négyzetben
+    // célok: a pontszám a jelölőkkel, a két kiválasztott cél sorszáma a kép melletti négyzetben
     const kiv = efKivCelok(a);
     for(const n in EFP_CEL_SZAM){ const i = kiv.indexOf(EFP_CEL_SZAM[n]); if(i >= 0) t(n, String(i + 1)); }
     // befektetés: tulajdonságok sorrendje, időtáv „-tól – -ig” párokban
