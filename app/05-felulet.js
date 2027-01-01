@@ -94,7 +94,7 @@ async function szemHozzKezelo(host){
     document.getElementById('szemHozzOv')?.remove();
     const ov = document.createElement(beagy ? 'section' : 'div'); ov.id = 'szemHozzOv'; ov.className = beagy ? 'card bl-k mh-beagy' : 'lk-ov';
     const fejX = beagy ? '' : '<button type="button" class="lk-mini" data-szhzar aria-label="Bezárás">✕</button>';
-    ov.innerHTML = `<div class="lk-m${beagy ? '' : ' card'} mh-m"><div class="lk-fej"><h3>Magán rész – hozzáférés</h3>${fejX}</div><p class="lk-ures">Betöltés…</p></div>`;
+    ov.innerHTML = `<div class="lk-m${beagy ? '' : ' card'} mh-m"><div class="lk-fej"><h3>Életfüzet – hozzáférés</h3>${fejX}</div><p class="lk-ures">Betöltés…</p></div>`;
     if(beagy){ host.innerHTML = ''; host.appendChild(ov); } else document.body.appendChild(ov);
     // kiinduló állapot: az új beállítás, vagy (átálláskor) a régi Stoa-listák – azok minden oldalt kapnak
     let all = {};
@@ -113,7 +113,7 @@ async function szemHozzKezelo(host){
                 <span class="mh-gyors"><button type="button" class="mh-gy" data-mhmind>Mind</button><button type="button" class="mh-gy" data-mhsemmi>Egyik sem</button></span></div>
         </div>`;
     };
-    ov.querySelector('.lk-m').innerHTML = `<div class="lk-fej"><h3>Magán rész – hozzáférés</h3>${fejX}</div>
+    ov.querySelector('.lk-m').innerHTML = `<div class="lk-fej"><h3>Életfüzet – hozzáférés</h3>${fejX}</div>
         <p class="lk-megj">Itt dől el, kinek van Magán része, és azon belül mely oldalakat látja. Ezt csak te állíthatod – a csapat-adminok és a vezetők nem. A tartalmát akkor is csak a munkatárs látja, senki más.</p>
         <input type="search" class="mh-ker" placeholder="Keresés név szerint…" autocomplete="off">
         <div class="szh-lista mh-lista">${emps.length ? emps.map(sor).join('') : '<p class="lk-ures">Még nincs munkatárs.</p>'}</div>
@@ -706,7 +706,7 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
     // [cím, pontok, melyik részhez tartozik ('ovb' / 'priv' / üres = közös), csak adminnak]
     const BL_SZEK = [
         ['Közös', [['megj', 'Megjelenés és ikonok', '#6366f1'], ['kapcs', 'Kapcsolatok', '#0ea5e9'], ['helyek', 'Helyszínek', '#10b981']]],
-        ['Sikerfüzet', [['fh', 'Felhasználók és hozzáférés', '#2563eb'], ['maganhozz', 'Magán rész – hozzáférés', '#2f55a4'], ['rang', 'Rangok', '#ef4444'],
+        ['Sikerfüzet', [['fh', 'Felhasználók és hozzáférés', '#2563eb'], ['maganhozz', 'Életfüzet – hozzáférés', '#2f55a4'], ['rang', 'Rangok', '#ef4444'],
             ['info', 'INFO és szeminárium', '#14b8a6'], ['fontos', 'Fontos infók', '#64748b'], ['naptar', 'Naptár', '#0f2a52'], ['linkek', 'Linkek', '#0ea5e9'], ['import', 'Import', '#0f2a52']], 'ovb', 1],
         // a vezetők (és a fejlesztő) statisztikája: ki mennyit használja az appot, hol tartanak az elemzések;
         // a Bedolgozási programot (config/bedolgozas) csak az admin mentheti – másnak nem látszik
@@ -719,7 +719,7 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
     const blTemaSor = (lista, akt, attr, ovb) => `<div class="zb-temak bl-temak${ovb ? ' ovb' : ''}">${Object.entries(lista).map(([k, [n, a, h]]) =>
         `<button type="button" ${attr}="${k}" class="${akt === k ? 'on' : ''}" aria-pressed="${akt === k}"><i style="background:${h}"><b style="background:${a}"></b></i><span>${n}</span></button>`).join('')}</div>`;
     const blJel = k => {
-        if(k === 'kapcs' && window.sfEjBelep && window.sfEjBelep.olvas()) return (window.sfNaptarKapcs && window.sfNaptarKapcs.van() ? 'Naptár ✓ · ' : '') + 'EJ ✓';
+        if(k === 'kapcs' && window.sfEjBelep && window.sfEjBelep.olvas() && !document.body.classList.contains('sf-privat')) return (window.sfNaptarKapcs && window.sfNaptarKapcs.van() ? 'Naptár ✓ · ' : '') + 'EJ ✓';
         if(k === 'megj') return ({ ki: 'Világos', be: 'Sötét' })[window.sfSotetMod()];
         if(k === 'kapcs') return window.sfNaptarKapcs && window.sfNaptarKapcs.van() ? 'Naptár ✓' : '';
         return '';
@@ -760,6 +760,8 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
                 <div class="zb-sor"><span class="t"><b>${van ? 'Összekötve' : 'Nincs összekötve'}</b><span>${van ? 'A naptár és a feladatok elérhetők.' : 'Kösd össze, hogy a naptár és a feladatok megjelenjenek.'}</span></span>
                     ${van ? '<button type="button" class="btn" data-blnle>Leválasztás</button>' : '<button type="button" class="btn primary" data-blnko>Összekötés</button>'}</div>
                 <p class="zb-uzi" role="status"></p></section>`;
+            // Életfüzetben csak a Google-kapcsolat: a típusszínek, az Erfolgsjournal és a KGFB az OVB-s munkához tartozik (a Sikerfüzet beállításaiban)
+            if(document.body.classList.contains('sf-privat')) return;
             // Google Naptár: típusonként a szín – a Sikerfüzet ezzel menti az eseményt, és így is mutatja
             if(window.GCAL_SZINEK && window.sfGcalTipusok){
                 const GS = window.GCAL_SZINEK, hexOf = id => (GS.find(x => x.id === id) || {}).hex || '#94a3b8';
@@ -901,13 +903,12 @@ window.sfTemaTeteje = () => (window.SF_TEMAK[window.sfTema()] || window.SF_TEMAK
         const mbt = document.getElementById('mbTitle'); if(mbt) mbt.textContent = 'Beállítások';
         const ab = document.getElementById('adminBody'); if(ab){ ab.hidden = true; ab.innerHTML = ''; }
         const adm = window.sfVanAdmin();
-        // mindkét rész beállításai látszanak, bármelyik részből nyitod (a Sikerfüzet-pontok csak adminnak)
-        // az épp aktív rész csoportja kerül felülre (privátban a SZEM, a Sikerfüzetben a Sikerfüzet)
+        // a két rész külön: az Életfüzetben (privát) csak a közös és a privát pontok, a Sikerfüzet (OVB) pontjai nem
         const priv = document.body.classList.contains('sf-privat'), sajat = priv ? 'priv' : 'ovb';
         // a csapat-admin (nem fő admin) a Sikerfüzet-csoportból a Felhasználók, Linkek és Fontos infók pontot látja
         const csapAdm = !adm && !!window.sfIsTeamAdmin;
         const csop = BL_SZEK.map(c => c[3] && !adm && csapAdm ? [c[0], c[1].filter(x => ['fh', 'linkek', 'fontos'].includes(x[0])), c[2], c[3]] : c)
-            .map(c => c[4] === 'vez' && !adm ? [c[0], c[1].filter(x => x[0] !== 'bed'), c[2], c[3], c[4]] : c).filter(c => c[4] === 'vez' ? (adm || csapAdm || !!window.sfIsLeader) : (!c[3] || adm || csapAdm)).slice().sort((a, b) => (b[2] === sajat) - (a[2] === sajat)), mind = csop.flatMap(c => c[1].map(x => x[0]));
+            .map(c => c[4] === 'vez' && !adm ? [c[0], c[1].filter(x => x[0] !== 'bed'), c[2], c[3], c[4]] : c).filter(c => !(priv && c[2] === 'ovb')).filter(c => c[4] === 'vez' ? (adm || csapAdm || !!window.sfIsLeader) : (!c[3] || adm || csapAdm)).slice().sort((a, b) => (b[2] === sajat) - (a[2] === sajat)), mind = csop.flatMap(c => c[1].map(x => x[0]));
         if(blSzek === 'ikonok') blSzek = 'megj';
         if(blSzek && !mind.includes(blSzek)) blSzek = null;
         const mob = blMobil(), akt = blSzek || (mob ? null : 'megj');
