@@ -1426,6 +1426,7 @@ window.addEventListener('popstate', e => {
         if(p === 'celok' && typeof window.sfShowCelok === 'function') window.sfShowCelok();
         if(p === 'edzes' && typeof window.sfShowEdzes === 'function') window.sfShowEdzes();
         if(p === 'privma' && typeof window.sfShowPrivMa === 'function') window.sfShowPrivMa();
+        if(p === 'quick' && typeof window.sfShowQuick === 'function') window.sfShowQuick();
         if(p === 'en' && typeof window.sfShowEn === 'function') window.sfShowEn();
         if(p === 'szokasok' && typeof window.sfShowSzokasok === 'function') window.sfShowSzokasok();
         if(p === 'egeszseg' && typeof window.sfShowEgeszseg === 'function') window.sfShowEgeszseg();
@@ -1476,7 +1477,9 @@ window.addEventListener('popstate', e => {
     function menj(t){
         const ok = p => { const a = document.querySelector(`.nav a[data-page="${p}"]`); return a && !a.hidden && lapTer(p) === t && !(window.sfBlockedPages && window.sfBlockedPages.has(p)); };
         // Privát módban mindig a Feladatok nyílik (ha elérhető), különben az utoljára nyitott lap.
-        let p = (t === 'priv' ? [ALAP[t], utolso[t]] : [utolso[t], ALAP[t]]).find(ok);
+        // gépen a Quick a Személyes rész kezdőlapja (ha elérhető), utána a Feladatok
+        if(t === 'priv' && typeof window.sfQuickLathato === 'function') window.sfQuickLathato();
+        let p = (t === 'priv' ? ['quick', ALAP[t], utolso[t]] : [utolso[t], ALAP[t]]).find(ok);
         if(!p){ const a = [...document.querySelectorAll(`.nav a[data-ter="${t}"][data-page]`)].find(x => ok(x.dataset.page)); p = a ? a.dataset.page : 'jegyzetek'; }
         const a = document.querySelector(`.nav a[data-page="${p}"]`); if(a && !a.classList.contains('active')) a.click();
     }
@@ -1534,7 +1537,8 @@ window.addEventListener('popstate', e => {
     if(ter === 'priv'){
         const indit = () => {
             if(!window.sfCurrentUser){ setTimeout(indit, 300); return; }
-            if(ter === 'priv' && lapTer(aktLap()) === 'ovb') menj('priv');
+            if(typeof window.sfQuickLathato === 'function') window.sfQuickLathato();
+            if(ter === 'priv' && (lapTer(aktLap()) === 'ovb' || (aktLap() === 'teendok' && !document.getElementById('navQuick')?.hidden))) menj('priv');
             if(aktLap() !== 'privma' && window.sfSplashLe) setTimeout(window.sfSplashLe, 900);
         };
         indit();

@@ -816,3 +816,60 @@ function obTura(lap){
     window.addEventListener('resize', mutat);
     mutat();
 }
+
+// ===== QUICK a Személyes részben: gépen a Quick (gyors.html) beágyazva a kezdőlap; telefonon a külön Quick-ikon marad =====
+// Csak a tulajdonosnak (a Quick is csak az ő fiókjával nyílik meg), saját nézetben, legalább 900 px széles ablakban.
+(function(){
+    window.sfQuickLathato = function(){
+        const a = document.getElementById('navQuick'); if(!a) return false;
+        const mas = typeof window.ezMasNezet === 'function' && window.ezMasNezet();
+        const lat = !!(window.sfCurrentUser && window.sfIsAdmin && !mas && innerWidth >= 900);
+        a.hidden = !lat;
+        // ha épp a Quick van nyitva, de már nem látható (pl. keskeny ablak), a Feladatokra lépünk
+        if(!lat && a.classList.contains('active')){ const f = document.querySelector('.nav a[data-page="teendok"]'); if(f) f.click(); }
+        return lat;
+    };
+    const meret = () => { const f = document.querySelector('#quickBeagy iframe'); if(!f || !f.offsetParent) return;
+        f.style.height = Math.max(420, innerHeight - f.getBoundingClientRect().top - 14) + 'px'; };
+    window.sfShowQuick = function(){
+        const w = document.getElementById('quickBeagy'); if(!w) return;
+        if(!w.querySelector('iframe')){
+            const f = document.createElement('iframe');
+            f.src = 'gyors.html?beagy=1'; f.title = 'Quick'; f.setAttribute('allow', 'microphone; clipboard-read; clipboard-write; camera');
+            w.appendChild(f);
+        }
+        requestAnimationFrame(meret); setTimeout(meret, 300);
+    };
+    let t = 0; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { meret(); window.sfQuickLathato(); }, 150); });
+    window.addEventListener('sf-ter', () => setTimeout(window.sfQuickLathato, 0));
+    // indulás: ha a Személyes rész a Feladatokkal nyílt meg, gépen a Quick legyen a kezdőlap (egyszer, az első betöltéskor)
+    let n = 0; const indul = () => {
+        if(!window.sfCurrentUser){ if(++n < 200) setTimeout(indul, 300); return; }
+        if(!window.sfQuickLathato() || window.sfTer !== 'priv') return;
+        const akt = document.querySelector('.nav a[data-page].active');
+        if(!akt || akt.dataset.page === 'teendok'){ const q = document.getElementById('navQuick'); if(q && !q.classList.contains('active')) q.click(); }
+    };
+    setTimeout(indul, 0);
+})();
+
+// ===== Quick → Sikerfüzet: ügyfél megnyitása név alapján (index.html?ugyfel=Név, vagy a beágyazott Quick üzenete) =====
+window.sfUgyfelNevvel = async function(nev){
+    nev = String(nev || '').trim(); if(!nev) return;
+    const n = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const var_ = ms => new Promise(r => setTimeout(r, ms));
+    for(let i = 0; i < 60 && !window.sfCurrentUser; i++) await var_(250);
+    const a = document.querySelector('.nav a[data-page="ugyfelek"]'); if(a && !a.classList.contains('active')) a.click();
+    for(let i = 0; i < 60 && !(window.sfAllClients && window.sfAllClients.length); i++) await var_(250);
+    const sz = n(nev).split(' ').filter(Boolean), own = window.sfCurrentUser && window.sfCurrentUser.uid;
+    const l = (window.sfAllClients || []).filter(c => { const cn = n(c.name); return sz.every(w => cn.includes(w.slice(0, Math.max(3, w.length - 2)))); });
+    const sajat = l.filter(c => !c.ownerUid || c.ownerUid === own), cel = sajat.length ? sajat : l;
+    if(cel.length === 1 && typeof window.sfUgyfelAdatlap === 'function'){ await var_(500); window.sfUgyfelAdatlap(cel[0].id); return; }
+    const inp = document.getElementById('regSearch');
+    if(inp){ await var_(300); inp.value = nev; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.focus(); }
+};
+(function(){
+    const q = new URLSearchParams(location.search), nev = q.get('ugyfel');
+    if(nev){ try { q.delete('ugyfel'); history.replaceState(history.state, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); } catch(e){}
+        window.sfUgyfelNevvel(nev); }
+    window.addEventListener('message', e => { if(e.origin !== location.origin || !e.data || e.data.sf !== 'ugyfel') return; window.sfUgyfelNevvel(e.data.nev); });
+})();

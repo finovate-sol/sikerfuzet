@@ -2023,7 +2023,14 @@ function jvKartya(v, g, dr, drMegj){
     return `<b class="vt">🤖 Jarvis${g.sz.length ? ' · ' + esc(g.sz.join(' ')) : ''}</b>`
         + (h || `<p class="vp">A Quickben nem találtam róla semmit${g.sz.length ? '' : ' (írj egy nevet vagy témát)'}. A Claude a leveleidben és a naptáradban is megnézi.</p>`)
         + (drMegj ? `<p class="vp jv-m">${drMegj}</p>` : '')
-        + `<div class="cs"><a class="ch jv-go" href="${esc(url)}" target="_blank" rel="noopener">✨ Kérdezd Claude-ot</a><button type="button" class="ch" data-jvmasol="${esc(p)}">📋 Kérdés másolása</button></div>`;
+        + `<div class="cs"><a class="ch jv-go" href="${esc(url)}" target="_blank" rel="noopener">✨ Kérdezd Claude-ot</a>${jvNev(g) ? `<button type="button" class="ch" data-jvugyf="${esc(jvNev(g))}">👤 Ügyfél a Sikerfüzetben</button>` : ''}<button type="button" class="ch" data-jvmasol="${esc(p)}">📋 Kérdés másolása</button></div>`;
+}
+// név-szerű kulcsszavak (nagybetűs szavak) → ügyfél-keresés a Sikerfüzetben
+const jvNev = g => g.sz.filter(w => /^[A-ZÁÉÍÓÖŐÚÜŰ]/.test(w)).slice(0, 3).join(' ');
+const BEAGY = (() => { try { return window.top !== window.self; } catch(_){ return true; } })();
+function ugyfelSikerfuzetben(nev){
+    if(BEAGY){ try { window.parent.postMessage({ sf: 'ugyfel', nev }, location.origin); return; } catch(_){} }
+    window.open('index.html?ugyfel=' + encodeURIComponent(nev), '_blank', 'noopener');
 }
 function jarvisValaszol(v){
     const bej = { id: ujId('g'), u: v, ido: mostIdo(), tip: 'valasz', all: 'valasz', vh: '<b class="vt">🤖 Összeszedem, amit tudok…</b>', _gond: Date.now() + 20000 };
@@ -2038,6 +2045,7 @@ function jarvisValaszol(v){
     });
 }
 document.addEventListener('click', async e => {
+    const uf = e.target.closest('[data-jvugyf]'); if(uf){ ugyfelSikerfuzetben(uf.dataset.jvugyf); return; }
     const u = e.target.closest('[data-jvujra]'); if(u){ jarvisValaszol('jarvis ' + u.dataset.jvujra); return; }
     const m = e.target.closest('[data-jvmasol]'); if(!m) return;
     try { await navigator.clipboard.writeText(m.dataset.jvmasol); const t = m.textContent; m.textContent = '✓ Kimásolva'; setTimeout(() => { m.textContent = t; }, 1500); } catch(_){ prompt('Kérdés:', m.dataset.jvmasol); }
@@ -5672,7 +5680,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20270101-06';
+const QUICK_VER = '20270101-07';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;

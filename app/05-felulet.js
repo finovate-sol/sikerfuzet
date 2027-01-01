@@ -346,6 +346,7 @@ window.sfApplyPageAccess = function(map){
         // A Kiértékelő telefon saját jogosultságot is néz (navKiertekelo),
         // azt nem írjuk felül – csak tiltani tudjuk.
         if(hatas.has(pg)) a.hidden = true;
+        else if(a.id === 'navQuick'){ if(typeof window.sfQuickLathato === 'function') window.sfQuickLathato(); else a.hidden = true; }
         else if(a.id === 'navStat') a.hidden = !(window.sfIsLeader || window.sfIsTeamAdmin || (window.sfVanAdmin && window.sfVanAdmin()));
         else if(a.id !== 'navKiertekelo') a.hidden = false;
         else a.hidden = !window.sfIsLeader;
