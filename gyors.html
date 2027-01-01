@@ -852,6 +852,14 @@ html:not(.nagy) .komp{box-shadow:0 1px 3px rgba(15,23,42,.10),0 8px 24px rgba(15
 .dr-al{display:block;font-size:12px;color:var(--hal);margin-top:2px}
 .dr-chip{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}.dr-chip button{border:1px solid var(--vonal);background:#fff;border-radius:999px;padding:4px 11px;font:inherit;font-size:12.5px;color:var(--hal);cursor:pointer}.dr-chip button.on{background:var(--kek);border-color:var(--kek);color:#fff}
 .dr-hiba .vp{font-size:13px;color:var(--hal)}
+.uf{border:1px solid var(--vonal);border-radius:16px;padding:12px;margin:8px 0 4px;background:#fbfcfe;display:flex;flex-direction:column;gap:8px}
+.uf-f{display:flex;gap:10px;align-items:center}.uf-f>div{display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-width:0}.uf-f b{font-size:15.5px;margin-right:2px}
+.uf-av{flex:none;width:36px;height:36px;border-radius:99px;background:var(--kek-h);color:var(--kek);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px}
+.uf-st{font-size:11.5px;font-weight:800;color:var(--c);background:color-mix(in srgb,var(--c) 12%,#fff);border-radius:99px;padding:2px 8px}
+.uf-c{font-style:normal;font-size:11px;font-weight:700;color:var(--hal);background:#eef1f5;border-radius:99px;padding:2px 7px}
+.uf-kov{margin:0;font-size:13.5px;font-weight:700;color:#5b21b6;background:#f5f3ff;border-radius:10px;padding:7px 10px}
+.uf-r{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:4px 14px}.uf-s{display:flex;flex-direction:column;min-width:0}.uf-s span{font-size:11px;font-weight:700;color:var(--hal);text-transform:uppercase;letter-spacing:.03em}.uf-s b{font-size:13.5px;font-weight:600;color:var(--szov);overflow-wrap:anywhere}.uf-s a{color:var(--kek);text-decoration:none}
+.uf .cs{margin-top:2px}.uf .cs a.ch{display:inline-flex;align-items:center;text-decoration:none;color:var(--kek)}
 .jv-h{margin:10px 0 3px;font-size:12px;font-weight:800;letter-spacing:.02em;color:var(--hal);text-transform:uppercase}
 .jv-l{margin:0;padding:0 0 0 2px;list-style:none;display:flex;flex-direction:column;gap:3px}.jv-l li{font-size:13.5px;color:var(--szov);overflow-wrap:anywhere}.jv-l li small{color:var(--hal);font-size:12px}.jv-l li.jv-k{color:var(--hal);text-decoration:line-through}
 .jv-m{font-size:12.5px;color:var(--hal)}
@@ -2047,7 +2055,7 @@ function jvGyujt(v){
     const tr = (kerTranz || []).filter(t => talal([t.m, t.k].join(' '))).slice(0, 5);
     return { sz, esem, fNyit, fKesz, cs, tr };
 }
-function jvPrompt(v, g, dr){
+function jvPrompt(v, g, dr, uf){
     const kerd = v.replace(JV_NYITO, '').trim() || v.trim();
     const sor = (cim, l) => l.length ? `\n${cim}:\n` + l.map(x => '- ' + x).join('\n') : '';
     let p = `Te vagy a személyes asszisztensem (Jarvis). Ma ${MA} van.\nKérdésem: ${kerd}\n\nEzt már tudom a Quickből:`
@@ -2055,23 +2063,101 @@ function jvPrompt(v, g, dr){
         + sor('Nyitott feladatok', g.fNyit.slice(0, 8).map(t => t.c + (t.d ? ` (határidő: ${t.d})` : '')))
         + sor('Nemrég kipipált feladatok', g.fKesz.map(t => t.c))
         + sor('Drive-találatok', (dr || []).slice(0, 6).map(f => `${f.name} – ${f.webViewLink}`))
-        + sor('Korábbi jegyzeteim a csevegésben', g.cs.map(b => `${b.ido || ''} ${b.u}`.trim()));
-    if(!g.esem.length && !g.fNyit.length && !g.fKesz.length && !(dr || []).length && !g.cs.length) p += '\n(Nincs találat a Quickben.)';
+        + sor('Korábbi jegyzeteim a csevegésben', g.cs.map(b => `${b.ido || ''} ${b.u}`.trim()))
+        + (uf && uf.length ? '\n' + ufPrompt(uf) : '');
+    if(!g.esem.length && !g.fNyit.length && !g.fKesz.length && !(dr || []).length && !g.cs.length && !(uf && uf.length)) p += '\n(Nincs találat a Quickben.)';
     p += `\n\nNézd meg a Gmailben, a Naptárban és a Drive-on is, ami ehhez kapcsolódik (a Drive-ot az irodai fiókomon is). Válaszolj magyarul, tömören:\n1. Helyzet röviden\n2. Nyitott teendők, határidők\n3. Legutóbbi kommunikáció (ki, mikor, miről)\n4. Javasolt következő lépés\nNe találj ki adatot. Ha valami hiányzik, írd oda, hogy „nem találtam”.`;
     return p.length > 5500 ? p.slice(0, 5500) + '…' : p;
 }
-function jvKartya(v, g, dr, drMegj){
-    const p = jvPrompt(v, g, dr), url = 'https://claude.ai/new?q=' + encodeURIComponent(p);
+// ===================== Jarvis × Sikerfüzet: a saját ügyfeleid adatai (csak olvasás) =====================
+let UGYF = null, ugyfT = 0, ugyfP = null;
+async function ugyfBetolt(){
+    if(UGYF && Date.now() - ugyfT < 10 * 60000) return UGYF;
+    if(ugyfP) return ugyfP;
+    ugyfP = (async () => { await fbBetolt(); if(!uid) return [];
+        const q = await F.fs.getDocs(F.fs.query(F.fs.collection(F.db, 'clients'), F.fs.where('ownerUid', '==', uid)));
+        UGYF = q.docs.map(x => ({ id: x.id, ...x.data() })).filter(c => !c.torolve && String(c.name || '').trim()); ugyfT = Date.now(); return UGYF;
+    })().finally(() => { ugyfP = null; });
+    return ugyfP;
+}
+// a kulcsszavakból név szerint: minden név-szó egy névtag elejére illik (Péterrel → Péter → „Kovács Péter”)
+function ugyfKeres(sz, lista){
+    const tovak = sz.map(w => norm(w)).filter(w => w.length >= 3 && !/^\d+$/.test(w));
+    const nagy = sz.filter(w => /^[A-ZÁÉÍÓÖŐÚÜŰ]/.test(w)).map(w => norm(w)).filter(w => w.length >= 3);
+    const kell = nagy.length ? nagy : tovak.filter(w => w.length >= 4);
+    if(!kell.length) return [];
+    // ragozott alak: Kováccsal, Szabóval, Kovácsnak → a tő eleje is illeszkedjen
+    const tovek = w => [w, w.length >= 5 ? w.slice(0, -1) : '', /(al|el)$/.test(w) && w.length >= 7 ? w.slice(0, -4) : '', /(nak|nek|val|vel|tol|tol|rol|nal|nel|hoz|hez|ban|ben|bol)$/.test(w) && w.length >= 7 ? w.slice(0, -3) : ''].filter(x => x.length >= 3);
+    const illik = (tag, w) => tovek(w).some(x => tag.startsWith(x));
+    return (lista || []).map(c => { const tagok = norm(c.name).split(/[\s-]+/);
+            if(!kell.every(w => tagok.some(t => illik(t, w)))) return null;
+            return { c, pont: kell.filter(w => tagok.includes(w)).length * 2 + (tagok.length === kell.length ? 1 : 0) }; })
+        .filter(Boolean).sort((a, b) => b.pont - a.pont || String(a.c.status || '').localeCompare(String(b.c.status || ''))).map(x => x.c).slice(0, 3);
+}
+const UF_SZIN = { 'Új': '#64748b', 'Telefonra Vár': '#16a34a', 'Elemzés': '#d97706', 'Tanácsadás': '#7c3aed', 'Szerviz': '#2563eb', 'Lezárt – Ügyfél': '#0d9488', 'Lezárt – Nem ügyfél': '#dc2626', 'Inaktív': '#64748b', 'Archív': '#64748b' };
+const ufStat = s => ({ 'Elemzés folyamatban': 'Elemzés', 'Lezárt': 'Lezárt – Ügyfél', 'Időpont egyeztetve': 'Elemzés' })[s] || s || '';
+const ufDat = d => { if(!d) return ''; const x = new Date(String(d).length <= 10 ? d + 'T12:00:00' : d); if(isNaN(x)) return String(d);
+    const n = Math.round((new Date(x).setHours(12, 0, 0, 0) - new Date().setHours(12, 0, 0, 0)) / 86400000);
+    return x.toLocaleDateString('hu-HU', { month: 'short', day: 'numeric', weekday: 'short' }) + (n === 0 ? ' (ma)' : n === 1 ? ' (holnap)' : n === -1 ? ' (tegnap)' : n > 0 && n < 30 ? ` (${n} nap múlva)` : n < 0 && n > -60 ? ` (${-n} napja)` : ''); };
+// a naptárban a név: utolsó és következő találkozó (±180 nap)
+async function ufNaptar(nev){
+    const t0 = new Date(Date.now() - 180 * 86400000).toISOString(), t1 = new Date(Date.now() + 180 * 86400000).toISOString();
+    const d = await gFetch(`/calendars/primary/events?singleEvents=true&orderBy=startTime&maxResults=50&q=${encodeURIComponent(nev)}&timeMin=${encodeURIComponent(t0)}&timeMax=${encodeURIComponent(t1)}`, { method: 'GET' }, CAL_API);
+    const l = (d.items || []).filter(e => e.status !== 'cancelled').map(e => ({ k: e.start.dateTime || e.start.date, c: e.summary || '', h: e.location || '' }));
+    const most = new Date().toISOString();
+    return { elozo: l.filter(e => e.k < most).slice(-1)[0] || null, kov: l.find(e => e.k >= most) || null };
+}
+// egy ügyfél összesítése: státusz, elérhetőség, időpontok, jegyzetek, ügyletek, javasolt következő lépés
+function ufOssz(c, nt){
+    const st = ufStat(c.status), a = (c.elemzofuzet && c.elemzofuzet.a) || {}, MAi = new Date().toISOString().slice(0, 10);
+    const ta = a['lp.datum'] ? a['lp.datum'] + (a['lp.kezd'] ? 'T' + a['lp.kezd'] : '') : '';
+    const jegyz = (Array.isArray(c.jegyzetek) ? c.jegyzetek : []).filter(n => n && n.text).sort((x, y) => String(y.at || '').localeCompare(String(x.at || ''))).slice(0, 3);
+    const ugyl = (Array.isArray(c.ugyletek) ? c.ugyletek : []).filter(u => u && (u.allapot || 'nyitott') === 'nyitott');
+    const ter = c.taEredmeny && c.taEredmeny.e ? ({ siker: 'sikeres', gondolkodik: 'gondolkodik', nem: 'nem kötött' })[c.taEredmeny.e] || c.taEredmeny.e : '';
+    let kov = '';
+    if(nt && nt.kov) kov = `Következő találkozó: ${nt.kov.c} – ${ufDat(nt.kov.k)}${String(nt.kov.k).length > 10 ? ' ' + String(nt.kov.k).slice(11, 16) : ''}`;
+    else if(ta && ta.slice(0, 10) >= MAi) kov = `Tanácsadás: ${ufDat(ta.slice(0, 10))}${a['lp.kezd'] ? ' ' + a['lp.kezd'] : ''}`;
+    else if(c.elemzesDatum && c.elemzesDatum >= MAi) kov = `Elemzés: ${ufDat(c.elemzesDatum)}`;
+    else kov = ({ 'Új': 'Hívd fel, és egyeztess elemzés-időpontot', 'Telefonra Vár': 'Visszahívás – időpont-egyeztetés', 'Elemzés': ta ? 'A tanácsadás lezajlott? Rögzítsd a TA eredményét' : 'Egyeztess tanácsadás-időpontot', 'Tanácsadás': ter ? (ter === 'gondolkodik' ? 'Kövesd: még gondolkodik' : 'Zárd le a státuszt') : 'Rögzítsd a TA eredményét', 'Szerviz': 'Egyeztess szerviz-időpontot', 'Lezárt – Ügyfél': 'Kérj ajánlást, és tervezd be a szervizt' })[st] || '';
+    const elozo = [nt && nt.elozo ? { d: String(nt.elozo.k).slice(0, 10), t: 'találkozó: ' + nt.elozo.c } : null, jegyz[0] ? { d: String(jegyz[0].at).slice(0, 10), t: 'jegyzet' } : null].filter(Boolean).sort((x, y) => y.d.localeCompare(x.d))[0];
+    return { c, st, ta, jegyz, ugyl, ter, kov, elozo, nt };
+}
+function ufHtml(o){
+    const c = o.c, sz = UF_SZIN[o.st] || '#64748b', sor = (k, v) => v ? `<div class="uf-s"><span>${k}</span><b>${v}</b></div>` : '';
+    const cimk = (Array.isArray(c.tags) ? c.tags : []).slice(0, 4).map(t => `<i class="uf-c">${esc(t)}</i>`).join('');
+    const jel = [c.tp ? 'TP' : '', c.mt ? 'MT' : '', c.portal ? 'Portálon' : ''].filter(Boolean).map(t => `<i class="uf-c">${t}</i>`).join('');
+    return `<div class="uf"><div class="uf-f"><span class="uf-av">${esc(String(c.name).trim().split(/\s+/).map(w => w[0]).slice(0, 2).join(''))}</span><div><b>${esc(c.name)}</b>${o.st ? `<span class="uf-st" style="--c:${sz}">${esc(o.st)}</span>` : ''}${jel}${cimk}</div></div>
+        ${o.kov ? `<p class="uf-kov">➜ ${esc(o.kov)}</p>` : ''}
+        <div class="uf-r">${sor('Telefon', c.phone ? `<a href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ''))}">${esc(c.phone)}</a>` : '')}${sor('Település', esc(c.lakhely || ''))}${sor('Ajánló', esc(c.ajanlo || ''))}
+        ${sor('Elemzés', c.elemzesDatum ? esc(ufDat(c.elemzesDatum)) : '')}${sor('Tanácsadás', o.ta ? esc(ufDat(o.ta.slice(0, 10)) + (o.ta.length > 10 ? ' ' + o.ta.slice(11) : '')) : '')}${sor('TA eredmény', esc(o.ter))}
+        ${sor('Legutóbb', o.elozo ? esc(ufDat(o.elozo.d) + ' · ' + o.elozo.t) : '')}${sor('Tervezett hónap', esc(c.tervHo || ''))}</div>
+        ${o.ugyl.length ? `<h5 class="jv-h">💼 Nyitott ügyletek</h5><ul class="jv-l">${o.ugyl.slice(0, 4).map(u => `<li>${esc(u.termek || 'Ügylet')}${u.eh ? ` · ${esc(u.eh)} EH` : ''}${u.esely != null && u.esely !== '' ? ` · ${esc(u.esely)}%` : ''}${u.ho ? ` <small>${esc(u.ho)}</small>` : ''}</li>`).join('')}</ul>` : ''}
+        ${o.jegyz.length ? `<h5 class="jv-h">📝 Jegyzetek</h5><ul class="jv-l">${o.jegyz.map(n => `<li><small>${esc(ufDat(String(n.at).slice(0, 10)))}</small> ${esc(String(n.text).slice(0, 220))}</li>`).join('')}</ul>` : ''}
+        <div class="cs"><button type="button" class="ch" data-jvugyf="${esc(c.name)}">👤 Megnyitás a Sikerfüzetben</button>${c.phone ? `<a class="ch" href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ''))}">📞 Hívás</a>` : ''}</div></div>`;
+}
+function ufPrompt(l){
+    return l.map(o => { const c = o.c;
+        return `\nSikerfüzet-adatlap – ${c.name}:\n- Státusz: ${o.st || '—'}${c.tp ? ', TP' : ''}${c.mt ? ', MT-jelölt' : ''}`
+            + (c.lakhely ? `\n- Település: ${c.lakhely}` : '') + (c.ajanlo ? `\n- Ajánló: ${c.ajanlo}` : '')
+            + (c.elemzesDatum ? `\n- Elemzés: ${c.elemzesDatum}` : '') + (o.ta ? `\n- Tanácsadás: ${o.ta.replace('T', ' ')}` : '') + (o.ter ? `\n- TA eredmény: ${o.ter}` : '')
+            + (o.nt && o.nt.elozo ? `\n- Utolsó találkozó a naptárban: ${String(o.nt.elozo.k).slice(0, 10)} ${o.nt.elozo.c}` : '') + (o.nt && o.nt.kov ? `\n- Következő a naptárban: ${String(o.nt.kov.k).replace('T', ' ').slice(0, 16)} ${o.nt.kov.c}` : '')
+            + (o.ugyl.length ? `\n- Nyitott ügyletek: ${o.ugyl.map(u => `${u.termek || 'ügylet'}${u.eh ? ' ' + u.eh + ' EH' : ''}`).join('; ')}` : '')
+            + (o.jegyz.length ? `\n- Jegyzetek: ${o.jegyz.map(n => `[${String(n.at).slice(0, 10)}] ${String(n.text).slice(0, 300)}`).join(' | ')}` : '')
+            + (o.kov ? `\n- Javasolt következő lépés (Quick): ${o.kov}` : ''); }).join('\n');
+}
+function jvKartya(v, g, dr, drMegj, uf){
+    uf = uf || []; const p = jvPrompt(v, g, dr, uf), url = 'https://claude.ai/new?q=' + encodeURIComponent(p);
     const blokk = (cim, l) => l.length ? `<h5 class="jv-h">${cim}</h5><ul class="jv-l">${l.join('')}</ul>` : '';
-    const h = blokk('📅 Ma', g.esem.map(x => `<li>${esc(x)}</li>`))
+    const h = (uf.length ? uf.map(ufHtml).join('') : '')
+        + blokk('📅 Ma', g.esem.map(x => `<li>${esc(x)}</li>`))
         + blokk('☑️ Feladatok', [...g.fNyit.slice(0, 6).map(t => `<li>○ ${esc(t.c)}${t.d ? ` <small>${esc(t.d === MA ? 'ma' : t.d.slice(5).replace('-', '.') + '.')}</small>` : ''}</li>`), ...g.fKesz.slice(0, 3).map(t => `<li class="jv-k">✓ ${esc(t.c)}</li>`)])
         + (dr && dr.length ? `<h5 class="jv-h">📂 Drive</h5><div class="dr-l">${drListaHtml({ talal: dr.slice(0, 5) })}</div>` : '')
         + blokk('💬 Csevegés', g.cs.map(b => `<li><small>${esc(b.ido || '')}</small> ${esc(b.u)}</li>`))
         + blokk('💳 Költések', g.tr.map(t => `<li>${esc(t.d)} · ${esc(t.m || t.k || '')} · ${ft(t.o || 0)} Ft</li>`));
-    return `<b class="vt">🤖 Jarvis${g.sz.length ? ' · ' + esc(g.sz.join(' ')) : ''}</b>`
+    return `<b class="vt">🤖 Jarvis${uf.length === 1 ? ' · ' + esc(uf[0].c.name) : g.sz.length ? ' · ' + esc(g.sz.join(' ')) : ''}</b>`
         + (h || `<p class="vp">A Quickben nem találtam róla semmit${g.sz.length ? '' : ' (írj egy nevet vagy témát)'}. A Claude a leveleidben és a naptáradban is megnézi.</p>`)
         + (drMegj ? `<p class="vp jv-m">${drMegj}</p>` : '')
-        + `<div class="cs"><a class="ch jv-go" href="${esc(url)}" target="_blank" rel="noopener">✨ Kérdezd Claude-ot</a>${jvNev(g) ? `<button type="button" class="ch" data-jvugyf="${esc(jvNev(g))}">👤 Ügyfél a Sikerfüzetben</button>` : ''}<button type="button" class="ch" data-jvmasol="${esc(p)}">📋 Kérdés másolása</button></div>`;
+        + `<div class="cs"><a class="ch jv-go" href="${esc(url)}" target="_blank" rel="noopener">✨ Kérdezd Claude-ot</a>${jvNev(g) && !uf.length ? `<button type="button" class="ch" data-jvugyf="${esc(jvNev(g))}">👤 Ügyfél a Sikerfüzetben</button>` : ''}<button type="button" class="ch" data-jvmasol="${esc(p)}">📋 Kérdés másolása</button></div>`;
 }
 // név-szerű kulcsszavak (nagybetűs szavak) → ügyfél-keresés a Sikerfüzetben
 const jvNev = g => g.sz.filter(w => /^[A-ZÁÉÍÓÖŐÚÜŰ]/.test(w)).slice(0, 3).join(' ');
@@ -2084,12 +2170,16 @@ function jarvisValaszol(v){
     const bej = { id: ujId('g'), u: v, ido: mostIdo(), tip: 'valasz', all: 'valasz', vh: '<b class="vt">🤖 Összeszedem, amit tudok…</b>', _gond: Date.now() + 20000 };
     naplo.push(bej); naploMent(); rajzNaplo(); if(!nagyNezet) nlapNyit();
     const kesz = h => { const b = naplo.find(x => x.id === bej.id) || bej; b.vh = h; b._gond = 0; naploMent(); rajzNaplo(); };
-    kerTranzBetolt().catch(() => {}).then(() => {
-        const g = jvGyujt(v);
-        if(!g.sz.length || !drFiok()) return kesz(jvKartya(v, g, [], !drFiok() && g.sz.length ? 'A Drive nincs összekötve, ezért ott nem kerestem. Írd be: „drive összekötése”.' : ''));
-        const ido = new Promise(ok => setTimeout(() => ok(null), 12000));
-        Promise.race([drKeres(g.sz.join(' ')).then(r => r.talal).catch(() => null), ido])
-            .then(dr => kesz(jvKartya(v, g, dr || [], dr ? '' : 'A Drive-ot most nem értem el.')));
+    kerTranzBetolt().catch(() => {}).then(async () => {
+        const g = jvGyujt(v), ido = ms => new Promise(ok => setTimeout(() => ok(null), ms));
+        const ufP = (async () => { if(!g.sz.length) return [];
+            const l = ugyfKeres(g.sz, await ugyfBetolt().catch(() => [])); if(!l.length) return [];
+            return Promise.all(l.map(async c => ufOssz(c, l.length <= 2 ? await Promise.race([ufNaptar(String(c.name).trim()).catch(() => null), ido(6000)]) : null)));
+        })().catch(() => []);
+        const drP = g.sz.length && drFiok() ? Promise.race([drKeres(g.sz.join(' ')).then(r => r.talal).catch(() => null), ido(12000)]) : Promise.resolve([]);
+        const [uf, dr] = await Promise.all([ufP, drP]);
+        const megj = !drFiok() && g.sz.length ? 'A Drive nincs összekötve, ezért ott nem kerestem. Írd be: „drive összekötése”.' : dr === null ? 'A Drive-ot most nem értem el.' : '';
+        kesz(jvKartya(v, g, dr || [], megj, uf));
     });
 }
 document.addEventListener('click', async e => {
@@ -2424,6 +2514,7 @@ document.addEventListener('click', async e => {
 }, true);
 document.addEventListener('click', e => { const m = e.target.closest('[data-meet]'); if(!m) return; e.preventDefault(); e.stopPropagation(); window.open(m.dataset.meet, '_blank', 'noopener'); }, true);
 try { if(localStorage.getItem('sf_gyors_teszt')) window.gyVarTeszt = l => { GV.var = l; varRajz(); }; } catch(e){}
+try { if(localStorage.getItem('sf_gyors_teszt')) window.gyUfTeszt = l => { UGYF = l; ugyfT = Date.now(); }; } catch(e){}
 
 // ===================== iPhone Parancsok: jóváhagyásra váró fizetések, Apple Egészség (privat/{uid}_gyorsvar) =====================
 let GV = { var: [], info: [] };
@@ -5740,7 +5831,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20270101-09';
+const QUICK_VER = '20270101-10';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
