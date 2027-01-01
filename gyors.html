@@ -821,6 +821,10 @@ html:not(.nagy) .komp{box-shadow:0 1px 3px rgba(15,23,42,.10),0 8px 24px rgba(15
 .dr-al{display:block;font-size:12px;color:var(--hal);margin-top:2px}
 .dr-chip{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}.dr-chip button{border:1px solid var(--vonal);background:#fff;border-radius:999px;padding:4px 11px;font:inherit;font-size:12.5px;color:var(--hal);cursor:pointer}.dr-chip button.on{background:var(--kek);border-color:var(--kek);color:#fff}
 .dr-hiba .vp{font-size:13px;color:var(--hal)}
+.jv-h{margin:10px 0 3px;font-size:12px;font-weight:800;letter-spacing:.02em;color:var(--hal);text-transform:uppercase}
+.jv-l{margin:0;padding:0 0 0 2px;list-style:none;display:flex;flex-direction:column;gap:3px}.jv-l li{font-size:13.5px;color:var(--szov);overflow-wrap:anywhere}.jv-l li small{color:var(--hal);font-size:12px}.jv-l li.jv-k{color:var(--hal);text-decoration:line-through}
+.jv-m{font-size:12.5px;color:var(--hal)}
+.ch.jv-go{background:linear-gradient(135deg,#2f55a4,#7c3aed);color:#fff;border-color:transparent;font-weight:700;text-decoration:none}
 .ker-s .d{width:46px;flex:none;font-size:13px;font-weight:800;color:var(--szov);text-align:center;line-height:1.15}.ker-s .d small{display:block;font-size:11px;color:var(--hal);font-weight:700}
 .ker-s>div{flex:1;min-width:0}.ker-s b{display:block;font-size:14px;font-weight:700;color:var(--szov);overflow:hidden;text-overflow:ellipsis}.ker-s>div small{display:block;font-size:12px;color:var(--hal);font-weight:600;margin-top:1px}
 .ker-s .o{font-size:14px;font-weight:800;color:var(--szov);white-space:nowrap}.ker-s .o.bev{color:#15803d}
@@ -1969,6 +1973,76 @@ function drKerResz(q){
     return `<h4>Drive · ${r.talal.length}</h4>${chip}${r.talal.length ? `<div class="dr-l">${drListaHtml(r)}</div>` : '<div class="ker-ures"><small>Nincs találat a Drive-on.</small></div>'}`;
 }
 document.addEventListener('click', e => { const b = e.target.closest('#kerLap [data-drtip]'); if(!b) return; drKerTip = b.dataset.drtip; kerFut(); });
+// ===================== Jarvis: „mi a helyzet Kovács Péterrel?” → amit a Quick tud + „Kérdezd Claude-ot” =====================
+// A Quick összeszedi a saját adataiból (mai napirend, feladatok, csevegés, költések, Drive), és egy gombbal megnyitja a Claude-ot
+// előre kitöltött kérdéssel. Ott a Claude a Gmail- / Naptár- / Drive-kapcsolatokkal tovább keres – a Pro-előfizetésből, API nélkül.
+const JV_NYITO = /^\s*(jarvis|claude)\b[\s,:!-]*|^\s*(kérdezd|kerdezd)\s+(meg\s+)?(a\s+)?claude-?(ot|t)?\b[\s,:-]*/i;
+function jarvisE(v){
+    const t = v.trim();
+    return JV_NYITO.test(t) || /^(mi a helyzet|mi újság|mi ujsag|mit tudok|mit tudunk|mit kell tudnom|készíts fel|keszits fel|készíts elő|felkészítő|felkeszito|foglald össze|foglald ossze|mi van)\s+(a|az\s+)?\S+/i.test(t) && !/^mi van (még|meg)\b/i.test(t);
+}
+const JV_STOP = new Set(['helyzet', 'ujsag', 'tudok', 'tudunk', 'kell', 'tudnom', 'keszits', 'fel', 'elo', 'felkeszito', 'foglald', 'ossze', 'jarvis', 'claude', 'claudeot', 'kerdezd', 'mit', 'mi', 'van', 'a', 'az', 'rola', 'errol', 'arrol', 'kapcsolatban', 'ugyeben', 'ugy', 'ugyfel', 'ugyfelrol', 'talalkozo', 'talalkozora', 'holnapi', 'mai', 'kovetkezo', 'kerlek', 'nekem', 'kell', 'tudni']);
+const JV_KERDO = /^\s*(mi a helyzet|mi újság|mi ujsag|mit tudok|mit tudunk|mit kell tudnom|készíts fel|keszits fel|készíts elő|felkészítő|felkeszito|foglald össze|foglald ossze|mi van)\s+(a\s+|az\s+)?/i;
+function jvSzavak(v){
+    const t = v.replace(JV_NYITO, '').replace(JV_KERDO, '').replace(/[?!.,;:„”"'()]/g, ' ');
+    return t.split(/\s+/).filter(Boolean).filter(w => !JV_STOP.has(norm(w)) && !DR_STOP.has(norm(w)) && norm(w).length > 1)
+        .map(w => w.length > 5 && !/^\d+$/.test(w) ? w.replace(/(rel|ral|vel|val|nek|nak|ről|ról|ről|nál|nél|tól|től|hoz|hez|höz|ban|ben|ból|ből|nek|ét|át|ot|et|öt|t)$/i, '') : w)
+        .filter((w, i, l) => l.findIndex(x => norm(x) === norm(w)) === i).slice(0, 4);
+}
+function jvGyujt(v){
+    const sz = jvSzavak(v), nsz = sz.map(w => norm(w).slice(0, Math.max(3, norm(w).length - 2)));
+    const talal = h => nsz.length && nsz.some(w => norm(h).includes(w));
+    const esem = napE().filter(e => talal([e.c, e.h, e.l].join(' '))).map(e => `${String(e.k || '').slice(11, 16) || 'egész nap'} ${String(e.c || '').replace(/^✅\s*/, '')}${e.h ? ' (' + e.h + ')' : ''}`);
+    const fNyit = (FEL.t || []).filter(t => talal([t.c, t.ln, t.nr && !/^\s*\{/.test(t.nr) ? t.nr : ''].join(' ')));
+    const fKesz = (FEL.kesz || []).filter(t => talal([t.c, t.ln].join(' '))).slice(0, 5);
+    const cs = naplo.filter(b => b.all !== 'torolt' && b.u && !jarvisE(b.u) && talal([b.u, b.sz].join(' '))).slice(-5).reverse();
+    const tr = (kerTranz || []).filter(t => talal([t.m, t.k].join(' '))).slice(0, 5);
+    return { sz, esem, fNyit, fKesz, cs, tr };
+}
+function jvPrompt(v, g, dr){
+    const kerd = v.replace(JV_NYITO, '').trim() || v.trim();
+    const sor = (cim, l) => l.length ? `\n${cim}:\n` + l.map(x => '- ' + x).join('\n') : '';
+    let p = `Te vagy a személyes asszisztensem (Jarvis). Ma ${MA} van.\nKérdésem: ${kerd}\n\nEzt már tudom a Quickből:`
+        + sor('Mai időpontok', g.esem)
+        + sor('Nyitott feladatok', g.fNyit.slice(0, 8).map(t => t.c + (t.d ? ` (határidő: ${t.d})` : '')))
+        + sor('Nemrég kipipált feladatok', g.fKesz.map(t => t.c))
+        + sor('Drive-találatok', (dr || []).slice(0, 6).map(f => `${f.name} – ${f.webViewLink}`))
+        + sor('Korábbi jegyzeteim a csevegésben', g.cs.map(b => `${b.ido || ''} ${b.u}`.trim()));
+    if(!g.esem.length && !g.fNyit.length && !g.fKesz.length && !(dr || []).length && !g.cs.length) p += '\n(Nincs találat a Quickben.)';
+    p += `\n\nNézd meg a Gmailben, a Naptárban és a Drive-on is, ami ehhez kapcsolódik (a Drive-ot az irodai fiókomon is). Válaszolj magyarul, tömören:\n1. Helyzet röviden\n2. Nyitott teendők, határidők\n3. Legutóbbi kommunikáció (ki, mikor, miről)\n4. Javasolt következő lépés\nNe találj ki adatot. Ha valami hiányzik, írd oda, hogy „nem találtam”.`;
+    return p.length > 5500 ? p.slice(0, 5500) + '…' : p;
+}
+function jvKartya(v, g, dr, drMegj){
+    const p = jvPrompt(v, g, dr), url = 'https://claude.ai/new?q=' + encodeURIComponent(p);
+    const blokk = (cim, l) => l.length ? `<h5 class="jv-h">${cim}</h5><ul class="jv-l">${l.join('')}</ul>` : '';
+    const h = blokk('📅 Ma', g.esem.map(x => `<li>${esc(x)}</li>`))
+        + blokk('☑️ Feladatok', [...g.fNyit.slice(0, 6).map(t => `<li>○ ${esc(t.c)}${t.d ? ` <small>${esc(t.d === MA ? 'ma' : t.d.slice(5).replace('-', '.') + '.')}</small>` : ''}</li>`), ...g.fKesz.slice(0, 3).map(t => `<li class="jv-k">✓ ${esc(t.c)}</li>`)])
+        + (dr && dr.length ? `<h5 class="jv-h">📂 Drive</h5><div class="dr-l">${drListaHtml({ talal: dr.slice(0, 5) })}</div>` : '')
+        + blokk('💬 Csevegés', g.cs.map(b => `<li><small>${esc(b.ido || '')}</small> ${esc(b.u)}</li>`))
+        + blokk('💳 Költések', g.tr.map(t => `<li>${esc(t.d)} · ${esc(t.m || t.k || '')} · ${ft(t.o || 0)} Ft</li>`));
+    return `<b class="vt">🤖 Jarvis${g.sz.length ? ' · ' + esc(g.sz.join(' ')) : ''}</b>`
+        + (h || `<p class="vp">A Quickben nem találtam róla semmit${g.sz.length ? '' : ' (írj egy nevet vagy témát)'}. A Claude a leveleidben és a naptáradban is megnézi.</p>`)
+        + (drMegj ? `<p class="vp jv-m">${drMegj}</p>` : '')
+        + `<div class="cs"><a class="ch jv-go" href="${esc(url)}" target="_blank" rel="noopener">✨ Kérdezd Claude-ot</a><button type="button" class="ch" data-jvmasol="${esc(p)}">📋 Kérdés másolása</button></div>`;
+}
+function jarvisValaszol(v){
+    const bej = { id: ujId('g'), u: v, ido: mostIdo(), tip: 'valasz', all: 'valasz', vh: '<b class="vt">🤖 Összeszedem, amit tudok…</b>', _gond: Date.now() + 20000 };
+    naplo.push(bej); naploMent(); rajzNaplo(); if(!nagyNezet) nlapNyit();
+    const kesz = h => { const b = naplo.find(x => x.id === bej.id) || bej; b.vh = h; b._gond = 0; naploMent(); rajzNaplo(); };
+    kerTranzBetolt().catch(() => {}).then(() => {
+        const g = jvGyujt(v);
+        if(!g.sz.length || !drFiok()) return kesz(jvKartya(v, g, [], !drFiok() && g.sz.length ? 'A Drive nincs összekötve, ezért ott nem kerestem. Írd be: „drive összekötése”.' : ''));
+        const ido = new Promise(ok => setTimeout(() => ok(null), 12000));
+        Promise.race([drKeres(g.sz.join(' ')).then(r => r.talal).catch(() => null), ido])
+            .then(dr => kesz(jvKartya(v, g, dr || [], dr ? '' : 'A Drive-ot most nem értem el.')));
+    });
+}
+document.addEventListener('click', async e => {
+    const u = e.target.closest('[data-jvujra]'); if(u){ jarvisValaszol('jarvis ' + u.dataset.jvujra); return; }
+    const m = e.target.closest('[data-jvmasol]'); if(!m) return;
+    try { await navigator.clipboard.writeText(m.dataset.jvmasol); const t = m.textContent; m.textContent = '✓ Kimásolva'; setTimeout(() => { m.textContent = t; }, 1500); } catch(_){ prompt('Kérdés:', m.dataset.jvmasol); }
+});
+setTimeout(() => { naplo.filter(b => b.tip === 'valasz' && /Összeszedem, amit tudok…/.test(b.vh || '') && b.u).forEach(b => { b.all = 'torolt'; jarvisValaszol(b.u); }); }, 3200);
 // a csevegésben feltett „mikor voltam … / hányszor voltam …” kérdés a keresőt nyitja
 function kerKerdesE(v){ return /^(mikor|hányszor|hanyszor|hol)\s+(voltam|jártam|jartam|vásároltam|vasaroltam|fizettem|vettem)\b/i.test(v.trim()) || /^(keres[sd]?|keresés|kereses)\s*:?\s+\S/i.test(v.trim()); }
 document.addEventListener('visibilitychange', () => { if(!document.hidden) setTimeout(elotteJelez, 1500); });
@@ -4501,7 +4575,7 @@ function valaszHtml(v){
     if(/szok[áa]s/.test(q)) return fej('Szokások ma') + (szokR() || '<p class="vp">Nincs mai szokás.</p>');
     if(/feladat|teend/.test(q)) return fej('Mai feladatok') + felR();
     if(/h[áa]tra|maradt|tartok|mi van/.test(q)) return fej('Ennyi van még hátra ma') + felR() + szokR() + `<div class="vs"><span>Víz</span><b>${M.viz || 0} / 8</b></div>`;
-    return fej('Erre még nem tudok válaszolni') + '<p class="vp">Kérdezhetsz pl.: „Mennyit költöttem ma?”, „…ebben a hónapban?”, „Mennyi vizet ittam?”, „Mi van még hátra?”, „Hány szokás van kész?”</p>';
+    return fej('Erre még nem tudok válaszolni') + '<p class="vp">Kérdezhetsz pl.: „Mennyit költöttem ma?”, „…ebben a hónapban?”, „Mennyi vizet ittam?”, „Mi van még hátra?”, „Hány szokás van kész?”</p>' + `<div class="cs"><a class="ch jv-go" href="https://claude.ai/new?q=${encodeURIComponent(v)}" target="_blank" rel="noopener">✨ Kérdezd Claude-ot</a><button type="button" class="ch" data-jvujra="${esc(v)}">🤖 Jarvis: mit tud a Quick?</button></div>`;
 }
 function varChatHtml(){
     return ((GV && GV.var) || []).map(x => `<div class="nl-k nl-var"><span>💳 Kártyás fizetés – pontosítsd az összeget: ${esc(x.hely || 'Fizetés')}${x.o ? ' · ' + ft(x.o) + ' Ft' : ''}<small>${x.d === MA ? 'ma' : esc(String(x.d || '').slice(5).replace('-', '.') + '.')} ${esc(x.ido || '')}${x.deviza ? ' · ' + esc(x.nyers) : ''}${x.kartya ? ' · ' + esc(x.kartya) : ''}</small></span><div class="cs"><button type="button" class="ch ok" data-vok="${esc(x.id)}">✎ Pontosítás</button><button type="button" class="ch x" data-vel="${esc(x.id)}">✕ Elvetés</button></div></div>`).join('');
@@ -5058,6 +5132,7 @@ function tippFrissit(){
 inp.addEventListener('input', tippFrissit);
 inp.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); $('gyForm').requestSubmit(); } });
 $('gyForm').addEventListener('submit', e => { e.preventDefault(); autoMegse(); const v = inp.value.trim(); if(!v) return;
+    if(jarvisE(v)){ inp.value = ''; kTip = ''; kKat = null; tippFrissit(); inp.blur(); jarvisValaszol(v); return; }
     if(drBeallE(v)){ inp.value = ''; kTip = ''; kKat = null; tippFrissit(); inp.blur(); drBeallKartya(v); return; }
     if(drKerdesE(v)){ inp.value = ''; kTip = ''; kKat = null; tippFrissit(); inp.blur(); drValaszol(v); return; }
     if(kerKerdesE(v)){ inp.value = ''; kTip = ''; kKat = null; tippFrissit(); inp.blur(); kerNyit(v.replace(/^(keres[sd]?|keresés|kereses)\s*:?\s+/i, '')); return; }
@@ -5597,7 +5672,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20270101-05';
+const QUICK_VER = '20270101-06';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
