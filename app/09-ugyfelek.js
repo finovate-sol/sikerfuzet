@@ -1119,7 +1119,9 @@ function efGyerekAbra(a){
 // A vállalkozói elemzés csak vállalkozónál (vagy kézzel bekapcsolva) jelenik meg.
 const efVallalkozo = () => { const a = efA(); return a['vl.be'] === '1' || /vállalkoz/i.test(String(a['sz.u.jogviszony'] || '')); };
 // a Személyes adatok fejezet nem kell: azt a hivatalos portálra vezetik fel (a korábban beírt adat megmarad)
-const efLapok = () => EF_FEJ.filter(x => x[0] !== 'szemelyes' && (x[0] !== 'vallalkozo' || efVallalkozo()));
+// a lapozás sora: a Vállalkozói elemzés csak vállalkozónál (vagy ha épp azon állunk) van benne; a menüben mindig látszik
+const efLapok = () => EF_FEJ.filter(x => x[0] !== 'szemelyes' && (x[0] !== 'vallalkozo' || efVallalkozo() || efFej === 'vallalkozo'));
+const efMenuLapok = () => EF_FEJ.filter(x => x[0] !== 'szemelyes');
 const EF_NAPOK = ['Hétfő', 'Kedd', 'Szerda', 'Csütörtök', 'Péntek', 'Szombat', 'Vasárnap'], EF_SAVOK = ['8:00–12:00', '12:00–16:00', '16:00–20:00'];
 // ---- fejezetek ----
 function efFejHtml(f){
@@ -1388,9 +1390,9 @@ function efRajz(gorget){
     ov.querySelectorAll('[data-efmod]').forEach(b => b.classList.toggle('on', b.dataset.efmod === 'ugyfel' ? efUgyfel : efEgyes));
     const kihagyott = r.elemzofuzet.kihagyott || [];
     ov.querySelector('.ef-nav').innerHTML = `<button type="button" class="ef-navgomb" data-efnav title="Menü összecsukása / kinyitása">${efNavKicsi ? '»' : '«'}</button><div class="ef-borito"><img src="${EF_K}borito.jpg" alt=""><div><b>Pénzügyi elemzés</b><span>${esc(r.name || '')}</span></div></div>`
-        + lapok.map(([k, n], i) => { const db = efKitoltott(k), kesz = (r.elemzofuzet.keszLapok || []).includes(k);
+        + efMenuLapok().map(([k, n], i) => { const db = efKitoltott(k), kesz = (r.elemzofuzet.keszLapok || []).includes(k);
         const kh = kihagyott.includes(k) && !kesz;
-        return `<button type="button" class="${k === efFej ? 'on' : ''}${kesz ? ' kesz' : ''}${kh ? ' kihagyva' : ''}" data-effej="${k}" title="${i + 1}. ${esc(n)}${kh ? ' – most kihagyva' : ''}"><i>${kesz ? '✓' : kh ? '–' : i + 1}</i><span>${n}${fontos.has(k) ? ' <b title="A választott célok miatt fontos">★</b>' : ''}</span>${db ? `<em>${db}</em>` : ''}</button>`; }).join('');
+        return `<button type="button" class="${k === efFej ? 'on' : ''}${kesz ? ' kesz' : ''}${kh ? ' kihagyva' : ''}" data-effej="${k}" title="${i + 1}. ${esc(n)}${kh ? ' – most kihagyva' : ''}"><i>${kesz ? '✓' : kh ? '–' : i + 1}</i><span>${n}${fontos.has(k) ? ' <b title="A választott célok miatt fontos">★</b>' : ''}${k === 'vallalkozo' && !efVallalkozo() ? ' <small class="ef-nav-opc">ha vállalkozó</small>' : ''}</span>${db ? `<em>${db}</em>` : ''}</button>`; }).join('');
     ov.querySelector('.ef-tart').innerHTML = `<div class="ef-lap">${efLap(efFej)}</div>`;
     ov.querySelector('[data-efelo]').disabled = j <= 0;
     const lk = (r.elemzofuzet.keszLapok || []).includes(efFej), lg = ov.querySelector('[data-eflapkesz]');
