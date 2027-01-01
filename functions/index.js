@@ -764,6 +764,65 @@ exports.szamlaOlvas = onCall(SZAMLA_OPTS, async req => {
 });
 
 // ============================================================================
+//  BANKI KÉPERNYŐKÉP OLVASÁSA (Quick) – a netbank / bankapp tranzakciólistájáról a Gemini
+//  kiolvassa a tételeket (dátum, partner, összeg, költés vagy bevétel), és a felhasználó
+//  kategóriáiból mindegyikhez javasol egyet. A rögzítést a Quick végzi, jóváhagyás után.
+//  TELEPÍTÉS: firebase deploy --only functions:bankOlvas
+// ============================================================================
+const BANK_RENDSZER = `Magyar (vagy angol nyelvű) netbank, bankapp vagy kártyás alkalmazás képernyőképét olvasod, amelyen banki tranzakciók listája vagy egy tranzakció részletei látszanak. Olvasd ki az összes látható tranzakciót, felülről lefelé:
+- datum: a tranzakció napja YYYY-MM-DD alakban. Ha csak nap és hónap látszik, vagy „Ma” / „Tegnap” / napnév áll ott, a megadott mai dátumból számold ki (a jövőbe nem eshet). A csoportfejléc-dátum („2027. január 1.”) az alatta álló sorokra érvényes.
+- ido: az időpont HH:MM alakban, ha látszik, különben üres.
+- partner: a kereskedő vagy a partner rövid, ismert neve (pl. "Spar", "Lidl", "Wolt", "Netflix", egy személy neve), a kártyaszám, a város és a tranzakciós kód nélkül.
+- osszeg: az összeg forintban, POZITÍV egész számként (a devizás tételnél a forintban terhelt összeg, ha látszik).
+- tip: "ki" ha költés / terhelés / levonás (általában mínusz előjel, piros szín), "bev" ha jóváírás / bejövő utalás / visszatérítés (plusz előjel, zöld szín).
+- k: a megadott kategórialistából (a tip szerinti listából) a legjobban illő kategória neve PONTOSAN; a: ha van illő alkategória, annak neve PONTOSAN, különben üres.
+- leiras: rövid megjegyzés, ha a sorban van hasznos plusz információ (pl. utalás közleménye), különben üres.
+Szabályok: ne találj ki tételt, összeget vagy dátumot. Az egyenleg-, összesítő-, függőben lévő zárolás nélküli fejléc-sorokat hagyd ki; a „Függőben” / „Zárolt” tételt vedd fel, de a leiras legyen "függőben". Ha a kép nem banki tranzakciókat mutat, adj vissza üres listát.`;
+exports.bankOlvas = onCall(SZAMLA_OPTS, async req => {
+    await engedelyezett(req);
+    const d = req.data || {};
+    const kep = String(d.kep || '').replace(/^data:image\/\w+;base64,/, '');
+    if(!kep || kep.length > 2800000 || !/^[A-Za-z0-9+/=]+$/.test(kep.slice(0, 200))) throw new HttpsError('invalid-argument', 'Hiányzó vagy túl nagy kép.');
+    const katL = v => (Array.isArray(v) ? v : []).slice(0, 60).map(x => ({ n: String((x && x.n) || '').slice(0, 60), al: (Array.isArray(x && x.al) ? x.al : []).slice(0, 30).map(a => String(a || '').slice(0, 60)) })).filter(x => x.n);
+    const katKi = katL(d.katKi), katBe = katL(d.katBe);
+    const katSz = l => l.length ? l.map(x => `${x.n}${x.al.length ? ' (alkategóriák: ' + x.al.join(', ') + ')' : ''}`).join('\n') : '(nincs megadva – hagyd üresen)';
+    const ma = /^\d{4}-\d{2}-\d{2}$/.test(String(d.ma || '')) ? d.ma : new Date().toISOString().slice(0, 10);
+    const torzs = modell => JSON.stringify({
+        systemInstruction: { parts: [{ text: BANK_RENDSZER }] },
+        contents: [{ role: 'user', parts: [{ inlineData: { mimeType: 'image/jpeg', data: kep } },
+            { text: `Mai dátum: ${ma}\nKöltés-kategóriák (tip = ki):\n${katSz(katKi)}\nBevétel-kategóriák (tip = bev):\n${katSz(katBe)}` }] }],
+        generationConfig: { temperature: 0, ...(/^gemini-2\.5-flash$/.test(modell) ? { thinkingConfig: { thinkingBudget: 0 } } : {}), responseMimeType: 'application/json',
+            responseSchema: { type: 'OBJECT', properties: { bank: { type: 'STRING' }, tetelek: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
+                datum: { type: 'STRING' }, ido: { type: 'STRING' }, partner: { type: 'STRING' }, osszeg: { type: 'NUMBER' }, tip: { type: 'STRING' }, k: { type: 'STRING' }, a: { type: 'STRING' }, leiras: { type: 'STRING' } },
+                required: ['partner', 'osszeg', 'tip'] } } }, required: ['tetelek'] } } });
+    const indult = Date.now(), MOD = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+    let res = null; const hibak = [];
+    for(const modell of [...MOD, ...MOD.slice(0, 2)]){
+        const marad = 80000 - (Date.now() - indult); if(marad < 4000) break;
+        try { res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modell}:generateContent`, {
+            method: 'POST', headers: { 'x-goog-api-key': GEMINI_API_KEY.value(), 'Content-Type': 'application/json' }, body: torzs(modell), signal: AbortSignal.timeout(Math.min(40000, marad)) }); }
+        catch(e){ hibak.push(`${modell}: ${e && e.name === 'TimeoutError' ? 'túl lassú' : 'hálózat'}`); res = null; continue; }
+        if(res.ok) break;
+        const t = await res.text().catch(() => ''); console.error('Gemini bank hiba', modell, res.status, t.slice(0, 300));
+        if(res.status === 400 && /API key/i.test(t) || res.status === 401 || res.status === 403 && !/model/i.test(t)) throw new HttpsError('failed-precondition', 'Az MI API-kulcsa hiányzik vagy érvénytelen.');
+        hibak.push(`${modell}: ${res.status}`); res = null;
+        if(hibak.length === MOD.length) await new Promise(r => setTimeout(r, 1500));
+    }
+    if(!res){ if(hibak.some(h => / 429$/.test(h))) throw new HttpsError('resource-exhausted', 'Elfogyott a mai ingyenes MI-keret.'); throw new HttpsError('unavailable', 'Gemini: ' + hibak.slice(-3).join(', ')); }
+    let ki = {};
+    try { const j = await res.json(); ki = JSON.parse(((((j.candidates || [])[0] || {}).content || {}).parts || []).map(p => p.text || '').join('')) || {}; }
+    catch(e){ console.error('Gemini bank válasz nem értelmezhető', String(e && e.message || '')); }
+    const keres = (l, k, a) => { const x = l.find(y => y.n.toLowerCase() === String(k || '').toLowerCase()); return { k: x ? x.n : '', a: x ? (x.al.find(y => y.toLowerCase() === String(a || '').toLowerCase()) || '') : '' }; };
+    const tetelek = (Array.isArray(ki.tetelek) ? ki.tetelek : []).slice(0, 60).map(t => {
+        const tip = /^bev|^be$|jov|in/i.test(String(t.tip || '')) ? 'bev' : 'ki', kk = keres(tip === 'bev' ? katBe : katKi, t.k, t.a);
+        let datum = /^\d{4}-\d{2}-\d{2}$/.test(String(t.datum || '')) ? t.datum : ma; if(datum > ma) datum = ma;
+        return { datum, ido: /^\d{1,2}:\d{2}$/.test(String(t.ido || '').trim()) ? String(t.ido).trim().padStart(5, '0') : '', partner: String(t.partner || '').trim().slice(0, 60),
+            o: Math.abs(Math.round(Number(t.osszeg) || 0)), t: tip, k: kk.k, a: kk.a, leiras: String(t.leiras || '').trim().slice(0, 120) };
+    }).filter(t => t.partner && t.o > 0);
+    return { bank: String(ki.bank || '').trim().slice(0, 40), tetelek };
+});
+
+// ============================================================================
 // QUICK – iPhone Parancsok (Shortcuts) bemenet: Apple Pay / Wallet fizetés és Apple Egészség
 // ----------------------------------------------------------------------------
 // A Parancsok-automatizálás a háttérben POST-ol ide (nem kell megnyitnia az appot).
