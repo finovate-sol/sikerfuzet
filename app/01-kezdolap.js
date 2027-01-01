@@ -744,10 +744,10 @@ function hlRender(){
             <button type="button" class="hl-e ${j[0]}" data-hl="${x.l}:${x.gi}:${kv}" title="${j[2]} – kattints a váltáshoz">${j[1]}</button></div>
             ${ny ? `<div class="hl-li-ny"><div class="hl-sjm"><input type="text" class="hl-jegy" data-hljegy="${x.l}:${x.gi}" value="${esc(jegy(x))}" placeholder="Jegyzet a hívásról… (Enter: mentés)" maxlength="300"><button type="button" data-hljment="${x.l}:${x.gi}">Mentés</button></div>
                 ${eredGombok(x)}</div>` : ''}</div>`; };
-    // Felül nincs külön „Következő” kártya: a lista első nyitott sora a következő. Mindig legalább 5 hívás-hely
+    // Felül nincs külön „Következő” kártya: a lista első nyitott sora a következő. Mindig legalább 10 hívás-hely
     // látszik – az üresek halvány helykitöltők, hogy érződjön: ennyi hívásnak kellene lennie.
     void kart;
-    const HL_MIN = 5, hianyzik = Math.max(0, HL_MIN - lista.length), cel = hlFul === 'karr' ? 'ketoras' : 'ugyfelek';
+    const HL_MIN = 10, hianyzik = Math.max(0, HL_MIN - lista.length), cel = hlFul === 'karr' ? 'ketoras' : 'ugyfelek';
     void cel;
     // az üres helyre kattintva ott helyben felvehető egy új ügyfél / MT-jelölt (név + telefon), rögtön a hívólistára kerül
     const ures = i => hlUjNyit === i ? `<div class="hl-li hl-ures hl-ures-ny" data-hluresi="${i}"><div class="hl-uj-f">
