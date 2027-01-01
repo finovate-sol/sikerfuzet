@@ -14,6 +14,9 @@ let tvAlap = store.load('sf_tv_alap', null) || { ugyfel: '', hely: 'Budapest', t
 if(tvAlap.opc.bizt == null) tvAlap.opc.bizt = true;
 // elemző (munkatárs): ha a tanácsadást ketten tartják (a vezető besegít az MT-nek) – nem kötelező
 if(!tvAlap.elemzo) tvAlap.elemzo = { nev: '', mnb: '', tel: '', email: '' };
+if(typeof tvAlap.fiokv !== 'string') tvAlap.fiokv = '';   // fiókvezető: csak a neve kerül a tervezetre (néma tanú, jóváhagyás nélkül)
+// a második ember szerepe a tervezeten: elemző (alap) vagy gyakornok
+const tvElemSzerep = () => (tvAlap.elemzo && tvAlap.elemzo.szerep) === 'gyakornok' ? 'gyakornok' : 'elemző';
 if(tvAlap.opc.port == null) tvAlap.opc.port = true;
 if(tvAlap.opc.osz == null) tvAlap.opc.osz = true;
 if(!tvAlap.oszTema) tvAlap.oszTema = { megt: true, nyugd: true };
@@ -602,7 +605,7 @@ function tvLapok(){
     L.push({ nev: 'Borító', html: `<div class="tvp c5${ny ? ' nyo' : ''}"><div class="kor" style="background-image:url('${kep}')"></div><div class="gy"></div>
         <span class="star" style="background-image:url('${csillag(ny ? '#003366' : '#fff')}')"></span>
         <div class="tx">${o.egyedi ? '<span class="egyedi">EGYEDI AJÁNLAT</span>' : ''}<small>SZEMÉLYES</small><h1>Pénzügyi Tervezet</h1><div class="nev">${esc(nev)} részére</div></div><div class="chev">»»</div>
-        <div class="ft"><span>${esc(t.nev || '')}${t.nev ? ' · pénzügyi tanácsadó' : ''}${tvAlap.elemzo && tvAlap.elemzo.nev ? `${t.nev ? '<br>' : ''}${esc(tvAlap.elemzo.nev)} · elemző` : ''}<br>${esc(tvAlap.hely ? tvAlap.hely + ', ' : '')}${new Date().toLocaleDateString('hu-HU', { year: 'numeric', month: 'long', day: 'numeric' })}</span>${tvOvb(ny ? '#003366' : '#fff')}</div></div>` });
+        <div class="ft"><span>${esc(t.nev || '')}${t.nev ? ' · pénzügyi tanácsadó' : ''}${tvAlap.elemzo && tvAlap.elemzo.nev ? `${t.nev ? '<br>' : ''}${esc(tvAlap.elemzo.nev)} · ${tvElemSzerep()}` : ''}${tvAlap.fiokv ? `<br>${esc(tvAlap.fiokv)} · fiókvezető` : ''}<br>${esc(tvAlap.hely ? tvAlap.hely + ', ' : '')}${new Date().toLocaleDateString('hu-HU', { year: 'numeric', month: 'long', day: 'numeric' })}</span>${tvOvb(ny ? '#003366' : '#fff')}</div></div>` });
     const kiem = x => `<b class="km">${x}</b>`;
     if(o.eloszo) L.push({ nev: 'Előszó', html: `<div class="tvp eb">${tvFej('BEVEZETŐ', `Tisztelt <b>${esc(nev)}</b>!`)}<div class="szov">
         <p>Nagy örömömre szolgál, hogy az előzetes felmérés során felvett adatok alapján átnyújthatom Önnek a kiértékelésünk eredményét, személyes pénzügyi tervezetét.</p>
@@ -679,8 +682,8 @@ function tvLapok(){
         <div class="kiem"><span class="chev">»</span><p>Az én díjazásom <b>ajánlásokból</b> tevődik össze, illetve pozitív döntés esetén a jutalékból. A jutalék fogja fedezni a költségeimet, az Ön ajánlásai pedig a valódi bevételeimet.</p></div>
         <p>Az Ön elvárásai velem szemben már körvonalazódtak abban a kiértékelésben, amit jelenleg a kezében tart. Az én elvárásom Ön felé mindössze már csak a <b>döntés</b> lenne, ami innentől fogva csak Önön múlik.</p></div>
         ${(() => { const e = tvAlap.elemzo || {}, kartya = (x, szerep) => `<div class="nevk"><div class="av">${esc(x.nev.split(' ').map(y => y[0]).join('').slice(0, 2))}</div><div><b>${esc(x.nev)}</b><span>${szerep}${x.mnb ? ' · MNB ' + esc(x.mnb) : ''}</span><span>${esc([x.tel, x.email].filter(Boolean).join(' · '))}</span></div></div>`;
-            const k = [t.nev ? kartya(t, 'pénzügyi tanácsadó') : '', e.nev ? kartya(e, 'elemző') : ''].filter(Boolean);
-            return k.length ? `<div class="nevj${k.length > 1 ? ' ketto' : ''}">${k.join('')}</div>` : ''; })()}
+            const k = [t.nev ? kartya(t, 'pénzügyi tanácsadó') : '', e.nev ? kartya(e, tvElemSzerep()) : ''].filter(Boolean);
+            return (k.length ? `<div class="nevj${k.length > 1 ? ' ketto' : ''}">${k.join('')}</div>` : '') + (tvAlap.fiokv ? `<div class="nevj-fv">Fiókvezető: <b>${esc(tvAlap.fiokv)}</b></div>` : ''); })()}
         ${tvLab(sz())}</div>` });
     if(tvAj.some(a => a.forras === 'portal')) L.push({ nev: 'Tájékoztató a mintaszámításról', html: tvPortTajLap(tvLab(sz())) });
     // oldalkulcs (ismétlődő név esetén sorszámmal), kihagyás jelölése, oldalszámok
@@ -756,10 +759,12 @@ function renderTervezet(){
             ${t.nev ? '<button type="button" class="tvc-link" data-tvtanszerk="0">✓ Kész</button>' : ''}`
             : `<b class="tvc-nev">${esc(t.nev)}</b><div class="tvc-adat">${[t.mnb && 'MNB ' + esc(t.mnb), esc(t.tel || ''), esc(t.email || '')].filter(Boolean).join('<br>') || '<i>nincs elérhetőség</i>'}</div>
             <button type="button" class="tvc-link" data-tvtanszerk="1">✎ Módosítás</button>`}</div>
-        <div class="tvc-szem opc${el.nev ? ' van' : ''}"><div class="tvc-szc">Elemző <small>· nem kötelező</small></div><div class="tv-mezok egy">
+        <div class="tvc-szem opc${el.nev ? ' van' : ''}"><div class="tvc-szc">${el.szerep === 'gyakornok' ? 'Gyakornok' : 'Elemző'} <small>· nem kötelező</small></div>
+            <div class="tvc-szerep">${[['elemző', 'Elemző'], ['gyakornok', 'Gyakornok']].map(([k, n]) => `<button type="button" class="${tvElemSzerep() === k ? 'on' : ''}" data-tvelemsz="${k}">${n}</button>`).join('')}</div><div class="tv-mezok egy">
             <label>${el.nev ? 'Név' : ''}<input data-tvelem="nev" value="${esc(el.nev || '')}" placeholder="Válassz munkatársat…" list="tvElemzoLista"></label>
             ${el.nev ? `<label>MNB reg. szám<input data-tvelem="mnb" value="${esc(el.mnb || '')}"></label><label>Telefon<input data-tvelem="tel" value="${esc(el.tel || '')}"></label><label>E-mail<input data-tvelem="email" value="${esc(el.email || '')}"></label>` : ''}</div>
-            ${el.nev ? '' : '<div class="tvc-adat">Ha ketten tartjátok a tanácsadást – a munkatárs e-mail címét a listából kitöltjük.</div>'}</div></div>
+            ${el.nev ? '' : '<div class="tvc-adat">Ha ketten tartjátok a tanácsadást – a munkatárs e-mail címét a listából kitöltjük.</div>'}
+            <div class="tv-mezok egy tvc-fv"><label>Fiókvezető <small>– csak a neve kerül a tervezetre, jóváhagyás nélkül</small><input data-tvalap="fiokv" value="${esc(tvAlap.fiokv || '')}" placeholder="nem kötelező" list="tvElemzoLista"></label></div></div></div>
         <datalist id="tvElemzoLista">${(window.sfEmployeesList || window.sfViewAsEmployees || []).map(x => `<option value="${esc(x.name || '')}">`).join('')}</datalist></div>`;
     // ---- 2. lépés: fent a borító, alatta a részek csempéken; a beállítások felugró ablakban (⚙) ----
     const celKep = c => c === 'sajat' ? tvSajatKep : `prezi/tervezet/cel-${c}.jpg`, cel = tvAlap.cel || 'megtakaritas';
@@ -1372,6 +1377,7 @@ document.addEventListener('click', e => {
     const ot = e.target.closest('[data-tvosz]'); if(ot){ const k = ot.dataset.tvosz; tvAlap.oszTema[k] = tvAlap.oszTema[k] === false; tvMent(); renderTervezet(); return; }
     const oa = e.target.closest('[data-tvoszaj]'); if(oa){ const k = oa.dataset.tvoszaj, a = tvAj[+oa.dataset.i]; if(a && !a._kid) a._kid = 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
         tvOszAjanl[k] = a ? a._kid : ''; renderTervezet(); return; }
+    const esz = e.target.closest('[data-tvelemsz]'); if(esz){ tvAlap.elemzo.szerep = esz.dataset.tvelemsz; tvMent(); renderTervezet(); return; }
     const cst = e.target.closest('[data-tvcelstil]'); if(cst){ tvAlap.celStil = cst.dataset.tvcelstil; tvMent(); renderTervezet(); return; }
     const csx = e.target.closest('[data-tvcelsx]'); if(csx){ tvCelSajat = tvCelSajat.filter(x => x.id !== csx.dataset.tvcelsx); renderTervezet(); return; }
     const kx = e.target.closest('[data-tvkepx]'); if(kx){ e.preventDefault(); const [f, id] = kx.dataset.tvkepx.split('|'); tvKepek[f] = tvKepek[f].filter(x => x.id !== id); if(!tvKepek[f].length) tvAlap.opc[f] = false; renderTervezet(); return; }
