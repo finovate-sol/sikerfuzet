@@ -2841,14 +2841,41 @@ function mtBontas(szoveg, cim, link){
     if(!u){ const m = t.match(mtLinkRe); if(m){ u = m[0].replace(/[).,;!?]+$/, ''); t = t.replace(m[0], '').trim(); } }
     return { u, c: String(cim || '').replace(/\s+/g, ' ').trim(), m: t.replace(/[ \t]+/g, ' ').trim() };
 }
+// A Mentések menüpont megszűnt: minden mentés a Jegyzetekbe kerül (🔖 cím, „mentés” címke, a link a törzsben).
+// A mentések listája megmarad a háttérben (duplázás-szűrés, visszavonás), de nem látszik.
+function mtJegyzetAdat(x){
+    const cim = '🔖 ' + String(x.c || x.k || mtDomain(x.u) || 'Mentés').slice(0, 140);
+    const body = [x.u ? x.u : (x.k ? 'Keresés: https://www.google.com/search?q=' + encodeURIComponent(x.k) : ''), x.m && x.m !== x.k ? x.m : '', x.osz ? 'Oldal: ' + x.osz : '',
+        x.d ? 'Mentve: ' + prvDatumSzo(ezS(new Date(x.d))) + ' ' + String(x.d).slice(0, 4) : ''].filter(Boolean).join('\n\n');
+    return { title: cim, body, tags: ['mentés', ...(x.t || []).filter(t => t && t !== 'mentés')] };
+}
+async function mtJegyzetbe(x){
+    if(typeof window.sfJegyzetUj !== 'function' || x.jg) return x.jg || null;
+    try { x.jg = await window.sfJegyzetUj(mtJegyzetAdat(x)); prvMent('mentesek'); return x.jg; }
+    catch(e){ pzHibaJelzes('A mentés a Jegyzetekbe nem került át', e); return null; }
+}
+// Egyszeri átköltöztetés: a régi mentések jegyzetté alakítása (eszközönként újrapróbálja, ami még nem ment át)
+async function mtAtkoltoz(){
+    if(ezMasNezet() || typeof window.sfJegyzetUj !== 'function') return;
+    const d = await prvBetolt('mentesek').catch(() => null); if(!d || prvHiba.has('mentesek') || d.jgKesz) return;
+    const l = (Array.isArray(d.lista) ? d.lista : []).filter(x => !x.jg).slice().reverse();   // a legrégebbi előre, így a jegyzetek sorrendje is stimmel
+    for(const x of l){ await mtJegyzetbe(x); }
+    if((d.lista || []).every(x => x.jg)){ d.jgKesz = true; prvMent('mentesek'); if(l.length) stoaToast(`${l.length} mentés átkerült a Jegyzetekbe`, 'jegyzet'); }
+}
+(function mtAtkoltozVar(n = 0){
+    if(!window.sfCurrentUser || typeof window.sfJegyzetUj !== 'function' || typeof prvBetolt !== 'function'){ if(n < 200) setTimeout(() => mtAtkoltozVar(n + 1), 500); return; }
+    setTimeout(() => mtAtkoltoz().catch(e => console.warn('Mentések átköltöztetése', e)), 4000);
+})();
 async function mtUj(adat, csendes){
     const d = await prvBetolt('mentesek'); if(!Array.isArray(d.lista)) d.lista = [];
     if(prvHiba.has('mentesek') && !confirm('A mentéseket most nem sikerült a szerverről betölteni – csak ezen az eszközön mentem. Folytatod?')) return null;
     const { u, c, m } = adat;
-    if(u){ const van = d.lista.find(x => x.u === u); if(van){ van.d = new Date().toISOString(); van.olv = false; d.lista = [van, ...d.lista.filter(x => x !== van)]; prvMent('mentesek'); return van; } }
+    if(u){ const van = d.lista.find(x => x.u === u); if(van){ van.d = new Date().toISOString(); van.olv = false; d.lista = [van, ...d.lista.filter(x => x !== van)]; prvMent('mentesek'); await mtJegyzetbe(van); return van; } }
     const x = { id: prvUjId(), ...(u ? { u } : { k: m || c }), c: c || (u ? mtDomain(u) : ''), ...(u && m ? { m } : {}), t: adat.t || [], d: new Date().toISOString() };
     d.lista.unshift(x); prvMent('mentesek');
-    if(u) mtLinkAdat(x);
+    // a link címét / leírását legfeljebb 4 mp-ig várjuk, hogy a jegyzet már a valódi címmel készüljön
+    if(u) await Promise.race([mtLinkAdat(x), new Promise(k => setTimeout(k, 4000))]);
+    await mtJegyzetbe(x);
     if(!csendes) prvFrissit();
     return x;
 }
@@ -2976,7 +3003,7 @@ document.addEventListener('click', async e => {
     const var_ = () => {
         if(!window.sfCurrentUser || typeof prvBetolt !== 'function'){ setTimeout(var_, 300); return; }
         if(ezMasNezet() || (!adat.u && !adat.m && !adat.c)) return;
-        prvMenj('mentesek', async () => { const x = await mtUj(adat, true); renderMentesek(); if(x) setTimeout(() => mtSzerk(x.id), 400); });
+        (async () => { const x = await mtUj(adat, true); if(x && x.jg && window.sfJegyzetNyit) window.sfJegyzetNyit(x.jg); prvMenj('jegyzetek'); })();
     };
     var_();
 })();
@@ -3954,7 +3981,7 @@ async function stRMent(){
     if(S.tip === 'link'){
         const u = ((document.getElementById('stRLink') || {}).value || '').trim(); if(!u) return document.getElementById('stRLink')?.focus();
         const x = await mtUj({ ...mtBontas(u), t: S.cimke ? [S.cimke] : [] }, true); stRZar(); stRUtan();
-        stRToast('Link mentve', S.cimke || 'Később', async () => { const d = await prvBetolt('mentesek'); d.lista = (d.lista || []).filter(y => y !== x); prvMent('mentesek'); stRUtan(); });
+        stRToast('Link mentve a Jegyzetekbe', S.cimke || 'Később', async () => { const d = await prvBetolt('mentesek'); d.lista = (d.lista || []).filter(y => y !== x); prvMent('mentesek'); if(x && x.jg && window.sfJegyzetTorol) await window.sfJegyzetTorol(x.jg).catch(() => {}); stRUtan(); });
         return;
     }
     if(S.tip === 'esemeny'){
@@ -6059,7 +6086,7 @@ async function szRog(k){
     if(k === 'bevetel'){ await Promise.all([pzLoadKat(), pzLoadTorzs(), pzLoadTranz(pzMaHo())]).catch(() => null); pzTHo = pzMaHo(); return pzTetelModal(null, { t: 'bev' }); }
     if(k === 'viz'){ await nlEv(ezMa().slice(0, 4)).catch(() => null); maEgValt('viz', 1); const v = ((PRV[nlEvKulcs(ezMa().slice(0, 4))] || {}).eg || {})[ezMa()]; return stoaToast(`Víz · ${(v && v.viz) || 1}. pohár`, 'csepp'); }
     if(k === 'alvas') return szMenj('egeszseg');
-    const lap = { jegyzet: 'jegyzetek', link: 'mentesek', kiszemelt: 'kiszemelt', esemeny: 'emberek' }[k];
+    const lap = { jegyzet: 'jegyzetek', link: 'jegyzetek', kiszemelt: 'kiszemelt', esemeny: 'emberek' }[k];
     if(lap) return szUjOldalon(lap);
 }
 document.addEventListener('click', e => {
