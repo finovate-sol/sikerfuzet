@@ -840,7 +840,7 @@ window.sfTpCiklusEllenoriz = async function(){
                 if(uj(l, r)){ if(!ertek(l, r) && !r[m.j + 'Id']) return; delete r[m.e]; delete r[m.j]; delete r[m.j + 'Id']; persistReg(gi); return; }
                 r[m.tp] = false; delete r[m.e]; delete r[m.j]; delete r[m.j + 'Id']; delete r[m.t]; delete r[m.c]; persistReg(gi); });
             // a hét közben levett (már nem jelölt) emberek ottmaradt eredménye / jegyzete se jöjjön vissza egy újabb felvételkor
-            registry.forEach((r, gi) => { if(!r || r[m.tp] || !(m.e in r || m.j in r || (m.j + 'Id') in r)) return;
+            registry.forEach((r, gi) => { if(!r || r[m.tp] || (r[m.e] == null && r[m.j] == null && r[m.j + 'Id'] == null)) return;
                 delete r[m.e]; delete r[m.j]; delete r[m.j + 'Id']; delete r[m.t]; delete r[m.c]; persistReg(gi); }); });
         store.save('sf_registry', registry);
         d.ciklus = most; prvMent('tp_hetek');
@@ -859,7 +859,7 @@ document.addEventListener('click', e => {
     const cel = id === '*' ? pill[l] : pill[l].filter(x => (id && x.id === id) || (!id && x.name === nev));
     let db = 0;
     cel.forEach(x => { const gi = registry.findIndex(r => r && ((x.id && r.id === x.id) || (!x.id && regNevKulcs(r.name) === regNevKulcs(x.name))));
-        if(gi < 0 || registry[gi][m.tp]) return; const r = registry[gi]; r[m.tp] = true; r[TP_IDO[l]] = Date.now(); if(x.c) r[m.c] = x.c; persistReg(gi); db++; });
+        if(gi < 0 || registry[gi][m.tp]) return; const r = registry[gi]; r[m.tp] = true; r[TP_IDO[l]] = Date.now(); delete r[m.e]; delete r[m.j]; delete r[m.j + 'Id']; if(x.c) r[m.c] = x.c; persistReg(gi); db++; });
     if(!db) return;
     store.save('sf_registry', registry); if(typeof renderMoney === 'function'){ renderMoney(); renderCareer(); }
     renderHet();

@@ -433,11 +433,19 @@ function rcNyitFelre(hol){
 function persistReg(i){
     const r = registry[i];
     // a TP-jelölés ideje (a heti ciklushoz: a szerdán/csütörtökön jelöltek átkerülnek a következő hétre)
-    if(r){ if(r.tp){ if(!r.tpIdo) r.tpIdo = Date.now(); } else if(r.tpIdo) delete r.tpIdo;
-        if(r.karrierTp){ if(!r.karrierTpIdo) r.karrierTpIdo = Date.now(); } else if(r.karrierTpIdo) delete r.karrierTpIdo; }
+    // Felvételkor és levételkor a korábbi hívás eredménye (✓ / ✕) és jegyzete törlődik: egy újra felvett ember
+    // tiszta lappal kerül a listára (a régi jegyzet az adatlap jegyzetei között és a lezárt hetek listájában megmarad).
+    const tiszta = (ido, e, j) => { if(ido === 'fel' || ido === 'le'){ delete r[e]; delete r[j]; delete r[j + 'Id']; } };
+    if(r){ if(r.tp){ if(!r.tpIdo){ r.tpIdo = Date.now(); tiszta('fel', 'resPenz', 'tp321j'); } } else if(r.tpIdo || r.resPenz || r.tp321j){ delete r.tpIdo; tiszta('le', 'resPenz', 'tp321j'); }
+        if(r.karrierTp){ if(!r.karrierTpIdo){ r.karrierTpIdo = Date.now(); tiszta('fel', 'resKarrier', 'kar321j'); } } else if(r.karrierTpIdo || r.resKarrier || r.kar321j){ delete r.karrierTpIdo; tiszta('le', 'resKarrier', 'kar321j'); } }
     if(!r || !r.id || typeof window.sfSaveClient !== 'function') return;
-    window.sfSaveClient(r.id, regClientPayload(r));
+    // a Firestore-ba egyesítve (merge) mentünk: a helyben törölt hívólista-mezők csak akkor tűnnek el a felhőből is,
+    // ha kifejezetten üresen (null) küldjük őket – különben a következő betöltéskor visszajönne a régi eredmény / jegyzet
+    const p = regClientPayload(r);
+    H321_TOROLHETO.forEach(k => { if(r[k] == null) p[k] = null; });
+    window.sfSaveClient(r.id, p);
 }
+var H321_TOROLHETO = ['resPenz', 'tp321j', 'tp321jId', 'tp321t', 'tp321c', 'tpIdo', 'resKarrier', 'kar321j', 'kar321jId', 'kar321t', 'kar321c', 'karrierTpIdo'];
 
 // ===== RENDER: HETI TERVEZÉS (a Havi tervből, az aktuális hétre) =====
 // Melyik OVB-hónaphoz és heti indexhez tartozik a mai nap
