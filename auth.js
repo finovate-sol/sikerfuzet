@@ -32,8 +32,11 @@ function hasCalListGrant() { try { return localStorage.getItem("sf_gcal_lista") 
 // Az Iroda beosztáshoz: a közös Google-táblázat olvasása/írása. Ezt is külön, gombnyomásra kérjük (connectSheets).
 const SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets";
 function hasSheetsGrant() { try { return localStorage.getItem("sf_gcal_sheets") === "1"; } catch (e) { return false; } }
+// A Quick Drive-keresőjéhez: a teljes Drive olvasása (csak olvasás). Külön, gombnyomásra kérjük (connectDrive).
+const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.readonly";
+function hasDriveGrant() { try { return localStorage.getItem("sf_gcal_drive") === "1"; } catch (e) { return false; } }
 // a már megadott külön jogok is maradjanak a néma és a kódos kérésekben
-const extraScopes = () => (hasCalListGrant() ? [CALLIST_SCOPE] : []).concat(hasSheetsGrant() ? [SHEETS_SCOPE] : []);
+const extraScopes = () => (hasCalListGrant() ? [CALLIST_SCOPE] : []).concat(hasSheetsGrant() ? [SHEETS_SCOPE] : []).concat(hasDriveGrant() ? [DRIVE_SCOPE] : []);
 // Ebbe a kollekcióba kerülnek a belépni jogosult emailek (doc-id = email).
 const ALLOWLIST = "allowed_users";
 // Admin (info-időpontok beállítása)
@@ -1219,6 +1222,7 @@ function scopeMent(sc) {
         localStorage.setItem(GCAL_SCOPE_KULCS, sc);
         if (sc.includes(CALLIST_SCOPE)) localStorage.setItem("sf_gcal_lista", "1");
         if (sc.includes(SHEETS_SCOPE)) localStorage.setItem("sf_gcal_sheets", "1");
+        if (sc.includes(DRIVE_SCOPE)) localStorage.setItem("sf_gcal_drive", "1");
     } catch (e) {}
 }
 const vanScope = sc => { try { return (localStorage.getItem(GCAL_SCOPE_KULCS) || "").includes(sc); } catch (e) { return false; } };
@@ -1311,7 +1315,7 @@ export async function gcalVisszateresFeldolgoz() {
 export async function disconnectCalendar() {
     if (isConfigured && functions && !srvNincs) await gcalHiv("gcalLevalaszt");
     srvUres = true; tokTorol();
-    try { localStorage.removeItem(GCAL_SCOPE_KULCS); localStorage.removeItem("sf_gcal_lista"); localStorage.removeItem("sf_gcal_sheets"); } catch (e) {}
+    try { localStorage.removeItem(GCAL_SCOPE_KULCS); localStorage.removeItem("sf_gcal_lista"); localStorage.removeItem("sf_gcal_sheets"); localStorage.removeItem("sf_gcal_drive"); } catch (e) {}
 }
 // Admin: a hozzáférés elvételekor a munkatárs tárolt naptár-kapcsolata is törlődik.
 export async function gcalTorolEmail(email) {
@@ -1425,6 +1429,15 @@ export async function connectCalendarList() {
 
 // --- Google-táblázat jog kérése (Iroda beosztás) ---
 export function sheetsJog() { return hasSheetsGrant() || vanScope(SHEETS_SCOPE); }
+// Drive (csak olvasás) a Quick keresőjéhez: tartós, szerveres kapcsolatként (a Quick a gcalToken-nel kapja meg)
+export function driveJog() { return hasDriveGrant() || vanScope(DRIVE_SCOPE); }
+export async function connectDrive() {
+    if (!isConfigured || !auth) throw new Error("A Firebase nincs beállítva.");
+    const kod = await kodosOsszekotes([DRIVE_SCOPE]);
+    if (!kod) throw new Error("A Drive összekötéséhez a szerveres Google-kapcsolat kell – előbb a Feladatok oldalon kösd össze a Google-fiókodat.");
+    if (!vanScope(DRIVE_SCOPE)) throw new Error("A Drive-hozzáférést nem adtad meg (a Google ablakában pipáld be a Drive-ot is).");
+    return kod;
+}
 export async function connectSheets() {
     if (!isConfigured || !auth) throw new Error("A Firebase nincs beállítva.");
     if (sheetsJog()) { const srv = await serverCalendarToken(); if (srv && vanScope(SHEETS_SCOPE)) return srv; }

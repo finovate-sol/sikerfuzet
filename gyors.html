@@ -811,6 +811,16 @@ html:not(.nagy) .komp{box-shadow:0 1px 3px rgba(15,23,42,.10),0 8px 24px rgba(15
 .ker-l{background:#fff;border-radius:0 0 18px 18px;max-height:calc(100dvh - 90px);overflow-y:auto;padding:6px 14px 14px;box-shadow:0 20px 50px rgba(15,23,42,.25)}
 .ker-l h4{margin:14px 0 4px;font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--hal)}
 .ker-s{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid #eef1f6}.ker-s:last-child{border-bottom:0}
+/* Drive-találatok (csevegés-kártya és a kereső Drive-része) */
+.dr-l{display:flex;flex-direction:column;gap:2px;margin:8px 0 4px}
+.dr-s{display:flex;align-items:flex-start;gap:10px;padding:8px 2px;border-bottom:1px solid #eef1f6}.dr-s:last-child{border-bottom:0}
+.dr-ik{flex:none;font-size:20px;line-height:1.2;width:24px;text-align:center}
+.dr-t{flex:1;min-width:0}.dr-t a{color:var(--szov);text-decoration:none}.dr-t a b{font-size:14px;font-weight:700;overflow-wrap:anywhere}.dr-t a:hover b{color:var(--kek);text-decoration:underline}
+.dr-t small{display:block;font-size:12px;color:var(--hal);margin-top:2px;overflow-wrap:anywhere}.dr-t em{display:block;font-style:normal;font-size:12.5px;color:#4b5670;background:#f3f5f8;border-radius:8px;padding:4px 8px;margin-top:4px}
+.dr-g{flex:none;display:flex;gap:4px}.dr-b{width:32px;height:32px;border-radius:10px;border:1px solid var(--vonal);background:#fff;cursor:pointer;font-size:14px;color:var(--kek)}.dr-b:hover{background:var(--kek-h)}.dr-b:disabled{opacity:.6}
+.dr-al{display:block;font-size:12px;color:var(--hal);margin-top:2px}
+.dr-chip{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}.dr-chip button{border:1px solid var(--vonal);background:#fff;border-radius:999px;padding:4px 11px;font:inherit;font-size:12.5px;color:var(--hal);cursor:pointer}.dr-chip button.on{background:var(--kek);border-color:var(--kek);color:#fff}
+.dr-hiba .vp{font-size:13px;color:var(--hal)}
 .ker-s .d{width:46px;flex:none;font-size:13px;font-weight:800;color:var(--szov);text-align:center;line-height:1.15}.ker-s .d small{display:block;font-size:11px;color:var(--hal);font-weight:700}
 .ker-s>div{flex:1;min-width:0}.ker-s b{display:block;font-size:14px;font-weight:700;color:var(--szov);overflow:hidden;text-overflow:ellipsis}.ker-s>div small{display:block;font-size:12px;color:var(--hal);font-weight:600;margin-top:1px}
 .ker-s .o{font-size:14px;font-weight:800;color:var(--szov);white-space:nowrap}.ker-s .o.bev{color:#15803d}
@@ -1735,7 +1745,7 @@ async function kerTranzBetolt(){
 function kerLap(){
     let L = document.getElementById('kerLap');
     if(!L){ L = document.createElement('div'); L.id = 'kerLap'; L.className = 'ker-lap'; L.hidden = true;
-        L.innerHTML = `<div class="ker-fej"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="kerIn" type="search" autocomplete="off" enterkeyhint="search" placeholder="Keresés… pl. mikor voltam a Posta 440-nél?"><button type="button" class="ker-x" id="kerX">Mégse</button></div><div class="ker-l" id="kerL"></div>`;
+        L.innerHTML = `<div class="ker-fej"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="kerIn" type="search" autocomplete="off" enterkeyhint="search" placeholder="Keresés… költés, feladat, csevegés, Drive"><button type="button" class="ker-x" id="kerX">Mégse</button></div><div class="ker-l" id="kerL"></div>`;
         document.body.append(L);
         let t = 0; L.querySelector('#kerIn').addEventListener('input', () => { clearTimeout(t); t = setTimeout(kerFut, 180); });
         L.querySelector('#kerX').addEventListener('click', () => { L.classList.remove('ny'); setTimeout(() => { L.hidden = true; }, 200); });
@@ -1763,11 +1773,151 @@ function kerFut(){
         h += `<h4>Költések · ${tr.length}</h4>` + tr.slice(0, 40).map(t => `<div class="ker-s"><span class="d">${esc(t.d === MA ? 'ma' : t.d.slice(5).replace('-', '.') + '.')}<small>${esc(t.d.slice(0, 4) !== MA.slice(0, 4) ? t.d.slice(0, 4) : (t.ido || ''))}</small></span><div><b>${esc(t.m || t.k || 'Tétel')}</b><small>${esc([t.k, t.a].filter(Boolean).join(' › '))}</small></div><span class="o${t.t === 'bev' ? ' bev' : ''}">${t.t === 'bev' ? '+' : '−'}${ft(t.o || 0)} Ft</span></div>`).join(''); }
     if(fe.length) h += `<h4>Feladatok · ${fe.length}</h4>` + fe.slice(0, 20).map(t => `<div class="ker-s"><span class="d">${t.kd ? '✅' : '○'}</span><div><b>${esc(t.c)}</b><small>${esc([t.ln, t.d ? (t.d === MA ? 'ma' : t.d.slice(5).replace('-', '.') + '.') : '', t.hm || ''].filter(Boolean).join(' · '))}</small></div></div>`).join('');
     if(cs.length) h += `<h4>Csevegés · ${cs.length}</h4>` + cs.slice(0, 30).map(b => `<div class="ker-s"><span class="d">${esc(b.ido || '')}</span><div><b>${esc(b.u || b.sz || b.kerdes || '')}</b>${b.u && b.sz ? `<small>${esc(b.sz)}</small>` : ''}</div></div>`).join('');
+    const drH = drKerResz(q);
+    if(!h && drH){ out.innerHTML = drH; return; }
     if(!h) h = `<div class="ker-ures">Nincs találat erre: „${esc(sz.join(' '))}”.${kerTranz ? '' : kerHiba ? `<br><small>A költéseket most nem értem el (${esc(kerHiba.slice(0, 80))}).</small>` : '<br><small>A korábbi költéseket még töltöm…</small>'}</div>`;
     else if(!kerTranz) h += `<div class="ker-ures"><small>${kerHiba ? 'A korábbi költéseket most nem értem el.' : 'A korábbi költéseket még töltöm…'}</small></div>`;
-    out.innerHTML = h;
+    out.innerHTML = h + drH;
 }
 document.addEventListener('click', e => { if(e.target.closest('#gyKer')) kerNyit(); });
+// ===================== Drive-keresés: a teljes Google Drive (saját + megosztott meghajtók), csak olvasás =====================
+// A Google-kapcsolat ugyanaz, mint a feladatoknál (gToken); a Drive-jogot a Sikerfüzetben kell egyszer megadni (index.html?drive=1).
+// Chatben: „keresd meg Kovács Péter szerződését”, „hol a tavalyi NAV-bevallás?”, „drive: generali” · a 🔍 keresőben külön Drive-rész.
+const DRIVE_API = 'https://www.googleapis.com/drive/v3';
+const DR_TIPUS = {
+    pdf: ["mimeType = 'application/pdf'", 'PDF'],
+    doc: ["(mimeType = 'application/vnd.google-apps.document' or mimeType contains 'wordprocessingml' or mimeType = 'application/msword')", 'Doksi'],
+    tabla: ["(mimeType = 'application/vnd.google-apps.spreadsheet' or mimeType contains 'spreadsheetml' or mimeType = 'text/csv')", 'Táblázat'],
+    kep: ["mimeType contains 'image/'", 'Kép'],
+    mappa: ["mimeType = 'application/vnd.google-apps.folder'", 'Mappa'] };
+// általános dokumentum-szavak: nem kell, hogy szó szerint a fájlban legyenek (ha nincs találat, nélkülük keresünk újra)
+const DR_ALT = new Set(['szerzodes', 'dokumentum', 'doksi', 'dokumentumok', 'fajl', 'fajlok', 'file', 'pdf', 'szamla', 'szamlak', 'ajanlat', 'kotveny', 'igazolas', 'bevallas', 'tablazat', 'excel', 'word', 'kep', 'kepek', 'foto', 'mappa', 'mappaja', 'scan', 'szkennelt', 'papir', 'papirok', 'iratok', 'irat', 'anyag', 'anyagok']);
+const DR_STOP = new Set([...KER_STOP, 'drive', 'driveon', 'driveban', 'drivebol', 'megkeresnad', 'megkeresned', 'megkeresnel', 'keresd', 'keress', 'keresnem', 'keresem', 'talald', 'nyisd', 'meg', 'hol', 'van', 'a', 'az', 'nekem', 'kerlek', 'legyszi', 'lecci', 'pls', 'ide', 'azt', 'ezt', 'valahol', 'mar', 'tavalyi', 'idei', 'tavaly', 'iden', 'friss', 'legutobbi', 'uj', 'regi', 'kell', 'kellene', 'megvan', 'mit', 'mi', 'melyik', 'fajlt', 'doksit', 'dokumentumot']);
+const DR_IK = m => m === 'application/vnd.google-apps.folder' ? '📁' : m === 'application/pdf' ? '📕' : /document|word/.test(m) ? '📄' : /spreadsheet|csv|excel/.test(m) ? '📊' : /presentation|powerpoint/.test(m) ? '📽️' : /^image\//.test(m) ? '🖼️' : /^video\//.test(m) ? '🎬' : '📎';
+// a kérdés szavai, ékezettel (a Drive így keres pontosan); a toldalékot a hosszabb szavakról levágjuk
+function drSzavak(q){
+    const sz = String(q || '').replace(/^\s*(drive|keres[sd]?|keresés)\s*:?\s*/i, '').replace(/[?!.,;:„”"'()\[\]/\\]/g, ' ').replace(/-/g, ' ').split(/\s+/).filter(Boolean);
+    const ki = [];
+    for(let w of sz){ const n = norm(w); if(DR_STOP.has(n) || n.length < 2) continue;
+        if(w.length > 5 && !/^\d+$/.test(w)) w = w.replace(/(nál|nél|ban|ben|ból|ből|hoz|hez|höz|ról|ről|tól|től|nak|nek|val|vel|jét|ját|ét|át|ot|öt|et|t)$/i, '');
+        if(!ki.some(x => norm(x) === norm(w))) ki.push(w); }
+    return ki.slice(0, 6);
+}
+function drIdo(q){
+    const n = norm(q), y = +MA.slice(0, 4);
+    if(/\btavaly|tavalyi\b/.test(n)) return [`${y - 1}-01-01`, `${y}-01-01`];
+    if(/\biden|idei\b/.test(n)) return [`${y}-01-01`, ''];
+    const m = n.match(/\b(20\d\d)\b/); if(m && /\b(bol|ben|es|evi)\b|\b20\d\d-(es|as|os|bol|ben|evi)/.test(n)) return [`${m[1]}-01-01`, `${+m[1] + 1}-01-01`];
+    return null;
+}
+function drTipusKerdesbol(q){
+    const n = norm(q);
+    if(/\bpdf\b/.test(n)) return 'pdf'; if(/\b(tablazat|excel|sheet)/.test(n)) return 'tabla'; if(/\b(kep|foto|fenykep)/.test(n)) return 'kep'; if(/\bmappa/.test(n)) return 'mappa';
+    return '';
+}
+async function drFetch(ut, nyers){
+    const hiv = async tok => { try { return await fetch(DRIVE_API + ut, { headers: { Authorization: 'Bearer ' + tok } }); } catch(e){ const h = new Error('network'); h.code = 'unavailable'; throw h; } };
+    let res = await hiv(await gToken());
+    if(res.status === 401 || res.status === 403) res = await hiv(await gToken(true));   // a tárolt token lehet még Drive-jog nélküli
+    if(res.status === 403 || res.status === 401){
+        let ok = ''; try { const j = await res.clone().json(); ok = JSON.stringify(j.error || j); } catch(_){}
+        const e = new Error(/accessNotConfigured|SERVICE_DISABLED|has not been used/i.test(ok) ? 'apinincs' : 'nincsjog'); e.status = res.status; throw e; }
+    if(!res.ok){ const e = new Error('Drive hiba (' + res.status + ')'); e.status = res.status; throw e; }
+    return nyers ? res.text() : res.json();
+}
+const drSzulo = new Map();
+async function drMappaNev(id){
+    if(!id) return ''; if(drSzulo.has(id)) return drSzulo.get(id);
+    const p = drFetch(`/files/${encodeURIComponent(id)}?fields=name&supportsAllDrives=true`).then(x => x.name || '').catch(() => '');
+    drSzulo.set(id, p); return p;
+}
+const drEsc = s => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+// keresés: minden szó a névben VAGY a szövegben; ha nincs találat, az általános szavak (szerződés, pdf…) nélkül újra
+async function drKeres(q, tipus){
+    const szavak = drSzavak(q), ido = drIdo(q), tip = tipus || drTipusKerdesbol(q);
+    if(!szavak.length) return { szavak, talal: [] };
+    const futtat = async l => {
+        const f = ["trashed = false", ...l.map(w => `(name contains '${drEsc(w)}' or fullText contains '${drEsc(w)}')`)];
+        if(tip && DR_TIPUS[tip]) f.push(DR_TIPUS[tip][0]);
+        if(ido){ f.push(`modifiedTime >= '${ido[0]}T00:00:00'`); if(ido[1]) f.push(`modifiedTime < '${ido[1]}T00:00:00'`); }
+        const p = new URLSearchParams({ q: f.join(' and '), pageSize: '25', corpora: 'allDrives', includeItemsFromAllDrives: 'true', supportsAllDrives: 'true',
+            fields: 'files(id,name,mimeType,modifiedTime,webViewLink,parents,owners(displayName,me))' });
+        return ((await drFetch('/files?' + p.toString())).files || []);
+    };
+    let talal = await futtat(szavak), lazitva = false;
+    const kulcs = szavak.filter(w => !DR_ALT.has(norm(w)));
+    if(!talal.length && kulcs.length && kulcs.length < szavak.length){ talal = await futtat(kulcs); lazitva = true; }
+    // a mappák előre (pl. az ügyfél mappája), utána a Drive sorrendje
+    talal = talal.filter(f => f.webViewLink).sort((a, b) => (b.mimeType === DR_TIPUS.mappa[0].match(/'(.+)'/)[1]) - (a.mimeType === DR_TIPUS.mappa[0].match(/'(.+)'/)[1])).slice(0, 8);
+    await Promise.all(talal.map(async f => { f._m = await drMappaNev((f.parents || [])[0]); }));
+    // Google-dokumentumnál egy sor a szövegből, ahol a keresett szó előfordul (az első 3 dokumentumnál)
+    const nk = kulcs.length ? kulcs : szavak;
+    await Promise.all(talal.filter(f => f.mimeType === 'application/vnd.google-apps.document').slice(0, 3).map(async f => {
+        try { const t = String(await drFetch(`/files/${encodeURIComponent(f.id)}/export?mimeType=text/plain`, true)).slice(0, 200000);
+            const sor = t.split(/\n+/).map(s => s.trim()).find(s => nk.some(w => norm(s).includes(norm(w))));
+            if(sor) f._r = sor.length > 160 ? sor.slice(0, 157) + '…' : sor; } catch(_){} }));
+    return { szavak, talal, lazitva, tip, ido };
+}
+const drDat = s => { const d = String(s || '').slice(0, 10); return d === MA ? 'ma' : d.slice(0, 4) === MA.slice(0, 4) ? d.slice(5).replace('-', '.') + '.' : d.replace(/-/g, '.') + '.'; };
+function drListaHtml(r){
+    return r.talal.map(f => `<div class="dr-s"><span class="dr-ik">${DR_IK(f.mimeType)}</span><div class="dr-t"><a href="${esc(f.webViewLink)}" target="_blank" rel="noopener"><b>${esc(f.name)}</b></a>
+        <small>${[f._m ? '📁 ' + esc(f._m) : '', esc(drDat(f.modifiedTime)), f.owners && f.owners[0] && !f.owners[0].me ? esc(f.owners[0].displayName || '') : ''].filter(Boolean).join(' · ')}</small>${f._r ? `<em>„${esc(f._r)}”</em>` : ''}</div>
+        <div class="dr-g"><button type="button" class="dr-b" data-drmasol="${esc(f.webViewLink)}" title="Link másolása" aria-label="Link másolása">🔗</button><button type="button" class="dr-b" data-drfel="${esc(f.name)}" data-drlink="${esc(f.webViewLink)}" title="Feladat belőle (a link a jegyzetbe kerül)" aria-label="Feladat belőle">＋</button></div></div>`).join('');
+}
+function drHibaHtml(e){
+    const m = String((e && e.message) || e);
+    if(m === 'nincsjog') return `<p class="vp">A Drive-hoz még nincs hozzáférésem. Egyszer add meg a Sikerfüzetben (csak olvasási jog), utána innen is megy.</p><div class="cs"><a class="ch" href="index.html?drive=1" target="_blank" rel="noopener">🔑 Drive összekötése</a></div>`;
+    if(m === 'apinincs') return `<p class="vp">A Drive API nincs bekapcsolva a Google Cloud projektben. A Google Cloud Console-ban: APIs &amp; Services → Library → Google Drive API → Enable.</p>`;
+    return `<p class="vp">${esc(m === 'network' ? 'Nincs internet.' : m.slice(0, 160))}</p>`;
+}
+// a csevegésben feltett fájl-kérdés
+function drKerdesE(v){
+    const t = v.trim(), n = norm(t);
+    if(/^drive\s*:?\s+\S/i.test(t)) return true;
+    const ige = /\b(keresd|keress|keresnem|megkeresned|megkeresnad|talald meg|nyisd meg|hol (van|vannak|a|az|talalom))\b/.test(n);
+    const targy = /\b(szerzodes\w*|dokumentum\w*|doksi\w*|fajl\w*|pdf\w*|szamla\w*|ajanlat\w*|kotveny\w*|igazolas\w*|bevallas\w*|tablazat\w*|excel\w*|mappa\w*|scan\w*|szkennelt|irat\w*|papir\w*|drive\w*)\b/.test(n);
+    return ige && targy;
+}
+function drValaszol(v){
+    const bej = { id: ujId('g'), u: v, ido: mostIdo(), tip: 'valasz', all: 'valasz', vh: '<b class="vt">📂 Keresek a Drive-on…</b>', _gond: Date.now() + 30000 };
+    naplo.push(bej); naploMent(); rajzNaplo(); if(!nagyNezet) nlapNyit();
+    const ido = new Promise((_, nem) => setTimeout(() => nem(new Error('Túl sokáig tartott – lehet, hogy gyenge a net.')), 25000));
+    Promise.race([drKeres(v), ido]).then(r => {
+        const sz = esc(r.szavak.join(' '));
+        if(!r.szavak.length) return `<b class="vt">📂 Drive</b><p class="vp">Mit keressek? Írj egy nevet vagy kulcsszót, pl. „keresd meg Kovács Péter szerződését”.</p>`;
+        if(!r.talal.length) return `<b class="vt">📂 Nincs találat a Drive-on</b><p class="vp">Erre kerestem: „${sz}”${r.ido ? ' (időszakra szűrve)' : ''}. Próbáld más szóval vagy csak a névvel.</p><div class="cs"><button type="button" class="ch" data-drker="${esc(r.szavak.join(' '))}">🔍 Keresőben</button></div>`;
+        return `<b class="vt">📂 Drive · ${r.talal.length} találat</b><small class="dr-al">„${sz}”${r.lazitva ? ' – a dokumentumtípus nélkül' : ''}${r.tip && DR_TIPUS[r.tip] ? ' · ' + DR_TIPUS[r.tip][1] : ''}</small><div class="dr-l">${drListaHtml(r)}</div>
+            <div class="cs"><button type="button" class="ch" data-drker="${esc(r.szavak.join(' '))}">🔍 Több a keresőben</button></div>`;
+    }).catch(e => { console.warn('Quick: Drive', e); return `<b class="vt">📂 Drive</b>${drHibaHtml(e)}${/nincsjog|apinincs/.test(String(e && e.message)) ? '' : `<div class="cs"><button type="button" class="ch" data-drujra="${esc(v)}">↻ Újra</button></div>`}`; })
+      .then(h => { const b = naplo.find(x => x.id === bej.id) || bej; b.vh = h; b._gond = 0; naploMent(); rajzNaplo(); });
+}
+document.addEventListener('click', async e => {
+    const m = e.target.closest('[data-drmasol]');
+    if(m){ try { await navigator.clipboard.writeText(m.dataset.drmasol); m.textContent = '✓'; setTimeout(() => { m.textContent = '🔗'; }, 1400); } catch(_){ prompt('Link:', m.dataset.drmasol); } return; }
+    const f = e.target.closest('[data-drfel]');
+    if(f){ if(f.disabled) return; f.disabled = true;
+        try { const lista = await gLista(); await gFetch(`/lists/${lista}/tasks`, { method: 'POST', body: JSON.stringify({ title: '📎 ' + f.dataset.drfel, notes: 'Drive: ' + f.dataset.drlink, due: MA + 'T00:00:00.000Z' }) });
+            f.textContent = '✓'; setTimeout(() => feladatFrissit(true), 500); }
+        catch(err){ f.disabled = false; alert('A feladat nem jött létre: ' + (err.message || err)); } return; }
+    const k = e.target.closest('[data-drker]'); if(k){ kerNyit(k.dataset.drker); return; }
+    const u = e.target.closest('[data-drujra]'); if(u){ const v = u.dataset.drujra; const b = naplo.find(x => x.u === v && /Drive/.test(x.vh || '')); if(b){ b.all = 'torolt'; } drValaszol(v); }
+});
+// újratöltés után a félbemaradt „Keresek a Drive-on…” válaszok újraindulnak
+setTimeout(() => { naplo.filter(b => b.tip === 'valasz' && /Keresek a Drive-on…/.test(b.vh || '') && b.u).forEach(b => { b.all = 'torolt'; drValaszol(b.u); }); }, 3000);
+// a 🔍 kereső Drive-része: a beírt szóra (kis szünet után) a Drive-on is keres
+const drKerTar = new Map(); let drKerT = 0, drKerTip = '';
+function drKerResz(q){
+    if(!drSzavak(q).length) return '';
+    const kulcs = drKerTip + '|' + q, r = drKerTar.get(kulcs);
+    const chip = `<div class="dr-chip">${[['', 'Mind'], ...Object.entries(DR_TIPUS).map(([k, v]) => [k, v[1]])].map(([k, n]) => `<button type="button" class="${drKerTip === k ? 'on' : ''}" data-drtip="${k}">${n}</button>`).join('')}</div>`;
+    if(!r){ clearTimeout(drKerT); drKerT = setTimeout(() => { const most = drKerTip + '|' + q; if(drKerTar.has(most)) return;
+            drKerTar.set(most, { fut: true }); drKeres(q, drKerTip).then(x => drKerTar.set(most, x)).catch(err => drKerTar.set(most, { hiba: err })).then(() => { const i = document.getElementById('kerIn'); if(i && i.value.trim() === q) kerFut(); }); }, 450);
+        return `<h4>Drive</h4>${chip}<div class="ker-ures"><small>Keresek a Drive-on…</small></div>`; }
+    if(r.fut) return `<h4>Drive</h4>${chip}<div class="ker-ures"><small>Keresek a Drive-on…</small></div>`;
+    if(r.hiba) return `<h4>Drive</h4><div class="dr-hiba">${drHibaHtml(r.hiba)}</div>`;
+    return `<h4>Drive · ${r.talal.length}</h4>${chip}${r.talal.length ? `<div class="dr-l">${drListaHtml(r)}</div>` : '<div class="ker-ures"><small>Nincs találat a Drive-on.</small></div>'}`;
+}
+document.addEventListener('click', e => { const b = e.target.closest('#kerLap [data-drtip]'); if(!b) return; drKerTip = b.dataset.drtip; kerFut(); });
 // a csevegésben feltett „mikor voltam … / hányszor voltam …” kérdés a keresőt nyitja
 function kerKerdesE(v){ return /^(mikor|hányszor|hanyszor|hol)\s+(voltam|jártam|jartam|vásároltam|vasaroltam|fizettem|vettem)\b/i.test(v.trim()) || /^(keres[sd]?|keresés|kereses)\s*:?\s+\S/i.test(v.trim()); }
 document.addEventListener('visibilitychange', () => { if(!document.hidden) setTimeout(elotteJelez, 1500); });
@@ -4857,6 +5007,7 @@ function tippFrissit(){
 inp.addEventListener('input', tippFrissit);
 inp.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); $('gyForm').requestSubmit(); } });
 $('gyForm').addEventListener('submit', e => { e.preventDefault(); autoMegse(); const v = inp.value.trim(); if(!v) return;
+    if(drKerdesE(v)){ inp.value = ''; kTip = ''; kKat = null; tippFrissit(); inp.blur(); drValaszol(v); return; }
     if(kerKerdesE(v)){ inp.value = ''; kTip = ''; kKat = null; tippFrissit(); inp.blur(); kerNyit(v.replace(/^(keres[sd]?|keresés|kereses)\s*:?\s+/i, '')); return; }
     if(kerdesE(v)){ inp.value = ''; kTip = ''; kKat = null; tippFrissit(); valaszol(v); inp.blur(); return; }
     const t = kTip, k = kKat, tb = !k && tobb(v, t); inp.value = ''; kTip = ''; kKat = null; inp.placeholder = 'Írd vagy mondd… pl. spar 2100'; tippFrissit();
@@ -5394,7 +5545,7 @@ nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
 document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20270101-03';
+const QUICK_VER = '20270101-04';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
