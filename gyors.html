@@ -840,6 +840,9 @@ html:not(.nagy) .komp{box-shadow:0 1px 3px rgba(15,23,42,.10),0 8px 24px rgba(15
 .ker-fej input{flex:1;min-width:0;border:0;outline:0;font:inherit;font-size:16px;font-weight:600;color:var(--szov);background:none;padding:6px 0}
 .ker-x{border:0;background:none;font:inherit;font-size:14px;font-weight:800;color:var(--kek,#2f5bd3);cursor:pointer;padding:6px 8px}
 .ker-l{background:#fff;border-radius:0 0 18px 18px;max-height:calc(100dvh - 90px);overflow-y:auto;padding:6px 14px 14px;box-shadow:0 20px 50px rgba(15,23,42,.25)}
+.ker-mod{display:inline-flex;align-items:center;gap:6px;height:26px;margin:0 0 6px;padding:0 10px;border:0;border-radius:99px;background:var(--kek-h);color:var(--kek);font:inherit;font-size:12.5px;font-weight:800;cursor:pointer}.ker-mod span{font-size:11px;opacity:.7}
+.komp.ker-mod-on{border-color:var(--kek);box-shadow:0 0 0 3px rgba(47,85,164,.12)}
+.ker-kar h4{margin:12px 0 2px;font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--hal)}.ker-kar .ker-oss{margin-top:8px}
 .ker-l h4{margin:14px 0 4px;font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--hal)}
 .ker-s{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid #eef1f6}.ker-s:last-child{border-bottom:0}
 /* Drive-találatok (csevegés-kártya és a kereső Drive-része) */
@@ -914,7 +917,7 @@ html:not(.nagy) .gy-fej h1{font-size:20px}
 <main class="gy" id="gy">
   <div class="gy-fej">
     <h1><a href="index.html?app=elet" aria-label="Vissza az appba">Ma</a></h1>
-    <span class="gy-fj"><span class="gy-all" id="gyAll" role="status"><i></i><span>betöltés…</span></span><button type="button" class="gy-ker" id="gyKer" aria-label="Keresés" title="Keresés"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button><button type="button" class="gy-kap" data-klap aria-label="Kapcsolatok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></button></span>
+    <span class="gy-fj"><span class="gy-all" id="gyAll" role="status"><i></i><span>betöltés…</span></span><button type="button" class="gy-ker" id="gyKer" aria-label="Keresés a csevegés mezőjében" title="Keresés (Ctrl K)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button><button type="button" class="gy-kap" data-klap aria-label="Kapcsolatok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></button></span>
   </div>
   <div id="gyBe" hidden></div>
   <section class="pk" id="pk" hidden></section>
@@ -933,6 +936,7 @@ html:not(.nagy) .gy-fej h1{font-size:20px}
   <form class="komp" id="gyForm" autocomplete="off" hidden>
     <div class="sug" id="gySug" hidden><button type="button" data-gyors="viz">💧 +1 víz</button><button type="button" data-sugk="Mennyit költöttem ma?">💳 Mennyit költöttem ma?</button><button type="button" data-sugk="Mi van még hátra ma?">✅ Mi van még hátra?</button><button type="button" data-sugk="Mennyit költöttem ebben a hónapban?">📅 Havi költés</button><button type="button" data-gyors="naplo">📔 Napló…</button><button type="button" data-mkornyit>💬 Messenger-kör</button></div>
     <label for="gyIn" class="sr">Mit rögzítesz?</label>
+    <button type="button" class="ker-mod" id="gyKerMod" hidden aria-label="Keresés mód kikapcsolása">🔍 Keresés <span aria-hidden="true">✕</span></button>
     <textarea id="gyIn" rows="1" enterkeyhint="send" placeholder="Írd vagy mondd… pl. spar 2100" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
     <div class="komp-al">
       <button type="button" class="komp-k gy-vill" id="gyVill2" aria-label="Gyors választó: rutinok, víz, edzés" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></button>
@@ -944,7 +948,7 @@ html:not(.nagy) .gy-fej h1{font-size:20px}
     </div>
   </form>
   <aside class="gy-fel2" id="gyFel2" aria-label="Feladatok"><div class="gy-csev-fej"><h2>Feladatok</h2><button type="button" class="gy-fel2-fr" data-felfrissit title="Frissítés" aria-label="Frissítés">↻</button></div></aside>
-  <aside class="gy-csev" id="gyCsev" aria-label="Mai rögzítések"><div class="gy-csev-fej"><h2>Csevegés · mai rögzítések</h2><kbd title="Ugrás a rögzítő mezőre">Ctrl K</kbd></div></aside>
+  <aside class="gy-csev" id="gyCsev" aria-label="Mai rögzítések"><div class="gy-csev-fej"><h2>Csevegés · mai rögzítések</h2><kbd title="Keresés">Ctrl K</kbd></div></aside>
   <div class="also" id="gyAlso">
     <button type="button" class="kgb" id="gyFelGomb" data-flap aria-label="Feladatok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5l1.6 1.6L8.5 5M4 12.5l1.6 1.6 2.9-3.1M4 18.5l1.6 1.6 2.9-3.1M12 7h8M12 13h8M12 19h8"/></svg></button>
     <button type="button" class="kgb gy-vill" id="gyVill" aria-label="Gyors választó" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></button>
@@ -1797,7 +1801,7 @@ setInterval(() => { if(!document.hidden) elotteJelez(); }, 30000);
 const KER_STOP = new Set(['mikor', 'hol', 'mennyit', 'mennyi', 'hanyszor', 'hányszor', 'voltam', 'jartam', 'vasaroltam', 'koltottem', 'fizettem', 'vettem', 'a', 'az', 'egy', 'es', 'meg', 'utoljara', 'legutobb', 'legutoljara', 'is', 'en', 'nekem', 'ott', 'van', 'volt', 'kereses', 'keress', 'keresd', 'mutasd', 'osszesen']);
 function kerSzavak(q){
     return norm(q).replace(/[?!.,;:„”"'()]/g, ' ').split(/\s+/).filter(Boolean).filter(w => !KER_STOP.has(w))
-        .map(w => w.length > 4 ? w.replace(/-?(nal|nel|ban|ben|bol|bol|hoz|hez|hoz|rol|tol|nak|nek|val|vel|ba|be|ra|re|on|en|ön|t)$/, '') : w.replace(/^-/, '')).filter(Boolean);
+        .map(w => w.length > 4 ? w.replace(/-?(nal|nel|ban|ben|bol|bol|hoz|hez|hoz|rol|tol|nak|nek|val|vel|ba|be|ra|re|an|on|en|ön|t)$/, '') : w.replace(/^-/, '')).filter(Boolean);
 }
 let kerTranz = null, kerTranzP = null;
 async function kerTranzBetolt(){
@@ -1807,6 +1811,42 @@ async function kerTranzBetolt(){
         const l = await Promise.all(hok.map(h => olvas('pz_tranz', h).then(d => (d && Array.isArray(d.tetelek) ? d.tetelek : [])).catch(() => [])));
         kerTranz = l.flat().filter(t => t && t.d); return kerTranz; })();
     try { return await kerTranzP; } finally { kerTranzP = null; }
+}
+// a helyi találatok (költések, feladatok, csevegés) – a keresőlap és a csevegés kártyája is ezt használja
+function kerHelyiHtml(sz, nTr, nFe, nCs){
+    const talal = h => { const n = norm(h); return sz.every(w => n.includes(w)); };
+    const tr = (kerTranz || []).filter(t => talal([t.m, t.k, t.a].join(' '))).sort((a, b) => (b.d + (b.ido || '')).localeCompare(a.d + (a.ido || '')));
+    const fe = [...(FEL.t || []), ...(FEL.kesz || [])].filter(t => talal([t.c, t.ln, t.nr && !/^\s*\{/.test(t.nr) ? t.nr : ''].join(' ')));
+    const cs = naplo.filter(b => b.all !== 'torolt' && b.tip !== 'valasz' && talal([b.u, b.sz, b.kerdes].join(' '))).slice().reverse();
+    let h = '';
+    if(tr.length){ const ki = tr.filter(t => t.t !== 'bev'), ossz = ki.reduce((a, t) => a + (+t.o || 0), 0), u = tr[0];
+        h += `<div class="ker-oss"><b>Utoljára: ${esc(u.d === MA ? 'ma' : u.d.replace(/-/g, '.') + '.')}${u.ido ? ' ' + esc(u.ido) : ''}</b> · ${esc(u.m || u.k || '')} · ${ft(u.o || 0)} Ft<small>${tr.length} alkalom az elmúlt 12 hónapban${ki.length ? ' · összesen ' + ft(ossz) + ' Ft' : ''}</small></div>`;
+        h += `<h4>Költések · ${tr.length}</h4>` + tr.slice(0, nTr).map(t => `<div class="ker-s"><span class="d">${esc(t.d === MA ? 'ma' : t.d.slice(5).replace('-', '.') + '.')}<small>${esc(t.d.slice(0, 4) !== MA.slice(0, 4) ? t.d.slice(0, 4) : (t.ido || ''))}</small></span><div><b>${esc(t.m || t.k || 'Tétel')}</b><small>${esc([t.k, t.a].filter(Boolean).join(' · '))}</small></div><span class="o${t.t === 'bev' ? ' bev' : ''}">${t.t === 'bev' ? '+' : ''}${ft(t.o || 0)} Ft</span></div>`).join('') + (tr.length > nTr ? `<small class="mf">…és még ${tr.length - nTr}</small>` : ''); }
+    if(fe.length) h += `<h4>Feladatok · ${fe.length}</h4>` + fe.slice(0, nFe).map(t => `<div class="ker-s"><span class="d">${t.kd ? '✅' : '○'}</span><div><b>${esc(t.c)}</b><small>${esc([t.ln, t.d ? (t.d === MA ? 'ma' : t.d.slice(5).replace('-', '.') + '.') : '', t.hm || ''].filter(Boolean).join(' · '))}</small></div></div>`).join('');
+    if(cs.length) h += `<h4>Csevegés · ${cs.length}</h4>` + cs.slice(0, nCs).map(b => `<div class="ker-s"><span class="d">${esc(b.ido || '')}</span><div><b>${esc(b.u || b.sz || b.kerdes || '')}</b>${b.u && b.sz ? `<small>${esc(b.sz)}</small>` : ''}</div></div>`).join('');
+    return h;
+}
+// ===================== egy kereső: a csevegés mezője (a 🔍 és a Ctrl K keresés módba teszi) → a találatok kártyaként =====================
+let kerMod = false;
+function kerModAll(be){ kerMod = !!be; const c = $('gyKerMod'); if(c) c.hidden = !kerMod; inp.placeholder = kerMod ? 'Keress bármire… költés, feladat, ügyfél, Drive' : 'Írd vagy mondd… pl. spar 2100';
+    $('gyForm') && $('gyForm').classList.toggle('ker-mod-on', kerMod); }
+function kerModNyit(q){ if(!nagyNezet){ try { nlapNyit(); } catch(_){} if($('gyForm').hidden) irNyit(); } kerModAll(true); if(q != null) inp.value = q; inp.focus(); try { tippFrissit(); } catch(_){} }
+function keresValaszol(v, tartalek){
+    const q = String(v).replace(/^(keres[sd]?|keresés|kereses)\s*:?\s+/i, '').trim();
+    const bej = { id: ujId('g'), u: v, ido: mostIdo(), tip: 'valasz', all: 'valasz', ker: 1, vh: '<b class="vt">🔍 Keresem…</b>', _gond: Date.now() + 20000 };
+    naplo.push(bej); naploMent(); rajzNaplo(); if(!nagyNezet) nlapNyit();
+    const kesz = h => { const b = naplo.find(x => x.id === bej.id) || bej; b.vh = h; b._gond = 0; naploMent(); rajzNaplo(); };
+    const ido = ms => new Promise(ok => setTimeout(() => ok(null), ms));
+    kerTranzBetolt().catch(() => {}).then(async () => {
+        const sz = kerSzavak(q), helyi = sz.length ? kerHelyiHtml(sz, 8, 8, 6) : '';
+        const ul = ugyfKeres(jvSzavak(q), await ugyfBetolt().catch(() => []));
+        const ufh = ul.map(c => ufHtml(ufOssz(c, null), '')).join('');
+        const dr = drFiok() && drSzavak(q).length ? await Promise.race([drKeres(q).catch(() => null), ido(12000)]) : null;
+        const drh = dr && dr.talal && dr.talal.length ? `<h4>Drive · ${dr.talal.length}</h4><div class="dr-l">${drListaHtml({ talal: dr.talal.slice(0, 6) })}</div>` : '';
+        const claude = `<a class="ch jv-go" href="https://claude.ai/new?q=${encodeURIComponent(q)}" target="_blank" rel="noopener">✨ Kérdezd Claude-ot</a>`;
+        if(!ufh && !helyi && !drh) return kesz(tartalek || `<b class="vt">🔍 Nincs találat: „${esc(q)}”</b><p class="vp">Nem találtam a költéseid, a feladataid, a csevegés${drFiok() ? ', a Drive' : ''} és az ügyfeleid között.${kerTranz ? '' : ' (A korábbi költéseket most nem értem el.)'}</p><div class="cs">${claude}</div>`);
+        kesz(`<b class="vt">🔍 ${esc(q)}</b>${ufh}<div class="ker-l ker-kar">${helyi}${drh}</div><div class="cs">${claude}</div>`);
+    });
 }
 function kerLap(){
     let L = document.getElementById('kerLap');
@@ -1829,23 +1869,14 @@ function kerFut(){
     const L = kerLap(), q = L.querySelector('#kerIn').value.trim(), out = L.querySelector('#kerL');
     const sz = kerSzavak(q);
     if(!sz.length){ out.innerHTML = `<div class="ker-ures">Keress költésre, feladatra vagy bármire, amit a csevegésben rögzítettél.<br><small>pl. „posta”, „mikor voltam a Spar-ban?”, „Borsos”</small></div>`; return; }
-    const talal = h => { const n = norm(h); return sz.every(w => n.includes(w)); };
-    const tr = (kerTranz || []).filter(t => talal([t.m, t.k, t.a].join(' '))).sort((a, b) => (b.d + (b.ido || '')).localeCompare(a.d + (a.ido || '')));
-    const fe = [...(FEL.t || []), ...(FEL.kesz || [])].filter(t => talal([t.c, t.ln, t.nr && !/^\s*\{/.test(t.nr) ? t.nr : ''].join(' ')));
-    const cs = naplo.filter(b => b.all !== 'torolt' && talal([b.u, b.sz, b.kerdes].join(' '))).slice().reverse();
-    let h = '';
-    if(tr.length){ const ki = tr.filter(t => t.t !== 'bev'), ossz = ki.reduce((a, t) => a + (+t.o || 0), 0), u = tr[0];
-        h += `<div class="ker-oss"><b>Utoljára: ${esc(u.d === MA ? 'ma' : u.d.replace(/-/g, '.') + '.')}${u.ido ? ' ' + esc(u.ido) : ''}</b> · ${esc(u.m || u.k || '')} · ${ft(u.o || 0)} Ft<small>${tr.length} alkalom az elmúlt 12 hónapban${ki.length ? ' · összesen ' + ft(ossz) + ' Ft' : ''}</small></div>`;
-        h += `<h4>Költések · ${tr.length}</h4>` + tr.slice(0, 40).map(t => `<div class="ker-s"><span class="d">${esc(t.d === MA ? 'ma' : t.d.slice(5).replace('-', '.') + '.')}<small>${esc(t.d.slice(0, 4) !== MA.slice(0, 4) ? t.d.slice(0, 4) : (t.ido || ''))}</small></span><div><b>${esc(t.m || t.k || 'Tétel')}</b><small>${esc([t.k, t.a].filter(Boolean).join(' › '))}</small></div><span class="o${t.t === 'bev' ? ' bev' : ''}">${t.t === 'bev' ? '+' : '−'}${ft(t.o || 0)} Ft</span></div>`).join(''); }
-    if(fe.length) h += `<h4>Feladatok · ${fe.length}</h4>` + fe.slice(0, 20).map(t => `<div class="ker-s"><span class="d">${t.kd ? '✅' : '○'}</span><div><b>${esc(t.c)}</b><small>${esc([t.ln, t.d ? (t.d === MA ? 'ma' : t.d.slice(5).replace('-', '.') + '.') : '', t.hm || ''].filter(Boolean).join(' · '))}</small></div></div>`).join('');
-    if(cs.length) h += `<h4>Csevegés · ${cs.length}</h4>` + cs.slice(0, 30).map(b => `<div class="ker-s"><span class="d">${esc(b.ido || '')}</span><div><b>${esc(b.u || b.sz || b.kerdes || '')}</b>${b.u && b.sz ? `<small>${esc(b.sz)}</small>` : ''}</div></div>`).join('');
+    let h = kerHelyiHtml(sz, 40, 20, 30);
     const drH = drKerResz(q);
     if(!h && drH){ out.innerHTML = drH; return; }
     if(!h) h = `<div class="ker-ures">Nincs találat erre: „${esc(sz.join(' '))}”.${kerTranz ? '' : kerHiba ? `<br><small>A költéseket most nem értem el (${esc(kerHiba.slice(0, 80))}).</small>` : '<br><small>A korábbi költéseket még töltöm…</small>'}</div>`;
     else if(!kerTranz) h += `<div class="ker-ures"><small>${kerHiba ? 'A korábbi költéseket most nem értem el.' : 'A korábbi költéseket még töltöm…'}</small></div>`;
     out.innerHTML = h + drH;
 }
-document.addEventListener('click', e => { if(e.target.closest('#gyKer')) kerNyit(); });
+document.addEventListener('click', e => { if(e.target.closest('#gyKer')) kerModNyit(); if(e.target.closest('#gyKerMod')){ kerModAll(false); inp.focus(); } });
 // ===================== Drive-keresés: a teljes Google Drive (saját + megosztott meghajtók), csak olvasás =====================
 // A Google-kapcsolat ugyanaz, mint a feladatoknál (gToken); a Drive-jogot a Sikerfüzetben kell egyszer megadni (index.html?drive=1).
 // Chatben: „keresd meg Kovács Péter szerződését”, „hol a tavalyi NAV-bevallás?”, „drive: generali” · a 🔍 keresőben külön Drive-rész.
@@ -2016,7 +2047,7 @@ document.addEventListener('click', async e => {
         drCsatol().then(r => vege(`<b class="vt">📂 ✓ Drive összekötve</b><p class="vp">Mostantól itt keresek: <b>${esc(r.fiok || '')}</b>. Írd be például: „keresd meg Kovács Péter szerződését”.</p>`))
             .catch(err => { if(inKer){ cs.disabled = false; cs.textContent = '🔑 Drive összekötése'; alert((err && err.message) || err); return; } vege('<b class="vt">📂 Drive-kapcsolat</b>' + drBeallHtml((err && err.message) || String(err))); });
         return; }
-    const k = e.target.closest('[data-drker]'); if(k){ kerNyit(k.dataset.drker); return; }
+    const k = e.target.closest('[data-drker]'); if(k){ keresValaszol(k.dataset.drker); return; }
     const u = e.target.closest('[data-drujra]'); if(u){ const v = u.dataset.drujra; const b = naplo.find(x => x.u === v && /Drive/.test(x.vh || '')); if(b){ b.all = 'torolt'; } drValaszol(v); }
 });
 // újratöltés után a félbemaradt „Keresek a Drive-on…” válaszok újraindulnak
@@ -4592,7 +4623,9 @@ document.addEventListener('click', e => {
 function kerdesE(v){ return /\?\s*$/.test(v) || /^(mennyit|mennyi|hány|hany|hol tartok|mi van még|mi maradt)\b/i.test(v) || !!csapatKerdes(v); }
 function valaszol(v){
     const cq = csapatKerdes(v);
-    const bej = { id: ujId('g'), u: v, ido: mostIdo(), tip: 'valasz', all: 'valasz', vh: cq ? '<b class="vt">✨ Számolok…</b>' : valaszHtml(v), _gond: Date.now() + (cq ? 30000 : 500) };
+    const vh0 = cq ? '' : valaszHtml(v);
+    if(!cq && /Erre még nem tudok válaszolni/.test(vh0) && kerSzavak(v).length) return keresValaszol(v, vh0);
+    const bej = { id: ujId('g'), u: v, ido: mostIdo(), tip: 'valasz', all: 'valasz', vh: cq ? '<b class="vt">✨ Számolok…</b>' : vh0, _gond: Date.now() + (cq ? 30000 : 500) };
     naplo.push(bej); naploMent(); rajzNaplo(); if(!nagyNezet) nlapNyit();
     if(cq) csFuttat(bej, cq);
 }
@@ -5351,10 +5384,11 @@ function tippFrissit(){
 inp.addEventListener('input', tippFrissit);
 inp.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); $('gyForm').requestSubmit(); } });
 $('gyForm').addEventListener('submit', e => { e.preventDefault(); autoMegse(); const v = inp.value.trim(); if(!v) return;
+    if(kerMod){ inp.value = ''; kTip = ''; kKat = null; kerModAll(false); tippFrissit(); inp.blur(); keresValaszol(v); return; }
     if(jarvisE(v)){ inp.value = ''; kTip = ''; kKat = null; tippFrissit(); inp.blur(); jarvisValaszol(v); return; }
     if(drBeallE(v)){ inp.value = ''; kTip = ''; kKat = null; tippFrissit(); inp.blur(); drBeallKartya(v); return; }
     if(drKerdesE(v)){ inp.value = ''; kTip = ''; kKat = null; tippFrissit(); inp.blur(); drValaszol(v); return; }
-    if(kerKerdesE(v)){ inp.value = ''; kTip = ''; kKat = null; tippFrissit(); inp.blur(); kerNyit(v.replace(/^(keres[sd]?|keresés|kereses)\s*:?\s+/i, '')); return; }
+    if(kerKerdesE(v)){ inp.value = ''; kTip = ''; kKat = null; tippFrissit(); inp.blur(); keresValaszol(v); return; }
     if(kerdesE(v)){ inp.value = ''; kTip = ''; kKat = null; tippFrissit(); valaszol(v); inp.blur(); return; }
     const t = kTip, k = kKat, tb = !k && tobb(v, t); inp.value = ''; kTip = ''; kKat = null; inp.placeholder = 'Írd vagy mondd… pl. spar 2100'; tippFrissit();
     const helyi = () => { if(tb) toastMutat(tb.map(x => rogzit(x.sz, '', false, null, x.r)).filter(Boolean)); else rogzit(v, t, false, k); };
@@ -5888,10 +5922,11 @@ function nagyAll(){
 }
 document.querySelector('.gy-fej .gy-fj').before($('gyStat'));   // a számlálók mindig a fejlécben, a szinkronjelző mellett
 nagyAll(); addEventListener('resize', nagyAll); csAll(csMod);
-document.addEventListener('keydown', e => { if(nagyNezet && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); inp.focus(); } });
+document.addEventListener('keydown', e => { if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); kerModNyit(); }
+    if(e.key === 'Escape' && kerMod && document.activeElement === inp){ kerModAll(false); } });
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20270101-13';
+const QUICK_VER = '20270101-14';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
