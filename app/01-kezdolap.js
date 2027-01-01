@@ -590,7 +590,7 @@ function psCsukAllit(csuk){
     setTimeout(() => { if(typeof window.sfCalUjraMer === 'function') window.sfCalUjraMer(); window.dispatchEvent(new Event('resize')); }, 30);
 }
 document.addEventListener('click', e => { if(e.target.closest && e.target.closest('[data-pscsuk]')){ const c = document.querySelector('#page-home .content'); psCsukAllit(!(c && c.classList.contains('ps-csuk'))); } });
-(function(){ let v = ''; try { v = localStorage.getItem('sf_ps_csuk') || ''; } catch(_){} if(v){ const go = () => psCsukAllit(true); if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go(); } })();
+(function(){ let v = ''; try { v = localStorage.getItem('sf_ps_csuk') || ''; } catch(_){} if(v === '1'){ const go = () => psCsukAllit(true); if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go(); } })();
 let hlJNyit = null;
 // jegyzet a hívásról: a 3-2-1 jegyzet-mezőjébe és az ügyfél adatlapjának jegyzetei közé is
 function hlJegyMent(l, gi, text){
@@ -791,35 +791,14 @@ document.addEventListener('click', e => {
     if(kb){ const kes = hlKesobb(); kes[kb.dataset.hlk] = Date.now(); store.save('sf_hl_kesobb', kes); hlJNyit = null; hlRender(); return; }
     const nv = e.target.closest('[data-hlnev]'); if(nv && typeof ugyModalNyit === 'function') ugyModalNyit(+nv.dataset.hlnev);
 });
-// ===== Jobb panel: a Hívólista és a Teendők közti húzható elválasztó (az arány eszközönként megmarad) =====
+// ===== Jobb panel: már csak a Hívólista van benne (a Teendők a Feladatok oldalon). A régi elválasztó-arány és
+// összecsukás-állapot (inline flex !important) a teljes magasságú listát levágná – ezeket töröljük.
 (function(){
-    const o = document.getElementById('psOszto'); if(!o) return;
-    const hl = () => document.getElementById('hlKartya'), mt = () => document.getElementById('mtKartya');
-    const alkalmaz = arany => { const a = hl(), b = mt(); if(!a || !b) return;
-        if(!arany){ a.style.removeProperty('flex'); b.style.removeProperty('flex'); return; }
-        a.style.setProperty('flex', `${arany} 1 0`, 'important'); b.style.setProperty('flex', `${1 - arany} 1 0`, 'important'); };
-    let mentett = 0; try { mentett = parseFloat(localStorage.getItem('sf_ps_arany')) || 0; } catch(_){}
-    if(mentett > 0.1 && mentett < 0.9) alkalmaz(mentett);
-    o.addEventListener('pointerdown', e => {
-        const a = hl(), b = mt(); if(!a || !b) return; e.preventDefault();
-        const fent = a.getBoundingClientRect().top, ossz = a.getBoundingClientRect().height + b.getBoundingClientRect().height;
-        document.body.classList.add('ps-osztas'); o.setPointerCapture(e.pointerId);
-        const mozog = ev => { const h = Math.min(ossz - 120, Math.max(120, ev.clientY - fent)); mentett = h / ossz; alkalmaz(mentett); };
-        const vege = () => { document.body.classList.remove('ps-osztas'); o.removeEventListener('pointermove', mozog); o.removeEventListener('pointerup', vege); o.removeEventListener('pointercancel', vege);
-            try { localStorage.setItem('sf_ps_arany', String(mentett.toFixed(3))); } catch(_){} };
-        o.addEventListener('pointermove', mozog); o.addEventListener('pointerup', vege); o.addEventListener('pointercancel', vege);
-    });
-    o.addEventListener('dblclick', () => { mentett = 0; alkalmaz(0); try { localStorage.removeItem('sf_ps_arany'); } catch(_){} });
-    // A Hívólista (3-2-1) vagy a Teendők összecsukható: akkor csak a fejléce marad, a másik kitölti a helyet.
-    const sv = document.getElementById('sideViewSikerfuzet');
-    let csuk = ''; try { csuk = localStorage.getItem('sf_ps_csuk') || ''; } catch(_){}
-    const csukAlk = () => { if(!sv) return;
-        sv.classList.toggle('ps-csuk-hl', csuk === 'hl'); sv.classList.toggle('ps-csuk-mt', csuk === 'mt');
-        sv.querySelectorAll('[data-pskart]').forEach(b => { const on = b.dataset.pskart === csuk; b.classList.toggle('on', on); b.setAttribute('aria-expanded', String(!on)); });
-        if(csuk) alkalmaz(0); else if(mentett > 0.1 && mentett < 0.9) alkalmaz(mentett); };
-    csukAlk();
-    document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#sideViewSikerfuzet [data-pskart]'); if(!b) return;
-        e.stopPropagation(); csuk = csuk === b.dataset.pskart ? '' : b.dataset.pskart; try { localStorage.setItem('sf_ps_csuk', csuk); } catch(_){} csukAlk(); });
+    const a = document.getElementById('hlKartya'), b = document.getElementById('mtKartya');
+    [a, b].forEach(x => x && x.style.removeProperty('flex'));
+    const sv = document.getElementById('sideViewSikerfuzet'); if(sv) sv.classList.remove('ps-csuk-hl', 'ps-csuk-mt');
+    // az sf_ps_csuk az egész oldalsáv csukását is tárolja ('1') – csak a régi kártya-csukás értékeit ('hl' / 'mt') töröljük
+    try { localStorage.removeItem('sf_ps_arany'); const c = localStorage.getItem('sf_ps_csuk'); if(c === 'hl' || c === 'mt') localStorage.removeItem('sf_ps_csuk'); } catch(_){}
 })();
 // Hívólista: a típus (E/TA/SZ, F1/F2) a sorban módosítható
 document.addEventListener('change', e => {
