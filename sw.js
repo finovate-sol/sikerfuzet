@@ -3,7 +3,7 @@
 //   Így a frissítés ugyanúgy azonnal megjön (az index.html build-ellenőrzése is működik), de térerő nélkül is megnyílik.
 // - Statikus fájlok (js, képek, ikonok, betűk, CDN-könyvtárak): gyorsítótárból azonnal, háttérben frissítve.
 // - Firebase / Google API hívásokat nem érinti.
-const VER = 'sf-v3';
+const VER = 'sf-v4';
 const STATIKUS = /\.(?:js|css|png|jpe?g|webp|svg|gif|ico|woff2?|ttf|json|pdf)$/i;
 const CDN = /^https:\/\/(?:cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|fonts\.googleapis\.com|fonts\.gstatic\.com|unpkg\.com|www\.gstatic\.com\/firebasejs)\//;
 
@@ -69,7 +69,7 @@ self.addEventListener('push', e => {
     let d = {}; try { d = e.data ? e.data.json() : {}; } catch(_){ d = { szoveg: e.data ? e.data.text() : '' }; }
     e.waitUntil(self.registration.showNotification(d.cim || 'Quick', {
         body: d.szoveg || '', tag: d.tag || 'quick', renotify: true,
-        icon: 'icons/gyors/icon-192.png', badge: 'icons/gyors/icon-192.png', data: { url: d.url || 'gyors.html' } }));
+        icon: 'icons/gyors/icon-192.png?v=2', badge: 'icons/gyors/icon-192.png?v=2', data: { url: d.url || 'gyors.html' } }));
 });
 self.addEventListener('notificationclick', e => {
     e.notification.close();
