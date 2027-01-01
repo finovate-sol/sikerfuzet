@@ -1470,6 +1470,8 @@ window.addEventListener('popstate', e => {
         document.documentElement.style.backgroundColor = teteje;
         box.querySelectorAll('[data-terpont]').forEach(b => b.setAttribute('aria-selected', b.dataset.terpont === ter ? 'true' : 'false'));
         store.save('sf_ter', ter);
+        // a két rész két arculat: Üzleti = Sikerfüzet, Személyes = Életfüzet (a böngészőfül címe is)
+        document.title = ter === 'priv' ? 'Életfüzet' : 'Sikerfüzet';
         window.dispatchEvent(new CustomEvent('sf-ter', { detail: ter }));
     }
     const aktLap = () => { const a = document.querySelector('.nav a[data-page].active'); return a ? a.dataset.page : 'home'; };
