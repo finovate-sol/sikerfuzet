@@ -48,7 +48,8 @@ function mnReszlet(x){
         <div class="mn-sz">${mnMd(x.ossz)}</div>
         ${(x.linkek || []).length ? `<div class="mn-lk">${x.linkek.map(l => `<a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.n || 'Link')} ↗</a>`).join('')}</div>` : ''}
         ${x.maradt ? `<div class="mn-mar"><b>Rád maradt:</b> ${esc(x.maradt)}</div>` : ''}
-        ${['kesz', 'felig'].includes(x.all) ? `<div class="mn-gombok"><button type="button" class="mn-g jo" data-mnjo="${esc(x.id)}">✓ Jó, kipipálom</button><button type="button" class="mn-g" data-mnjav="${esc(x.id)}">↻ Javítsd…</button></div>`
+        ${x.lev ? `<p class="mn-forras">📬 A levélfigyelő csendben mentette. A Quickben a „📬 Új levelek” gombbal hívod elő.</p>`
+            : ['kesz', 'felig'].includes(x.all) ? `<div class="mn-gombok"><button type="button" class="mn-g jo" data-mnjo="${esc(x.id)}">✓ Jó, kipipálom</button><button type="button" class="mn-g" data-mnjav="${esc(x.id)}">↻ Javítsd…</button></div>`
             : x.all === 'nem' ? `<div class="mn-gombok"><button type="button" class="mn-g" data-mnjav="${esc(x.id)}">↻ Próbáld újra…</button></div>`
             : x.all === 'javitas' ? `<p class="mn-forras">↻ Javításra visszaadva – az MI a következő futásnál átdolgozza (hétköznap 7:40–17:40, óránként).</p>${x.javit ? `<div class="mn-gombok"><button type="button" class="mn-g" data-mnujra="${esc(x.id)}">↻ Újra beküldöm a javítást</button></div>` : ''}` : ''}`;
 }
@@ -76,7 +77,7 @@ const mnOra = p => p < 60 ? `${p} perc` : `${Math.floor(p / 60)} óra${p % 60 ? 
 function mnHeti(lista){
     const ma = mnIsoMa(), t = new Date(ma + 'T12:00:00'); t.setDate(t.getDate() - 6);
     const tol = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
-    const het = lista.filter(x => x.d >= tol && x.d <= ma), maradt = het.filter(x => x.maradt && !['jovahagyva', 'nem'].includes(x.all));
+    const het = lista.filter(x => !x.lev && x.d >= tol && x.d <= ma), maradt = het.filter(x => x.maradt && !['jovahagyva', 'nem'].includes(x.all));
     if(!het.length) return '';
     const perc = het.reduce((a, x) => a + mnPercOf(x), 0), kesz = het.filter(x => ['kesz', 'jovahagyva'].includes(x.all)).length, felig = het.filter(x => x.all === 'felig').length;
     return `<section class="mn-heti"><div class="mn-heti-f"><span>Az elmúlt 7 nap</span><b>${mnOra(perc)}</b><em>becsült megtakarítás</em></div>
@@ -111,7 +112,7 @@ async function renderMiNaplo(friss){
     const lap = document.getElementById('page-minaplo'); if(!lap || lap.hidden) return;
     const lista = mnCache, q = mnKer.trim().toLowerCase(), ma = mnIsoMa();
     const latszik = lista.filter(x => (mnSzuro === 'mind' || x.all === mnSzuro) && (!q || [x.cim, x.ossz, x.maradt, x.feladat, x.igeny].join(' ').toLowerCase().includes(q)));
-    const db = k => lista.filter(x => x.all === k).length;
+    const db = k => lista.filter(x => x.all === k && !x.lev).length;
     const tab = (k, n) => `<button type="button" data-mnszuro="${k}"${mnSzuro === k ? ' class="on"' : ''}>${n}</button>`;
     const napok = []; latszik.forEach(x => { const u = napok[napok.length - 1]; if(u && u.d === x.d) u.l.push(x); else napok.push({ d: x.d, l: [x] }); });
     const sorok = napok.map(n => { const [y, m, dd] = String(n.d || '').split('-').map(Number), dt = new Date(y, m - 1, dd);
@@ -119,7 +120,7 @@ async function renderMiNaplo(friss){
             <div class="nl-tv-v"><i style="background:${MN_SZ[n.l[0].all] || MN_SZ.kesz}"></i></div><div class="nl-tv-k">${n.l.map(mnKartya).join('')}</div></div>`; }).join('');
     const utolso = lista[0] && lista[0].d, ota = utolso ? Math.round((new Date(ma) - new Date(utolso)) / 864e5) : null;
     // a többi magán oldal szabványos fejléce: hős blokk (gépen a fejléc címe alatti sor lesz), fülek és kereső a Napló mintájára (gépen a fejlécbe kerülnek)
-    const het7 = lista.filter(x => Date.now() - (x.ts || 0) < 7 * 864e5 && x.all !== 'nem').length;
+    const het7 = lista.filter(x => !x.lev && Date.now() - (x.ts || 0) < 7 * 864e5 && x.all !== 'nem').length;
     host.innerHTML = `<div class="sf-hos"><span class="c">MI napló</span><b>${lista.length}</b><span class="s">${lista.length ? `az elmúlt héten ${het7} feladatot vett le rólad az MI` : 'amit az MI elvégzett helyetted'}</span></div>
         <div class="mn-vez"><div class="pz-seg2 nl-tabok">${tab('mind', 'Mind')}${tab('kesz', 'Elkészült')}${tab('felig', 'Előkészítve')}${tab('jovahagyva', 'Jóváhagyva')}${db('javitas') ? tab('javitas', 'Javításra') : ''}${db('nem') ? tab('nem', 'Nem sikerült') : ''}</div>
             <div class="nl-fej mn-nlfej"><button type="button" class="nl-ker-g${mnKerNyit || mnKer ? ' on' : ''}" data-mnkerg aria-label="Keresés"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 11m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0M21 21l-5-5"/></svg></button></div></div>

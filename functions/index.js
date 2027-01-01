@@ -1268,6 +1268,36 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
             szoveg: [...ujak.map(f => '• ' + f.c + (f.due ? ' (' + f.due.slice(5).replace('-', '.') + '.)' : '')), ...keszek.map(f => '✓ ' + f.kulcs)].slice(0, 6).join('\n'), tag: 'fel-' + id });
         return valasz(200, { ok: true, felvett, kipipal, mar, push: pk, uzenet: `Feladat: ${felvett} új, ${kipipal} kipipálás${mar ? `, ${mar} már megvolt / ismeretlen` : ''}.` });
     }
+    // ===== Levélfigyelő: napközben csendben menti az új leveleket (nincs értesítés, nincs csevegés-kártya) =====
+    // privat/{uid}_levelek: { lev: [{ mid, fiok, felado, targy, kivonat, fontos, teendo, link, lts, d, ido, ts }], utolso: { ts, d, ido, uj, forras } }
+    // A Quick „📬 Új levelek” gombja innen hívja elő; az MI naplóba egy összefoglaló sor kerül (lev: 1, a heti MI-statisztikába nem számít).
+    if(tip === 'levelek'){
+        const tisz = (v, n) => String(v == null ? '' : v).replace(/\r\n?/g, '\n').replace(/[\u202f\u2009\u00a0]/g, ' ').trim().slice(0, n);
+        const egy = v => tisz(v, 400).replace(/\s+/g, ' ');
+        const forras = egy(b.forras || 'Levélfigyelő').slice(0, 60);
+        const be = (Array.isArray(b.levelek) ? b.levelek : []).slice(0, 60).map(x => ({
+            mid: egy(x && (x.mid || x.id || x.level)).slice(0, 200), fiok: /outlook|ovb|microsoft/i.test(String(x && x.fiok)) ? 'Outlook' : 'Gmail',
+            felado: egy(x && (x.felado || x.from)).slice(0, 120), targy: egy(x && (x.targy || x.subject)).slice(0, 200),
+            kivonat: tisz(x && (x.kivonat || x.osszefoglalo || x.szoveg), 600), fontos: !!(x && (x.fontos === true || x.fontos === 'true' || x.fontos === 1)),
+            teendo: egy(x && x.teendo).slice(0, 200), link: /^https:\/\/\S+$/i.test(String((x && x.link) || '').trim()) ? String(x.link).trim().slice(0, 500) : '',
+            lts: egy(x && (x.ido || x.datum || x.lts)).slice(0, 40) })).filter(x => x.mid && (x.targy || x.kivonat));
+        const levRef = db.doc(`privat/${uid}_levelek`);
+        let ujak = [];
+        await db.runTransaction(async tx => {
+            const s = await tx.get(levRef), d = s.exists ? s.data() : {}, l = Array.isArray(d.lev) ? d.lev : [];
+            const mar = new Set(l.map(x => x.mid));
+            ujak = be.filter(x => !mar.has(x.mid)).map(x => ({ ...x, d: nap, ido, ts: Date.now() }));
+            tx.set(levRef, { lev: [...l, ...ujak].slice(-300), utolso: { ts: Date.now(), d: nap, ido, uj: ujak.length, forras } }, { merge: true });
+        });
+        if(ujak.length){
+            const f = ujak.filter(x => x.fontos);
+            const ossz = ujak.map(x => `- ${x.fontos ? '❗ ' : ''}**${x.felado || x.fiok}:** ${x.targy}${x.teendo ? ' – ' + x.teendo : ''}`).join('\n');
+            const bej = { id: 'n' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex'), d: nap, ido, ts: Date.now(), lev: 1,
+                cim: `📬 ${ujak.length} új levél${f.length ? ` · ${f.length} fontos` : ''}`, l: '', tid: '', all: 'kesz', ossz: ossz.slice(0, 6000), linkek: [], maradt: '', forras, qid: '' };
+            await db.runTransaction(async tx => { const s = await tx.get(db.doc(`privat/${uid}_minaplo`)), d = s.exists ? s.data() : {}; tx.set(db.doc(`privat/${uid}_minaplo`), { bej: [...(Array.isArray(d.bej) ? d.bej : []), bej].slice(-400) }, { merge: true }); });
+        }
+        return valasz(200, { ok: true, uj: ujak.length, mar: be.length - ujak.length, uzenet: ujak.length ? `Elmentve csendben: ${ujak.length} új levél.` : 'Nem volt új levél.' });
+    }
     // ===== „MI megoldja”: a Claude-automatizmus elvégzi a feladatokat, amiket lehet (semmit nem küld el / fizet ki – vázlatot, előkészítést ad) =====
     // privat/{uid}_mi: { sor: [{ qid, l, id, c, all: kert|folyamatban|kesz|felig|nem|jovahagyva, auto, utasitas, javit, ts, fts, b }], jel: { [nap]: [...] } }
     // privat/{uid}_minaplo: { bej: [{ id, d, ido, ts, cim, l, tid, all, ossz, linkek, maradt, forras, qid }] }  → a Sikerfüzet Magán › Quick › MI napló
@@ -1348,7 +1378,7 @@ exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
         const pk = await pushKuld(uid, { cim: fej + cim, szoveg: ossz.replace(/\*\*/g, '').replace(/\s+/g, ' ').slice(0, 200), tag: 'mik-' + bej.id });
         return valasz(200, { ok: true, naplo: bej.id, push: pk, uzenet: 'Bekerült az MI naplóba.' });
     }
-    return valasz(400, { hiba: 'Ismeretlen tip (fizetes / egeszseg / szoveg / uzenet / feladat / feladat_lista / mi_lista / mi_jelol / mi_kesz).' });
+    return valasz(400, { hiba: 'Ismeretlen tip (fizetes / egeszseg / szoveg / uzenet / levelek / feladat / feladat_lista / mi_lista / mi_jelol / mi_kesz).' });
 });
 
 // ============================================================================
@@ -1429,7 +1459,7 @@ const MI_PERC = { kesz: 20, jovahagyva: 20, felig: 10, javitas: 10, nem: 0 };
 const miPerc = x => Number.isFinite(+x.perc) && +x.perc > 0 ? Math.min(240, +x.perc) : (MI_PERC[x.all] || 0);
 function miHetiOssz(bej, ma){
     const tol = bpNapOf(Date.parse(ma + 'T12:00:00Z') - 6 * 864e5);
-    const het = bej.filter(x => x.d >= tol && x.d <= ma);
+    const het = bej.filter(x => x.d >= tol && x.d <= ma && !x.lev);   // a levélfigyelő bejegyzései nem MI-munkák
     const kesz = het.filter(x => ['kesz', 'jovahagyva'].includes(x.all)), felig = het.filter(x => x.all === 'felig'), nem = het.filter(x => x.all === 'nem');
     const maradt = het.filter(x => x.maradt && !['jovahagyva', 'nem'].includes(x.all));
     const perc = het.reduce((a, x) => a + miPerc(x), 0);
