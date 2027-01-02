@@ -3524,7 +3524,18 @@ function felSorC(t, szak){
     return `<button type="button" class="fs fsc${k ? ' kesz' : ''}" data-fszerk="${esc(t.id)}" title="${esc(t.c)} · koppints a szerkesztéshez"${!k ? ` draggable="true" data-fhuz="${esc(t.id)}"` : ''}><span class="kor" data-fpip="${esc(t.id)}" title="Kész">${k ? '✓' : ''}</span><b>${miJel(t)}${esc(felSzep(t.c))}</b>${pill}</button>`;
 }
 const felRend = (a, b) => (a.d || '9999').localeCompare(b.d || '9999') || a.c.localeCompare(b.c, 'hu');
+// ha a feladatot a listában pipálod ki, az MI megoldja kártyája is zöld keretet kap (visszapipálásnál visszaáll)
+const MI_GOMB = /<button[^>]*data-mijo[^>]*>.*?<\/button><button[^>]*data-mijav[^>]*>.*?<\/button>/;
+function miKeszSzinkron(){
+    const kesz = new Set((FEL.kesz || []).map(t => t.id)), nyitott = new Set((FEL.t || []).map(t => t.id)); let valt = false;
+    for(const b of naplo){ const vh = b.vhElo || b.vh; if(!vh || vh.indexOf('data-mijo') < 0) continue;
+        const m = vh.match(/data-mijo="[^"|]*\|[^"|]*\|([^"]+)"/); if(!m) continue; const id = m[1];
+        if(!b.kesz && kesz.has(id) && MI_GOMB.test(b.vh)){ b.vhElo = b.vh; b.vh = b.vh.replace(MI_GOMB, '<span class="ch kesz-jel">✓ Kész · a feladatlistában kipipálva</span>'); b.kesz = 1; b.fkesz = 1; valt = true; }
+        else if(b.fkesz && nyitott.has(id)){ b.vh = b.vhElo; delete b.vhElo; delete b.fkesz; b.kesz = 0; valt = true; } }
+    if(valt){ naploMent(); rajzNaplo(); }
+}
 function feladatRajz(){
+    try { miKeszSzinkron(); } catch(_){}
     if(napiBe === MA && !napiTop().length) setTimeout(napiAutoTop, 0);
     const W = $('gyFelW'); if(!W) return;
     const nyitott = FEL.t;
@@ -6185,7 +6196,7 @@ document.addEventListener('keydown', e => { if((e.ctrlKey || e.metaKey) && e.key
 ['gyKerK'].forEach(id => $(id) && $(id).addEventListener('pointerdown', e => e.preventDefault()));   // a mező fókuszban marad (mobilon a billentyűzet nem csukódik le)
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20270102-2';
+const QUICK_VER = '20270102-3';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
