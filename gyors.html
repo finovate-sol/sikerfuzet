@@ -702,6 +702,13 @@ html:not(.nagy) .gy-fej .st[title="Szokások"]{display:none}
 .nl-kar .akt{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}.nl-kar .akt:empty{display:none}
 .nl-kar .akt button{background:#f4f5f9;border:0;color:#c4123a}
 .nl-kar.var .kt small::after{content:' · mentés…'}
+/* rögzítéskártya fejléce: emoji + nagybetűs típus (mint az MI-kártyáknál) */
+.nl-kar .r1{flex-wrap:wrap;row-gap:3px}
+.nl-kar .kf{flex:0 0 100%;display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--hal);min-width:0}
+.nl-kar .kf-e{font-size:14px;line-height:1;display:inline-flex}.nl-kar .kf-lg{width:16px;height:16px;border-radius:4px;object-fit:contain;background:#fff}
+.nl-kar .kf .nl-mi{margin-left:2px;text-transform:none;letter-spacing:0}
+.nl-kar.vissza .kf{opacity:.7}
+.nl-kar:is(.t-szokas,.t-viz):not(.van-be) .kf{flex:0 0 auto}.nl-kar:is(.t-szokas,.t-viz):not(.van-be) .kf-n{display:none}
 .jv-ai ul{margin:4px 0;padding-left:18px}.jv-ai p{margin:4px 0;line-height:1.5}.jv-ai li{margin:2px 0;line-height:1.45}.jv-keret{display:block;margin-top:6px;color:var(--hal);font-size:11px}
 .jv-tal{margin-top:8px}.jv-tal>summary{cursor:pointer;font-size:12.5px;font-weight:700;color:var(--hal)}.jv-hiba{color:#b45309}
 .kk.sugo summary{cursor:pointer;list-style:none}.kk.sugo summary::-webkit-details-marker{display:none}.kk.sugo summary h3{display:inline}.kk.sugo summary::after{content:'›';float:right;font-weight:800;transition:transform .2s}.kk.sugo details[open] summary::after{transform:rotate(90deg)}
@@ -3974,6 +3981,7 @@ function kartyaBelso(b){
     const lep = b.all === 'ok' && (b.lep || []).length ? `<div class="kb-lep">${b.lep.map(x => `<span><i>✓</i>${esc(String(x.k).replace(/[\p{Extended_Pictographic}\uFE0F]/gu, '').trim().replace(/\?$/, ''))}: <b>${esc(x.v)}</b></span>`).join('')}</div>` : '';
     return lep + kerd;
 }
+const NL_EMO = { koltes: '💳', bevetel: '💰', suly: '⚖️', viz: '💧', alvas: '😴', edzes: '🏋️', szokas: '✅', naplo: '✏️', jegyzet: '📝', link: '🔗', kiszemelt: '🛒', esemeny: '🎉', feladat: '📋', felKesz: '✅', idopont: '📅', esKesz: '📅' };
 function nlKartya(b, gombok, belso, kesz){
     if(b.all === 'hiba') return `<div class="nl-v hiba">${ikHtml(b.tip)}<span class="sz">${esc('Nem sikerült: ' + (b.hiba || b.sz))}</span>${gombok}</div>`;
     const r = String(b.sz || '').split(' · '), tipus = r.length > 1 ? r.shift() : ''; let cim = r.shift() || tipus;
@@ -3982,8 +3990,14 @@ function nlKartya(b, gombok, belso, kesz){
     const ei = r.findIndex(ertekE), ertek = ei >= 0 ? r.splice(ei, 1)[0] : '';
     const al = r.length ? r.join(' › ') : (cim === tipus ? '' : tipus);
     const lg = (b.tip === 'koltes' || b.tip === 'bevetel') && logoUrl((b.tr && b.tr.m) || cim);
-    const ik = lg ? ikHtml(b.tip).replace('</span>', `<img class="lg" src="${esc(lg)}" alt="" loading="lazy" onerror="this.remove()"></span>`).replace('class="ik"', 'class="ik van-lg"') : ikHtml(b.tip);
-    return `<div class="nl-v nl-kar ${b.all} t-${esc(b.tip || '')}${belso ? ' van-be' : ''}"><div class="r1">${ik}<div class="kt"><b>${esc(cim)}${b.mi ? '<i class="nl-mi" title="Az MI értelmezte a bemondást">✨ MI</i>' : ''}</b>${al && !kesz ? `<small>${esc(al)}</small>` : ''}</div>${ertek ? `<span class="nagy">${esc(ertek)}</span>` : ''}</div>${belso ? `<div class="kbe">${belso}</div>` : ''}${gombok ? `<div class="akt${kesz ? ' ob' : ''}">${gombok}</div>` : ''}</div>`;
+    // fejléc az MI-kártyák mintájára: kis emoji (költésnél a kereskedő logója) + nagybetűs típus
+    const tn = (T[({ felKesz: 'feladat', esKesz: 'idopont' })[b.tip] || b.tip] || {}).n || '';
+    const emo = lg ? `<img class="kf-lg" src="${esc(lg)}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('${NL_EMO[b.tip] || '✨'}'))">` : (NL_EMO[b.tip] || '✨');
+    let c2 = cim, al2 = al, e2 = ertek;
+    if(tn && norm(cim) === norm(tn)){ if(e2){ c2 = e2; e2 = ''; } else if(al2){ c2 = al2; al2 = ''; } }   // „Testsúly” a fejlécben van, a sorban az érték
+    if(tn) al2 = String(al2 || '').split(' › ').filter(x => norm(x) !== norm(tn)).join(' › ');
+    const kf = `<div class="kf"><span class="kf-e">${emo}</span><span class="kf-n">${esc(tn || tipus || '')}</span>${b.mi ? '<i class="nl-mi" title="Az MI értelmezte a bemondást">✨ MI</i>' : ''}</div>`;
+    return `<div class="nl-v nl-kar ${b.all} t-${esc(b.tip || '')}${belso ? ' van-be' : ''}"><div class="r1">${kf}<div class="kt"><b>${esc(c2)}</b>${al2 && !kesz ? `<small>${esc(al2)}</small>` : ''}</div>${e2 ? `<span class="nagy">${esc(e2)}</span>` : ''}</div>${belso ? `<div class="kbe">${belso}</div>` : ''}${gombok ? `<div class="akt${kesz ? ' ob' : ''}">${gombok}</div>` : ''}</div>`;
 }
 
 
@@ -6196,7 +6210,7 @@ document.addEventListener('keydown', e => { if((e.ctrlKey || e.metaKey) && e.key
 ['gyKerK'].forEach(id => $(id) && $(id).addEventListener('pointerdown', e => e.preventDefault()));   // a mező fókuszban marad (mobilon a billentyűzet nem csukódik le)
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20270102-3';
+const QUICK_VER = '20270102-4';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
