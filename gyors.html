@@ -702,6 +702,15 @@ html:not(.nagy) .gy-fej .st[title="Szokások"]{display:none}
 .nl-kar .akt{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}.nl-kar .akt:empty{display:none}
 .nl-kar .akt button{background:#f4f5f9;border:0;color:#c4123a}
 .nl-kar.var .kt small::after{content:' · mentés…'}
+.kk.sugo summary{cursor:pointer;list-style:none}.kk.sugo summary::-webkit-details-marker{display:none}.kk.sugo summary h3{display:inline}.kk.sugo summary::after{content:'›';float:right;font-weight:800;transition:transform .2s}.kk.sugo details[open] summary::after{transform:rotate(90deg)}
+.kk.sugo h4{margin:12px 0 4px;font-size:13px}.kk.sugo ul{margin:0;padding-left:18px}.kk.sugo li{margin:3px 0;font-size:13px;line-height:1.45}
+/* rutin, víz: kompakt, egysoros kártya (a Mégse a sor végén) */
+.nl-kar:is(.t-szokas,.t-viz):not(.van-be){flex-direction:row;align-items:center;gap:8px;width:auto;min-width:0;max-width:88%;padding:6px 8px 6px 7px;border-radius:14px;box-shadow:none}
+.nl-kar:is(.t-szokas,.t-viz):not(.van-be) .r1{flex:1 1 auto;min-width:0;gap:8px}
+.nl-kar:is(.t-szokas,.t-viz):not(.van-be) .ik{width:26px;height:26px;border-radius:8px;flex:none}.nl-kar:is(.t-szokas,.t-viz):not(.van-be) .ik svg{width:14px;height:14px}
+.nl-kar:is(.t-szokas,.t-viz):not(.van-be) .kt b{font-size:13.5px;display:inline}.nl-kar:is(.t-szokas,.t-viz):not(.van-be) .kt small{display:inline;margin:0 0 0 6px;font-size:11.5px}
+.nl-kar:is(.t-szokas,.t-viz):not(.van-be) .nagy{font-size:13.5px}
+.nl-kar:is(.t-szokas,.t-viz):not(.van-be) .akt{margin:0;flex:none;flex-wrap:nowrap}.nl-kar:is(.t-szokas,.t-viz):not(.van-be) .akt button{padding:3px 10px;font-size:12px;min-height:0;height:26px;line-height:1}
 .nl-kar.vissza .kt b,.nl-kar.vissza .nagy{text-decoration:line-through;color:var(--hal)}
 .nl-v.nl-kar.var .sz::after{content:none}
 .nl-k{background:#fffbeb !important;border:1px solid #fde68a;animation:nlBe .28s ease-out}
@@ -3295,6 +3304,27 @@ function klapRajz(){
     const kulcsBlokk = k ? `<p>Személyes kulcsod (ezzel azonosít a szerver – ne oszd meg):</p>${masolSor(k, 'kKulcs')}<p style="margin-top:8px"><button type="button" class="gomb m" data-kujkulcs>Új kulcs (a régi megszűnik)</button></p>`
         : `<p>${kulcsHiba ? esc(kulcsHiba) : 'Kulcs lekérése…'}</p>${kulcsHiba ? '<p><button type="button" class="gomb" data-kkulcs>Újra</button></p>' : ''}`;
     L.innerHTML = `
+    <section class="kk sugo"><details><summary><h3>🧭 Hogyan működik a Quick?</h3></summary>
+      <p><b>A Quick a személyes asszisztensed.</b> Amit beírsz vagy bemondasz, azt felismeri és a helyére rögzíti: költés, bevétel, feladat, időpont, víz, súly, alvás, edzés, rutin. Minden rögzítés kártyaként jelenik meg a csevegésben, és a <b>Mégse</b> gombbal visszavonható.</p>
+      <h4>Kezelés</h4>
+      <ul><li><b>Csevegés:</b> írj vagy mondj bármit („spar 2100”, „holnap hívjam fel Kiss Pétert”, „ittam egy pohár vizet”). Kérdezni is lehet: „mennyit költöttem ma?”, „mi van hátra?”.</li>
+      <li><b>🎙️ Diktálás:</b> a piros gomb. Egy mondatban több dolgot is mondhatsz, mindegyikből külön kártya lesz.</li>
+      <li><b>🔍 Keresés:</b> a beviteli sor bal oldalán lévő nagyítóval vagy a diktálólap „Keresés” kapcsolójával. Egyszerre keres a korábbi bejegyzésekben, az ügyfelek között és a Drive-on. Ha a Quick egy kérdésre nem tud válaszolni, magától keres.</li>
+      <li><b>⚡ Villám menü:</b> a mai rutinok pipálása, a víz, súly, alvás, és az eszközök: 🏦 banki képernyőkép, 📬 új levelek, keresés, Messenger-kör.</li>
+      <li><b>🏦 Banki képernyőkép:</b> egy bankapp képernyőképéből az MI kiolvassa a tételeket. Bejelöli a valószínű duplikációkat, te választod ki, mi kerüljön a Pénzügyekbe, milyen kategóriával és melyik tárcába. Visszavonható.</li>
+      <li><b>📬 Új levelek:</b> amit a levélfigyelő napközben csendben elmentett. A villám ikonján lévő szám mutatja, hány újat még nem láttál.</li>
+      <li>A csevegés és a feladatokra adott válaszok a telefonon és a gépen is szinkronban vannak.</li></ul>
+      <h4>Automatizmusok (a háttérben futnak)</h4>
+      <ul><li><b>7:05 · Jarvis reggeli eligazítás:</b> a nap programja, a feladatok és a fontos levelek egy kártyán.</li>
+      <li><b>7:30 · Napi terv</b> (hétfőtől szombatig), <b>15:00</b> délutáni ellenőrzés.</li>
+      <li><b>7:50 és 15:50 · Postafiók-takarítás</b> (hétköznap): összefoglalja a leveleket, a rutinlevelekre válaszvázlatot ír (nem küld el semmit), és csak fontos levélnél küld értesítést.</li>
+      <li><b>Óránként 9:10–17:10 · Levélfigyelő</b> (hétköznap): értesítés nélkül menti az új leveleket a 📬 Új levelek közé és az MI naplóba.</li>
+      <li><b>Óránként 7:40–17:40 · MI megoldja</b> (hétköznap): a mai feladataid közül elvégzi, amit ember nélkül is lehet (vázlat, utánajárás, összefoglaló). Az eredményt az MI naplóban jóváhagyod, vagy javításra visszaadod.</li>
+      <li><b>Óránként 8–21 · Messenger-kör</b> (hétfőtől szombatig): a szerviztalálkozók egyeztetése Messengeren, a Messenger-kör panel alapján.</li>
+      <li><b>8:10 · Utalásfigyelés:</b> szól, ha egy várt utalás nem érkezett meg.</li>
+      <li><b>Vasárnap 19:05 · Heti MI-összefoglaló:</b> mit végzett el az MI a héten, és mennyi időt spórolt neked.</li></ul>
+      <p>Az asszisztens-feladatok (eligazítás, postafiók, levélfigyelő, MI megoldja, Messenger-kör) a Maceden futnak, ezért csak akkor dolgoznak, ha a gép be van kapcsolva. Levelet soha nem küldenek el, csak vázlatot készítenek.</p>
+    </details></section>
     ${telepBlokk()}
     <section class="kk"><h3>📅 Google Naptár<span class="all ${napOk ? 'on' : napHiba ? 'off' : 'var'}">${napOk ? 'kapcsolva' : napHiba ? 'hiba' : 'ellenőrzés…'}</span></h3>
       <p>${napOk ? `A mai programjaid a Ma képernyőn, a feladatok fölött látszanak (${NAP.e.length} ma). A kijelölt naptáraidat mutatja.` : napHiba === 'nincs kapcsolat' ? 'Most nincs internetkapcsolat, később újrapróbálja.' : napHiba ? esc(napHiba) + ' – a Sikerfüzetben a Naptár oldalon kösd össze újra a Google-fiókodat.' : 'Ugyanazt a Google-kapcsolatot használja, mint a Sikerfüzet naptára.'}</p></section>
@@ -5256,7 +5286,7 @@ function rajzGyors(){
     (tud.gyak || []).forEach(g => add(g.m, g.o, 'koltes', !!g.o));
     const fr = (id, h) => { const el = $(id); if(el && el._h !== h){ el.innerHTML = h; el._h = h; } };
     // telefonon a rutinok a fejléc chipjében: koppintásra alsó lapon pipálhatók
-    const rDb = (r.match(/class="tl/g) || []).length, rKesz = (r.match(/class="tl[^"]*\bkesz\b/g) || []).length;
+    const rDb = sz.length, rKesz = szk;   // csak a szokások (ahogy az Életfüzetben) – a víz, súly, alvás, edzés nem számít bele
     const rch = `<button type="button" class="st rch${kv('szok')}" data-rlapny title="Mai rutinok"><span class="gy-gyuru" style="--p:${rDb ? Math.round(rKesz / rDb * 100) : 0}%"></span><b>${rKesz}/${rDb}</b><small>rutin</small></button>`;
     fr('gyStat', rch + stat); fr('gyRacs', r); fr('rlapL', r);
     const rtAl = `${rKesz} / ${rDb} kész`; if(rutinHtml !== r || rutinAl !== rtAl){ rutinHtml = r; rutinAl = rtAl; if(rtChat) rajzNaplo(); }
@@ -6104,7 +6134,7 @@ document.addEventListener('keydown', e => { if((e.ctrlKey || e.metaKey) && e.key
 ['gyKerK'].forEach(id => $(id) && $(id).addEventListener('pointerdown', e => e.preventDefault()));   // a mező fókuszban marad (mobilon a billentyűzet nem csukódik le)
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20270101-21';
+const QUICK_VER = '20270102-1';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;
