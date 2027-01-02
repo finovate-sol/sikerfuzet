@@ -835,7 +835,7 @@ const ANTHROPIC_API_KEY = defineSecret('ANTHROPIC_API_KEY');
 const JV_HAVI_KORLAT = 6;   // USD / hó
 // árak USD / millió token (bemenet, kimenet) – 100K token alatti kérésekre
 const JV_MODELL = { gyors: { id: 'claude-haiku-5-5', be: 0.10, ki: 0.50 }, mely: { id: 'claude-sonnet-5-5', be: 2, ki: 10 } };
-const JV_RENDSZER = `Te Jarvis vagy, Szécsi Márk személyes asszisztense a Quick nevű appban. Márk OVB-s pénzügyi tanácsadó és fiókvezető.
+const JV_RENDSZER = `A neved Quick: Szécsi Márk személyes asszisztense vagy, a Quick nevű appban (az app és te ugyanaz a név). Márk OVB-s pénzügyi tanácsadó és fiókvezető.
 Magyarul, tegezve válaszolj, röviden és lényegretörően (általában 1–6 mondat vagy egy rövid lista). Formázás: **félkövér** és „- ” felsorolás használható, más markdown nem.
 A <adatok> részben Márk saját adatai vannak (keresési találatok, ügyfélkártya, mai naptár, feladatok, korábbi csevegés). Elsősorban ezekből válaszolj, és ha onnan veszed, mondd meg, honnan (pl. „a naptárad szerint”).
 Ha a kérdés általános (nem Márk adataira vonatkozik), válaszolj a saját tudásodból.
