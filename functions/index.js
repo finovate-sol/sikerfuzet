@@ -1200,6 +1200,74 @@ async function gyVisszatolt(b, uid, ma, ido, id, varRef, valasz){
         napok: lista.length, mezok: db0 });
 }
 
+// ============================================================================
+// MI-ADAT – csak olvasható hozzáférés a Sikerfüzet (OVB) és az Életfüzet (magán) adataihoz
+// az ütemezett MI-feladatoknak (Claude a Macen), ugyanazzal a személyes kulccsal, mint a gyorsBe.
+//   GET/POST …/miAdat                      → tartalomjegyzék: mi érhető el (útvonal, méret, frissítve)
+//   …/miAdat?ut=privat/_nl2027,pz_tranz/_2026-12   → a kért dokumentumok (a „_” elé a szerver teszi a uid-ot)
+//   …/miAdat?mit=jegyzetek | ugyfelek       → a saját jegyzetek / a saját ügyfelek
+// Írni, törölni nem tud. Tokenek, push-feliratkozások, a kulcs maga és a képek (base64) nem jönnek ki.
+// ============================================================================
+const MI_GYUJT_UID = ['penzugyek', 'celok', 'task_meta', 'structures', 'karrier_letra', 'onismeret', 'bedolgozas'];   // doc-id = uid
+const MI_GYUJT_KULCS = ['privat', 'pz_tranz', 'edzes', 'havi_terv', 'eves_terv', 'activity_timers'];                 // doc-id = uid_…
+const MI_TILTOTT = /^(privat\/[^/]+_(push|gyorskulcs)|.*token.*)$/i;
+function miTisztit(v, m = 0){
+    if(typeof v === 'string') return v.length > 4000 && /^data:|^[A-Za-z0-9+/=]{4000}/.test(v.slice(0, 4100)) ? '[kép/fájl kihagyva]' : v;
+    if(v && typeof v.toDate === 'function') return v.toDate().toISOString();
+    if(Array.isArray(v)) return m > 12 ? '[…]' : v.map(x => miTisztit(x, m + 1));
+    if(v && typeof v === 'object'){ if(m > 12) return '[…]'; const o = {}; for(const [k, x] of Object.entries(v)) o[k] = miTisztit(x, m + 1); return o; }
+    return v;
+}
+exports.miAdat = onRequest({ region: 'europe-west1', maxInstances: 2, timeoutSeconds: 60, memory: '512MiB' }, async (req, res) => {
+    const valasz = (kod, o) => res.status(kod).json(o);
+    const b = (req.method === 'POST' && req.body && typeof req.body === 'object') ? req.body : (req.query || {});
+    const k = String(req.get('x-gyors-kulcs') || String(req.get('authorization') || '').replace(/^Bearer\s+/i, '') || b.k || '').trim();
+    if(!k || k.length > 100) return valasz(401, { hiba: 'Hiányzik a kulcs.' });
+    const ks = await db.doc(`gyors_kulcs/${kulcsHash(k)}`).get();
+    if(!ks.exists) return valasz(401, { hiba: 'Érvénytelen kulcs – kérj újat a Quick Kapcsolatok lapján.' });
+    const { uid, email } = ks.data();
+    if(!email || !(await db.doc(`allowed_users/${email}`).get()).exists) return valasz(403, { hiba: 'Nincs hozzáférésed.' });
+    const { FieldPath } = require('firebase-admin/firestore');
+    const meret = d => { try { return JSON.stringify(d.data() || {}).length; } catch(_){ return 0; } };
+    const ido = d => d.updateTime ? d.updateTime.toDate().toISOString() : '';
+    try {
+        const mit = String(b.mit || '').toLowerCase();
+        if(mit === 'jegyzetek'){
+            const s = await db.collection('notes').where('ownerUid', '==', uid).get();
+            return valasz(200, { ok: true, jegyzetek: s.docs.map(d => ({ id: d.id, ...miTisztit(d.data()) })) });
+        }
+        if(mit === 'ugyfelek'){
+            const s = await db.collection('clients').where('ownerUid', '==', uid).get();
+            return valasz(200, { ok: true, ugyfelek: s.docs.filter(d => !d.data().torolve).map(d => ({ id: d.id, ...miTisztit(d.data()) })) });
+        }
+        const utak = String(Array.isArray(b.ut) ? b.ut.join(',') : (b.ut || '')).split(',').map(x => x.trim()).filter(Boolean).slice(0, 30);
+        if(utak.length){
+            const ki = {};
+            for(const u0 of utak){
+                const [gy, id0 = ''] = u0.split('/');
+                let id = id0.startsWith('_') || !id0 ? uid + id0 : id0;
+                if(MI_GYUJT_UID.includes(gy)) id = uid;
+                else if(!MI_GYUJT_KULCS.includes(gy) || !id.startsWith(uid + '_')){ ki[u0] = { hiba: 'Nem elérhető útvonal.' }; continue; }
+                const ut = `${gy}/${id}`;
+                if(MI_TILTOTT.test(ut)){ ki[u0] = { hiba: 'Ez nem adható ki.' }; continue; }
+                const d = await db.doc(ut).get();
+                ki[u0] = d.exists ? miTisztit(d.data()) : null;
+            }
+            return valasz(200, { ok: true, adatok: ki });
+        }
+        // tartalomjegyzék
+        const lista = [];
+        for(const gy of MI_GYUJT_UID){ const d = await db.doc(`${gy}/${uid}`).get(); if(d.exists) lista.push({ ut: `${gy}/_`, meret: meret(d), frissitve: ido(d) }); }
+        for(const gy of MI_GYUJT_KULCS){
+            const s = await db.collection(gy).where(FieldPath.documentId(), '>=', uid + '_').where(FieldPath.documentId(), '<', uid + '_\uf8ff').get();
+            s.docs.forEach(d => { const ut = `${gy}/${d.id}`; if(!MI_TILTOTT.test(ut)) lista.push({ ut: `${gy}/${d.id.slice(uid.length)}`, meret: meret(d), frissitve: ido(d) }); });
+        }
+        const [nj, nu] = await Promise.all([db.collection('notes').where('ownerUid', '==', uid).count().get(), db.collection('clients').where('ownerUid', '==', uid).count().get()]);
+        return valasz(200, { ok: true, ma: bpNap(), lista, jegyzetek: nj.data().count, ugyfelek: nu.data().count,
+            sugo: 'Dokumentum: ?ut=<útvonal>[,<útvonal>…] (az útvonal a listából, pl. pz_tranz/_2026-12). Jegyzetek: ?mit=jegyzetek. Ügyfelek: ?mit=ugyfelek. Csak olvasás; rögzítés a gyorsBe-n.' });
+    } catch(e){ console.error('miAdat', e); return valasz(500, { hiba: 'Szerverhiba: ' + String(e && e.message || e).slice(0, 160) }); }
+});
+
 exports.gyorsBe = onRequest(GYORS_OPTS, async (req, res) => {
     const valasz = (kod, o) => res.status(kod).json(o);
     if(req.method !== 'POST' && req.method !== 'GET') return valasz(405, { hiba: 'Csak POST.' });
