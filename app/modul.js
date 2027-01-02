@@ -8055,6 +8055,7 @@
         },
         jelol: gtMaganJelol,
         // tetszőleges feladat módosítása lista + azonosító alapján (pl. az MI napló „Jó, kipipálom” gombja)
+        getId: (listId, taskId) => tasksFetch(`/lists/${encodeURIComponent(listId)}/tasks/${encodeURIComponent(taskId)}`, { method:"GET" }, false),
         patchId: (listId, taskId, body) => tasksFetch(`/lists/${encodeURIComponent(listId)}/tasks/${encodeURIComponent(taskId)}`, { method:"PATCH", body: JSON.stringify(body) }, true),
         async ujLista(title){
             const r = await tasksFetch("/users/@me/lists", { method:"POST", body: JSON.stringify({ title }) }, true);

@@ -51,6 +51,7 @@ function mnReszlet(x){
         ${x.lev ? `<p class="mn-forras">📬 A levélfigyelő csendben mentette. A Quickben a „📬 Új levelek” gombbal hívod elő.</p>`
             : ['kesz', 'felig'].includes(x.all) ? `<div class="mn-gombok"><button type="button" class="mn-g jo" data-mnjo="${esc(x.id)}">✓ Jó, kipipálom</button><button type="button" class="mn-g" data-mnjav="${esc(x.id)}">↻ Javítsd…</button></div>`
             : x.all === 'nem' ? `<div class="mn-gombok"><button type="button" class="mn-g" data-mnjav="${esc(x.id)}">↻ Próbáld újra…</button></div>`
+            : x.all === 'jovahagyva' ? `<p class="mn-forras">✓ Kész${x.kulso ? ' – a feladatlistában kipipáltad' : ''}.</p>`
             : x.all === 'javitas' ? `<p class="mn-forras">↻ Javításra visszaadva – az MI a következő futásnál átdolgozza (hétköznap 7:40–17:40, óránként).</p>${x.javit ? `<div class="mn-gombok"><button type="button" class="mn-g" data-mnujra="${esc(x.id)}">↻ Újra beküldöm a javítást</button></div>` : ''}` : ''}`;
 }
 // ===== jóváhagyás / javítás gépről is (ugyanaz, mint a Quick kártyáján) =====
@@ -99,6 +100,24 @@ function mnPanel(lista){
             <h4 class="nl-p-c">Rád maradt</h4><div class="nl-p-tev"><span>🙋 Befejezendő<em>${lista.filter(y => y.maradt && !['jovahagyva', 'nem'].includes(y.all)).length}</em></span></div>` : '<p class="nl-p-ures">Még nincs bejegyzés.</p>'}
             <p class="mn-tipp">Feladatot a Quickben a 🤖 jelre koppintva, vagy a feladat szerkesztőjében adhatsz át. Az MI semmit nem küld el és nem fizet ki helyetted.</p></div></aside>`;
 }
+// ha a feladatot máshol (Feladatok, Quick, Google Tasks) kipipáltad, az MI napló bejegyzése is „Jóváhagyva” lesz
+let mnSzinkT = 0;
+async function mnKeszSzinkron(){
+    if(Date.now() - mnSzinkT < 60000 || !mnCache || !window.sfGtMagan || !window.sfGtMagan.getId) return; mnSzinkT = Date.now();
+    const tol = new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10), volt = new Set();
+    const jelolt = mnCache.filter(x => !x.lev && x.l && x.tid && ['kesz', 'felig', 'javitas'].includes(x.all) && (x.d || '') >= tol)
+        .filter(x => { const k = x.l + '|' + x.tid; if(volt.has(k)) return false; volt.add(k); return true; }).slice(0, 40);
+    if(!jelolt.length) return;
+    const kesz = new Set();
+    await Promise.all(jelolt.map(x => window.sfGtMagan.getId(x.l, x.tid).then(t => { if(t && t.status === 'completed') kesz.add(x.tid); }).catch(() => {})));
+    if(!kesz.size) return;
+    const uid = mnUid(); if(!uid) return;
+    const most = Date.now();
+    await window.sfModPrivat(uid, 'minaplo', d => { let v = false; (d.bej || []).forEach(b => { if(kesz.has(b.tid) && ['kesz', 'felig', 'javitas'].includes(b.all)){ b.all = 'jovahagyva'; b.jts = most; b.kulso = 1; v = true; } }); if(!v) return false; }).catch(e => console.warn('MI napló szinkron', e));
+    await window.sfModPrivat(uid, 'mi', d => { let v = false; (d.sor || []).forEach(q => { if(kesz.has(q.id) && q.all !== 'jovahagyva'){ q.all = 'jovahagyva'; v = true; } }); if(!v) return false; }).catch(() => {});
+    mnCache.forEach(x => { if(kesz.has(x.tid) && ['kesz', 'felig', 'javitas'].includes(x.all)){ x.all = 'jovahagyva'; x.jts = most; x.kulso = 1; } });
+    renderMiNaplo(false);
+}
 async function renderMiNaplo(friss){
     const host = document.getElementById('mnBody'); if(!host) return;
     if(typeof ezMasNezet === 'function' && ezMasNezet()){ host.innerHTML = `<div class="card pv-ures">Az MI napló privát – ránézés módban nem látszik.</div>`; return; }
@@ -109,6 +128,7 @@ async function renderMiNaplo(friss){
         const sorQ = {}; (Array.isArray(mi && mi.sor) ? mi.sor : []).forEach(x => { if(x.qid) sorQ[x.qid] = x; });
         mnCache = (Array.isArray(d && d.bej) ? d.bej : []).map(x => mnTeljes(x, sorQ[x.qid])).sort((a, b) => (b.ts || 0) - (a.ts || 0));
     }
+    mnKeszSzinkron();
     const lap = document.getElementById('page-minaplo'); if(!lap || lap.hidden) return;
     const lista = mnCache, q = mnKer.trim().toLowerCase(), ma = mnIsoMa();
     const latszik = lista.filter(x => (mnSzuro === 'mind' || x.all === mnSzuro) && (!q || [x.cim, x.ossz, x.maradt, x.feladat, x.igeny].join(' ').toLowerCase().includes(q)));
