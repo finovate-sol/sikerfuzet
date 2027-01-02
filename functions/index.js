@@ -526,7 +526,7 @@ async function sajatToken(){
 }
 
 exports.beszedFelismer = onCall(BESZED_OPTS, async req => {
-    await engedelyezett(req);
+    const uid = await engedelyezett(req);
     const hang = req.data && req.data.hang;
     if(typeof hang !== 'string' || !hang || !/^[A-Za-z0-9+/=]+$/.test(hang.slice(0, 200))) throw new HttpsError('invalid-argument', 'Hiányzó hangfelvétel.');
     if(hang.length > 2600000) throw new HttpsError('invalid-argument', 'Túl hosszú felvétel (legfeljebb kb. 40 másodperc).');
@@ -555,6 +555,8 @@ exports.beszedFelismer = onCall(BESZED_OPTS, async req => {
     }
     const j = await res.json();
     const szoveg = (j.results || []).map(r => (r.alternatives && r.alternatives[0] && r.alternatives[0].transcript) || '').join(' ').replace(/\s+/g, ' ').trim();
+    const mp = Math.max(1, Math.round(hang.length * 3 / 4 / (2 * sr)));
+    await aiRogzit(uid, { stt_mp: mp, stt_db: 1 }, { mi: 'Diktálás', mire: szoveg.slice(0, 80), mp, usd: 0 });
     return { szoveg };
 });
 
@@ -570,6 +572,45 @@ exports.beszedFelismer = onCall(BESZED_OPTS, async req => {
 //    3. firebase deploy --only functions:beszedErtelmez
 // ============================================================================
 const GEMINI_API_KEY = defineSecret('GEMINI_API_KEY');
+// ---- MI-költés követése: ai_koltes/{uid}_{ÉÉÉÉ-HH} (Claude: usd, db; Gemini: gem_usd, gem_db; diktálás: stt_mp, stt_db) ----
+// Gemini becsült listaár USD / millió token (bemenet, kimenet+gondolkodás); ingyenes kulcsnál a valós költés 0
+const AI_AR_GEM = [[/lite/, 0.10, 0.40], [/2\.0-flash/, 0.10, 0.40], [/flash/, 0.30, 2.50]];
+const STT_USD_PERC = 0.024, STT_INGYEN_PERC = 60;   // Speech-to-Text: havi 60 perc ingyenes, utána kb. 0,024 $/perc
+const aiHo = () => new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Budapest' }).slice(0, 7);
+function gemUsd(modell, u){ u = u || {}; const a = AI_AR_GEM.find(x => x[0].test(String(modell || ''))) || AI_AR_GEM[2];
+    return ((u.promptTokenCount || 0) * a[1] + ((u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0)) * a[2]) / 1e6; }
+// tetel: { mi: 'Claude Haiku' | 'Gemini' | 'Diktálás' …, mire: rövid leírás, usd, tok_be, tok_ki, mp } → ai_koltes/{uid}_{hó}/tetelek
+async function aiRogzit(uid, mezok, tetel){
+    if(!uid) return;
+    const ref = db.doc(`ai_koltes/${uid}_${aiHo()}`);
+    const m = { frissitve: FieldValue.serverTimestamp() }; Object.entries(mezok).forEach(([k, v]) => { m[k] = FieldValue.increment(v); });
+    try {
+        await ref.set(m, { merge: true });
+        if(tetel) await ref.collection('tetelek').add({ ...tetel, mire: String(tetel.mire || '').slice(0, 140), ts: FieldValue.serverTimestamp() });
+    } catch(e){ console.warn('MI-költés rögzítése', String(e && e.message || e)); }
+}
+function aiOsszeg(x, ho){
+    x = x || {}; const perc = (Number(x.stt_mp) || 0) / 60, r4 = v => Math.round(v * 10000) / 10000;
+    return { ho, claude: r4(Number(x.usd) || 0), claudeDb: Number(x.db) || 0, claudeKorlat: JV_HAVI_KORLAT,
+        gemini: r4(Number(x.gem_usd) || 0), geminiDb: Number(x.gem_db) || 0,
+        sttPerc: Math.round(perc * 10) / 10, sttDb: Number(x.stt_db) || 0, stt: r4(Math.max(0, perc - STT_INGYEN_PERC) * STT_USD_PERC), sttIngyen: STT_INGYEN_PERC };
+}
+async function aiHavi(uid){
+    const d = await db.doc(`ai_koltes/${uid}_${aiHo()}`).get().catch(() => null);
+    return aiOsszeg(d && d.data(), aiHo());
+}
+// összesítő: az elmúlt 6 hónap összegei + a kért hónap tételei (legfeljebb 300)
+exports.aiKoltes = onCall({ region: 'europe-west1', maxInstances: 2, timeoutSeconds: 20 }, async req => {
+    const uid = await engedelyezett(req);
+    const most = aiHo(), kert = /^\d{4}-\d{2}$/.test(String((req.data || {}).ho || '')) ? req.data.ho : most;
+    const hok = []; let [e, h] = most.split('-').map(Number);
+    for(let i = 0; i < 6; i++){ hok.push(`${e}-${String(h).padStart(2, '0')}`); if(--h < 1){ h = 12; e--; } }
+    const doksik = await Promise.all(hok.map(ho => db.doc(`ai_koltes/${uid}_${ho}`).get().catch(() => null)));
+    const honapok = hok.map((ho, i) => aiOsszeg(doksik[i] && doksik[i].data(), ho));
+    const ts = await db.collection(`ai_koltes/${uid}_${kert}/tetelek`).orderBy('ts', 'desc').limit(300).get().catch(() => null);
+    const tetelek = ts ? ts.docs.map(x => { const t = x.data(); return { ...t, ts: t.ts && t.ts.toMillis ? t.ts.toMillis() : 0 }; }) : [];
+    return { ...honapok[0], honapok, kert, tetelek };
+});
 // a gyors, „gondolkodás” nélküli modellek elöl; ha egyik túlterhelt vagy lassú, jön a következő
 const GEMINI_MODELLEK = ['gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.5-flash', 'gemini-flash-lite-latest'];
 const ERTELMEZ_OPTS = { region: 'europe-west1', maxInstances: 5, timeoutSeconds: 30, memory: '256MiB', secrets: [GEMINI_API_KEY] };
@@ -601,7 +642,7 @@ Szabályok:
 - A "nyers" mező az eredeti szövegnek az a része, amiből a tétel lett.`;
 
 exports.beszedErtelmez = onCall(ERTELMEZ_OPTS, async req => {
-    await engedelyezett(req);
+    const uid = await engedelyezett(req);
     const d = req.data || {};
     const szoveg = String(d.szoveg || '').replace(/\s+/g, ' ').trim().slice(0, 2000);
     if(!szoveg) return { tetelek: [] };
@@ -628,7 +669,7 @@ exports.beszedErtelmez = onCall(ERTELMEZ_OPTS, async req => {
                 }
             });
     // ha egy modell nem érhető el (nincs ilyen név, túlterhelt), a következővel próbálkozunk
-    let res = null, hiba = '';
+    let res = null, hiba = '', joMod = '';
     const indult = Date.now();
     // túlterheltségnél (503) egy rövid szünet után még egy kört megyünk
     const sorrend = [...GEMINI_MODELLEK, 'gemini-2.0-flash-lite', ...GEMINI_MODELLEK];
@@ -641,7 +682,7 @@ exports.beszedErtelmez = onCall(ERTELMEZ_OPTS, async req => {
                 method: 'POST', headers: { 'x-goog-api-key': GEMINI_API_KEY.value(), 'Content-Type': 'application/json' }, body: kerTorzs(modell),
                 signal: AbortSignal.timeout(Math.min(8000, marad)) });
         } catch(e){ hiba = `${modell}: ` + (e && e.name === 'TimeoutError' ? 'túl lassú' : 'hálózat ' + String(e && e.message || '').slice(0, 60)); console.error('Gemini', hiba); res = null; continue; }
-        if(res.ok) break;
+        if(res.ok){ joMod = modell; break; }
         const t = await res.text().catch(() => '');
         console.error('Gemini hiba', modell, res.status, t.slice(0, 500));
         if(res.status === 400 && /API key/i.test(t) || res.status === 401 || res.status === 403 && !/model/i.test(t))
@@ -657,7 +698,9 @@ exports.beszedErtelmez = onCall(ERTELMEZ_OPTS, async req => {
     let ki = null;
     try {
         const j = await res.json();
-        const szov = ((((j.candidates || [])[0] || {}).content || {}).parts || []).map(p => p.text || '').join('');
+        { const u = j.usageMetadata || {}, usd = gemUsd(joMod, u);
+          await aiRogzit(uid, { gem_usd: usd, gem_db: 1 }, { mi: 'Gemini', mire: 'Beszéd értelmezése: ' + szoveg.slice(0, 90), modell: joMod, usd, tok_be: u.promptTokenCount || 0, tok_ki: (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0) }); }
+        const szov =((((j.candidates || [])[0] || {}).content || {}).parts || []).map(p => p.text || '').join('');
         ki = JSON.parse(szov);
     } catch(e){ console.error('Gemini válasz nem értelmezhető', String(e && e.message || '')); }
     const tetelek = (ki && Array.isArray(ki.tetelek) ? ki.tetelek : [])
@@ -683,7 +726,7 @@ Fontos a blokkok szerkezete: a mennyiség-sorok ("2,000 DB * 849,00 Ft /DB", "0,
 Ellenőrizd a végén: az ar értékek összege = reszosszeg, az (ar − kedv) összege = osszeg. Ha nem egyezik, olvasd újra a sorokat, mielőtt válaszolsz.
 Szabályok: ne találj ki tételt vagy árat. Ha a kép nem blokk vagy olvashatatlan, adj vissza üres tétellistát.`;
 exports.szamlaOlvas = onCall(SZAMLA_OPTS, async req => {
-    await engedelyezett(req);
+    const uid = await engedelyezett(req);
     const d = req.data || {};
     const kep = String(d.kep || '').replace(/^data:image\/\w+;base64,/, '');
     if(!kep || kep.length > 2800000 || !/^[A-Za-z0-9+/=]+$/.test(kep.slice(0, 200))) throw new HttpsError('invalid-argument', 'Hiányzó vagy túl nagy kép.');
@@ -702,7 +745,7 @@ exports.szamlaOlvas = onCall(SZAMLA_OPTS, async req => {
     // Túlterheltség (503) gyakori: több modellt próbálunk, majd rövid várakozás után még egy kört.
     const indult = Date.now(); let javitas = null;
     const hiv = async hatar => {
-    let res = null, hiba = ''; const hibak = [];
+    let res = null, hiba = '', joMod = ''; const hibak = [];
     // Ha egy modell már nem létezik (404), lekérjük, melyik „flash” modellek érhetők el a kulccsal, és azokkal folytatjuk.
     const SZ_MOD = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
     const sor = [...SZ_MOD, ...SZ_MOD.slice(0, 3)], nincs = new Set(); let listaKert = false, kor2 = false;
@@ -715,7 +758,7 @@ exports.szamlaOlvas = onCall(SZAMLA_OPTS, async req => {
             res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modell}:generateContent`, {
                 method: 'POST', headers: { 'x-goog-api-key': GEMINI_API_KEY.value(), 'Content-Type': 'application/json' }, body: torzs(modell), signal: AbortSignal.timeout(Math.min(40000, marad)) });
         } catch(e){ hiba = `${modell}: ${e && e.name === 'TimeoutError' ? 'túl lassú' : 'hálózat'}`; res = null; continue; }
-        if(res.ok) break;
+        if(res.ok){ joMod = modell; break; }
         const t = await res.text().catch(() => ''); console.error('Gemini számla hiba', modell, res.status, t.slice(0, 400));
         if(res.status === 400 && /API key/i.test(t) || res.status === 401 || res.status === 403 && !/model/i.test(t)) throw new HttpsError('failed-precondition', 'Az MI API-kulcsa hiányzik vagy érvénytelen.');
         hiba = `${modell}: ${res.status}`; hibak.push(hiba); res = null;
@@ -738,7 +781,9 @@ exports.szamlaOlvas = onCall(SZAMLA_OPTS, async req => {
     if(!res && hibak.length && hibak.every(h => / 503$/.test(h))) throw new HttpsError('unavailable', 'A Gemini most túlterhelt – próbáld újra pár perc múlva.');
     if(!res){ if(/ 429/.test(hiba)) throw new HttpsError('resource-exhausted', 'Elfogyott a mai ingyenes MI-keret.'); throw new HttpsError('unavailable', 'Gemini: ' + (hibak.length ? hibak.slice(-3).join(', ') : hiba)); }
     let ki = {}, nyers = '';
-    try { const j = await res.json(); nyers = ((((j.candidates || [])[0] || {}).content || {}).parts || []).map(p => p.text || '').join(''); ki = JSON.parse(nyers) || {}; }
+    try { const j = await res.json(); { const u = j.usageMetadata || {}, usd = gemUsd(joMod, u);
+        await aiRogzit(uid, { gem_usd: usd, gem_db: 1 }, { mi: 'Gemini', mire: 'Blokk olvasása' + (javitas ? ' (ellenőrző kör)' : '') + (d.bolt ? ': ' + String(d.bolt).slice(0, 40) : ''), modell: joMod, usd, tok_be: u.promptTokenCount || 0, tok_ki: (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0) }); }
+        nyers =((((j.candidates || [])[0] || {}).content || {}).parts || []).map(p => p.text || '').join(''); ki = JSON.parse(nyers) || {}; }
     catch(e){ console.error('Gemini számla válasz nem értelmezhető', String(e && e.message || '')); }
     return { ki, nyers };
     };
@@ -760,7 +805,7 @@ exports.szamlaOlvas = onCall(SZAMLA_OPTS, async req => {
         const k = katNev.get(String(t.k || '').toLowerCase()), a = k && k.al.find(x => x.toLowerCase() === String(t.a || '').toLowerCase());
         return { n: String(t.n || '').trim().slice(0, 80), o: Math.round(Number(t.ar) || Number(t.o) || 0) - Math.round(Math.abs(Number(t.kedv) || 0)), k: k ? k.n : '', a: a || '' }; }).filter(t => t.n && t.o !== 0);
     return { bolt: String(ki.bolt || '').trim().slice(0, 60), datum: /^\d{4}-\d{2}-\d{2}$/.test(String(ki.datum || '')) ? ki.datum : '',
-        osszeg: Math.round(Number(ki.osszeg) || 0), tetelek };
+        osszeg: Math.round(Number(ki.osszeg) || 0), tetelek, ai: await aiHavi(uid) };
 });
 
 // ============================================================================
@@ -779,7 +824,7 @@ const BANK_RENDSZER = `Magyar (vagy angol nyelvű) netbank, bankapp vagy kárty�
 - leiras: rövid megjegyzés, ha a sorban van hasznos plusz információ (pl. utalás közleménye), különben üres.
 Szabályok: ne találj ki tételt, összeget vagy dátumot. Az egyenleg-, összesítő-, függőben lévő zárolás nélküli fejléc-sorokat hagyd ki; a „Függőben” / „Zárolt” tételt vedd fel, de a leiras legyen "függőben". Ha a kép nem banki tranzakciókat mutat, adj vissza üres listát.`;
 exports.bankOlvas = onCall(SZAMLA_OPTS, async req => {
-    await engedelyezett(req);
+    const uid = await engedelyezett(req);
     const d = req.data || {};
     const kep = String(d.kep || '').replace(/^data:image\/\w+;base64,/, '');
     if(!kep || kep.length > 2800000 || !/^[A-Za-z0-9+/=]+$/.test(kep.slice(0, 200))) throw new HttpsError('invalid-argument', 'Hiányzó vagy túl nagy kép.');
@@ -796,13 +841,13 @@ exports.bankOlvas = onCall(SZAMLA_OPTS, async req => {
                 datum: { type: 'STRING' }, ido: { type: 'STRING' }, partner: { type: 'STRING' }, osszeg: { type: 'NUMBER' }, tip: { type: 'STRING' }, k: { type: 'STRING' }, a: { type: 'STRING' }, leiras: { type: 'STRING' } },
                 required: ['partner', 'osszeg', 'tip'] } } }, required: ['tetelek'] } } });
     const indult = Date.now(), MOD = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
-    let res = null; const hibak = [];
+    let res = null, joMod = ''; const hibak = [];
     for(const modell of [...MOD, ...MOD.slice(0, 2)]){
         const marad = 80000 - (Date.now() - indult); if(marad < 4000) break;
         try { res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modell}:generateContent`, {
             method: 'POST', headers: { 'x-goog-api-key': GEMINI_API_KEY.value(), 'Content-Type': 'application/json' }, body: torzs(modell), signal: AbortSignal.timeout(Math.min(40000, marad)) }); }
         catch(e){ hibak.push(`${modell}: ${e && e.name === 'TimeoutError' ? 'túl lassú' : 'hálózat'}`); res = null; continue; }
-        if(res.ok) break;
+        if(res.ok){ joMod = modell; break; }
         const t = await res.text().catch(() => ''); console.error('Gemini bank hiba', modell, res.status, t.slice(0, 300));
         if(res.status === 400 && /API key/i.test(t) || res.status === 401 || res.status === 403 && !/model/i.test(t)) throw new HttpsError('failed-precondition', 'Az MI API-kulcsa hiányzik vagy érvénytelen.');
         hibak.push(`${modell}: ${res.status}`); res = null;
@@ -810,7 +855,9 @@ exports.bankOlvas = onCall(SZAMLA_OPTS, async req => {
     }
     if(!res){ if(hibak.some(h => / 429$/.test(h))) throw new HttpsError('resource-exhausted', 'Elfogyott a mai ingyenes MI-keret.'); throw new HttpsError('unavailable', 'Gemini: ' + hibak.slice(-3).join(', ')); }
     let ki = {};
-    try { const j = await res.json(); ki = JSON.parse(((((j.candidates || [])[0] || {}).content || {}).parts || []).map(p => p.text || '').join('')) || {}; }
+    try { const j = await res.json(); { const u = j.usageMetadata || {}, usd = gemUsd(joMod, u);
+        await aiRogzit(uid, { gem_usd: usd, gem_db: 1 }, { mi: 'Gemini', mire: 'Banki képernyőkép olvasása', modell: joMod, usd, tok_be: u.promptTokenCount || 0, tok_ki: (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0) }); }
+        ki = JSON.parse(((((j.candidates || [])[0] || {}).content || {}).parts || []).map(p => p.text || '').join('')) || {}; }
     catch(e){ console.error('Gemini bank válasz nem értelmezhető', String(e && e.message || '')); }
     const keres = (l, k, a) => { const x = l.find(y => y.n.toLowerCase() === String(k || '').toLowerCase()); return { k: x ? x.n : '', a: x ? (x.al.find(y => y.toLowerCase() === String(a || '').toLowerCase()) || '') : '' }; };
     const tetelek = (Array.isArray(ki.tetelek) ? ki.tetelek : []).slice(0, 60).map(t => {
@@ -819,7 +866,7 @@ exports.bankOlvas = onCall(SZAMLA_OPTS, async req => {
         return { datum, ido: /^\d{1,2}:\d{2}$/.test(String(t.ido || '').trim()) ? String(t.ido).trim().padStart(5, '0') : '', partner: String(t.partner || '').trim().slice(0, 60),
             o: Math.abs(Math.round(Number(t.osszeg) || 0)), t: tip, k: kk.k, a: kk.a, leiras: String(t.leiras || '').trim().slice(0, 120) };
     }).filter(t => t.partner && t.o > 0);
-    return { bank: String(ki.bank || '').trim().slice(0, 40), tetelek };
+    return { bank: String(ki.bank || '').trim().slice(0, 40), tetelek, ai: await aiHavi(uid) };
 });
 
 // ============================================================================
@@ -872,9 +919,9 @@ exports.jarvisKerdez = onCall({ region: 'europe-west1', maxInstances: 3, timeout
     const u = v.usage || {};
     const beTok = (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) * 1.25 + (u.cache_read_input_tokens || 0) * 0.1;
     const usd = (beTok * M.be + (u.output_tokens || 0) * M.ki) / 1e6;
-    await ref.set({ usd: FieldValue.increment(usd), db: FieldValue.increment(1), frissitve: FieldValue.serverTimestamp() }, { merge: true });
+    await aiRogzit(uid, { usd, db: 1 }, { mi: 'Claude ' + (d.mely ? 'Sonnet' : 'Haiku'), mire: kerdes.slice(0, 140), modell: M.id, usd, tok_be: Math.round(beTok), tok_ki: u.output_tokens || 0 });
     const szoveg = v.stop_reason === 'refusal' ? 'Erre nem tudok válaszolni.' : (v.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim();
-    return { szoveg: szoveg || 'Nem jött válasz.', modell: d.mely ? 'Sonnet' : 'Haiku', usd: Math.round(usd * 10000) / 10000, havi: Math.round((eddig + usd) * 100) / 100, korlat: JV_HAVI_KORLAT };
+    return { ai: await aiHavi(uid), szoveg: szoveg || 'Nem jött válasz.', modell: d.mely ? 'Sonnet' : 'Haiku', usd: Math.round(usd * 10000) / 10000, havi: Math.round((eddig + usd) * 100) / 100, korlat: JV_HAVI_KORLAT };
 });
 
 // ============================================================================

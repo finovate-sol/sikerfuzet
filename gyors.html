@@ -1898,6 +1898,15 @@ async function jvKerdez(kerdes, adatok, mely){
     const fn = await import(FBV + 'firebase-functions.js');
     return (await fn.httpsCallable(fn.getFunctions(F.app, 'europe-west1'), 'jarvisKerdez', { timeout: 60000 })({ kerdes, adatok, elozo, mely: !!mely })).data;
 }
+// e havi MI-költés egy sorban: Claude (kerettel), Gemini, diktálás
+const usdF = v => { v = Number(v) || 0; return (v > 0 && v < 0.01 ? '<0,01' : v.toFixed(2).replace('.', ',')) + ' $'; };
+function aiKeretSor(r){
+    const a = r.ai || { claude: r.havi, claudeKorlat: r.korlat };
+    const t = [`Claude ${usdF(a.claude)} / ${a.claudeKorlat || r.korlat} $`];
+    if(a.gemini != null) t.push(`Gemini ${usdF(a.gemini)}${a.geminiDb ? ` (${a.geminiDb} hívás)` : ''}`);
+    if(a.sttPerc != null) t.push(`diktálás ${String(a.sttPerc).replace('.', ',')} perc${a.stt > 0 ? ' · ' + usdF(a.stt) : ` / ${a.sttIngyen} ingyenes`}`);
+    return 'E havi MI-költés: ' + t.join(' · ');
+}
 const jvHibaSz = e => { const m = String(e && e.message || e); return /not[- ]found|NOT_FOUND|internal/i.test(m) && !/Claude/.test(m) ? 'A Claude-kapcsolat még nincs telepítve a szerveren.' : m.slice(0, 160); };
 document.addEventListener('click', e => { const b = e.target.closest('[data-jvai]'); if(!b) return; e.preventDefault(); keresValaszol(b.dataset.jvai, '', b.dataset.mely ? 'mely' : 'gyors'); });
 function keresValaszol(v, tartalek, ai){
@@ -1920,7 +1929,7 @@ function keresValaszol(v, tartalek, ai){
             try {
                 const r = await jvKerdez(q, jvAdatok(tal), kerAi === 'mely');
                 const mely = r.modell === 'Haiku' ? `<button type="button" class="ch" data-jvai="${esc(q)}" data-mely="1">🔎 Részletesebben</button>` : '';
-                return kesz(`<div class="jv-ai"><div class="uz-f">✨ Quick · Claude ${esc(r.modell || '')}</div>${jvMd(r.szoveg)}<div class="cs">${mely}${claude}</div><small class="jv-keret">E havi Claude-költés: ${String(r.havi).replace('.', ',')} $ / ${r.korlat} $</small></div>${talBlokk}`);
+                return kesz(`<div class="jv-ai"><div class="uz-f">✨ Quick · Claude ${esc(r.modell || '')}</div>${jvMd(r.szoveg)}<div class="cs">${mely}${claude}</div><small class="jv-keret">${aiKeretSor(r)}</small></div>${talBlokk}`);
             } catch(e){
                 const hiba = `<p class="vp jv-hiba">✨ Claude most nem válaszolt: ${esc(jvHibaSz(e))}</p>`;
                 if(!tal) return kesz(tartalek ? tartalek + hiba : `<b class="vt">🔍 Nincs találat: „${esc(q)}”</b>${hiba}<div class="cs">${claude}</div>`);
@@ -6213,7 +6222,7 @@ document.addEventListener('keydown', e => { if((e.ctrlKey || e.metaKey) && e.key
 ['gyKerK'].forEach(id => $(id) && $(id).addEventListener('pointerdown', e => e.preventDefault()));   // a mező fókuszban marad (mobilon a billentyűzet nem csukódik le)
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // Új verzió: a telefonon nyitva maradt Quick is magától frissül (a gyorsítótárba is beteszi az újat), ha éppen nem írsz.
-const QUICK_VER = '20270102-6';
+const QUICK_VER = '20270102-7';
 if($('nlVer')) $('nlVer').textContent = 'v' + QUICK_VER.slice(-5);
 async function verzioNez(){
     if(location.protocol !== 'https:') return;

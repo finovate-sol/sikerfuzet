@@ -102,6 +102,38 @@ function mnPanel(lista){
 }
 // ha a feladatot máshol (Feladatok, Quick, Google Tasks) kipipáltad, az MI napló bejegyzése is „Jóváhagyva” lesz
 let mnSzinkT = 0;
+// ---- MI-költés összesítő (a szerver ai_koltes naplójából: Claude, Gemini, diktálás) ----
+let mnKolt = {}, mnKoltHo = '', mnKoltTolt = false, mnKoltHiba = '';
+const mnUsd = v => { v = Number(v) || 0; return v === 0 ? '0 $' : v < 0.01 ? v.toFixed(4).replace('.', ',') + ' $' : v.toFixed(v < 1 ? 3 : 2).replace('.', ',') + ' $'; };
+const MN_HO = ['jan.', 'febr.', 'márc.', 'ápr.', 'máj.', 'jún.', 'júl.', 'aug.', 'szept.', 'okt.', 'nov.', 'dec.'];
+const mnHoNev = h => { const [y, m] = String(h || '').split('-').map(Number); return y ? `${y}. ${MN_HO[m - 1]}` : ''; };
+async function mnKoltBetolt(ho){
+    if(mnKoltTolt) return; mnKoltTolt = true; mnKoltHiba = '';
+    try { if(typeof window.sfStravaHivas !== 'function') throw new Error('A szerverkapcsolat még nem állt fel.');
+        const r = await window.sfStravaHivas('aiKoltes', ho ? { ho } : {}); mnKolt[r.kert] = r; if(!mnKoltHo) mnKoltHo = r.kert; }
+    catch(e){ mnKoltHiba = /not[- ]found|internal/i.test(String(e && e.message)) ? 'Az összesítő a szerveren még nincs telepítve (aiKoltes).' : String(e && e.message || e).slice(0, 160); }
+    mnKoltTolt = false; renderMiNaplo();
+}
+function mnKoltNezet(){
+    const r = mnKolt[mnKoltHo] || Object.values(mnKolt)[0];
+    if(!r){ if(!mnKoltHiba) mnKoltBetolt(mnKoltHo); return mnKoltHiba ? `<div class="card pv-ures">${esc(mnKoltHiba)}</div>` : '<div class="card pv-ures">Betöltöm a költéseket…</div>'; }
+    const h = (r.honapok || []).find(x => x.ho === r.kert) || r, ossz = (h.claude || 0) + (h.gemini || 0) + (h.stt || 0);
+    const max = Math.max(0.0001, ...(r.honapok || []).map(x => x.claude + x.gemini + x.stt));
+    const hoGomb = (r.honapok || []).slice().reverse().map(x => { const o = x.claude + x.gemini + x.stt;
+        return `<button type="button" class="mk-ho${x.ho === r.kert ? ' on' : ''}" data-mnkho="${esc(x.ho)}"><i style="height:${Math.max(3, Math.round(o / max * 56))}px"></i><b>${mnUsd(o)}</b><small>${esc(mnHoNev(x.ho))}</small></button>`; }).join('');
+    const doboz = (ik, n, usd, al, sz) => `<div class="mk-d" style="--c:${sz}"><span>${ik} ${n}</span><b>${usd}</b><small>${al}</small></div>`;
+    const napok = {}; (r.tetelek || []).forEach(t => { const d = t.ts ? new Date(t.ts) : null, k = d ? d.toLocaleDateString('sv-SE') : '–'; (napok[k] = napok[k] || []).push(t); });
+    const ikon = mi => /Claude/.test(mi) ? '✨' : /Gemini/.test(mi) ? '🔷' : '🎙️';
+    const tok = t => t.tok_be || t.tok_ki ? `${(t.tok_be || 0).toLocaleString('hu-HU')} + ${(t.tok_ki || 0).toLocaleString('hu-HU')} token` : t.mp ? `${t.mp} mp` : '';
+    const lista = Object.entries(napok).map(([d, l]) => `<div class="mk-nap"><div class="mk-nf"><b>${d === '–' ? '–' : new Date(d).toLocaleDateString('hu-HU', { month: 'long', day: 'numeric', weekday: 'short' })}</b><em>${mnUsd(l.reduce((a, t) => a + (Number(t.usd) || 0), 0))}</em></div>
+        ${l.map(t => `<div class="mk-t"><span class="mk-ik">${ikon(t.mi)}</span><div><b>${esc(t.mire || t.mi)}</b><small>${esc(t.mi)}${t.ts ? ' · ' + new Date(t.ts).toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' }) : ''}${tok(t) ? ' · ' + tok(t) : ''}</small></div><em>${t.mi === 'Diktálás' ? 'ingyenes keret' : mnUsd(t.usd)}</em></div>`).join('')}</div>`).join('');
+    return `<section class="mk"><div class="mk-fej"><span>MI-költés · ${esc(mnHoNev(r.kert))}</span><b>${mnUsd(ossz)}</b><em>≈ ${Math.round(ossz * 370).toLocaleString('hu-HU')} Ft</em></div>
+        <div class="mk-dk">${doboz('✨', 'Claude', mnUsd(h.claude), `${h.claudeDb} kérdés · keret ${h.claudeKorlat} $`, '#7c3aed')}${doboz('🔷', 'Gemini', mnUsd(h.gemini), `${h.geminiDb} hívás · becsült listaár`, '#2563eb')}${doboz('🎙️', 'Diktálás', h.stt ? mnUsd(h.stt) : '0 $', `${String(h.sttPerc).replace('.', ',')} perc / ${h.sttIngyen} ingyenes`, '#0d9488')}</div>
+        ${(r.honapok || []).length > 1 ? `<div class="mk-hok">${hoGomb}</div>` : ''}
+        ${h.claudeKorlat ? `<div class="mk-keret"><span>Claude havi keret</span><i><u style="width:${Math.min(100, Math.round(h.claude / h.claudeKorlat * 100))}%"></u></i><small>${mnUsd(h.claude)} / ${h.claudeKorlat} $</small></div>` : ''}
+        <h4 class="mk-c">Kérések</h4>${lista || '<p class="mn-tipp">Ebben a hónapban még nincs naplózott MI-kérés.</p>'}
+        <p class="mn-tipp">A Gemini díja becsült listaár; ingyenes kulccsal valójában 0 Ft. Az ütemezett MI-munkák (reggeli eligazítás, levélfigyelő, a fenti napló feladatai) a Claude-előfizetésben futnak, külön díj nélkül. A tételes napló ettől a frissítéstől indul.</p></section>`;
+}
 async function mnKeszSzinkron(){
     if(Date.now() - mnSzinkT < 60000 || !mnCache || !window.sfGtMagan || !window.sfGtMagan.getId) return; mnSzinkT = Date.now();
     const tol = new Date(Date.now() - 21 * 864e5).toISOString().slice(0, 10), volt = new Set();
@@ -142,18 +174,19 @@ async function renderMiNaplo(friss){
     // a többi magán oldal szabványos fejléce: hős blokk (gépen a fejléc címe alatti sor lesz), fülek és kereső a Napló mintájára (gépen a fejlécbe kerülnek)
     const het7 = lista.filter(x => !x.lev && Date.now() - (x.ts || 0) < 7 * 864e5 && x.all !== 'nem').length;
     host.innerHTML = `<div class="sf-hos"><span class="c">MI napló</span><b>${lista.length}</b><span class="s">${lista.length ? `az elmúlt héten ${het7} feladatot vett le rólad az MI` : 'amit az MI elvégzett helyetted'}</span></div>
-        <div class="mn-vez"><div class="pz-seg2 nl-tabok">${tab('mind', 'Mind')}${tab('kesz', 'Elkészült')}${tab('felig', 'Előkészítve')}${tab('jovahagyva', 'Jóváhagyva')}${db('javitas') ? tab('javitas', 'Javításra') : ''}${db('nem') ? tab('nem', 'Nem sikerült') : ''}</div>
+        <div class="mn-vez"><div class="pz-seg2 nl-tabok">${tab('mind', 'Mind')}${tab('kesz', 'Elkészült')}${tab('felig', 'Előkészítve')}${tab('jovahagyva', 'Jóváhagyva')}${db('javitas') ? tab('javitas', 'Javításra') : ''}${db('nem') ? tab('nem', 'Nem sikerült') : ''}${tab('koltes', '💰 Költés')}</div>
             <div class="nl-fej mn-nlfej"><button type="button" class="nl-ker-g${mnKerNyit || mnKer ? ' on' : ''}" data-mnkerg aria-label="Keresés"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 11m-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0M21 21l-5-5"/></svg></button></div></div>
         ${mnKerNyit || mnKer ? `<input type="search" class="nl-ker mn-ker" data-mnker value="${esc(mnKer)}" placeholder="Keresés a feladatokban, összefoglalókban…" autocomplete="off">` : ''}
-        <div class="mn-ket"><div class="mn-bal">${mnSzuro === 'mind' && !mnKer ? `<div class="mn-heti-mob">${mnHeti(lista)}</div>` : ''}${lista.length ? `<p class="nl-ota mn-ota">${ota === 0 ? 'Ma is dolgozott helyetted az MI ✓' : ota != null ? `${ota} napja volt az utolsó MI-munka` : ''}</p>` : ''}
+        <div class="mn-ket"><div class="mn-bal">${mnSzuro === 'koltes' ? mnKoltNezet() : `${mnSzuro === 'mind' && !mnKer ? `<div class="mn-heti-mob">${mnHeti(lista)}</div>` : ''}${lista.length ? `<p class="nl-ota mn-ota">${ota === 0 ? 'Ma is dolgozott helyetted az MI ✓' : ota != null ? `${ota} napja volt az utolsó MI-munka` : ''}</p>` : ''}
             ${sorok ? `<div class="nl-tv">${sorok}</div>` : lista.length ? '<div class="card pv-ures">Nincs találat.</div>'
-                : `<section class="card pv-kartya pv-ures-k"><h4 class="pv-cim">Még nincs bejegyzés</h4><p>A Quickben a feladat melletti <b>🤖</b> jelre koppintva, vagy a feladat szerkesztőjében a <b>MI megoldja</b> gombbal adhatsz át feladatot, és reggelente az MI magától is kiválasztja, mit tud megcsinálni. Amit elvégez, itt találod.</p></section>`}</div>
+                : `<section class="card pv-kartya pv-ures-k"><h4 class="pv-cim">Még nincs bejegyzés</h4><p>A Quickben a feladat melletti <b>🤖</b> jelre koppintva, vagy a feladat szerkesztőjében a <b>MI megoldja</b> gombbal adhatsz át feladatot, és reggelente az MI magától is kiválasztja, mit tud megcsinálni. Amit elvégez, itt találod.</p></section>`}`}</div>
             ${mnPanel(lista)}</div>`;
 }
 window.sfShowMiNaplo = () => renderMiNaplo(true);
 document.addEventListener('click', async e => {
     if(!e.target.closest || !e.target.closest('#page-minaplo')) return;
-    const s = e.target.closest('[data-mnszuro]'); if(s){ mnSzuro = s.dataset.mnszuro; renderMiNaplo(); return; }
+    const s = e.target.closest('[data-mnszuro]'); if(s){ mnSzuro = s.dataset.mnszuro; if(mnSzuro === 'koltes' && mnKoltHo){ delete mnKolt[mnKoltHo]; mnKoltHiba = ''; } renderMiNaplo(); return; }
+    const kh = e.target.closest('[data-mnkho]'); if(kh){ mnKoltHo = kh.dataset.mnkho; if(!mnKolt[mnKoltHo]) mnKoltBetolt(mnKoltHo); renderMiNaplo(); return; }
     if(e.target.closest('[data-mnkerg]')){ mnKerNyit = !(mnKerNyit || mnKer); if(!mnKerNyit) mnKer = ''; await renderMiNaplo(); const i = document.querySelector('[data-mnker]'); if(i) i.focus(); return; }
     const uj = e.target.closest('[data-mnujra]');
     if(uj){ const x = (mnCache || []).find(y => y.id === uj.dataset.mnujra); if(!x || !x.javit) return; uj.disabled = true; uj.textContent = 'Beküldöm…';
